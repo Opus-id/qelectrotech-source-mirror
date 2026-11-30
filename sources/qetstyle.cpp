@@ -27,6 +27,12 @@
 
 #include "qetpalette.h"
 
+namespace {
+	/// See QETStyle::toolTipDelay(); asked at each move of the mouse, so
+	/// kept here rather than read from the settings each time
+	int tool_tip_delay = 0;
+}
+
 /**
 	@brief QETStyle::QETStyle
 	@param base the style to wrap; this object takes ownership of it.
@@ -35,6 +41,40 @@ QETStyle::QETStyle(QStyle *base) :
 	QProxyStyle(base)
 {
 	setObjectName(base ? base->objectName() : QString());
+}
+
+/**
+	@brief QETStyle::toolTipDelay
+	See the declaration
+*/
+int QETStyle::toolTipDelay()
+{
+	return tool_tip_delay;
+}
+
+/**
+	@brief QETStyle::setToolTipDelay
+	@param milliseconds : 0 or less for the delay of the base style
+*/
+void QETStyle::setToolTipDelay(int milliseconds)
+{
+	tool_tip_delay = qMax(0, milliseconds);
+}
+
+/**
+	@brief QETStyle::styleHint
+	The delay before a tool tip shows, which QApplication asks the style of
+	the widget under the mouse at each move: the one the user set, if any.
+	Once a tool tip has shown, the next ones come at once for a while, as
+	they do in every style.
+*/
+int QETStyle::styleHint(StyleHint hint, const QStyleOption *option,
+						const QWidget *widget, QStyleHintReturn *return_data) const
+{
+	if (hint == SH_ToolTip_WakeUpDelay && tool_tip_delay > 0) {
+		return tool_tip_delay;
+	}
+	return QProxyStyle::styleHint(hint, option, widget, return_data);
 }
 
 /**

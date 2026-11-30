@@ -59,6 +59,19 @@ class QETStyle : public QProxyStyle
 		                 const QStyleOption *option,
 		                 QPainter *painter,
 		                 const QWidget *widget = nullptr) const override;
+		int styleHint(StyleHint hint, const QStyleOption *option = nullptr,
+		              const QWidget *widget = nullptr,
+		              QStyleHintReturn *return_data = nullptr) const override;
+
+			/// How long the mouse rests on something before its tool tip
+			/// shows, in milliseconds, as the user set it (Settings, General,
+			/// Appearance): a beginner reads the help at once, an experienced
+			/// user who does not need it any more is not hidden the drawing
+			/// by it. 0: the delay of the base style (0.7 s for Fusion).
+		static int toolTipDelay();
+		static void setToolTipDelay(int milliseconds);
+			/// The setting of toolTipDelay(), read once at start
+		static QString toolTipDelayKey() { return QStringLiteral("interface/tooltip_delay"); }
 
 		/// True when fewer than a fifth of the visible pixels are saturated
 		/// and some pixels are see-through.

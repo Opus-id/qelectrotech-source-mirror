@@ -25,6 +25,7 @@
 namespace Ui {
 	class GeneralConfigurationPage;
 }
+class QComboBox;
 class QPushButton;
 class QToolButton;
 
@@ -89,6 +90,9 @@ class GeneralConfigurationPage : public ConfigPage
 	
 	private:
 		Ui::GeneralConfigurationPage *ui;
+			/// How long the mouse rests before a tool tip shows (Appearance,
+			/// Main window), see QETStyle::toolTipDelay()
+		QComboBox *m_tool_tip_delay_cb = nullptr;
 };
 
 #endif // GENERALCONFIGURATIONPAGE_H

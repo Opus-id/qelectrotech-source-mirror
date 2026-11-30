@@ -3273,6 +3273,8 @@ void QETApp::initStyle()
 	// below still see "fusion".
 	if (!qobject_cast<QETStyle *>(qApp->style()))
 		qApp->setStyle(new QETStyle(QStyleFactory::create(qApp->style()->objectName())));
+		// The delay before a tool tip shows, as the user set it
+	QETStyle::setToolTipDelay(QSettings().value(QETStyle::toolTipDelayKey(), 0).toInt());
 
 	initial_palette_ = qApp->palette();
 

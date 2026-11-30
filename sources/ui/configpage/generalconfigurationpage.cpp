@@ -59,9 +59,14 @@
 #include <devicetype/devicetypeplacement.h>
 #include <diagramevent/diagrameventaddpaste.h>
 #include <ElementsCollection/elementslocation.h>
+#include <pidtooltip.h>
+#include <qetstyle.h>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileDialog>
+#include <QHBoxLayout>
+#include <QLabel>
 #include <QFileInfo>
 #include <QFontDialog>
 #include <QMessageBox>
@@ -137,6 +142,33 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 		default:
 			ui->m_hdpi_round_policy_cb->setCurrentIndex(4);
 			break;
+	}
+
+		//The delay before a tool tip shows: the help is read at once by a
+		//beginner, and no longer hides the drawing from an experienced user
+		//who goes by quickly (step 9a-quinquies of the P&ID fork)
+	{
+		auto *row = new QWidget(ui->m_main_window_gb);
+		auto *row_layout = new QHBoxLayout(row);
+		row_layout->setContentsMargins(0, 0, 0, 0);
+		auto *label = new QLabel(tr("Delay before a tool tip shows:"), row);
+		m_tool_tip_delay_cb = new QComboBox(row);
+		m_tool_tip_delay_cb->setObjectName(QStringLiteral("m_tool_tip_delay_cb"));
+		m_tool_tip_delay_cb->addItem(tr("Short (0.7 s, as before)"), 0);
+		m_tool_tip_delay_cb->addItem(tr("Long (1.5 s)"), 1500);
+		m_tool_tip_delay_cb->addItem(tr("Very long (3 s)"), 3000);
+		const int delay = settings.value(QETStyle::toolTipDelayKey(), 0).toInt();
+		const int index = m_tool_tip_delay_cb->findData(delay);
+		m_tool_tip_delay_cb->setCurrentIndex(index < 0 ? 0 : index);
+		m_tool_tip_delay_cb->setToolTip(PidToolTip::wrapped(
+			tr("How long the mouse rests on a field, a button or an item of the folio before its tool "
+			   "tip shows. Longer, the tool tips no longer hide the drawing while the mouse goes by; "
+			   "they still show when it waits.")));
+		label->setBuddy(m_tool_tip_delay_cb);
+		row_layout->addWidget(label);
+		row_layout->addWidget(m_tool_tip_delay_cb);
+		row_layout->addStretch(1);
+		ui->m_main_window_gb_layout->addWidget(row);
 	}
 
 	ui->grid_startup_cb->setChecked(settings.value("diagrameditor/grid_display_startup", true).toBool());
@@ -593,6 +625,16 @@ void GeneralConfigurationPage::applyConf()
 	QetSettings::setQetdbEnabled(ui->m_qetdb_enabled->isChecked());
 	PreviousVersions::setCount(ui->m_previous_versions_sb->value());
 	BackupDialog::setAsksOnOpen(ui->m_ask_backup_on_open->isChecked());
+	if (m_tool_tip_delay_cb) {
+		const int delay = m_tool_tip_delay_cb->currentData().toInt();
+		if (delay > 0) {
+			settings.setValue(QETStyle::toolTipDelayKey(), delay);
+		} else {
+			settings.remove(QETStyle::toolTipDelayKey());
+		}
+			//At once: the style asks it at each move of the mouse
+		QETStyle::setToolTipDelay(delay);
+	}
 
 	settings.setValue("diagrameditor/grid_display_startup", ui->grid_startup_cb->isChecked());
 	settings.setValue(FolioGrid::min_dot_spacing_key, ui->m_grid_min_spacing_sb->value());

@@ -13987,6 +13987,26 @@ Toutes valeurs autre que ‘Pas d’arrondi’ peut causer des erreurs de rendu 
         <source>A new review note is drawn in this colour, its comment too. Each note keeps its colour, which its properties change. Red by default.</source>
         <translation>Une nouvelle annotation de correction est dessinée dans cette couleur, son commentaire aussi. Chaque annotation garde sa couleur, que ses propriétés changent. Rouge par défaut.</translation>
     </message>
+    <message>
+        <source>Delay before a tool tip shows:</source>
+        <translation>Délai avant l&apos;affichage d&apos;une infobulle :</translation>
+    </message>
+    <message>
+        <source>Short (0.7 s, as before)</source>
+        <translation>Court (0,7 s, comme avant)</translation>
+    </message>
+    <message>
+        <source>Long (1.5 s)</source>
+        <translation>Long (1,5 s)</translation>
+    </message>
+    <message>
+        <source>Very long (3 s)</source>
+        <translation>Très long (3 s)</translation>
+    </message>
+    <message>
+        <source>How long the mouse rests on a field, a button or an item of the folio before its tool tip shows. Longer, the tool tips no longer hide the drawing while the mouse goes by; they still show when it waits.</source>
+        <translation>Le temps que la souris reste sur un champ, un bouton ou un objet du folio avant que son infobulle s&apos;affiche. Plus long, les infobulles ne masquent plus le dessin pendant que la souris passe ; elles s&apos;affichent toujours quand elle s&apos;arrête.</translation>
+    </message>
 </context>
 <context>
     <name>GenericDevice</name>

@@ -89,6 +89,7 @@ class tst_qeticons : public QObject
 		void iconsLoadFromTheTheme();
 		void iconsUseThePalette();
 		void iconsReadOnBothWindows();
+		void toolTipDelayIsTheUsers();
 };
 
 namespace {
@@ -1103,6 +1104,37 @@ void tst_qeticons::iconsReadOnBothWindows()
 	QVERIFY2(unlisted.isEmpty(), qPrintable(unlisted.join('\n')));
 	QVERIFY2(fixed.isEmpty(),
 		 qPrintable("reads at 3:1 now, take off kLowContrast: " + fixed.join(", ")));
+}
+
+/**
+	The delay before a tool tip shows is the one the user set (Settings,
+	General, Appearance; step 9a-quinquies of the P&ID fork): asked of the
+	style at each move of the mouse, by any widget, a menu with a style of
+	its own made from QETStyle as well. None set: the base style's.
+*/
+void tst_qeticons::toolTipDelayIsTheUsers()
+{
+	const auto restore = qScopeGuard([]() { QETStyle::setToolTipDelay(0); });
+	QETStyle style(QStyleFactory::create("Fusion"));
+	QStyle *fusion = QStyleFactory::create("Fusion");
+	const int base = fusion->styleHint(QStyle::SH_ToolTip_WakeUpDelay);
+	delete fusion;
+
+	QETStyle::setToolTipDelay(0);
+	QCOMPARE(style.styleHint(QStyle::SH_ToolTip_WakeUpDelay), base);
+	QETStyle::setToolTipDelay(1500);
+	QCOMPARE(QETStyle::toolTipDelay(), 1500);
+	QCOMPARE(style.styleHint(QStyle::SH_ToolTip_WakeUpDelay), 1500);
+		// the other hints are the base style's
+	QCOMPARE(style.styleHint(QStyle::SH_ToolTip_FallAsleepDelay),
+			 QETStyle(QStyleFactory::create("Fusion")).styleHint(QStyle::SH_ToolTip_FallAsleepDelay));
+		// what QApplication asks: the style of the widget under the mouse
+	QApplication::setStyle(new QETStyle(QStyleFactory::create("Fusion")));
+	QWidget widget;
+	QCOMPARE(widget.style()->styleHint(QStyle::SH_ToolTip_WakeUpDelay, nullptr, &widget), 1500);
+	QETStyle::setToolTipDelay(-5);
+	QCOMPARE(QETStyle::toolTipDelay(), 0);
+	QCOMPARE(widget.style()->styleHint(QStyle::SH_ToolTip_WakeUpDelay, nullptr, &widget), base);
 }
 
 int main(int argc, char **argv)
