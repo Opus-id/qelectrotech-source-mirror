@@ -1079,6 +1079,25 @@ class tst_pidcolors : public QObject
 			QVERIFY(Qt::mightBeRichText(tip));
 			QVERIFY(tip.contains(QStringLiteral("Socket<br>")));
 			QVERIFY(tip.contains(QStringLiteral("&lt;one&gt;")));
+				// step 9a-quinquies: cut at its spaces into lines of 70
+				// characters at most, which Qt does not cut again narrower
+			const QString sentence = QStringLiteral(
+				"The information pid_bypass of the element, which a text of its symbol may show, "
+				"and some more words to make a third line of it");
+			const QString cut = PidToolTip::wrapped(sentence);
+			QVERIFY(cut.startsWith(QStringLiteral("<p style=\"white-space:pre\">")));
+			QString inside = cut;
+			inside.remove(QStringLiteral("<p style=\"white-space:pre\">")).remove(QStringLiteral("</p>"));
+			const QStringList lines = inside.split(QStringLiteral("<br>"));
+			QCOMPARE(lines.size(), 2);
+			for (const QString &line : lines) {
+				QVERIFY2(line.size() <= PidToolTip::longestLine(), qPrintable(line));
+			}
+			QCOMPARE(lines.join(QLatin1Char(' ')), sentence);
+				// a word longer than a line stays whole
+			const QString word(90, QLatin1Char('x'));
+			QCOMPARE(PidToolTip::cut(word), QStringList({word}));
+			QCOMPARE(PidToolTip::cut(word + QStringLiteral(" end")), QStringList({word, QStringLiteral("end")}));
 		}
 
 		void aNewProjectStartsFromTheDefaultPresentation()

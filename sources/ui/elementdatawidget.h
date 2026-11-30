@@ -73,6 +73,9 @@ class ElementDataWidget : public AbstractElementPropertiesEditorWidget
 			/// @p element: a "pid_" one of a P&ID symbol, which has its place
 			/// in the P&ID tab. Never for an electrical element.
 		static bool hides(const Element *element, const QString &key);
+			/// The tool tip of the line of @p field, not yet cut into lines
+			/// (PidToolTip::wrapped()): what the datum is, then its key
+		static QString toolTipOf(const PidCodification::DataField &field);
 
 		void setElement(Element *element) override;
 		void apply() override;

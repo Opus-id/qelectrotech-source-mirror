@@ -478,6 +478,23 @@ namespace
 		return -1;
 	}
 
+		/// What follows the @p count th separator of @p line, as one field:
+		/// a ";" typed in it needs no quotes; the separators an editor of
+		/// tables adds at its end left out, the quotes around it as well
+	QString restOfLine(const QString &line, QChar separator, int count)
+	{
+		const int start = fieldStart(line, separator, count);
+		QString rest = start < 0 ? QString() : line.mid(start).trimmed();
+		while (rest.endsWith(separator)) {
+			rest.chop(1);
+			rest = rest.trimmed();
+		}
+		if (rest.size() >= 2 && rest.startsWith(QLatin1Char('"')) && rest.endsWith(QLatin1Char('"'))) {
+			rest = rest.mid(1, rest.size() - 2).replace(QStringLiteral("\"\""), QStringLiteral("\""));
+		}
+		return rest;
+	}
+
 		/// @p field as a field of a line fromCsv() reads back
 	QString csvField(const QString &field)
 	{
@@ -1920,6 +1937,9 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 		if (!field.condition.isEmpty()) {
 			e.setAttribute(QStringLiteral("show_if"), field.condition);
 		}
+		if (!field.description.isEmpty()) {
+			e.setAttribute(QStringLiteral("description"), field.description);
+		}
 			//The label and the description of a value, in the order of the
 			//list, for those which have some (step 9a-quinquies)
 		for (const QString &value : field.values)
@@ -2072,11 +2092,12 @@ void PidCodification::fromXml(const QDomElement &parent)
 		const QString name = e.attribute(QStringLiteral("name"))
 							 + (show_if.isEmpty() ? QString() : QLatin1Char('[') + show_if + QLatin1Char(']'));
 		DataField field;
-		if (dataFieldFromTexts(e.attribute(QStringLiteral("classes")), name,
-							   e.attribute(QStringLiteral("label")), e.attribute(QStringLiteral("unit")),
-							   e.attribute(QStringLiteral("kind")), e.attribute(QStringLiteral("values")),
-							   e.attribute(QStringLiteral("dexpi")), field)
-			&& addDataField(field))
+		const bool read = dataFieldFromTexts(e.attribute(QStringLiteral("classes")), name,
+											 e.attribute(QStringLiteral("label")), e.attribute(QStringLiteral("unit")),
+											 e.attribute(QStringLiteral("kind")), e.attribute(QStringLiteral("values")),
+											 e.attribute(QStringLiteral("dexpi")), field);
+		field.description = e.attribute(QStringLiteral("description")).trimmed();
+		if (read && addDataField(field))
 		{
 			for (QDomElement v = e.firstChildElement(data_value_tag) ; !v.isNull() ;
 				 v = v.nextSiblingElement(data_value_tag)) {
@@ -2248,7 +2269,7 @@ QString PidCodification::codesToCsv() const
 							 ? field.name : field.name + QLatin1Char('[') + field.condition + QLatin1Char(']');
 		QStringList fields{data_word, csvField(field.classes.join(QLatin1Char(' '))), csvField(name),
 						   csvField(field.label), csvField(field.unit), dataKindToString(field.kind),
-						   csvField(field.valuesText()), csvField(field.dexpi)};
+						   csvField(field.valuesText()), csvField(field.dexpi), csvField(field.description)};
 		while (fields.last().isEmpty()) {
 			fields.removeLast();
 		}
@@ -2568,18 +2589,8 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 		{
 				//The description is what follows the label, so that a ";"
 				//typed in it needs no quotes; kept until the data are read
-			const int start = fieldStart(line, separator, 4);
-			QString description = start < 0 ? QString() : line.mid(start).trimmed();
-			while (description.endsWith(separator)) {
-				description.chop(1);
-				description = description.trimmed();
-			}
-			if (description.size() >= 2 && description.startsWith(QLatin1Char('"'))
-				&& description.endsWith(QLatin1Char('"'))) {
-				description = description.mid(1, description.size() - 2)
-							  .replace(QStringLiteral("\"\""), QStringLiteral("\""));
-			}
-			value_lines << ValueLine{fields.value(1), fields.value(2), fields.value(3), description};
+			value_lines << ValueLine{fields.value(1), fields.value(2), fields.value(3),
+									 restOfLine(line, separator, 4)};
 			continue;
 		}
 		if (kind == data_word || kind == QStringLiteral("donnée") || kind == QLatin1String("donnee"))
@@ -2587,9 +2598,13 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 				//A kind which is not one, a name which cannot be one or said
 				//twice, no class, a list without values
 			DataField field;
-			if (!dataFieldFromTexts(fields.value(1), fields.value(2), fields.value(3), fields.value(4),
-									fields.value(5), fields.value(6), fields.value(7), field)
-				|| !codification.addDataField(field)) {
+			const bool read = dataFieldFromTexts(fields.value(1), fields.value(2), fields.value(3),
+												 fields.value(4), fields.value(5), fields.value(6),
+												 fields.value(7), field);
+				//What the datum is: the last field, which may hold ";"
+				//(step 9a-quinquies)
+			field.description = restOfLine(line, separator, 8);
+			if (!read || !codification.addDataField(field)) {
 				++left_out;
 			}
 			continue;

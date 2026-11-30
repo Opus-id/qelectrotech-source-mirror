@@ -41849,6 +41849,11 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>Change the data of an element</source>
         <translation>Modifier les données d&apos;un élément</translation>
     </message>
+    <message>
+        <source>&quot;%1&quot;: %2</source>
+        <comment>a value of a list and what it means</comment>
+        <translation>« %1 » : %2</translation>
+    </message>
 </context>
 <context>
     <name>RevisionCloudItem</name>

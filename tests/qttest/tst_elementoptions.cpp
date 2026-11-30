@@ -1023,7 +1023,8 @@ class tst_elementoptions : public QObject
 			QVERIFY(motor->itemData(1, Qt::ToolTipRole).toString().isEmpty());
 			QVERIFY(motor->toolTip().isEmpty());
 				// a long tool tip is cut on several lines (rich text)
-			QVERIFY(tab.typeList()->toolTip().startsWith(QStringLiteral("<p>")));
+			QVERIFY(tab.typeList()->toolTip().startsWith(QStringLiteral("<p ")));
+			QVERIFY(tab.typeList()->toolTip().contains(QStringLiteral("<br>")));
 
 			const int step = folio->undoStack().index();
 			motor->setCurrentIndex(motor->findData(QStringLiteral("variable")));

@@ -158,6 +158,26 @@ QChar ElementDataWidget::decimalSign() const
 }
 
 /**
+	@brief ElementDataWidget::toolTipOf
+	@return what the line of @p field says in its tool tip: what the datum
+	is, when the project says it (step 9a-quinquies), then its key, which a
+	text or a script reads; for a value the project does not declare, that
+	the line goes once emptied
+*/
+QString ElementDataWidget::toolTipOf(const PidCodification::DataField &field)
+{
+		//One the project declares has classes; one shown because it is
+		//filled has none
+	if (field.classes.isEmpty()) {
+		return tr("The project declares no data field of this name for this class of symbols: "
+				  "emptied, this line goes.");
+	}
+	const QString key = tr("The information %1 of the element, which a text of its symbol may show")
+						.arg(field.key());
+	return field.description.isEmpty() ? key : field.description + QLatin1Char('\n') + key;
+}
+
+/**
 	@brief ElementDataWidget::buildRows
 	Make the lines of @p fields, in place of those there are
 */
@@ -214,10 +234,7 @@ void ElementDataWidget::buildRows(const QList<PidCodification::DataField> &field
 			row.editor = edit;
 		}
 		row.editor->setObjectName(field.key());
-		row.editor->setToolTip(PidToolTip::wrapped(declared
-			? tr("The information %1 of the element, which a text of its symbol may show").arg(field.key())
-			: tr("The project declares no data field of this name for this class of symbols: "
-				 "emptied, this line goes.")));
+		row.editor->setToolTip(PidToolTip::wrapped(toolTipOf(field)));
 		line->addWidget(row.editor, 1);
 		if (!field.unit.isEmpty()) {
 			line->addWidget(new QLabel(field.unit, holder));
@@ -261,7 +278,8 @@ void ElementDataWidget::updateUi()
 		{
 				//In the orange of the warnings of the panels
 			row.label->setStyleSheet(fault.isEmpty() ? QString() : QStringLiteral("color: #c05000;"));
-			row.label->setToolTip(PidToolTip::wrapped(fault));
+				//The fault first; else what the datum is, as on its field
+			row.label->setToolTip(PidToolTip::wrapped(fault.isEmpty() ? toolTipOf(row.field) : fault));
 		}
 		const QSignalBlocker blocker(row.editor);
 		if (auto *box = qobject_cast<QCheckBox *>(row.editor)) {
@@ -288,8 +306,16 @@ void ElementDataWidget::updateUi()
 				index = list->count() - 1;
 			}
 			list->setCurrentIndex(index);
-				//The list closed says what the value chosen means
-			list->setToolTip(list->itemData(index, Qt::ToolTipRole).toString());
+				//The list closed: what the datum is, what the value chosen
+				//means, then the key
+			const QString meaning = PidCodification::dataValueDescription(row.field, held);
+			QString tool_tip = toolTipOf(row.field);
+			if (!meaning.isEmpty()) {
+				const int key_line = tool_tip.lastIndexOf(QLatin1Char('\n')) + 1;
+				tool_tip.insert(key_line, tr("\"%1\": %2", "a value of a list and what it means")
+										  .arg(list->itemText(index), meaning) + QLatin1Char('\n'));
+			}
+			list->setToolTip(PidToolTip::wrapped(tool_tip));
 		}
 		else if (auto *edit = qobject_cast<QLineEdit *>(row.editor))
 		{

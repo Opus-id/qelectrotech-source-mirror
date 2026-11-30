@@ -198,6 +198,11 @@ class PidCodification
 				/// What a value means, one sentence, shown in a tool tip
 				/// where it is chosen, by value; none for most
 			QMap<QString, QString> value_descriptions;
+				/// What the datum is, one sentence, shown in the tool tip of
+				/// its line before its key (step 9a-quinquies); none for
+				/// most. In a file: the last field of its line, which may
+				/// hold ";" without quotes.
+			QString description;
 
 			QString key() const { return dataPrefix() + name; }
 			QString title() const { return label.isEmpty() ? name : label; }
@@ -226,7 +231,8 @@ class PidCodification
 						&& dexpi == other.dexpi && condition == other.condition
 						&& value_conditions == other.value_conditions
 						&& value_labels == other.value_labels
-						&& value_descriptions == other.value_descriptions;
+						&& value_descriptions == other.value_descriptions
+						&& description == other.description;
 			}
 		};
 			/// Splits "name[condition]" into @p name and @p condition (none

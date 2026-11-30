@@ -7,6 +7,7 @@
 #include "pidcodification.h"
 #include "piddataoptions.h"
 #include "pidtag.h"
+#include "pidtooltip.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
 #include "qetinformation.h"
@@ -1023,11 +1024,15 @@ class tst_elementdata : public QObject
 			QCOMPARE(list->itemText(1), QStringLiteral("Variable frequency drive"));
 			QCOMPARE(list->itemData(1, Qt::ToolTipRole).toString(),
 					 QStringLiteral("Soft start; speed set while running."));
-			QVERIFY(list->toolTip().isEmpty());
+			const QString key = QStringLiteral(
+				"The information pid_starter of the element, which a text of its symbol may show");
+			QCOMPARE(list->toolTip(), PidToolTip::wrapped(key));
 
+				// the list closed: what the value chosen means, then the key
 			give(pump, QStringLiteral("pid_starter"), QStringLiteral("drive"));
 			QCOMPARE(list->currentText(), QStringLiteral("Variable frequency drive"));
-			QCOMPARE(list->toolTip(), QStringLiteral("Soft start; speed set while running."));
+			QCOMPARE(list->toolTip(), PidToolTip::wrapped(
+				QStringLiteral("\"Variable frequency drive\": Soft start; speed set while running.\n") + key));
 			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
 
 				// a value the options do not allow: kept, by its label
@@ -1040,8 +1045,10 @@ class tst_elementdata : public QObject
 			QCOMPARE(list->currentText(), QStringLiteral("Variable frequency drive"));
 				// a long description is cut on several lines (rich text)
 			QCOMPARE(list->itemData(list->findData(QStringLiteral("direct")), Qt::ToolTipRole).toString(),
-					 QStringLiteral("<p>The motor takes the whole voltage at once; simple, but a strong "
-									"starting current.</p>"));
+					 PidToolTip::wrapped(QStringLiteral("The motor takes the whole voltage at once; simple, "
+														"but a strong starting current.")));
+			QVERIFY(list->itemData(list->findData(QStringLiteral("direct")), Qt::ToolTipRole).toString()
+					.contains(QStringLiteral("<br>")));
 			QCOMPARE(PidDataOptions::warnings(pump), QStringList({QStringLiteral(
 				"Starter \"Variable frequency drive\" does not go with the options of the symbol (Speed: Fixed).")}));
 			QStringList texts;
@@ -1049,6 +1056,50 @@ class tst_elementdata : public QObject
 			QCOMPARE(texts, QStringList({QStringLiteral("Set Starter to Direct on line"),
 										 QStringLiteral("Set Starter to soft starter"),
 										 QStringLiteral("Set Speed to Variable")}));
+		}
+
+			// A datum may say what it is (step 9a-quinquies): the last field of
+			// its line, a ";" in it without quotes; the tool tip of its line
+			// says it, then its key
+		void aDatumSaysWhatItIs()
+		{
+			const QString bypass_text = QStringLiteral("Contactor feeding the motor without the drive; a standby.");
+			const PidCodification read = PidCodification::fromCsv(QStringLiteral(
+				"data;pump;bypass[speed=variable];Bypass;;yes_no;;;") + bypass_text + QStringLiteral("\n"
+				"data;pump;note;Note;;text;;NoteDexpi;\"Free; quoted\";;\n"
+				"data;pump;power;Power;kW;number\n"));
+			QCOMPARE(read.data_fields.size(), 3);
+			QCOMPARE(read.data_fields.at(0).description, bypass_text);
+			QCOMPARE(read.data_fields.at(1).description, QStringLiteral("Free; quoted"));
+			QCOMPARE(read.data_fields.at(1).dexpi, QStringLiteral("NoteDexpi"));
+			QVERIFY(read.data_fields.at(2).description.isEmpty());
+
+				// kept by the project, and by its file of codes
+			QDomDocument doc;
+			QDomElement holder = doc.createElement(QStringLiteral("project"));
+			holder.appendChild(read.toXml(doc));
+			QCOMPARE(holder.firstChildElement().firstChildElement(QStringLiteral("data_field"))
+					 .attribute(QStringLiteral("description")), bypass_text);
+			PidCodification back;
+			back.fromXml(holder);
+			QCOMPARE(back, read);
+			QCOMPARE(PidCodification::fromCsv(read.codesToCsv()), read);
+			QVERIFY(read.codesToCsv().contains(QStringLiteral("data;pump;bypass[speed=variable];Bypass;;yes_no;;;\"")
+											   + bypass_text + QStringLiteral("\"\n")));
+			QVERIFY(read.codesToCsv().contains(QStringLiteral("data;pump;power;Power;kW;number\n")));
+
+				// the tool tip of its line
+			m_project->setPidCodification(read);
+			Element *pump = place(m_folio, m_driven);
+			QVERIFY(pump);
+			pump->setOptionChoices(speed(QStringLiteral("variable")));
+			ElementDataWidget section(pump);
+			QWidget *box = section.fieldOf(QStringLiteral("pid_bypass"));
+			QVERIFY(box);
+			QCOMPARE(box->toolTip(), PidToolTip::wrapped(bypass_text + QStringLiteral(
+				"\nThe information pid_bypass of the element, which a text of its symbol may show")));
+			QCOMPARE(ElementDataWidget::toolTipOf(read.data_fields.at(2)), QStringLiteral(
+				"The information pid_power of the element, which a text of its symbol may show"));
 		}
 
 			// A value of an option says what choosing it does to the data

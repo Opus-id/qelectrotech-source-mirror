@@ -27,28 +27,61 @@
 */
 namespace PidToolTip {
 
+/// The longest line of a tool tip, in characters
+constexpr int longestLine() { return 70; }
+
+/**
+	@brief cut
+	@return @p line cut at its spaces into lines of longestLine() characters
+	at most; a word longer than that stays whole
+*/
+inline QStringList cut(const QString &line)
+{
+	QStringList lines;
+	QString rest = line;
+	while (rest.size() > longestLine())
+	{
+		int space = rest.lastIndexOf(QLatin1Char(' '), longestLine());
+		if (space <= 0) {
+			space = rest.indexOf(QLatin1Char(' '), longestLine());
+		}
+		if (space <= 0) {
+			break;
+		}
+		lines << rest.left(space);
+		rest = rest.mid(space + 1);
+	}
+	lines << rest;
+	return lines;
+}
+
 /**
 	@brief wrapped
-	@return @p text as a tool tip Qt cuts on several lines: rich text, its
-	line breaks kept. A text whose lines are all short stays as it is, so
-	that "Flange" is still "Flange"; nothing for no text.
+	@return @p text as a tool tip on several lines: a line longer than
+	longestLine() is cut at its spaces, its line breaks kept. Rich text whose
+	white space is kept as it is: Qt cuts a rich tool tip by itself, but
+	much narrower (four short lines for a sentence of 80 characters, seen at
+	the test of step 9a-quinquies). A text whose lines are all short stays
+	as it is, so that "Flange" is still "Flange"; nothing for no text.
 */
 inline QString wrapped(const QString &text)
 {
-	constexpr int longest = 70;
 	const QStringList lines = text.split(QLatin1Char('\n'));
 	bool long_line = false;
 	for (const QString &line : lines) {
-		long_line = long_line || line.size() > longest;
+		long_line = long_line || line.size() > longestLine();
 	}
 	if (!long_line) {
 		return text;
 	}
 	QStringList escaped;
 	for (const QString &line : lines) {
-		escaped << line.toHtmlEscaped();
+		for (const QString &part : cut(line)) {
+			escaped << part.toHtmlEscaped();
+		}
 	}
-	return QStringLiteral("<p>") + escaped.join(QStringLiteral("<br>")) + QStringLiteral("</p>");
+	return QStringLiteral("<p style=\"white-space:pre\">") + escaped.join(QStringLiteral("<br>"))
+			+ QStringLiteral("</p>");
 }
 
 } // namespace PidToolTip
