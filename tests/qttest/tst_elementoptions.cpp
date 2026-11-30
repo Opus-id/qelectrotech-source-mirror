@@ -1022,6 +1022,8 @@ class tst_elementoptions : public QObject
 					 QStringLiteral("Speed set while running by a frequency converter."));
 			QVERIFY(motor->itemData(1, Qt::ToolTipRole).toString().isEmpty());
 			QVERIFY(motor->toolTip().isEmpty());
+				// a long tool tip is cut on several lines (rich text)
+			QVERIFY(tab.typeList()->toolTip().startsWith(QStringLiteral("<p>")));
 
 			const int step = folio->undoStack().index();
 			motor->setCurrentIndex(motor->findData(QStringLiteral("variable")));

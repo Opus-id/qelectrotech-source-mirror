@@ -34,6 +34,7 @@
 #include <dataBase/projectdatabase.h>
 #include <qetinformation.h>
 #include <qetproject.h>
+#include <pidtooltip.h>
 #include <ui/projectpropertiesdialog.h>
 #include <ui_elementinfowidget.h>
 #include <undocommand/changeelementinformationcommand.h>
@@ -114,8 +115,8 @@ void ElementInfoWidget::setElement(Element *element)
 	if (label_info_widget)
 	{
 		label_info_widget->setToolTip(labelMadeByPidTag()
-			? tr("Made by the P&ID tab after the model of tag of the project for this family: "
-				 "change its unit, train or order there.")
+			? PidToolTip::wrapped(tr("Made by the P&ID tab after the model of tag of the project for this family: "
+				 "change its unit, train or order there."))
 			: QString());
 		if (labelMadeByPidTag())
 			label_info_widget->setDisabled(true);

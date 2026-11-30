@@ -16,6 +16,7 @@
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "exportpropertieswidget.h"
+#include "pidtooltip.h"
 #include <QFileSystemModel>
 
 /**
@@ -248,7 +249,7 @@ void ExportPropertiesWidget::build()
 	// in a picture when ticked; hidden with the box of the nozzles
 	draw_warnings = new QCheckBox(tr("Draw what is reported"), groupbox_options);
 	draw_warnings -> setObjectName(QStringLiteral("draw_warnings"));
-	draw_warnings -> setToolTip(tr("The orange marks of the P&ID (size gaps, lines over a symbol, directions of flow, tags held twice...), always on the screen; on paper only when ticked"));
+	draw_warnings -> setToolTip(PidToolTip::wrapped(tr("The orange marks of the P&ID (size gaps, lines over a symbol, directions of flow, tags held twice...), always on the screen; on paper only when ticked")));
 	draw_warnings -> setVisible(false);
 	optionshlayout -> addWidget(draw_warnings, 4, 1);
 
@@ -280,7 +281,7 @@ void ExportPropertiesWidget::build()
 	// on the screen, in a picture when ticked
 	draw_review_notes = new QCheckBox(tr("Draw the review notes"), groupbox_options);
 	draw_review_notes -> setObjectName(QStringLiteral("draw_review_notes"));
-	draw_review_notes -> setToolTip(tr("The clouds of review notes and their comments, always on the screen; on paper only when ticked. Revision clouds are always drawn."));
+	draw_review_notes -> setToolTip(PidToolTip::wrapped(tr("The clouds of review notes and their comments, always on the screen; on paper only when ticked. Revision clouds are always drawn.")));
 	optionshlayout -> addWidget(draw_review_notes, 7, 0);
 
 	vboxLayout -> addWidget(groupbox_options);

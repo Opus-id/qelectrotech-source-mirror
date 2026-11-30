@@ -17,6 +17,7 @@
 */
 
 #include "backupdialog.h"
+#include "../pidtooltip.h"
 
 #include <QCheckBox>
 #include <QLabel>
@@ -70,10 +71,10 @@ BackupDialog::BackupDialog(QWidget *parent) :
 	main_layout->addStretch();
 
 	m_dont_ask_cb = new QCheckBox(tr("Do not ask again", "checkbox"));
-	m_dont_ask_cb->setToolTip(
+	m_dont_ask_cb->setToolTip(PidToolTip::wrapped(
 		tr("It can be asked again in Settings > General > Projects, "
 		   "\"Ask for a backup copy when a project is opened\".",
-		   "checkbox tooltip"));
+		   "checkbox tooltip")));
 
 	auto button_layout = new QHBoxLayout();
 	button_layout->addWidget(m_dont_ask_cb);

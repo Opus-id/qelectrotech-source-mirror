@@ -23,6 +23,7 @@
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/elementtextitemgroup.h>
 #include <qetinformation.h>
+#include <pidtooltip.h>
 #include <undocommand/changeelementinformationcommand.h>
 
 #include <QEvent>
@@ -39,8 +40,8 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 	auto *layout = new QVBoxLayout(this);
 	m_comment = new QPlainTextEdit(this);
 	m_comment->setObjectName(QStringLiteral("comment"));
-	m_comment->setToolTip(tr("Shown on the folio by the symbol: where the fluid comes from or goes "
-							 "to, for an arrow of inlet or outlet. The comment of the Informations tab."));
+	m_comment->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: where the fluid comes from or goes "
+							 "to, for an arrow of inlet or outlet. The comment of the Informations tab.")));
 		//Enter goes to the next line, Tab to the next field
 	m_comment->setTabChangesFocus(true);
 	m_comment->setLineWrapMode(QPlainTextEdit::NoWrap);
@@ -61,8 +62,8 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 		layout->addWidget(new QLabel(tr("Tag on the other side"), this));
 		m_notes = new QLineEdit(this);
 		m_notes->setObjectName(QStringLiteral("notes"));
-		m_notes->setToolTip(tr("Shown on the folio by the symbol: the equipment the line goes to "
-							   "or comes from. The notes of the Informations tab."));
+		m_notes->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: the equipment the line goes to "
+							   "or comes from. The notes of the Informations tab.")));
 		layout->addWidget(m_notes);
 		connect(m_notes, &QLineEdit::editingFinished, this, [this]() {
 			if (m_live_edit) {

@@ -23,6 +23,7 @@
 #include <diagram.h>
 #include <pidcodification.h>
 #include <pidtag.h>
+#include <pidtooltip.h>
 #include <placesuggestions.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/structureboxitem.h>
@@ -128,8 +129,8 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	m_unit->setObjectName(QStringLiteral("unit"));
 	m_unit->setEditable(true);
 	m_unit->setInsertPolicy(QComboBox::NoInsert);
-	m_unit->setToolTip(tr("The functional unit of the P&ID symbols of the selection, picked in the list "
-						  "of the project or typed; the same value as their plant"));
+	m_unit->setToolTip(PidToolTip::wrapped(tr("The functional unit of the P&ID symbols of the selection, picked in the list "
+						  "of the project or typed; the same value as their plant")));
 	if (QCompleter *completer = m_unit->completer()) {
 		completer->setFilterMode(Qt::MatchContains);
 		completer->setCaseSensitivity(Qt::CaseInsensitive);
@@ -141,20 +142,20 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	m_train->setObjectName(QStringLiteral("train"));
 	m_train->setValidator(new QRegularExpressionValidator(
 							  QRegularExpression(QStringLiteral("[0-9]*")), m_train));
-	m_train->setToolTip(tr("The number of the train of the P&ID symbols of the selection, 0 when there is none"));
+	m_train->setToolTip(PidToolTip::wrapped(tr("The number of the train of the P&ID symbols of the selection, 0 when there is none")));
 	form->addRow(tr("Train:"), m_train);
 
 	m_again = new QCheckBox(tr("Number again the symbols which already have a number"), group);
 	m_again->setObjectName(QStringLiteral("again"));
-	m_again->setToolTip(tr("Unticked, only the symbols without a number get one. Ticked, every symbol of "
-						   "the selection is numbered again, the numbers it had being freed."));
+	m_again->setToolTip(PidToolTip::wrapped(tr("Unticked, only the symbols without a number get one. Ticked, every symbol of "
+						   "the selection is numbered again, the numbers it had being freed.")));
 	form->addRow(m_again);
 
 	m_number = new QPushButton(tr("Number"), group);
 	m_number->setObjectName(QStringLiteral("number"));
-	m_number->setToolTip(tr("Give the P&ID symbols of the selection the next numbers of the project, "
+	m_number->setToolTip(PidToolTip::wrapped(tr("Give the P&ID symbols of the selection the next numbers of the project, "
 							"folio by folio, then from left to right and from top to bottom. "
-							"Done at once, the changes pending first."));
+							"Done at once, the changes pending first.")));
 	m_result = new QLabel(group);
 	m_result->setObjectName(QStringLiteral("result"));
 	m_result->setWordWrap(true);

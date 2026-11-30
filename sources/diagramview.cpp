@@ -24,6 +24,7 @@
 #include "hiddenterminalcorrections.h"
 #include "piddataoptions.h"
 #include "pidduplicatetags.h"
+#include "pidtooltip.h"
 #include "traversalcorrections.h"
 #include "itemdescription.h"
 #include "shownkinds.h"
@@ -4423,7 +4424,7 @@ void DiagramView::updateOptionsMenu()
 			const QString tool_tip = ElementOptionsWidget::valueToolTip(
 						value, option.name, elements.size() == 1 ? first : nullptr);
 			if (!tool_tip.isEmpty()) {
-				action->setToolTip(tool_tip);
+				action->setToolTip(PidToolTip::wrapped(tool_tip));
 			}
 			action->setCheckable(true);
 			action->setChecked(std::all_of(elements.cbegin(), elements.cend(),

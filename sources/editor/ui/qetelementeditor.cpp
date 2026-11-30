@@ -63,6 +63,7 @@
 #include <diagram.h>
 #include <qetproject.h>
 #include <qetgraphicsitem/element.h>
+#include <pidtooltip.h>
 
 #include <QSettings>
 #include <QActionGroup>
@@ -341,8 +342,8 @@ void QETElementEditor::fillOptionPreview()
 		return;
 	}
 	auto *title = new QLabel(tr("Show the case:"), m_options_toolbar);
-	title->setToolTip(tr("Only the parts a placed symbol draws with these values are shown; "
-						 "nothing of the symbol changes. \"All\" shows the parts of every value."));
+	title->setToolTip(PidToolTip::wrapped(tr("Only the parts a placed symbol draws with these values are shown; "
+						 "nothing of the symbol changes. \"All\" shows the parts of every value.")));
 	m_options_toolbar->addWidget(title);
 	for (const ElementOptions::Option &option : options.options())
 	{

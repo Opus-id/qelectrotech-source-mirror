@@ -23,6 +23,7 @@
 #include <qetgraphicsitem/dynamicelementtextitem.h>
 #include <qetgraphicsitem/element.h>
 #include <piddataoptions.h>
+#include <pidtooltip.h>
 #include <qetinformation.h>
 #include <qetproject.h>
 #include <undocommand/changeelementinformationcommand.h>
@@ -213,10 +214,10 @@ void ElementDataWidget::buildRows(const QList<PidCodification::DataField> &field
 			row.editor = edit;
 		}
 		row.editor->setObjectName(field.key());
-		row.editor->setToolTip(declared
+		row.editor->setToolTip(PidToolTip::wrapped(declared
 			? tr("The information %1 of the element, which a text of its symbol may show").arg(field.key())
 			: tr("The project declares no data field of this name for this class of symbols: "
-				 "emptied, this line goes."));
+				 "emptied, this line goes.")));
 		line->addWidget(row.editor, 1);
 		if (!field.unit.isEmpty()) {
 			line->addWidget(new QLabel(field.unit, holder));
@@ -260,7 +261,7 @@ void ElementDataWidget::updateUi()
 		{
 				//In the orange of the warnings of the panels
 			row.label->setStyleSheet(fault.isEmpty() ? QString() : QStringLiteral("color: #c05000;"));
-			row.label->setToolTip(fault);
+			row.label->setToolTip(PidToolTip::wrapped(fault));
 		}
 		const QSignalBlocker blocker(row.editor);
 		if (auto *box = qobject_cast<QCheckBox *>(row.editor)) {
@@ -276,7 +277,7 @@ void ElementDataWidget::updateUi()
 				list->addItem(PidCodification::dataValueName(row.field, value), value);
 				const QString description = PidCodification::dataValueDescription(row.field, value);
 				if (!description.isEmpty()) {
-					list->setItemData(list->count() - 1, description, Qt::ToolTipRole);
+					list->setItemData(list->count() - 1, PidToolTip::wrapped(description), Qt::ToolTipRole);
 				}
 			}
 				//A value the list has no more, or which the options do not

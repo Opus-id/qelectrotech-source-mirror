@@ -43,6 +43,7 @@
 #include <ui/titleblockpropertieswidget.h>
 #include <ui/xrefpropertieswidget.h>
 #include <projectorigin.h>
+#include <pidtooltip.h>
 #include <drawinglayers/drawinglayers.h>
 #include <qetunits.h>
 
@@ -390,9 +391,9 @@ void ProjectMainConfigPage::initWidgets()
 								   WireHops::toString(WireHops::Shape::Arc));
 	wire_hops_shape_cb_ -> addItem(tr("Gap", "shape of a wire crossing"),
 								   WireHops::toString(WireHops::Shape::Gap));
-	wire_hops_shape_cb_ -> setToolTip(tr("Arc: the conductor which gives way hops over the other one. Gap: it stops "
+	wire_hops_shape_cb_ -> setToolTip(PidToolTip::wrapped(tr("Arc: the conductor which gives way hops over the other one. Gap: it stops "
 										 "1 mm short of the other one and goes on 1 mm past it.",
-										 "tooltip"));
+										 "tooltip")));
 	connect(wire_hops_cb_, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this]() {
 		wire_hops_shape_cb_ -> setEnabled(wire_hops_cb_ -> isEnabled()
 										  && wire_hops_cb_ -> currentData().toString()
@@ -404,9 +405,9 @@ void ProjectMainConfigPage::initWidgets()
 	text_leader_cb_ = new QCheckBox(tr("Leader line to a text moved away from its line, from:",
 									   "checkbox label"));
 	text_leader_cb_ -> setObjectName(QStringLiteral("text_leader"));
-	text_leader_cb_ -> setToolTip(tr("A text moved by hand further than this from its line is tied to it by a "
+	text_leader_cb_ -> setToolTip(PidToolTip::wrapped(tr("A text moved by hand further than this from its line is tied to it by a "
 									 "thin line of its colour, which follows the text and the line.",
-									 "tooltip"));
+									 "tooltip")));
 	text_leader_sb_ = new QDoubleSpinBox();
 	text_leader_sb_ -> setObjectName(QStringLiteral("text_leader_distance"));
 	text_leader_sb_ -> setRange(0.5, 100);
@@ -422,8 +423,8 @@ void ProjectMainConfigPage::initWidgets()
 								   LeaderLine::toString(LeaderLine::End::Dot));
 	text_leader_end_cb_ -> addItem(tr("Arrow", "end of a leader line"),
 								   LeaderLine::toString(LeaderLine::End::Arrow));
-	text_leader_end_cb_ -> setToolTip(tr("On an electrical diagram, a dot on a line is a junction: a plain end "
-										 "avoids any doubt.", "tooltip"));
+	text_leader_end_cb_ -> setToolTip(PidToolTip::wrapped(tr("On an electrical diagram, a dot on a line is a junction: a plain end "
+										 "avoids any doubt.", "tooltip")));
 	connect(text_leader_cb_, &QCheckBox::toggled, this, [this](bool on) {
 		text_leader_sb_ -> setEnabled(on && !m_project -> isReadOnly());
 		text_leader_end_cb_ -> setEnabled(on && !m_project -> isReadOnly());
@@ -587,10 +588,10 @@ void ProjectMainConfigPage::initWidgets()
 											 "one that continues on the other sheet.",
 											 "tooltip"));
 	refuse_mixed_media_cb_ = new QCheckBox(tr("Refuse to join terminals of different media", "checkbox label"));
-	refuse_mixed_media_cb_ -> setToolTip(tr("A terminal connects a medium: electrical, or for a process symbol a "
+	refuse_mixed_media_cb_ -> setToolTip(PidToolTip::wrapped(tr("A terminal connects a medium: electrical, or for a process symbol a "
 											"pipe or a signal. Ticked, two terminals of different media "
 											"are not joined; unticked, they are, and QElectroTech only says so.",
-											"tooltip"));
+											"tooltip")));
 	wiring_rules_off_label_ = new QLabel(tr("These rules are turned off for every project "
 											"(Configure QElectroTech > General).",
 											"informative label"));

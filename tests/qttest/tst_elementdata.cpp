@@ -1010,7 +1010,9 @@ class tst_elementdata : public QObject
 		void theListShowsTheLabels()
 		{
 			m_project->setPidCodification(PidCodification::fromCsv(
-				conditionLines() + labelLines() + QStringLiteral("data_value;starter;direct;Direct on line\n")));
+				conditionLines() + labelLines() + QStringLiteral(
+					"data_value;starter;direct;Direct on line;"
+					"The motor takes the whole voltage at once; simple, but a strong starting current.\n")));
 			Element *pump = place(m_folio, m_driven);
 			QVERIFY(pump);
 			pump->setOptionChoices(speed(QStringLiteral("variable")));
@@ -1030,7 +1032,16 @@ class tst_elementdata : public QObject
 
 				// a value the options do not allow: kept, by its label
 			pump->setOptionChoices(ElementOptions::Choices());
+				// the lines are made again: Bypass goes
+			list = starterList(section);
+			QVERIFY(list);
+			QCOMPARE(listed(list), QStringList({QString(), QStringLiteral("direct"), QStringLiteral("soft starter"),
+												QStringLiteral("drive")}));
 			QCOMPARE(list->currentText(), QStringLiteral("Variable frequency drive"));
+				// a long description is cut on several lines (rich text)
+			QCOMPARE(list->itemData(list->findData(QStringLiteral("direct")), Qt::ToolTipRole).toString(),
+					 QStringLiteral("<p>The motor takes the whole voltage at once; simple, but a strong "
+									"starting current.</p>"));
 			QCOMPARE(PidDataOptions::warnings(pump), QStringList({QStringLiteral(
 				"Starter \"Variable frequency drive\" does not go with the options of the symbol (Speed: Fixed).")}));
 			QStringList texts;

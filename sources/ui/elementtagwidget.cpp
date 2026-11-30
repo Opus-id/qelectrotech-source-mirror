@@ -21,6 +21,7 @@
 #include <diagram.h>
 #include <pidcodification.h>
 #include <pidtag.h>
+#include <pidtooltip.h>
 #include <placesuggestions.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/structureboxitem.h>
@@ -51,7 +52,7 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	m_unit->setObjectName(QStringLiteral("unit"));
 	m_unit->setEditable(true);
 	m_unit->setInsertPolicy(QComboBox::NoInsert);
-	m_unit->setToolTip(tr("The functional unit the element belongs to, picked in the list of the project or typed"));
+	m_unit->setToolTip(PidToolTip::wrapped(tr("The functional unit the element belongs to, picked in the list of the project or typed")));
 	layout->addRow(tr("Functional unit:"), m_unit);
 
 	m_identifier = new QLabel(this);
@@ -64,8 +65,8 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	m_letters->setObjectName(QStringLiteral("letters"));
 	m_letters->setEditable(true);
 	m_letters->setInsertPolicy(QComboBox::NoInsert);
-	m_letters->setToolTip(tr("The letters of identification of the instrument (PT, LIC...), typed "
-							 "in capitals; those of the codification of the project are offered"));
+	m_letters->setToolTip(PidToolTip::wrapped(tr("The letters of identification of the instrument (PT, LIC...), typed "
+							 "in capitals; those of the codification of the project are offered")));
 	m_letters_title = new QLabel(tr("Letters:"), this);
 	layout->addRow(m_letters_title, m_letters);
 		//What is typed is looked for anywhere in the code and the name, in a
@@ -90,8 +91,8 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	m_order->setValidator(digits);
 	m_next = new QPushButton(tr("Next number"), this);
 	m_next->setObjectName(QStringLiteral("next"));
-	m_next->setToolTip(tr("The order after the highest one of this functional unit, "
-						  "identifier and train in the project"));
+	m_next->setToolTip(PidToolTip::wrapped(tr("The order after the highest one of this functional unit, "
+						  "identifier and train in the project")));
 	auto *order_row = new QHBoxLayout();
 	order_row->addWidget(m_order);
 	order_row->addWidget(m_next);

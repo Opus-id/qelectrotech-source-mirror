@@ -21,6 +21,7 @@
 #include "../factory/elementpicturefactory.h"
 #include "../piddataoptions.h"
 #include "../pidstatus.h"
+#include "../pidtooltip.h"
 #include "../qetpalette.h"
 #include "../qetgraphicsitem/element.h"
 #include "../undocommand/changeelementoptionscommand.h"
@@ -158,11 +159,11 @@ void ElementOptionsWidget::buildTypeList()
 	}
 	m_type->setCurrentIndex(int(m_types.indexOf(current)));
 	m_type->setEnabled(others);
-	m_type->setToolTip(others
+	m_type->setToolTip(PidToolTip::wrapped(others
 		? tr("The type of the element: another symbol of its folder, of the same size and "
 			 "with the same terminals, can replace it. Its place, its tag and what is connected "
 			 "to it stay. Undo: Ctrl+Z.")
-		: tr("No other symbol of the folder of this one has its size and its terminals."));
+		: tr("No other symbol of the folder of this one has its size and its terminals.")));
 		//The panel applies a type at once: the wheel must not swap the
 		//symbol while the panel is scrolled
 	m_type->installEventFilter(this);
@@ -353,7 +354,7 @@ void ElementOptionsWidget::updateUi()
 			QString tool_tip;
 			for (const ElementOptions::Value &known : option ? option->values : QList<ElementOptions::Value>()) {
 				if (known.name == value) {
-					tool_tip = valueToolTip(known, pair.first, m_element.data());
+					tool_tip = PidToolTip::wrapped(valueToolTip(known, pair.first, m_element.data()));
 				}
 			}
 			pair.second->setItemData(i, tool_tip.isEmpty() ? QVariant() : QVariant(tool_tip), Qt::ToolTipRole);
