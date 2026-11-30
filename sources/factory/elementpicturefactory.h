@@ -24,6 +24,7 @@
 #include <QHash>
 #include <QMap>
 #include <QMultiHash>
+#include <QSet>
 #include <QPair>
 #include <QString>
 #include <QTransform>
@@ -96,11 +97,19 @@ class ElementPictureFactory
 			/// white that masks and the colours chosen in the symbol stay
 		static QString inkChoice() { return QStringLiteral("__ink"); }
 
+			/// The "thin" line weight of an element part, in px: 0.5 px as
+			/// drawn since always, or @a thin_px (thinPx()) for a folio of
+			/// a project drawn to scale; 0 is as always
+		static qreal thinWidth(qreal thin_px);
+			/// The thin line weight in a project drawn to scale: 0.18 mm
+			/// (ISO 128-20 very thin) at @a px_per_mm pixels per mm
+		static constexpr qreal thin_line_mm = 0.18;
+		static qreal thinPx(qreal px_per_mm);
 		void getPictures(const ElementsLocation &location, QPicture &picture, QPicture &low_picture,
-						 const Choices &choices = Choices());
+						 const Choices &choices = Choices(), qreal thin_px = 0);
 		void getReadablePictures(const ElementsLocation &location, const QTransform &texts_transform,
 								 QPicture &picture, QPicture &low_picture,
-								 const Choices &choices = Choices());
+								 const Choices &choices = Choices(), qreal thin_px = 0);
 		QPixmap pixmap(const ElementsLocation &location, const Choices &choices = Choices());
 			/// The side of the square thumbnail of every P&ID symbol, framed
 			/// on what it draws (pixmap()): one size for all, so that the
@@ -127,9 +136,11 @@ class ElementPictureFactory
 		~ElementPictureFactory();
 
 		static QUuid cacheKey(const ElementsLocation &location, const Choices &choices = Choices());
+		static QUuid thinKey(const QUuid &key, qreal thin_px);
 		static int readableKey(const QTransform &texts_transform);
 		bool build(const ElementsLocation &location, QPicture *picture=nullptr, QPicture *low_picture=nullptr,
-				   const QTransform &texts_transform=QTransform(), const Choices &choices = Choices());
+				   const QTransform &texts_transform=QTransform(), const Choices &choices = Choices(),
+				   qreal thin_px=0);
 		void dropKey(const QUuid &uuid);
 		void parseElement(const QDomElement &dom, QPainter &painter, primitives &prim) const;
 		void parseLine   (const QDomElement &dom, QPainter &painter, primitives &prim) const;
@@ -155,6 +166,10 @@ class ElementPictureFactory
 		QColor m_build_ink;
 			/// The drawing being built is that of a P&ID symbol (pid_family)
 		bool m_build_pid = false;
+			/// What build() draws thin lines with, read by setPainterStyle()
+		qreal m_build_thin_px = 0;
+			/// The thin widths drawings were cached for, see dropCache()
+		QSet<qreal> m_thin_widths;
 		QHash<QUuid, QPixmap> m_pixmap_H;
 		QHash<QUuid, primitives> m_primitives_H;
 			/// The keys of the drawings of a symbol with options chosen

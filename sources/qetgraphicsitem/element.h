@@ -1,4 +1,4 @@
-﻿/*
+/*
 	Copyright 2006-2026 The QElectroTech Team
 	This file is part of QElectroTech.
 
@@ -28,6 +28,7 @@
 #include <properties/elementdata.h>
 #include "../pipeconnection.h"
 #include "../pipediameter.h"
+#include <properties/terminallabel.h>
 
 #include <QHash>
 #include <optional>
@@ -59,6 +60,7 @@ class Element : public QetGraphicsItem
 	Q_PROPERTY(bool verticalMirror READ hasVerticalMirror WRITE setVerticalMirror NOTIFY mirrorChanged)
 	Q_PROPERTY(QVariantMap potentialSources READ potentialSourcesMap WRITE setPotentialSourcesMap)
 	Q_PROPERTY(bool shownAsDot READ isShownAsDot WRITE setShownAsDot)
+	Q_PROPERTY(QString layer READ layer WRITE setLayer)
 
 	public:
 			/**
@@ -117,6 +119,10 @@ class Element : public QetGraphicsItem
 		void elementInfoChange(
 				DiagramContext old_info,
 				DiagramContext new_info);
+			/// This copy of the symbol gave one of its terminals a name or
+			/// a drawing of its own, or took it back off -- from the
+			/// properties, from an undo or from anywhere else
+		void terminalLabelsChanged();
 		void textAdded(DynamicElementTextItem *deti);
 		void textRemoved(DynamicElementTextItem *deti);
 		void textsGroupAdded(ElementTextItemGroup *group);
@@ -198,7 +204,20 @@ class Element : public QetGraphicsItem
 			/// The same, keyed by the uuid as text, for QPropertyUndoCommand
 		QVariantMap potentialSourcesMap() const;
 		void setPotentialSourcesMap(const QVariantMap &sources);
+			/// The names of this placed symbol's terminals and how they
+			/// are drawn, Terminal::stableUuid() to label: the values of
+			/// this copy only, the definition keeping its own. Saved in
+			/// the project, never in the definition
+		QHash<QUuid, TerminalLabel> terminalLabels() const {return m_terminal_labels;}
+			/// Give the terminal @p terminal, of this placed symbol, the
+			/// name and the drawing of @p label
+		void setTerminalLabel(const QUuid &terminal, const TerminalLabel &label);
+			/// Take back what the definition says about the terminal
+			/// @p terminal of this placed symbol
+		void removeTerminalLabel(const QUuid &terminal);
 		void setMovable(bool movable) override;
+		QString layer() const;
+		void setLayer(const QString &layer);
 		//@kind_information_ is used to store more information
 		//about the herited class like contactelement for know
 		// kind of contact (simple tempo) or number of contact show by the element.
@@ -509,6 +528,9 @@ class Element : public QetGraphicsItem
 		bool hasUprightSymbolTexts() const;
 		QTransform symbolTextsTransform() const;
 		void updateSymbolPictures(bool force = false);
+		void updateThinWeight();
+		bool thinWeightInMm() const {return m_thin_px > 0;}
+		qreal thinWeightPx() const {return m_thin_px;}
 		void keepReadable(QGraphicsItem *child) const;
 			/// What moves the label @p text of a P&ID symbol whose line is
 			/// upright on the folio (turned a quarter), kept horizontal,
@@ -723,6 +745,9 @@ class Element : public QetGraphicsItem
 		bool m_reading_informations = false;
 		void drawAsDot(QPainter *painter, const QPointF &meet) const;
 		QHash<QUuid, QString> m_potential_sources;
+			/// The names of the terminals and how they are drawn, as
+			/// this placed symbol gives them (@see terminalLabels())
+		QHash<QUuid, TerminalLabel> m_terminal_labels;
 		QString m_F_str;
 
 	ElementsLocation m_location;
@@ -736,6 +761,9 @@ class Element : public QetGraphicsItem
 	void drawFlowDisagreement(QPainter *painter) const;
 	void takePictures();
 
+		/// The thin line weight of the symbol in px, 0.18 mm because the
+		/// folio belongs to a project drawn to scale; 0 as always
+	qreal m_thin_px = 0;
 	QPicture m_picture;
 	QPicture m_low_zoom_picture;
 		/// The drawing with its texts kept readable, when the symbol's
@@ -775,6 +803,10 @@ class Element : public QetGraphicsItem
 		void appendTextsXml(QDomDocument &document, QDomElement &element) const;
 		void appendDataXml(QDomDocument &document, QDomElement &element) const;
 		void appendChoicesXml(QDomDocument &document, QDomElement &element) const;
+		void appendTerminalLabelsXml(QDomDocument &document, QDomElement &element) const;
+			/// Tell the project's database that @p terminal reads the
+			/// name it has now (@see setTerminalLabel())
+		void storeTerminalName(const Terminal *terminal) const;
 		void scheduleTextsStore();
 		void connectTextStore(DynamicElementTextItem *deti);
 		void connectTextStore(ElementTextItemGroup *group);

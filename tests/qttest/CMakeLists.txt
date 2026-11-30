@@ -312,6 +312,13 @@ add_test(NAME tst_autosavemanagedfilepath COMMAND tst_autosavemanagedfilepath)
 target_include_directories(tst_autosavemanagedfilepath PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_autosavemanagedfilepath PRIVATE qelectrotech_objects Qt::Test)
 
+# The 7-Zip reader of the EDZ import keeps every entry inside the folder it
+# extracts to: an absolute name or one that climbs out with ".." is refused.
+add_executable(tst_sevenzipextract tst_sevenzipextract.cpp)
+add_test(NAME tst_sevenzipextract COMMAND tst_sevenzipextract)
+target_include_directories(tst_sevenzipextract PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_sevenzipextract PRIVATE qelectrotech_objects Qt::Test)
+
 # positionorder.h is header-only: the position comparisons behind element
 # renumbering and terminal numbering, as strict weak orderings for std::sort.
 add_executable(tst_positionorder tst_positionorder.cpp)
@@ -520,6 +527,25 @@ function(qet_add_app_test name)
   target_link_libraries(${name} PRIVATE qelectrotech_objects Qt::Test)
 endfunction()
 
+# Like qet_add_app_test(), for several test classes in one program: each
+# program linking the whole application is hundreds of MB in a Debug build.
+# ctest runs each class on its own, named as its file, in a process of its
+# own: <suite> <class> [QTest arguments].
+function(qet_add_app_test_suite suite)
+  set(sources qetapptestsuite.cpp qetapptest.h)
+  foreach(name ${ARGN})
+    list(APPEND sources ${name}.cpp)
+  endforeach()
+  add_executable(${suite} ${sources})
+  target_compile_definitions(${suite} PRIVATE QET_APP_TEST_SUITE)
+  target_include_directories(${suite} PRIVATE ${QET_DIR}/sources)
+  target_link_libraries(${suite} PRIVATE qelectrotech_objects Qt::Test)
+  foreach(name ${ARGN})
+    add_test(NAME ${name} COMMAND ${suite} ${name})
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  endforeach()
+endfunction()
+
 # The Connections toolbar: a button per symbol on the wires, a click
 # places it, and the symbol of a button can be changed.
 qet_add_app_test(tst_connectionsymbols tst_connectionsymbols.cpp)
@@ -543,6 +569,20 @@ qet_add_app_test(tst_folioautonumcopy tst_folioautonumcopy.cpp)
 # block variables, kept by .qet and .qetdb, absent from older files.
 qet_add_app_test(tst_foliogroup tst_foliogroup.cpp)
 qet_add_app_test(tst_drawingstandard tst_drawingstandard.cpp)
+# A project drawn to scale (docs/mm-scale.md), one program:
+# tst_mmscale, step 1: the scale and module M of the project;
+# tst_mmscaleprint, step 3: print and --export-pdf to scale;
+# tst_mmscalelines, step 5: line widths in mm;
+# tst_mmscaletext, step 6: text heights in mm;
+# tst_mmscaledimension, step 7: dimensions at 4 px per mm;
+# tst_clearancecheck, step 8: IEC 61082-1 clearance checks in the project check;
+# tst_dxfmm: the DXF in mm.
+qet_add_app_test_suite(tst_mmscalesuite
+  tst_mmscale tst_mmscaleprint tst_mmscalelines tst_mmscaletext
+  tst_mmscaledimension tst_clearancecheck tst_dxfmm)
+add_dependencies(tst_mmscalesuite qelectrotech)
+target_compile_definitions(tst_mmscalesuite PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 # Project templates (#852, #1878 B13): a new project from a .qet template
 # has its folios, title block, paper size, numbering and drawing standard.
 qet_add_app_test(tst_projecttemplates tst_projecttemplates.cpp)
@@ -552,6 +592,9 @@ qet_add_app_test(tst_documentkind tst_documentkind.cpp)
 qet_add_app_test(tst_revisionlist tst_revisionlist.cpp)
 # The device, wiring, PLC and signal lists as tables on a folio (#1878 B9-B11)
 qet_add_app_test(tst_listtables tst_listtables.cpp)
+# Redoing no work: a text is not written again unchanged, and a clean or
+# dirty turn of the undo stack is not a project information change.
+qet_add_app_test(tst_textrefresh tst_textrefresh.cpp)
 # The project panel lists folios as a tree by folio group and sub-group
 # (#1878 C9); a level shows only where it splits the folios.
 qet_add_app_test(tst_foliotree tst_foliotree.cpp)
@@ -565,6 +608,9 @@ qet_add_app_test(tst_renumberwires tst_renumberwires.cpp)
 qet_add_app_test(tst_macrolabels tst_macrolabels.cpp)
 # qet_plc_io: one row per PLC I/O entry, with the slave linked to it.
 qet_add_app_test(tst_plcio tst_plcio.cpp)
+# qet_plc_list: the SPS list, one row per channel of a PLC master, and
+# its pages broken at the masters.
+qet_add_app_test(tst_plclist tst_plclist.cpp)
 # Device types: parts and their ways to be drawn, kept by .qet, .qetdb and
 # the user's library of .qetdt files.
 qet_add_app_test(tst_devicetype tst_devicetype.cpp)
@@ -598,6 +644,8 @@ qet_add_app_test(tst_partdata tst_partdata.cpp)
 qet_add_app_test(tst_pasteaxislock tst_pasteaxislock.cpp)
 # Split-view materials list dialog with inline editing and creation.
 qet_add_app_test(tst_materiallistedit tst_materiallistedit.cpp)
+# Layers of the free drawing: kept, shown and hidden.
+qet_add_app_test(tst_drawinglayers tst_drawinglayers.cpp)
 # Saying once the device type of a part of the material list.
 qet_add_app_test(tst_parttypes tst_parttypes.cpp)
 # The project's lists: on screen, per place, to CSV and PDF.
@@ -973,6 +1021,10 @@ qet_add_app_test(tst_pointerfreeunlessplacing tst_pointerfreeunlessplacing.cpp)
 qet_add_app_test(tst_tidyeditmenu tst_tidyeditmenu.cpp)
 # Edit > Replace the symbols: place, label and wires kept, one undo step.
 qet_add_app_test(tst_replacesymbols tst_replacesymbols.cpp)
+# The names of a symbol's terminals and how they are drawn belong to the
+# copy they are set on: three copies of one symbol read differently, the
+# definition keeps its own values, and taking the values back shows them
+qet_add_app_test(tst_terminallabels tst_terminallabels.cpp)
 # Edit > Select the same symbols: the folio's symbols drawn from the
 # definition of a selected one, the rest deselected.
 qet_add_app_test(tst_selectsamesymbols tst_selectsamesymbols.cpp)
@@ -1287,6 +1339,26 @@ add_test(NAME tst_qetstrings COMMAND tst_qetstrings)
 target_include_directories(tst_qetstrings PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_qetstrings PRIVATE Qt::Test Qt::Widgets Qt::Xml pugixml::pugixml)
 
+# File > Import FluidSIM circuit: where the Python program is found, what it
+# is given and how its answer is read.
+add_executable(tst_fluidsimimport tst_fluidsimimport.cpp
+  ${QET_DIR}/sources/import/fluidsim/fluidsimimport.cpp
+  ${QET_DIR}/sources/import/fluidsim/fluidsimimport.h)
+add_test(NAME tst_fluidsimimport COMMAND tst_fluidsimimport)
+set_tests_properties(tst_fluidsimimport PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+target_include_directories(tst_fluidsimimport PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_fluidsimimport PRIVATE Qt::Test Qt::Widgets)
+# The import program itself, on circuits the test builds; with QET_BINARY it
+# also writes a project through the qelectrotech of this build.
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME tst_fluidsimimport_python
+    COMMAND ${Python3_EXECUTABLE} -m unittest -v test_fluidsim_import
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/fluidsim_import)
+  set_tests_properties(tst_fluidsimimport_python PROPERTIES TIMEOUT 600
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QET_BINARY=$<TARGET_FILE:qelectrotech>")
+endif()
+
 # CommandSearchPopup: accent-blind matching, ranking, and that Enter runs
 # only the owning window's highlighted, enabled command.
 add_executable(
@@ -1390,6 +1462,17 @@ add_test(NAME tst_customizedialog COMMAND tst_customizedialog)
 set_tests_properties(tst_customizedialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_include_directories(tst_customizedialog PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_customizedialog PRIVATE Qt::Test Qt::Widgets)
+
+# File > Import EPLAN project: the command line of the import program, its
+# output and the manifest of an EPLAN export archive (.epdz).
+add_executable(
+  tst_eplanprojectimport
+  tst_eplanprojectimport.cpp
+  ${QET_DIR}/sources/import/eplanproject/epdzmanifest.cpp
+  ${QET_DIR}/sources/import/eplanproject/eplanprojectimport.cpp)
+add_test(NAME tst_eplanprojectimport COMMAND tst_eplanprojectimport)
+target_include_directories(tst_eplanprojectimport PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_eplanprojectimport PRIVATE Qt::Test Qt::Sql)
 
 # scriptheader.h is header-only: the // ==QETScript== block that turns a
 # stored script into a button; and ShortcutManager::unregisterAction(), which
@@ -1823,6 +1906,29 @@ if(QET_HAS_SCRIPTING)
   target_link_libraries(tst_scriptconductoruuid PRIVATE Qt::Test)
   target_compile_definitions(tst_scriptconductoruuid PRIVATE
     "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+
+  # qet.setConductorPathBetween(): a conductor through given corners, as an
+  # importer keeps the path its source drawing had.
+  add_executable(
+    tst_scriptconductorpath
+    tst_scriptconductorpath.cpp)
+  add_test(NAME tst_scriptconductorpath COMMAND tst_scriptconductorpath)
+  add_dependencies(tst_scriptconductorpath qelectrotech)
+  target_link_libraries(tst_scriptconductorpath PRIVATE Qt::Test)
+  target_compile_definitions(tst_scriptconductorpath PRIVATE
+    "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+
+  # The EPLAN import program (tools/eplan_import/eplan_zw1): its tests build
+  # an export archive of their own and import it through this QElectroTech.
+  find_package(Python3 QUIET COMPONENTS Interpreter)
+  if(Python3_Interpreter_FOUND)
+    add_test(NAME tst_epdzimportpython
+      COMMAND ${Python3_EXECUTABLE}
+        ${CMAKE_CURRENT_SOURCE_DIR}/../../tools/eplan_import/eplan_zw1/tests/test_epdz_nach_qet.py)
+    set_tests_properties(tst_epdzimportpython PROPERTIES
+      TIMEOUT ${qet_probe_ctest_timeout}
+      ENVIRONMENT "QET_BINARY=$<TARGET_FILE:qelectrotech>;QET_ENABLE_SCRIPTING=1;QET_LOG_DISABLE=1")
+  endif()
 
   # The saved date, time and path of the title block change only when the
   # project changed, and go into the file that save writes (F124): an
@@ -3010,3 +3116,14 @@ qet_add_app_test(tst_labellistexport tst_labellistexport.cpp)
 target_compile_definitions(tst_labellistexport PRIVATE
   QET_EXAMPLES_DIR="${QET_DIR}/examples"
   QET_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+# File > Import sPlan schematic: target, command line, progress and result
+# of the import program, and the menu command (tools/splan_import has the
+# tests of the translation itself).
+qet_add_app_test(tst_splanimportdialog tst_splanimportdialog.cpp)
+target_compile_definitions(tst_splanimportdialog PRIVATE
+  QET_SPLAN_SCRIPT="${QET_DIR}/tools/splan_import/splan_to_qet.py")
+# File > Import WSCAD project: the sPlan import dialog in its WSCAD kind
+# (project folder, target, arguments, progress, menu command).
+qet_add_app_test(tst_wscadimportdialog tst_wscadimportdialog.cpp)
+target_compile_definitions(tst_wscadimportdialog PRIVATE
+  QET_WSCAD_SCRIPT="${QET_DIR}/tools/wscad_import/wscad_to_qet.py")

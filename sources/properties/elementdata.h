@@ -433,6 +433,8 @@ class ElementData : public PropertiesInterface
 			/// when it has one, it is taken before the one of its folder
 			/// (qet_labels.xml)
 		QString m_prefix;
+			/// Optional default drawing layer assigned when this symbol is placed
+		QString m_default_layer;
 
 	private:
 		ElementData::TerminalType m_override_terminal_type = ElementData::TTGeneric;

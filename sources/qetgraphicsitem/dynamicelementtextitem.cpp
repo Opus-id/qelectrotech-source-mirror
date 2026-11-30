@@ -16,6 +16,7 @@
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "dynamicelementtextitem.h"
+#include "../drawinglayers/drawinglayers.h"
 
 #include <bridge/bridgemanager.h>
 #include <QScopedPointer>
@@ -364,12 +365,14 @@ QDomElement DynamicElementTextItem::toXml(QDomDocument &dom_doc) const
 	}
 	
 		//Color
-	if(color() != QColor(Qt::black))
+	const QColor saved_color = DrawingLayers::ownColorOf(this, color());
+	if(saved_color != QColor(Qt::black))
 	{
 		QDomElement dom_color = dom_doc.createElement("color");
-		dom_color.appendChild(dom_doc.createTextNode(color().name()));
+		dom_color.appendChild(dom_doc.createTextNode(saved_color.name()));
 		root_element.appendChild(dom_color);
 	}
+	DrawingLayers::writeAttribute(this, root_element);
 	
 	return root_element;
 }
@@ -385,6 +388,7 @@ void DynamicElementTextItem::fromXml(const QDomElement &dom_elmt)
 		qDebug() << "DynamicElementTextItem::fromXml : Wrong tagg name";
 		return;
 	}
+	DrawingLayers::readAttribute(this, dom_elmt);
 	
 	const qreal read_rotation = dom_elmt.attribute("rotation", QString::number(0)).toDouble();
 	QGraphicsTextItem::setRotation(read_rotation);
@@ -678,6 +682,21 @@ void DynamicElementTextItem::refreshLabelShown()
 	}
 	setVisible(shown);
 	refreshResizeHandlesVisibility();
+}
+
+QString DynamicElementTextItem::layer() const
+{
+	return DrawingLayers::layerOf(this);
+}
+
+void DynamicElementTextItem::setLayer(const QString &l)
+{
+	if (DrawingLayers::layerOf(this) == l) return;
+	DrawingLayers::setLayerOf(this, l);
+	if (diagram() && diagram()->project()) {
+		DrawingLayers::apply(this, diagram()->project()->drawingLayers());
+	}
+	emit layerChanged();
 }
 
 /**
@@ -2929,13 +2948,18 @@ void DynamicElementTextItem::setKeepVisualRotation(bool set)
 	emit keepVisualRotationChanged(set);
 	if (set) {
 			//Turning with its symbol, its angle in the symbol is the one kept
-		m_visual_rotation_ref = this->rotation() + (turnsWithSymbol() ? 0 : m_parent_element->rotation());
+		m_visual_rotation_ref = this->rotation()
+				+ (turnsWithSymbol() || !m_parent_element ? 0.0 : m_parent_element->rotation());
 		setTransformOriginPoint(m_rotation_point_center ? boundingRect().center() : QPointF(0,0));
-		connect(m_parent_element, &Element::rotationChanged, this, &DynamicElementTextItem::parentElementRotationChanged);
+		if (m_parent_element) {
+			connect(m_parent_element, &Element::rotationChanged, this, &DynamicElementTextItem::parentElementRotationChanged);
+		}
 		connect(this, &DynamicElementTextItem::rotationChanged, this, &DynamicElementTextItem::thisRotationChanged);
 	}
 	else {
-		disconnect(m_parent_element, &Element::rotationChanged, this, &DynamicElementTextItem::parentElementRotationChanged);
+		if (m_parent_element) {
+			disconnect(m_parent_element, &Element::rotationChanged, this, &DynamicElementTextItem::parentElementRotationChanged);
+		}
 		disconnect(this, &DynamicElementTextItem::rotationChanged, this, &DynamicElementTextItem::thisRotationChanged);
 	}
 }

@@ -27,6 +27,7 @@
 #include <autoNum/elementautonumschemecommand.h>
 #include <autoNum/numerotationcontextcommands.h>
 #include <diagram.h>
+#include <drawinglayers/drawinglayers.h>
 #include <elementsmover.h>
 #include <leaderline.h>
 #include <pidduplicatetags.h>
@@ -597,6 +598,33 @@ QTransform Element::symbolTextsTransform() const
 }
 
 /**
+	@brief Element::updateThinWeight
+	Draw the thin line weight of the symbol 0.18 mm (as many pixels as the
+	module M of the project says) when the folio belongs to a project drawn
+	to scale, as it always was (0.5 px) otherwise.
+	Called when the element enters a folio and when the project changes
+	its scale or module; does nothing when it already draws as it should.
+*/
+void Element::updateThinWeight()
+{
+	const QETProject *project = diagram() ? diagram()->project() : nullptr;
+	const qreal px_per_mm = project ? project->paperPxPerMm() : 0;
+	const qreal thin_px = px_per_mm > 0
+			? ElementPictureFactory::thinPx(px_per_mm) : 0;
+	if (qFuzzyCompare(1 + thin_px, 1 + m_thin_px))
+		return;
+	m_thin_px = thin_px;
+	if (m_picture.isNull())
+		return; //Not drawn yet: buildFromXml() will use m_thin_px
+	ElementPictureFactory::instance()->getPictures(
+				m_location, m_picture, m_low_zoom_picture,
+				inkedChoices(m_data.m_options, m_data.m_pid_family), m_thin_px);
+	updateSymbolPictures(true);
+	updateDrawnRect();
+	update();
+}
+
+/**
 	@brief Element::updateSymbolPictures
 	Take the drawing of the symbol whose texts read normally once this
 	element has mirrored and turned it (symbolTextsTransform()), or drop it
@@ -635,7 +663,8 @@ void Element::updateSymbolPictures(bool force)
 				transform,
 				m_readable_picture,
 				m_readable_low_zoom_picture,
-				inkedChoices(m_data.m_options, m_data.m_pid_family));
+				inkedChoices(m_data.m_options, m_data.m_pid_family),
+				m_thin_px);
 	updateDrawnRect();
 	update();
 }
@@ -888,7 +917,8 @@ void Element::takePictures()
 	QPicture picture;
 	QPicture low_zoom_picture;
 	ElementPictureFactory::instance()->getPictures(m_location, picture, low_zoom_picture,
-												   inkedChoices(m_data.m_options, m_data.m_pid_family));
+												   inkedChoices(m_data.m_options, m_data.m_pid_family),
+												   m_thin_px);
 	if (!picture.isNull()) {
 		m_picture = picture;
 		m_low_zoom_picture = low_zoom_picture;
@@ -2144,6 +2174,9 @@ bool Element::buildFromXml(const QDomElement &xml_def_elmt, int *state)
 	}
 
 	m_data.fromXml(xml_def_elmt);
+	if (!m_data.m_default_layer.isEmpty() && DrawingLayers::layerOf(this).isEmpty()) {
+		DrawingLayers::setLayerOf(this, m_data.m_default_layer);
+	}
 	setToolTip(name());
 
 	QString my_type_str = xml_def_elmt.attribute(QStringLiteral("link_type"), QStringLiteral("simple"));
@@ -2231,7 +2264,8 @@ bool Element::buildFromXml(const QDomElement &xml_def_elmt, int *state)
 	epf->getPictures(m_location,
 			 m_picture,
 			 m_low_zoom_picture,
-			 inkedChoices(m_data.m_options, m_data.m_pid_family));
+			 inkedChoices(m_data.m_options, m_data.m_pid_family),
+			 m_thin_px);
 	updateDrawnRect();
 
 	if(!m_picture.isNull())
@@ -2811,6 +2845,26 @@ bool Element::fromXml(QDomElement &e,
 			m_potential_sources.insert(terminal, type);
 	}
 
+		//The names this placed symbol gave its terminals and how it draws
+		//them, keyed by Terminal::stableUuid() as toXml() writes them.
+		//The terminals are built from the definition in the constructor,
+		//so they are already there to take the values over
+	for (Terminal *terminal : std::as_const(m_terminals))
+		terminal->setLabel(terminal->definitionLabel());
+	m_terminal_labels.clear();
+	for (const QDomElement &label : QETXML::subChild(e, QStringLiteral("terminalLabels"), QStringLiteral("terminalLabel"))) {
+		const QUuid terminal(label.attribute(QStringLiteral("terminal")));
+		TerminalLabel data;
+		if (terminal.isNull() || !data.fromXml(label))
+			continue;
+		m_terminal_labels.insert(terminal, data);
+	}
+	for (Terminal *terminal : std::as_const(m_terminals)) {
+		const auto found = m_terminal_labels.constFind(terminal->stableUuid());
+		if (found != m_terminal_labels.constEnd())
+			terminal->setLabel(found.value());
+	}
+
 		//Load PLC master data override from diagram XML
 	if (m_data.m_type == ElementData::Master &&
 		m_data.m_master_type == ElementData::PLC)
@@ -2848,8 +2902,33 @@ bool Element::fromXml(QDomElement &e,
 	setMirror(mirror == QLatin1String("horizontal") || mirror == QLatin1String("both"),
 			  mirror == QLatin1String("vertical") || mirror == QLatin1String("both"));
 
+	if (e.hasAttribute(QStringLiteral("layer"))) {
+		DrawingLayers::readAttribute(this, e);
+	}
+
 	m_state = QET::GIOK;
 	return(true);
+}
+
+QString Element::layer() const
+{
+	return DrawingLayers::layerOf(this);
+}
+
+void Element::setLayer(const QString &layer)
+{
+	const QString clean = layer.trimmed();
+	if (DrawingLayers::layerOf(this) == clean) return;
+	DrawingLayers::setLayerOf(this, clean);
+	if (diagram() && diagram()->project()) {
+		if (!clean.isEmpty() && !diagram()->project()->drawingLayers().contains(clean)) {
+			DrawingLayers::Set set = diagram()->project()->drawingLayers();
+			if (DrawingLayers::ensureLayer(set, clean, true)) {
+				diagram()->project()->setDrawingLayers(set);
+			}
+		}
+		DrawingLayers::apply(this, diagram()->project()->drawingLayers());
+	}
 }
 
 /**
@@ -2892,6 +2971,12 @@ QDomElement Element::toXml(
 		//placed by a tool (P&ID): left out otherwise
 	if (m_tool_placed)
 		element.setAttribute(QStringLiteral("pid_tool_placed"), QStringLiteral("true"));
+	const QString layer = DrawingLayers::layerOf(this);
+	if (!layer.isEmpty()) {
+		element.setAttribute(QStringLiteral("layer"), layer);
+	} else if (!m_data.m_default_layer.isEmpty()) {
+		element.setAttribute(QStringLiteral("layer"), QString());
+	}
 
 		// sequential num
 	QDomElement seq = m_autoNum_seq.toXml(document);
@@ -2937,6 +3022,10 @@ QDomElement Element::toXml(
 		xml_terminals.appendChild(terminal);
 	}
 	element.appendChild(xml_terminals);
+
+		//The names this placed symbol gave its terminals, and how it
+		//draws them; nothing at all when it gave them nothing
+	appendTerminalLabelsXml(document, element);
 
 	// enregistrement des champ de texte de l'appareil
 	QDomElement inputs = document.createElement(QStringLiteral("inputs"));
@@ -4031,13 +4120,49 @@ void Element::appendDataXml(QDomDocument &document, QDomElement &element) const
 }
 
 /**
+	@brief Element::appendTerminalLabelsXml
+	Append to @p element, made in @p document, what toXml() writes of the
+	names this placed symbol gave its terminals and of how it draws them,
+	in terminal order, then any whose terminal the definition no longer
+	has, kept as read.
+	Written only when there is one, so a symbol that gave its terminals
+	nothing saves exactly as before
+*/
+void Element::appendTerminalLabelsXml(QDomDocument &document, QDomElement &element) const
+{
+	if (m_terminal_labels.isEmpty())
+		return;
+
+	QDomElement labels = document.createElement(QStringLiteral("terminalLabels"));
+	QHash<QUuid, TerminalLabel> left = m_terminal_labels;
+	const auto write = [&](const QUuid &terminal, const TerminalLabel &label) {
+		QDomElement entry = label.toXml(document);
+		entry.setAttribute(QStringLiteral("terminal"), terminal.toString());
+		labels.appendChild(entry);
+	};
+	for (const Terminal *terminal : terminals()) {
+		const QUuid uuid = terminal->stableUuid();
+		const auto found = left.constFind(uuid);
+		if (found == left.constEnd()) continue;
+		write(uuid, found.value());
+		left.remove(uuid);
+	}
+	QList<QUuid> rest = left.keys();
+	std::sort(rest.begin(), rest.end(), [](const QUuid &a, const QUuid &b) {return a.toString() < b.toString();});
+	for (const QUuid &uuid : std::as_const(rest))
+		write(uuid, left.value(uuid));
+	element.appendChild(labels);
+}
+
+/**
 	@brief Element::ownValuesXml
 	@return an <element> made in @p document holding what toXml() writes
 	of this symbol that no other table of the project database holds: its
 	prefix, frozen label, whether it can be moved, whether it is shown as a
-	dot, appendDataXml() and appendChoicesXml(); and, toXml() writing
-	none of it, the family, the class and the role its definition gives
-	it (<pid_symbol>), for the lists to tell a pump from a valve
+	dot, appendDataXml(), the names this copy gave its terminals and
+	appendChoicesXml(); and, toXml() writing none of it, the family, the
+	class and the role its definition gives it (<pid_symbol>), for the
+	lists to tell a pump from a valve
 */
 QDomElement Element::ownValuesXml(QDomDocument &document) const
 {
@@ -4048,6 +4173,7 @@ QDomElement Element::ownValuesXml(QDomDocument &document) const
 	if (m_shown_as_dot)
 		element.setAttribute(QStringLiteral("shownAsDot"), QStringLiteral("true"));
 	appendDataXml(document, element);
+	appendTerminalLabelsXml(document, element);
 	appendChoicesXml(document, element);
 		//None for a symbol that has none of them: an electrical one stores as before
 	if (!m_data.m_pid_family.isEmpty() || !m_data.m_pid_class.isEmpty() || !m_data.m_pid_role.isEmpty())
@@ -4099,6 +4225,80 @@ void Element::setPotentialSourcesMap(const QVariantMap &sources)
 	for (auto it = sources.constBegin() ; it != sources.constEnd() ; ++it)
 		hash.insert(QUuid(it.key()), it.value().toString());
 	setPotentialSources(hash);
+}
+
+/**
+	@brief Element::setTerminalLabel
+	Give the terminal @p terminal of this placed symbol the name and the
+	drawing of @p label: the values of this copy only, the definition
+	keeping its own, so three copies of one symbol can read differently.
+	@param terminal Terminal::stableUuid() of the terminal
+	@param label what the terminal shows from now on
+*/
+void Element::setTerminalLabel(const QUuid &terminal, const TerminalLabel &label)
+{
+	if (terminal.isNull())
+		return;
+
+	Terminal *found = nullptr;
+	for (Terminal *t : std::as_const(m_terminals)) {
+		if (t->stableUuid() == terminal) {
+			found = t;
+			break;
+		}
+	}
+	m_terminal_labels.insert(terminal, label);
+	if (found) {
+		const QString was = found->name();
+		found->setLabel(label);
+		if (was != found->name())
+			storeTerminalName(found);
+	}
+		//ownValuesXml() writes the labels, so the store follows them
+	scheduleTextsStore();
+	emit terminalLabelsChanged();
+}
+
+/**
+	@brief Element::removeTerminalLabel
+	Take back what the definition says about the terminal @p terminal of
+	this placed symbol
+	@param terminal Terminal::stableUuid() of the terminal
+*/
+void Element::removeTerminalLabel(const QUuid &terminal)
+{
+	if (m_terminal_labels.remove(terminal) == 0)
+		return;
+
+	for (Terminal *t : std::as_const(m_terminals)) {
+		if (t->stableUuid() != terminal)
+			continue;
+		const QString was = t->name();
+		t->setLabel(t->definitionLabel());
+		if (was != t->name())
+			storeTerminalName(t);
+		break;
+	}
+		//ownValuesXml() writes the labels, so the store follows them
+	scheduleTextsStore();
+	emit terminalLabelsChanged();
+}
+
+/**
+	@brief Element::storeTerminalName
+	Tell the project's database that the terminal @p terminal of this
+	symbol now reads @p terminal->name(), so the lists it builds follow
+	the rename. A row is written when the terminal's wire is and never
+	after (INSERT OR IGNORE), and a project being read has no row for it
+	yet: the row that comes later is written from the live terminal
+	anyway, which is why a database with nothing to change hears nothing
+*/
+void Element::storeTerminalName(const Terminal *terminal) const
+{
+	if (!terminal || !diagram() || !diagram()->project())
+		return;
+	diagram()->project()->dataBase()->terminalNameChanged(
+				uuid(), terminal->stableUuid(), terminal->name());
 }
 
 /**
@@ -4488,6 +4688,8 @@ QVariant Element::itemChange(GraphicsItemChange change, const QVariant &value)
 		if (!m_data.m_pid_family.isEmpty()) {
 			PidDuplicateTags::changed();
 		}
+		if (scene())
+			updateThinWeight();
 		updateSymbolPictures();
 			//Placed against a nozzle of the folio, or taken away from it
 		for (Terminal *terminal : std::as_const(m_terminals)) {
@@ -5236,7 +5438,8 @@ Element::ReloadPictureResult Element::reloadPicture(bool adopt_frame)
 	ElementPictureFactory::instance()->getPictures(m_location,
 												   picture,
 												   low_zoom_picture,
-												   inkedChoices(options, definition.attribute(QStringLiteral("pid_family"))));
+												   inkedChoices(options, definition.attribute(QStringLiteral("pid_family"))),
+												   m_thin_px);
 	if (picture.isNull()) {
 		return ReloadPictureResult::Unavailable;
 	}
@@ -5555,7 +5758,7 @@ bool Element::changeLocation(const ElementsLocation &location)
 	QPicture low_zoom_picture;
 	const QString family = location.xml().attribute(QStringLiteral("pid_family"));
 	ElementPictureFactory::instance()->getPictures(location, picture, low_zoom_picture,
-												   inkedChoices(options, family));
+												   inkedChoices(options, family), m_thin_px);
 	if (picture.isNull()) {
 		return false;
 	}
