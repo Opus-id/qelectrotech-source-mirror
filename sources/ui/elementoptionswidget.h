@@ -63,6 +63,12 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 			/// The size of the drawings in the list shown of a type or of an
 			/// option
 		static QSize listIconSize() { return QSize(64, 32); }
+			/// The tool tip of the value @p value of the option @p option, in
+			/// its list or menu: what it means, said by the symbol, then, for
+			/// @p element if given, what choosing it does to its data (step
+			/// 9a-quinquies); empty when there is nothing to say
+		static QString valueToolTip(const ElementOptions::Value &value, const QString &option,
+									const Element *element = nullptr);
 
 		void setElement(Element *element) override;
 		void apply() override;

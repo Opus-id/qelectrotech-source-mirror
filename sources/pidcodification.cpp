@@ -115,6 +115,10 @@ namespace
 	const QString letters_word = QStringLiteral("letters");
 	const QString data_tag = QStringLiteral("data_field");
 	const QString data_word = QStringLiteral("data");
+		/// The label and the description of a value of a list: a child of
+		/// its <data_field>, and a line of its own in a file
+	const QString data_value_tag = QStringLiteral("value");
+	const QString data_value_word = QStringLiteral("data_value");
 
 		/// @p text cut at the bars which are not between brackets: the
 		/// values of a list, each with its condition
@@ -453,6 +457,25 @@ namespace
 		}
 		fields << field.trimmed();
 		return fields;
+	}
+
+		/// Where the field after the @p count th separator of @p line begins,
+		/// the separators between quotes left aside as splitFields() does;
+		/// -1 when the line has fewer
+	int fieldStart(const QString &line, QChar separator, int count)
+	{
+		bool quoted = false;
+		int found = 0;
+		for (int i = 0 ; i < line.size() ; ++i)
+		{
+			const QChar c = line.at(i);
+			if (c == QLatin1Char('"')) {
+				quoted = !quoted;
+			} else if (c == separator && !quoted && ++found == count) {
+				return i + 1;
+			}
+		}
+		return -1;
 	}
 
 		/// @p field as a field of a line fromCsv() reads back
@@ -1302,6 +1325,10 @@ bool PidCodification::addDataField(DataField field)
 */
 QString PidCodification::dataValueName(const DataField &field, const QString &value)
 {
+	const QString label = field.value_labels.value(value);
+	if (!label.isEmpty()) {
+		return label;
+	}
 	if (field.key() == standbyKey())
 	{
 		if (value == standbyInstalled()) {
@@ -1312,6 +1339,51 @@ QString PidCodification::dataValueName(const DataField &field, const QString &va
 		}
 	}
 	return value;
+}
+
+/**
+	@brief PidCodification::dataValueDescription
+	See the declaration
+*/
+QString PidCodification::dataValueDescription(const DataField &field, const QString &value)
+{
+	return field.value_descriptions.value(value);
+}
+
+/**
+	@brief PidCodification::setDataValueText
+	See the declaration
+*/
+bool PidCodification::setDataValueText(const QString &name, const QString &value,
+									   const QString &label, const QString &description)
+{
+	QString plain = name.trimmed().toLower();
+	if (plain.startsWith(dataPrefix())) {
+		plain.remove(0, dataPrefix().size());
+	}
+	const QString text = label.trimmed();
+	const QString meaning = description.trimmed();
+	if (text.isEmpty() && meaning.isEmpty()) {
+		return false;
+	}
+	for (DataField &field : data_fields)
+	{
+		if (field.name != plain) {
+			continue;
+		}
+		if (field.kind != DataKind::List || !field.values.contains(value)
+			|| field.value_labels.contains(value) || field.value_descriptions.contains(value)) {
+			return false;
+		}
+		if (!text.isEmpty()) {
+			field.value_labels.insert(value, text);
+		}
+		if (!meaning.isEmpty()) {
+			field.value_descriptions.insert(value, meaning);
+		}
+		return true;
+	}
+	return false;
 }
 
 /**
@@ -1848,6 +1920,25 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 		if (!field.condition.isEmpty()) {
 			e.setAttribute(QStringLiteral("show_if"), field.condition);
 		}
+			//The label and the description of a value, in the order of the
+			//list, for those which have some (step 9a-quinquies)
+		for (const QString &value : field.values)
+		{
+			const QString label = field.value_labels.value(value);
+			const QString description = field.value_descriptions.value(value);
+			if (label.isEmpty() && description.isEmpty()) {
+				continue;
+			}
+			QDomElement v = document.createElement(data_value_tag);
+			v.setAttribute(QStringLiteral("value"), value);
+			if (!label.isEmpty()) {
+				v.setAttribute(QStringLiteral("label"), label);
+			}
+			if (!description.isEmpty()) {
+				v.setAttribute(QStringLiteral("description"), description);
+			}
+			e.appendChild(v);
+		}
 		block.appendChild(e);
 	}
 		//Default marks alone: nothing to write
@@ -1984,8 +2075,15 @@ void PidCodification::fromXml(const QDomElement &parent)
 		if (dataFieldFromTexts(e.attribute(QStringLiteral("classes")), name,
 							   e.attribute(QStringLiteral("label")), e.attribute(QStringLiteral("unit")),
 							   e.attribute(QStringLiteral("kind")), e.attribute(QStringLiteral("values")),
-							   e.attribute(QStringLiteral("dexpi")), field)) {
-			addDataField(field);
+							   e.attribute(QStringLiteral("dexpi")), field)
+			&& addDataField(field))
+		{
+			for (QDomElement v = e.firstChildElement(data_value_tag) ; !v.isNull() ;
+				 v = v.nextSiblingElement(data_value_tag)) {
+				setDataValueText(field.name, v.attribute(QStringLiteral("value")),
+								 v.attribute(QStringLiteral("label")),
+								 v.attribute(QStringLiteral("description")));
+			}
 		}
 	}
 }
@@ -2156,6 +2254,24 @@ QString PidCodification::codesToCsv() const
 		}
 		text += fields.join(QLatin1Char(';')) + QLatin1Char('\n');
 	}
+		//The label and the description of a value by line, after the data
+		//(step 9a-quinquies)
+	for (const DataField &field : data_fields) {
+		for (const QString &value : field.values)
+		{
+			const QString label = field.value_labels.value(value);
+			const QString description = field.value_descriptions.value(value);
+			if (label.isEmpty() && description.isEmpty()) {
+				continue;
+			}
+			QStringList fields{data_value_word, csvField(field.name), csvField(value),
+							   csvField(label), csvField(description)};
+			while (fields.last().isEmpty()) {
+				fields.removeLast();
+			}
+			text += fields.join(QLatin1Char(';')) + QLatin1Char('\n');
+		}
+	}
 	return text;
 }
 
@@ -2212,6 +2328,9 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 		//after them
 	struct SizeLine { QString code; int outside; int nominal; bool by_default; };
 	QList<SizeLine> size_lines;
+		//The labels of the values, whose data may come after them
+	struct ValueLine { QString name; QString value; QString label; QString description; };
+	QList<ValueLine> value_lines;
 	const QStringList lines = text.split(QLatin1Char('\n'));
 	for (int i = 0 ; i < lines.size() ; ++i)
 	{
@@ -2444,6 +2563,25 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 			}
 			continue;
 		}
+		if (kind == data_value_word || kind == QStringLiteral("valeur_donnée")
+			|| kind == QLatin1String("valeur_donnee"))
+		{
+				//The description is what follows the label, so that a ";"
+				//typed in it needs no quotes; kept until the data are read
+			const int start = fieldStart(line, separator, 4);
+			QString description = start < 0 ? QString() : line.mid(start).trimmed();
+			while (description.endsWith(separator)) {
+				description.chop(1);
+				description = description.trimmed();
+			}
+			if (description.size() >= 2 && description.startsWith(QLatin1Char('"'))
+				&& description.endsWith(QLatin1Char('"'))) {
+				description = description.mid(1, description.size() - 2)
+							  .replace(QStringLiteral("\"\""), QStringLiteral("\""));
+			}
+			value_lines << ValueLine{fields.value(1), fields.value(2), fields.value(3), description};
+			continue;
+		}
 		if (kind == data_word || kind == QStringLiteral("donnée") || kind == QLatin1String("donnee"))
 		{
 				//A kind which is not one, a name which cannot be one or said
@@ -2521,6 +2659,13 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 		}
 		Entry &entry = listed ? *material : loose[line.code];
 		if (!entry.addSize(line.outside, line.nominal, line.by_default)) {
+			++left_out;
+		}
+	}
+		//Each label to the value of its datum: a datum not declared, a value
+		//its list has not, a value said twice, neither label nor description
+	for (const ValueLine &line : std::as_const(value_lines)) {
+		if (!codification.setDataValueText(line.name, line.value, line.label, line.description)) {
 			++left_out;
 		}
 	}

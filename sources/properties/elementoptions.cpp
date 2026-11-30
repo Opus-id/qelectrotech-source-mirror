@@ -95,6 +95,7 @@ void ElementOptions::fromXml(const QDomElement &definition)
 				continue;
 			}
 			value.names.fromXml(v);
+			value.descriptions.fromXml(v, descriptionsXmlOptions());
 			value_names.insert(value.name);
 			option.values << value;
 		}
@@ -131,6 +132,9 @@ QDomElement ElementOptions::toXml(QDomDocument &document) const
 			v.setAttribute(QStringLiteral("name"), value.name);
 			if (!value.names.isEmpty()) {
 				v.appendChild(value.names.toXml(document));
+			}
+			if (!value.descriptions.isEmpty()) {
+				v.appendChild(value.descriptions.toXml(document, descriptionsXmlOptions()));
 			}
 			o.appendChild(v);
 		}
@@ -265,6 +269,18 @@ ElementOptions::Choices ElementOptions::choicesFromXml(const QDomElement &elemen
 }
 
 /**
+	@brief ElementOptions::descriptionsXmlOptions
+	@return the tags of the descriptions of a value:
+	<descriptions><description lang="en">...</description></descriptions>
+*/
+QHash<QString, QString> ElementOptions::descriptionsXmlOptions()
+{
+	return {{QStringLiteral("ParentTagName"), QStringLiteral("descriptions")},
+			{QStringLiteral("TagName"), QStringLiteral("description")},
+			{QStringLiteral("LanguageAttribute"), QStringLiteral("lang")}};
+}
+
+/**
 	@brief ElementOptions::choicesToXml
 	@param document
 	@param choices
@@ -307,7 +323,8 @@ bool ElementOptions::operator==(const ElementOptions &other) const
 		}
 		for (int j = 0 ; j < a.values.size() ; ++j) {
 			if (a.values.at(j).name != b.values.at(j).name
-				|| a.values.at(j).names != b.values.at(j).names) {
+				|| a.values.at(j).names != b.values.at(j).names
+				|| a.values.at(j).descriptions != b.values.at(j).descriptions) {
 				return false;
 			}
 		}

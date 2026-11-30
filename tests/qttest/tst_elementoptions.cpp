@@ -87,7 +87,10 @@ class tst_elementoptions : public QObject
 			"<names><name lang=\"en\">Motor</name><name lang=\"fr\">Moteur</name></names>"
 			"<value name=\"none\"><names><name lang=\"en\">No motor</name></names></value>"
 			"<value name=\"fixed\"><names><name lang=\"en\">Fixed speed</name></names></value>"
-			"<value name=\"variable\"><names><name lang=\"en\">Variable speed</name></names></value>"
+			"<value name=\"variable\"><names><name lang=\"en\">Variable speed</name></names>"
+			"<descriptions><description lang=\"en\">Speed set while running by a frequency converter.</description>"
+			"<description lang=\"fr\">Vitesse réglée en marche par un variateur de fréquence.</description>"
+			"</descriptions></value>"
 			"</option>"
 			"</options>"
 			"<description>%1%2%3%4</description></definition>")
@@ -378,6 +381,11 @@ class tst_elementoptions : public QObject
 			QCOMPARE(motor->values.size(), 3);
 			QCOMPARE(motor->values.at(2).name, QStringLiteral("variable"));
 			QCOMPARE(motor->names.name(), QStringLiteral("Motor"));
+				// what a value means, by language (step 9a-quinquies)
+			QCOMPARE(motor->values.at(2).descriptions.count(), 2);
+			QCOMPARE(motor->values.at(2).descriptions[QStringLiteral("en")],
+					 QStringLiteral("Speed set while running by a frequency converter."));
+			QVERIFY(motor->values.at(1).descriptions.isEmpty());
 			QVERIFY(motor->hasValue(QStringLiteral("fixed")));
 			QVERIFY(!motor->hasValue(QStringLiteral("diesel")));
 			QVERIFY(!options.option(QStringLiteral("seal")));
@@ -491,6 +499,16 @@ class tst_elementoptions : public QObject
 			again.fromXml(definition);
 			QVERIFY(again == options);
 			QVERIFY(!again.isEmpty());
+				// the descriptions of the one value which has some
+			QCOMPARE(definition.elementsByTagName(QStringLiteral("descriptions")).size(), 1);
+			QCOMPARE(definition.elementsByTagName(QStringLiteral("description")).size(), 2);
+				// a description changed makes other options
+			QDomDocument changed_doc;
+			QVERIFY(changed_doc.setContent(pump().replace(QStringLiteral("frequency converter"),
+														  QStringLiteral("drive"))));
+			ElementOptions changed;
+			changed.fromXml(changed_doc.documentElement());
+			QVERIFY(changed != options);
 		}
 
 		void theChoicesOfAnElementAreWrittenAsRead()
@@ -998,6 +1016,12 @@ class tst_elementoptions : public QObject
 			QCOMPARE(motor->count(), 3);
 			QCOMPARE(motor->itemText(1), QStringLiteral("Fixed speed"));
 			QCOMPARE(motor->currentData().toString(), QStringLiteral("none"));
+				// a value says what it means in its tool tip (step
+				// 9a-quinquies); not a P&ID symbol: nothing of its data
+			QCOMPARE(motor->itemData(2, Qt::ToolTipRole).toString(),
+					 QStringLiteral("Speed set while running by a frequency converter."));
+			QVERIFY(motor->itemData(1, Qt::ToolTipRole).toString().isEmpty());
+			QVERIFY(motor->toolTip().isEmpty());
 
 			const int step = folio->undoStack().index();
 			motor->setCurrentIndex(motor->findData(QStringLiteral("variable")));

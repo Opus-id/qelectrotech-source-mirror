@@ -22,6 +22,7 @@
 
 #include <QDomDocument>
 #include <QDomElement>
+#include <QHash>
 #include <QList>
 #include <QMap>
 #include <QString>
@@ -44,7 +45,10 @@
 	    </option>
 	</options>
 	@endcode
-	and a part of the drawing may carry show_if="motor=fixed,variable": it is
+	A value may also say what it means, for whom does not know the trade,
+	in a <descriptions> block beside its <names> (one <description> by
+	language), shown in a tool tip where the value is chosen.
+	A part of the drawing may carry show_if="motor=fixed,variable": it is
 	drawn only when the motor is fixed or variable. Several conditions,
 	separated by ";", must all hold. A part without show_if is always drawn.
 
@@ -64,6 +68,9 @@ class ElementOptions
 		{
 			QString name;
 			NamesList names;
+				/// What the value means, by language: one sentence, written
+				/// by the library which knows it; none for most
+			NamesList descriptions;
 		};
 
 		struct Option
@@ -114,6 +121,8 @@ class ElementOptions
 
 			/// The choices of a placed element, from its <options> block
 		static Choices choicesFromXml(const QDomElement &element);
+			/// The tags of the descriptions of a value, for NamesList
+		static QHash<QString, QString> descriptionsXmlOptions();
 			/// The <options> block of a placed element, or a null element
 			/// when @p choices is empty
 		static QDomElement choicesToXml(QDomDocument &document, const Choices &choices);

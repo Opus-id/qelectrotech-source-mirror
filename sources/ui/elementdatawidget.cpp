@@ -271,17 +271,24 @@ void ElementDataWidget::updateUi()
 			list->clear();
 			list->addItem(QString(), QString());
 				//The values the options of the symbol allow
+				//by their labels, each with what it means (step 9a-quinquies)
 			for (const QString &value : row.field.allowedValues(resolved)) {
 				list->addItem(PidCodification::dataValueName(row.field, value), value);
+				const QString description = PidCodification::dataValueDescription(row.field, value);
+				if (!description.isEmpty()) {
+					list->setItemData(list->count() - 1, description, Qt::ToolTipRole);
+				}
 			}
 				//A value the list has no more, or which the options do not
 				//allow, is kept, and shown
 			int index = held.isEmpty() ? 0 : list->findData(held);
 			if (index < 0) {
-				list->addItem(held, held);
+				list->addItem(PidCodification::dataValueName(row.field, held), held);
 				index = list->count() - 1;
 			}
 			list->setCurrentIndex(index);
+				//The list closed says what the value chosen means
+			list->setToolTip(list->itemData(index, Qt::ToolTipRole).toString());
 		}
 		else if (auto *edit = qobject_cast<QLineEdit *>(row.editor))
 		{

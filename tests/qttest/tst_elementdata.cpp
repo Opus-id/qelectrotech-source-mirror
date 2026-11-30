@@ -187,6 +187,14 @@ class tst_elementdata : public QObject
 			"data;pump;bypass[speed=variable];Bypass;;yes_no\n");
 	}
 
+		// The label and the description of a value of the starter (step
+		// 9a-quinquies), a ";" in the description, without quotes
+	static QString labelLines()
+	{
+		return QStringLiteral(
+			"data_value;starter;drive;Variable frequency drive;Soft start; speed set while running.\n");
+	}
+
 	static QStringList customKeys(QWidget *tab)
 	{
 		QStringList keys;
@@ -927,6 +935,156 @@ class tst_elementdata : public QObject
 			Element *coil = place(m_folio, m_electrical);
 			QVERIFY(PidDataOptions::faults(coil).isEmpty());
 			QVERIFY(PidDataOptions::proposals(coil).isEmpty());
+		}
+
+			// A value of a list has a label and a description (step
+			// 9a-quinquies): a line of its own, which may come before its
+			// datum; the value stays the code, kept by the project and by
+			// its file of codes
+		void aValueHasALabelAndADescription()
+		{
+			int skipped = -1;
+			const PidCodification read = PidCodification::fromCsv(labelLines() + conditionLines() + QStringLiteral(
+				"data_value;starter;direct;Direct on line\n"
+				"valeur_donnée;starter;soft starter;;\"Electronic; no jolt.\";;;\n"  // French word, a description alone, quoted, padded
+				"data_value;starter;drive;Again\n"                 // said twice
+				"data_value;starter;star;Star\n"                   // no such value
+				"data_value;power;x;X\n"                           // no such datum
+				"data_value;bypass;true;Yes\n"                     // not a list
+				"data_value;starter;two speeds\n"),                // neither label nor description
+				&skipped);
+			QCOMPARE(skipped, 5);
+			QCOMPARE(read.data_fields.size(), 2);
+			const PidCodification::DataField starter = read.data_fields.at(0);
+			QCOMPARE(starter.values, QStringList({QStringLiteral("direct"), QStringLiteral("soft starter"),
+												 QStringLiteral("two speeds"), QStringLiteral("drive")}));
+			QCOMPARE(PidCodification::dataValueName(starter, QStringLiteral("drive")),
+					 QStringLiteral("Variable frequency drive"));
+			QCOMPARE(PidCodification::dataValueDescription(starter, QStringLiteral("drive")),
+					 QStringLiteral("Soft start; speed set while running."));
+			QCOMPARE(PidCodification::dataValueName(starter, QStringLiteral("direct")),
+					 QStringLiteral("Direct on line"));
+			QVERIFY(PidCodification::dataValueDescription(starter, QStringLiteral("direct")).isEmpty());
+			QCOMPARE(PidCodification::dataValueName(starter, QStringLiteral("soft starter")),
+					 QStringLiteral("soft starter"));
+			QCOMPARE(PidCodification::dataValueDescription(starter, QStringLiteral("soft starter")),
+					 QStringLiteral("Electronic; no jolt."));
+			QCOMPARE(PidCodification::dataValueName(starter, QStringLiteral("two speeds")),
+					 QStringLiteral("two speeds"));
+
+				// kept by the project, and by its file of codes, after the data
+			QDomDocument doc;
+			QDomElement holder = doc.createElement(QStringLiteral("project"));
+			holder.appendChild(read.toXml(doc));
+			const QDomElement written = holder.firstChildElement().firstChildElement(QStringLiteral("data_field"));
+			QCOMPARE(written.attribute(QStringLiteral("name")), QStringLiteral("starter"));
+			QCOMPARE(written.elementsByTagName(QStringLiteral("value")).size(), 3);
+			PidCodification back;
+			back.fromXml(holder);
+			QCOMPARE(back, read);
+			const QString codes = read.codesToCsv();
+			QCOMPARE(PidCodification::fromCsv(codes), read);
+			QVERIFY(codes.contains(QStringLiteral(
+				"data_value;starter;drive;Variable frequency drive;\"Soft start; speed set while running.\"\n")));
+			QVERIFY(codes.contains(QStringLiteral("data_value;starter;soft starter;;\"Electronic; no jolt.\"\n")));
+			QVERIFY(codes.indexOf(QStringLiteral("data_value")) > codes.indexOf(QStringLiteral("data;pump;bypass")));
+			QVERIFY(!read.presentationToCsv().contains(QStringLiteral("data_value")));
+				// a project without any writes none
+			QVERIFY(!PidCodification::fromCsv(conditionLines()).codesToCsv().contains(QStringLiteral("data_value")));
+
+				// the standby: the label of the project before the name of
+				// QElectroTech
+			const PidCodification standby = PidCodification::fromCsv(QStringLiteral(
+				"data;pump;standby;Standby\n"
+				"data_value;standby;spare;In the store\n"));
+			const PidCodification::DataField field = standby.data_fields.first();
+			QCOMPARE(PidCodification::dataValueName(field, PidCodification::standbySpare()),
+					 QStringLiteral("In the store"));
+			QCOMPARE(PidCodification::dataValueName(field, PidCodification::standbyInstalled()),
+					 QStringLiteral("Installed standby"));
+		}
+
+			// The list of the section shows the labels, each value with its
+			// description; the element keeps the code; the warnings and
+			// "Correct" name a value by its label
+		void theListShowsTheLabels()
+		{
+			m_project->setPidCodification(PidCodification::fromCsv(
+				conditionLines() + labelLines() + QStringLiteral("data_value;starter;direct;Direct on line\n")));
+			Element *pump = place(m_folio, m_driven);
+			QVERIFY(pump);
+			pump->setOptionChoices(speed(QStringLiteral("variable")));
+			ElementDataWidget section(pump);
+			QComboBox *list = starterList(section);
+			QVERIFY(list);
+			QCOMPARE(listed(list), QStringList({QString(), QStringLiteral("drive")}));
+			QCOMPARE(list->itemText(1), QStringLiteral("Variable frequency drive"));
+			QCOMPARE(list->itemData(1, Qt::ToolTipRole).toString(),
+					 QStringLiteral("Soft start; speed set while running."));
+			QVERIFY(list->toolTip().isEmpty());
+
+			give(pump, QStringLiteral("pid_starter"), QStringLiteral("drive"));
+			QCOMPARE(list->currentText(), QStringLiteral("Variable frequency drive"));
+			QCOMPARE(list->toolTip(), QStringLiteral("Soft start; speed set while running."));
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
+
+				// a value the options do not allow: kept, by its label
+			pump->setOptionChoices(ElementOptions::Choices());
+			QCOMPARE(list->currentText(), QStringLiteral("Variable frequency drive"));
+			QCOMPARE(PidDataOptions::warnings(pump), QStringList({QStringLiteral(
+				"Starter \"Variable frequency drive\" does not go with the options of the symbol (Speed: Fixed).")}));
+			QStringList texts;
+			for (const PidDataOptions::Proposal &proposal : PidDataOptions::proposals(pump)) texts << proposal.text;
+			QCOMPARE(texts, QStringList({QStringLiteral("Set Starter to Direct on line"),
+										 QStringLiteral("Set Starter to soft starter"),
+										 QStringLiteral("Set Speed to Variable")}));
+		}
+
+			// A value of an option says what choosing it does to the data
+			// (step 9a-quinquies), in its tool tip, after what it means
+		void aChoiceSaysWhatItDoes()
+		{
+			m_project->setPidCodification(PidCodification::fromCsv(conditionLines() + labelLines()));
+			Element *pump = place(m_folio, m_driven);
+			QVERIFY(pump);
+			QCOMPARE(PidDataOptions::choiceEffect(pump, QStringLiteral("speed"), QStringLiteral("variable")),
+					 QStringLiteral("This choice: sets Starter to \"Variable frequency drive\"; adds Bypass."));
+				// the value it has, one it does not offer, an option it has not
+			QVERIFY(PidDataOptions::choiceEffect(pump, QStringLiteral("speed"), QStringLiteral("fixed")).isEmpty());
+			QVERIFY(PidDataOptions::choiceEffect(pump, QStringLiteral("speed"), QStringLiteral("fast")).isEmpty());
+			QVERIFY(PidDataOptions::choiceEffect(pump, QStringLiteral("gear"), QStringLiteral("fixed")).isEmpty());
+
+			pump->setOptionChoices(speed(QStringLiteral("variable")));
+			give(pump, QStringLiteral("pid_starter"), QStringLiteral("drive"));
+			const QString back_to_fixed = QStringLiteral("This choice: empties Starter; hides Bypass.");
+			QCOMPARE(PidDataOptions::choiceEffect(pump, QStringLiteral("speed"), QStringLiteral("fixed")),
+					 back_to_fixed);
+				// a choice which changes none of the data: nothing
+			QVERIFY(PidDataOptions::choiceEffect(pump, QStringLiteral("motor"), QStringLiteral("thermal")).isEmpty());
+
+				// the tool tip: what the value means, then what it does; for
+				// several symbols, what it means only
+			ElementOptions::Value fixed;
+			fixed.name = QStringLiteral("fixed");
+			fixed.descriptions.addName(QStringLiteral("en"), QStringLiteral("Always the same speed."));
+			QCOMPARE(ElementOptionsWidget::valueToolTip(fixed, QStringLiteral("speed"), pump),
+					 QStringLiteral("Always the same speed.\n") + back_to_fixed);
+			QCOMPARE(ElementOptionsWidget::valueToolTip(fixed, QStringLiteral("speed")),
+					 QStringLiteral("Always the same speed."));
+
+				// the list of the option in the Type and options section
+			ElementOptionsWidget tab(pump);
+			QComboBox *speeds = tab.comboFor(QStringLiteral("speed"));
+			QVERIFY(speeds);
+			QCOMPARE(speeds->itemData(speeds->findData(QStringLiteral("fixed")), Qt::ToolTipRole).toString(),
+					 back_to_fixed);
+			QVERIFY(speeds->toolTip().isEmpty());   // the value it has: nothing to say
+
+				// nothing for a symbol of a project without data, nor for an
+				// electrical one
+			Element *coil = place(m_folio, m_electrical);
+			QVERIFY(PidDataOptions::choiceEffect(coil, QStringLiteral("speed"), QStringLiteral("fixed")).isEmpty());
+			QVERIFY(PidDataOptions::choiceEffect(nullptr, QStringLiteral("speed"), QStringLiteral("fixed")).isEmpty());
 		}
 
 			// A motor which comes to have two speeds says so on the folio

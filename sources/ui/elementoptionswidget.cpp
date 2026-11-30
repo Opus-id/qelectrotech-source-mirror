@@ -216,6 +216,25 @@ QIcon ElementOptionsWidget::drawingIcon(const ElementsLocation &location,
 }
 
 /**
+	@brief ElementOptionsWidget::valueToolTip
+	See the declaration
+*/
+QString ElementOptionsWidget::valueToolTip(const ElementOptions::Value &value, const QString &option,
+										   const Element *element)
+{
+	QStringList lines;
+	const QString description = value.descriptions.name(QString()).trimmed();
+	if (!description.isEmpty()) {
+		lines << description;
+	}
+	const QString effect = PidDataOptions::choiceEffect(element, option, value.name);
+	if (!effect.isEmpty()) {
+		lines << effect;
+	}
+	return lines.join(QLatin1Char('\n'));
+}
+
+/**
 	@brief ElementOptionsWidget::choose
 	Give each of @p elements whose symbol offers the value @p value of the
 	option @p option that value, as the list of the option does: a default
@@ -323,11 +342,25 @@ void ElementOptionsWidget::updateUi()
 	{
 		const QSignalBlocker blocker(pair.second);
 		pair.second->setCurrentIndex(pair.second->findData(resolved.value(pair.first)));
-			//Each value drawn with the other options as they are chosen
+			//Each value drawn with the other options as they are chosen,
+			//with what it means and what choosing it does (step 9a-quinquies)
+		const ElementOptions::Option *option = m_element->elementData().m_options.option(pair.first);
 		for (int i = 0 ; i < pair.second->count() ; ++i) {
+			const QString value = pair.second->itemData(i).toString();
 			ElementOptions::Choices choices = resolved;
-			choices.insert(pair.first, pair.second->itemData(i).toString());
+			choices.insert(pair.first, value);
 			pair.second->setItemIcon(i, drawingIcon(location, choices, pair.second->palette()));
+			QString tool_tip;
+			for (const ElementOptions::Value &known : option ? option->values : QList<ElementOptions::Value>()) {
+				if (known.name == value) {
+					tool_tip = valueToolTip(known, pair.first, m_element.data());
+				}
+			}
+			pair.second->setItemData(i, tool_tip.isEmpty() ? QVariant() : QVariant(tool_tip), Qt::ToolTipRole);
+				//The list closed: what the value it shows means
+			if (i == pair.second->currentIndex()) {
+				pair.second->setToolTip(tool_tip);
+			}
 		}
 		fitPopup(pair.second);
 	}

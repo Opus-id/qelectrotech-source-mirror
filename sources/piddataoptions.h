@@ -79,6 +79,12 @@ namespace PidDataOptions {
 	QUndoCommand *optionsCommand(Element *element, const ElementOptions::Choices &new_choices,
 								 QUndoCommand *parent = nullptr);
 
+		/// What giving @p element the value @p value of its option @p option
+		/// does to its data, in a sentence ("This choice: sets Starter to
+		/// "Drive"; adds Bypass."), the values by their labels; none when it
+		/// does nothing to them, or is the value it has (step 9a-quinquies)
+	QString choiceEffect(const Element *element, const QString &option, const QString &value);
+
 		/// Give @p element, a symbol placed new and not yet on a folio of
 		/// project @p codification belongs to, the one value its options
 		/// leave each empty list; no undo

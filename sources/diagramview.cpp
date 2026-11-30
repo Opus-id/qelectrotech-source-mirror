@@ -4410,6 +4410,9 @@ void DiagramView::updateOptionsMenu()
 
 		auto *submenu = new QMenu(option.names.name(option.name), m_options_menu);
 		submenu->setStyle(largeMenuIconsStyle());
+			//Each value says what it means, and, for one symbol, what
+			//choosing it does to its data (step 9a-quinquies)
+		submenu->setToolTipsVisible(true);
 		for (const ElementOptions::Value &value : std::as_const(values))
 		{
 			ElementOptions::Choices choices = first_resolved;
@@ -4417,6 +4420,11 @@ void DiagramView::updateOptionsMenu()
 			QAction *action = submenu->addAction(
 						ElementOptionsWidget::drawingIcon(first->location(), choices, submenu->palette()),
 						value.names.name(value.name));
+			const QString tool_tip = ElementOptionsWidget::valueToolTip(
+						value, option.name, elements.size() == 1 ? first : nullptr);
+			if (!tool_tip.isEmpty()) {
+				action->setToolTip(tool_tip);
+			}
 			action->setCheckable(true);
 			action->setChecked(std::all_of(elements.cbegin(), elements.cend(),
 				[&option, &value](const Element *element) {

@@ -188,6 +188,16 @@ class PidCodification
 				/// always may. Written in a file after the value, between
 				/// brackets: "drive[speed=variable]".
 			QMap<QString, QString> value_conditions;
+				/// What the user reads for a value of the list, in the
+				/// language of the project ("Star-delta" for star_delta), by
+				/// value; none: the value itself. The value stays what the
+				/// file of the project, its lists and the scripts keep (step
+				/// 9a-quinquies). A line of its own in a file:
+				/// "data_value;starter;star_delta;Star-delta;Starts in star...".
+			QMap<QString, QString> value_labels;
+				/// What a value means, one sentence, shown in a tool tip
+				/// where it is chosen, by value; none for most
+			QMap<QString, QString> value_descriptions;
 
 			QString key() const { return dataPrefix() + name; }
 			QString title() const { return label.isEmpty() ? name : label; }
@@ -214,7 +224,9 @@ class PidCodification
 				return name == other.name && classes == other.classes && label == other.label
 						&& unit == other.unit && kind == other.kind && values == other.values
 						&& dexpi == other.dexpi && condition == other.condition
-						&& value_conditions == other.value_conditions;
+						&& value_conditions == other.value_conditions
+						&& value_labels == other.value_labels
+						&& value_descriptions == other.value_descriptions;
 			}
 		};
 			/// Splits "name[condition]" into @p name and @p condition (none
@@ -266,8 +278,20 @@ class PidCodification
 		static QString standbySpare() { return QStringLiteral("spare"); }
 		static QStringList standbyValues() { return {standbyInstalled(), standbySpare()}; }
 			/// What the user reads for the value @p value of the datum
-			/// @p field: translated for those of the standby; else the value
+			/// @p field: its label (DataField::value_labels); else translated
+			/// for those of the standby; else the value
 		static QString dataValueName(const DataField &field, const QString &value);
+			/// What the value @p value of the datum @p field means
+			/// (DataField::value_descriptions); none when the project does
+			/// not say
+		static QString dataValueDescription(const DataField &field, const QString &value);
+			/// Give the value @p value of the datum named @p name its label
+			/// @p label and its description @p description; false, nothing
+			/// changed, when there is no such datum, when it is no list or
+			/// the list has no such value, when both are empty, or when the
+			/// value has some already
+		bool setDataValueText(const QString &name, const QString &value,
+							  const QString &label, const QString &description);
 			/// What a spare kept in its crate writes on the folio, a setting
 			/// of the presentation ("text_option;spare_text;IN CRATE");
 			/// none: spareText() gives the translated name of the value.

@@ -213,6 +213,64 @@ QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOpti
 	return undo;
 }
 
+QString PidDataOptions::choiceEffect(const Element *element, const QString &option, const QString &value)
+{
+	if (!element) {
+		return QString();
+	}
+	const ElementOptions &options = element->elementData().m_options;
+	const ElementOptions::Option *offered = options.option(option);
+	const ElementOptions::Choices old_resolved = element->resolvedOptions();
+	if (!offered || !offered->hasValue(value) || old_resolved.value(option) == value) {
+		return QString();
+	}
+	ElementOptions::Choices choices = element->optionChoices();
+	if (value == offered->default_value) {
+		choices.remove(option);
+	} else {
+		choices.insert(option, value);
+	}
+	const ElementOptions::Choices new_resolved = options.resolved(choices);
+	const QList<PidCodification::DataField> fields = fieldsOf(element);
+	const DiagramContext old_information = element->elementInformations();
+	const DiagramContext new_information = followed(fields, old_resolved, new_resolved, old_information);
+	QStringList effects;
+	for (const PidCodification::DataField &field : fields)
+	{
+		const QString old_value = old_information.value(field.key()).toString();
+		const QString new_value = new_information.value(field.key()).toString();
+		const bool shown_before = field.isShownWith(old_resolved);
+		const bool shown_after = field.isShownWith(new_resolved);
+		if (old_value != new_value)
+		{
+			effects << (new_value.isEmpty()
+						? QCoreApplication::translate("PidDataOptions", "empties %1",
+													  "what a choice of an option does: a datum of the symbol")
+						  .arg(field.title())
+						: QCoreApplication::translate("PidDataOptions", "sets %1 to \"%2\"",
+													  "what a choice of an option does: a datum of the symbol, its value")
+						  .arg(field.title(), PidCodification::dataValueName(field, new_value)));
+		}
+		else if (!shown_before && shown_after) {
+			effects << QCoreApplication::translate("PidDataOptions", "adds %1",
+												   "what a choice of an option does: a datum of the symbol")
+					   .arg(field.title());
+		}
+		else if (shown_before && !shown_after) {
+			effects << QCoreApplication::translate("PidDataOptions", "hides %1",
+												   "what a choice of an option does: a datum of the symbol")
+					   .arg(field.title());
+		}
+	}
+	if (effects.isEmpty()) {
+		return QString();
+	}
+	return QCoreApplication::translate("PidDataOptions", "This choice: %1.",
+									   "what a choice of an option does to the data of the symbol")
+			.arg(effects.join(QCoreApplication::translate("PidDataOptions", "; ",
+														  "between two things a choice of an option does")));
+}
+
 QUndoCommand *PidDataOptions::addTextCommand(Element *element, const QString &info_name, QUndoCommand *parent)
 {
 	return new AddTextCommand(element, info_name, parent);

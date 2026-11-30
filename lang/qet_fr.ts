@@ -42117,5 +42117,35 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <comment>context menu action: a datum of a symbol</comment>
         <translation>Vider %1</translation>
     </message>
+    <message>
+        <source>empties %1</source>
+        <comment>what a choice of an option does: a datum of the symbol</comment>
+        <translation>vide %1</translation>
+    </message>
+    <message>
+        <source>sets %1 to &quot;%2&quot;</source>
+        <comment>what a choice of an option does: a datum of the symbol, its value</comment>
+        <translation>passe %1 à « %2 »</translation>
+    </message>
+    <message>
+        <source>adds %1</source>
+        <comment>what a choice of an option does: a datum of the symbol</comment>
+        <translation>ajoute %1</translation>
+    </message>
+    <message>
+        <source>hides %1</source>
+        <comment>what a choice of an option does: a datum of the symbol</comment>
+        <translation>masque %1</translation>
+    </message>
+    <message>
+        <source>This choice: %1.</source>
+        <comment>what a choice of an option does to the data of the symbol</comment>
+        <translation>Ce choix : %1.</translation>
+    </message>
+    <message>
+        <source>; </source>
+        <comment>between two things a choice of an option does</comment>
+        <translation> ; </translation>
+    </message>
 </context>
 </TS>
