@@ -706,9 +706,10 @@ int checkOneElement(const QString &path, bool grid)
 
 	// QET loads the element but leaves out a shape with a "nan" or "inf"
 	// coordinate, on the folio and in the element editor.
-	const QDomNodeList description = root.elementsByTagName("description");
-	for (QDomNode n = description.isEmpty() ? QDomNode()
-					  : description.at(0).firstChild() ;
+	// The drawing is the <description> child of the definition: a value of
+	// an option may hold a <description lang> of its own, written before it
+	const QDomElement description = root.firstChildElement("description");
+	for (QDomNode n = description.firstChild() ;
 		 !n.isNull() ; n = n.nextSibling()) {
 		const QDomElement shape = n.toElement();
 		if (!shape.isNull() && QET::hasNonFiniteGeometry(shape)) {
