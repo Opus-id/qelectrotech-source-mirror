@@ -634,6 +634,15 @@ line.*
   from the bottom* or *Read as the symbol is turned*; `vertical_texts` in
   the block, CSV line `text_option;vertical_texts;from_bottom`). The file
   is the same either way.
+  The identifier is a code of the project: a list of its codification
+  gives each P&ID symbol its own, by the name of its file (*Identifiers*
+  tab of the codes, CSV line `identifier;pump_centrifugal;PC`), so that
+  one library serves several codifications. A symbol the list has not
+  takes the identifier of its symbol file (`prefix`), else of its folder,
+  as before; an electrical symbol never takes one from the list. A symbol
+  takes it when it is placed or its type changed; a list changed later
+  changes no tag by itself: select the symbols, then *Apply the
+  identifiers* in the *P&ID tag* of the selection (one undo step).
   The functional units come with the codification of the project (CSV line
   `unit;U01;Lifting`), the models with its presentation (CSV line
   `tag_model;equipment;...`) or are typed in the *Models* section of the
@@ -921,7 +930,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, `<definition>` | `pid_run` | names of nozzles, space separated (`N1 N2 N3`) | the two nozzles of a `pid_inline` symbol | a tee or a three-way valve |
 | `.elmt`, `<definition>` | `pid_role` | `reducer`, `free_end`, `spec_break`, `junction`, `closure`, `insulation_limit`, `jacket_limit`, `flow_arrow` | none | the symbol plays that role for the lines |
 | `.elmt`, `<definition>` | `pid_large` | name of a nozzle (`N1`) | none: the way of the reducer is not checked | a reducer names its large side; a large side smaller than the other one is marked |
-| `.elmt`, `<definition>` | `prefix` | identifier of the tag (`PC`) | that of the collection folder | the symbol gives one |
+| `.elmt`, `<definition>` | `prefix` | identifier of the tag (`PC`) | that of the collection folder | the symbol gives one; for a P&ID symbol, the project may give another (`<symbol_identifier>`) |
 | `.elmt`, `<definition>` | `<options>` block | options, each with named values and a default | no option | the symbol declares options |
 | `.elmt`, `<options>`, a `<value>` | `<descriptions><description lang/></descriptions>` | what the value means, one sentence by language, beside its `<names>` | none: no tool tip | the library says what the value means (tool tip of the *Type and options* list and of the *Options* submenu) |
 | `.elmt`, a part | `show_if` | `option=value,value`, conditions separated by `;` | always drawn | the part belongs to some values |
@@ -955,7 +964,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<conductor>` | `pid_status` | `existing`, `demolished` | to be built | a pipe or a signal line not to be built |
 | `.qet`, `<conductor>` | `pid_signal_type` | `pneumatic`, `electrical`, `hydraulic`, `capillary`, `guided_electromagnetic`, `data_link`, `process_connection` | undefined | a signal line whose type is chosen |
 | `.qet`, `<project>` | `<text_leaders distance end/>` | `distance` in mm (`5`); `end` = `dot`, `arrow` | none: no leader line; a plain end | the leader lines of the texts are on |
-| `.qet`, `<project>` | `<pid_codification>` block | fluids, materials and their sizes, functional units, instrument letters (`<instrument_letters code name/>`), equal DN, tag models, colors, text sizes, text options | none | the project has a codification |
+| `.qet`, `<project>` | `<pid_codification>` block | fluids, materials and their sizes, functional units, instrument letters (`<instrument_letters code name/>`), identifiers of the symbols, equal DN, tag models, colors, text sizes, text options | none | the project has a codification |
 | `.qet`, `<project>` | `<wire_crossings hop shape/>` | `hop` = `thinner` (QElectroTech: `horizontal`, `vertical`); `shape` = `gap` | no hop; an arc | the thinner line gives way; a gap instead of an arc |
 | `.qet`, `<pid_codification>` | `<data_field name classes label unit kind values dexpi show_if/>` | `name` in small letters (`power`); `classes` = the `pid_class` of the symbols which have it, separated by spaces; `kind` = `number`, `list`, `yes_no`; `values` of a list separated by bars, each one may end with a condition on the options of the symbol between brackets (`drive[speed=variable]`, words of `show_if`); `show_if` = the condition the whole datum wants (in the CSV: brackets after its name, `bypass[speed=variable]`) | no data field; `kind` = text; no condition | the project declares data for its symbols; a value or a datum goes with some options only |
 | `.qet`, `<data_field>` | `description` | what the datum is, one sentence, shown in the tool tip of its line before its key (in the CSV: the last field of its `data` line, after the name DEXPI gives it; it may hold `;`) | none: the tool tip gives the key only | the project says what the datum is |
@@ -970,6 +979,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<pid_codification>` | `reducer_sizes` | `false` | `true`: a reducer without a label writes its two sizes | they are not written |
 | `.qet`, `<pid_codification>` | `instrument_numbering` | `parallel` | in series | the loops of the instruments are numbered in parallel |
 | `.qet`, `<pid_codification>` | `<tool_symbol role location/>` | `role` = `free_end`, `tee`, `blind_flange` or `reducer`; `location` a symbol of a collection (`custom://…`) | none: the pipe tool needs a nozzle, a click on a pipe places no tee, a process connection is not drawn to a free end, *Correct* inserts no reducer | a symbol is chosen for the role |
+| `.qet`, `<pid_codification>` | `<symbol_identifier symbol identifier/>` | `symbol` = the name of the file of a P&ID symbol without `.elmt` (`pump_centrifugal`); `identifier` = the identifier of its tags (`PC`) | none: the identifier of the symbol file, else of its folder | the project gives a symbol an identifier (page *P&ID*, *Codification*, *Identifiers*; CSV line `identifier;pump_centrifugal;PC`); taken when the symbol is placed or its type changed, or by *Apply the identifiers* on a selection |
 | `.qet`, `<pid_codification>` | `<option_default family option value/>` | `family` = a `pid_family`; `option`, `value` = names of the `<options>` block of its symbols (`instrument`, `shape`, `oval`) | none: a symbol placed new takes the defaults of its own file | the project gives an option of a family a value (page *P&ID*, *Symbols*; right click, *Options*); only a symbol placed new takes it, written in its own `<options>` |
 | `.qet`, `<shape>` | `cloud` | `revision`, `review` | none: a plain shape | the shape is a revision cloud or a review note |
 | `.qet`, `<shape>` of a cloud | `revision` | the index, text (`B`) | none: no triangle | the cloud has an index |
