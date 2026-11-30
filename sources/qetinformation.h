@@ -62,6 +62,9 @@ namespace QETInformation
 		//is a spare kept in its crate (PidCodification::spareText()),
 		//nothing when it is not (@sa Element::pidStandbyText)
 	static QString PID_STANDBY_TEXT                  = "pid_standby_text";
+		//Nor what it writes when its motor has two speeds
+		//(PidCodification::twoSpeedsText()) (@sa Element::pidSpeedText)
+	static QString PID_SPEED_TEXT                    = "pid_speed_text";
 	static QString ELMT_FORMULA                      = "formula";
 	/**
 		Uuid of the project's element numbering scheme the element's

@@ -625,6 +625,9 @@ void DiagramEventAddElement::addElement()
 	PidLineMagnet::clearMark();
 	element -> setRotation(m_element -> rotation());
 	m_diagram -> addItem(element);
+		//A motor with two speeds says so at once, in the words of its
+		//project (step 9a-quater)
+	PidDataOptions::takeSpeedText(element);
 
 	QUndoCommand *undo_object = new QUndoCommand(tr("insert %1").arg(element->name()));
 	new AddGraphicsObjectCommand(element, m_diagram, m_element -> pos(), undo_object);

@@ -274,6 +274,15 @@ class PidCodification
 			/// Written only when set.
 		QString spare_text;
 		QString spareText() const;
+			/// What a motor with two speeds writes on the folio, above it
+			/// (option speedOption() of its symbol at twoSpeeds(): no
+			/// standard has a sign for it), a setting of the presentation
+			/// ("text_option;two_speeds_text;2V"); none: twoSpeedsText()
+			/// gives the translated default. Written only when set.
+		QString two_speeds_text;
+		QString twoSpeedsText() const;
+		static QString speedOption() { return QStringLiteral("speed"); }
+		static QString twoSpeeds() { return QStringLiteral("two_speeds"); }
 
 			/// The DN of the project which are the same size of line, by
 			/// pairs, the smaller first, in order: DN 60 exists for cast
@@ -729,7 +738,7 @@ class PidCodification
 					|| vertical_texts != VerticalTexts::Computer || !nozzle_texts_on_paper
 					|| !show_nozzle_sizes || !nozzle_dn_prefix || !reducer_sizes || decimal != Decimal::Language || !tag_models.isEmpty()
 					|| insulation_stub != defaultInsulationStub()
-					|| parallel_numbering || !spare_text.isEmpty()
+					|| parallel_numbering || !spare_text.isEmpty() || !two_speeds_text.isEmpty()
 					|| !drawn_connections.isEmpty() || !drawsOnAllFamilies() || !tool_symbols.isEmpty()
 				|| !option_defaults.isEmpty() || line_kinds != isoLineKinds();
 		}
@@ -800,7 +809,8 @@ class PidCodification
 			/// "text_option;vertical_texts;from_bottom" (or "as_turned",
 			/// vertical_texts), or of the line
 			/// "text_option;spare_text;IN CRATE" (spare_text, as it is typed),
-			/// or of the line
+			/// or of the line "text_option;two_speeds_text;2V" (two_speeds_text,
+			/// as it is typed), or of the line
 			/// "text_option;drawn_connections;flange butt_weld" (the words
 			/// of PipeConnection, a word not known being left out), and of lines
 			/// "tool_symbol;free_end;custom://folder/symbol.elmt" ("symbole_outil",

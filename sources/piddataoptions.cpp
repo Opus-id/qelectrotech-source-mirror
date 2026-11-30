@@ -22,12 +22,14 @@
 #include "factory/elementpicturefactory.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
+#include "qetinformation.h"
 #include "qetpalette.h"
 #include "qetproject.h"
 #include "undocommand/changeelementinformationcommand.h"
 #include "undocommand/changeelementoptionscommand.h"
 
 #include <QCoreApplication>
+#include <QGraphicsScene>
 #include <QPainter>
 #include <QUndoCommand>
 
@@ -71,6 +73,49 @@ namespace
 		}
 		return texts.join(QStringLiteral("; "));
 	}
+
+		/// See PidDataOptions::addTextCommand()
+	class AddTextCommand : public QUndoCommand
+	{
+		public:
+			AddTextCommand(Element *element, const QString &info_name, QUndoCommand *parent) :
+				QUndoCommand(parent), m_element(element), m_info_name(info_name) {}
+
+			~AddTextCommand() override
+			{
+				if (m_text && (!m_element || !m_element->dynamicTextItems().contains(m_text.data()))) {
+					delete m_text.data();
+				}
+			}
+
+			void redo() override
+			{
+				if (!m_element) {
+					return;
+				}
+				if (!m_text) {
+					m_text = m_element->newPidText(m_info_name);
+				}
+				m_text->setParentItem(m_element.data());
+				m_element->addDynamicTextItem(m_text.data());
+			}
+
+			void undo() override
+			{
+				if (!m_element || !m_text) {
+					return;
+				}
+				m_element->removeDynamicTextItem(m_text.data());
+				if (m_text->scene()) {
+					m_text->scene()->removeItem(m_text.data());
+				}
+			}
+
+		private:
+			QPointer<Element> m_element;
+			QString m_info_name;
+			QPointer<DynamicElementTextItem> m_text;
+	};
 
 		/// The symbol a right click on @p item is about: the symbol, or the
 		/// symbol of a text of its own
@@ -146,18 +191,51 @@ QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOpti
 		return nullptr;
 	}
 	const ElementOptions &options = element->elementData().m_options;
+	const ElementOptions::Choices old_resolved = options.resolved(element->optionChoices());
+	const ElementOptions::Choices new_resolved = options.resolved(new_choices);
 	const DiagramContext old_information = element->elementInformations();
-	const DiagramContext new_information = followed(fieldsOf(element),
-													options.resolved(element->optionChoices()),
-													options.resolved(new_choices), old_information);
-	if (new_information == old_information) {
+	const DiagramContext new_information = followed(fieldsOf(element), old_resolved,
+													new_resolved, old_information);
+	const bool speed_text = needsSpeedText(element, old_resolved, new_resolved);
+	if (new_information == old_information && !speed_text) {
 		return new ChangeElementOptionsCommand(element, new_choices, parent);
 	}
 	auto *undo = new QUndoCommand(parent);
 	auto *change = new ChangeElementOptionsCommand(element, new_choices, undo);
 	undo->setText(change->text());
-	new ChangeElementInformationCommand(element, old_information, new_information, undo);
+	if (new_information != old_information) {
+		new ChangeElementInformationCommand(element, old_information, new_information, undo);
+	}
+		//After the options: the text is made with the motor it speaks of
+	if (speed_text) {
+		addTextCommand(element, QETInformation::PID_SPEED_TEXT, undo);
+	}
 	return undo;
+}
+
+QUndoCommand *PidDataOptions::addTextCommand(Element *element, const QString &info_name, QUndoCommand *parent)
+{
+	return new AddTextCommand(element, info_name, parent);
+}
+
+bool PidDataOptions::needsSpeedText(const Element *element, const ElementOptions::Choices &old_resolved,
+									const ElementOptions::Choices &new_resolved)
+{
+	const QString option = PidCodification::speedOption();
+	return element && !element->elementData().m_pid_family.isEmpty()
+			&& new_resolved.value(option) == PidCodification::twoSpeeds()
+			&& old_resolved.value(option) != PidCodification::twoSpeeds()
+			&& !element->showsInformationText(QETInformation::PID_SPEED_TEXT);
+}
+
+void PidDataOptions::takeSpeedText(Element *element)
+{
+	if (!needsSpeedText(element, ElementOptions::Choices(), element ? element->resolvedOptions()
+																	 : ElementOptions::Choices())) {
+		return;
+	}
+	DynamicElementTextItem *text = element->newPidText(QETInformation::PID_SPEED_TEXT);
+	element->addDynamicTextItem(text);
 }
 
 void PidDataOptions::takeData(Element *element, const PidCodification &codification)

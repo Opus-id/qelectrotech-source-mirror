@@ -18201,6 +18201,11 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <source>Spare in its crate</source>
         <translation>Secours en caisse</translation>
     </message>
+    <message>
+        <source>2S</source>
+        <comment>a motor with two speeds, written above it</comment>
+        <translation>2V</translation>
+    </message>
 </context>
 <context>
     <name>PidConfigPage</name>

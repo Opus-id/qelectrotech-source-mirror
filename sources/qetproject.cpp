@@ -4941,6 +4941,8 @@ void QETProject::setPidCodification(const PidCodification &codification)
 	const bool reading = codification.vertical_texts != m_pid_codification.vertical_texts;
 		//What a spare kept in its crate writes on the folio
 	const bool spare_text = codification.spareText() != m_pid_codification.spareText();
+		//and a motor with two speeds
+	const bool speed_text = codification.twoSpeedsText() != m_pid_codification.twoSpeedsText();
 	if (codification.text_sizes.value(PidCodification::nozzleTexts())
 			!= m_pid_codification.text_sizes.value(PidCodification::nozzleTexts())
 		|| codification.show_nozzle_sizes != m_pid_codification.show_nozzle_sizes
@@ -4984,7 +4986,10 @@ void QETProject::setPidCodification(const PidCodification &codification)
 				element->updatePidLabel();
 					//and the text of a spare kept in its crate
 				if (spare_text) {
-					element->refreshStandbyText();
+					element->refreshInformationText(QETInformation::PID_STANDBY_TEXT);
+				}
+				if (speed_text) {
+					element->refreshInformationText(QETInformation::PID_SPEED_TEXT);
 				}
 					//and what its table of diameters says of its nozzles
 				for (Terminal *terminal : element->terminals()) {

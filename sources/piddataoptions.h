@@ -74,7 +74,8 @@ namespace PidDataOptions {
 
 		/// The undo step giving @p element the choices @p new_choices, its
 		/// data following them, under @p parent; null when the choices are
-		/// those it has
+		/// those it has. A motor which comes to have two speeds gets its
+		/// text in the same step (needsSpeedText())
 	QUndoCommand *optionsCommand(Element *element, const ElementOptions::Choices &new_choices,
 								 QUndoCommand *parent = nullptr);
 
@@ -82,6 +83,21 @@ namespace PidDataOptions {
 		/// project @p codification belongs to, the one value its options
 		/// leave each empty list; no undo
 	void takeData(Element *element, const PidCodification &codification);
+
+		/// The undo step placing on @p element, under @p parent, a text
+		/// showing the information @p info_name (Element::newPidText()),
+		/// made when the step is first done: the element has its value by
+		/// then, and a step which is never done leaves nothing behind
+	QUndoCommand *addTextCommand(Element *element, const QString &info_name, QUndoCommand *parent);
+
+		/// @p element, a P&ID symbol whose options go from @p old_resolved
+		/// to @p new_resolved, comes to have a motor with two speeds and
+		/// has no text showing it yet (step 9a-quater)
+	bool needsSpeedText(const Element *element, const ElementOptions::Choices &old_resolved,
+						const ElementOptions::Choices &new_resolved);
+		/// Give @p element, a symbol placed new, now on its folio, the text
+		/// of a motor with two speeds when its options say so; no undo
+	void takeSpeedText(Element *element);
 
 		/// What is wrong with a datum of a symbol: a value its options do not
 		/// allow (Value), or a datum they do not have, filled (Datum)

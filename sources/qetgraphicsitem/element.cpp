@@ -690,6 +690,8 @@ void Element::setOptionChoices(const ElementOptions::Choices &choices)
 	for (Terminal *terminal : std::as_const(m_terminals)) {
 		terminal->update();
 	}
+		//and the text of a motor with two speeds (step 9a-quater)
+	refreshInformationText(QETInformation::PID_SPEED_TEXT);
 	emit optionChoicesChanged();
 }
 
@@ -5098,6 +5100,9 @@ QString Element::infoForDisplay(const QString &info_name, const Element *drawn_o
 	if (info_name == QETInformation::PID_STANDBY_TEXT) {
 		return pidStandbyText();
 	}
+	if (info_name == QETInformation::PID_SPEED_TEXT) {
+		return pidSpeedText();
+	}
 	if (m_data.m_type == ElementData::Terminal
 		&& QETInformation::isTerminalConductorInfo(info_name)) {
 		return conductorInfoForDisplay(info_name);
@@ -5280,20 +5285,35 @@ QString Element::pidStandbyText() const
 }
 
 /**
-	@brief Element::showsStandbyText
+	@brief Element::pidSpeedText
 	See the declaration
 */
-bool Element::showsStandbyText() const
+QString Element::pidSpeedText() const
+{
+	if (m_data.m_pid_family.isEmpty()
+		|| resolvedOptions().value(PidCodification::speedOption()) != PidCodification::twoSpeeds()) {
+		return QString();
+	}
+	const Diagram *folio = diagram();
+	return (folio && folio->project()) ? folio->project()->pidCodification().twoSpeedsText()
+									   : PidCodification().twoSpeedsText();
+}
+
+/**
+	@brief Element::showsInformationText
+	See the declaration
+*/
+bool Element::showsInformationText(const QString &info_name) const
 {
 	QList<DynamicElementTextItem *> texts = dynamicTextItems();
 	for (const ElementTextItemGroup *group : textGroups()) {
 		texts << group->texts();
 	}
-	const QString variable = QStringLiteral("%{") + QETInformation::PID_STANDBY_TEXT + QLatin1Char('}');
+	const QString variable = QStringLiteral("%{") + info_name + QLatin1Char('}');
 	for (const DynamicElementTextItem *text : std::as_const(texts))
 	{
 		if (text->textFrom() == DynamicElementTextItem::ElementInfo
-			&& text->infoName() == QETInformation::PID_STANDBY_TEXT) {
+			&& text->infoName() == info_name) {
 			return true;
 		}
 		if (text->textFrom() == DynamicElementTextItem::CompositeText
@@ -5305,28 +5325,18 @@ bool Element::showsStandbyText() const
 }
 
 /**
-	@brief Element::newStandbyText
+	@brief Element::newPidText
 	See the declaration
 */
-DynamicElementTextItem *Element::newStandbyText()
+DynamicElementTextItem *Element::newPidText(const QString &info_name)
 {
-		//Under the drawing and the texts it shows now, its label among them
-	QRectF shown = boundingRect();
-	QList<DynamicElementTextItem *> texts = dynamicTextItems();
-	for (const ElementTextItemGroup *group : textGroups()) {
-		texts << group->texts();
-	}
-	for (DynamicElementTextItem *text : std::as_const(texts)) {
-		if (!text->toPlainText().trimmed().isEmpty()) {
-			shown |= text->mapRectToItem(this, text->boundingRect());
-		}
-	}
-
+	const bool speed = info_name == QETInformation::PID_SPEED_TEXT;
 	auto *text = new DynamicElementTextItem(this);
 	text->setTextFrom(DynamicElementTextItem::ElementInfo);
-	text->setInfoName(QETInformation::PID_STANDBY_TEXT);
-		//It stays centred where it is, and level when the symbol turns
-	text->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
+	text->setInfoName(info_name);
+		//It stays where it is put when what it reads changes (centred, or
+		//from its left), and level when the symbol turns
+	text->setAlignment(speed ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignHCenter | Qt::AlignTop);
 	text->setKeepVisualRotation(true);
 	const Diagram *folio = diagram();
 	const int size = (folio && folio->project()) ? labelSize(folio->project()->pidCodification()) : 0;
@@ -5335,18 +5345,62 @@ DynamicElementTextItem *Element::newStandbyText()
 		font.setPointSize(size);
 		text->setFont(font);
 	}
-	text->setPlainText(pidStandbyText());
-	text->setPos(shown.center().x() - text->boundingRect().width() / 2, shown.bottom());
+	text->setPlainText(speed ? pidSpeedText() : pidStandbyText());
+	const QSizeF room = text->boundingRect().size();
+
+	if (speed)
+	{
+			//Above the drive, whatever side the machine it drives lies on: a
+			//shaft going down to a pump, left or right to a screw or a mixer
+		QRectF drive = ElementPictureFactory::instance()->optionPartsRect(
+				m_location, m_option_choices, {QStringLiteral("motor"), QStringLiteral("gear")});
+		if (drive.isEmpty()) {
+			drive = drawingRect();
+		}
+			//Right of it, level with the middle of what stands on the axis:
+			//from its top, where the signal line leaves it upwards (the
+			//highest signal terminal of the drive), to its bottom; the arc of
+			//two directions, above on the left, moves nothing
+		qreal top = drive.top();
+		bool found = false;
+		for (const Terminal *terminal : std::as_const(m_terminals)) {
+			const QPointF at = mapFromScene(terminal->dockConductor());
+			if (terminal->medium() == TerminalData::Signal
+				&& drive.adjusted(-1, -1, 1, 1).contains(at) && (!found || at.y() < top)) {
+				top = at.y();
+				found = true;
+			}
+		}
+		const qreal middle = (top + drive.bottom()) / 2;
+			//Half a millimetre between the drive and the letters, not their
+			//box, which has a margin
+		const qreal gap = 2 - text->document()->documentMargin();
+		text->setPos(drive.right() + gap, middle - room.height() / 2);
+		return text;
+	}
+
+		//Under the drawing and the texts it shows now, its label among them
+	QRectF shown = boundingRect();
+	QList<DynamicElementTextItem *> texts = dynamicTextItems();
+	for (const ElementTextItemGroup *group : textGroups()) {
+		texts << group->texts();
+	}
+	for (DynamicElementTextItem *other : std::as_const(texts)) {
+		if (!other->toPlainText().trimmed().isEmpty()) {
+			shown |= other->mapRectToItem(this, other->boundingRect());
+		}
+	}
+	text->setPos(shown.center().x() - room.width() / 2, shown.bottom());
 	return text;
 }
 
 /**
-	@brief Element::refreshStandbyText
+	@brief Element::refreshInformationText
 	See the declaration
 */
-void Element::refreshStandbyText()
+void Element::refreshInformationText(const QString &info_name)
 {
-	if (showsStandbyText()) {
+	if (showsInformationText(info_name)) {
 		emit elementInfoChange(m_data.m_informations, m_data.m_informations);
 	}
 }
@@ -5363,6 +5417,7 @@ void Element::addDisplayValues(DiagramContext &dc)
 			dc.addValue(key, pidTagPart(key));
 		}
 		dc.addValue(QETInformation::PID_STANDBY_TEXT, pidStandbyText());
+		dc.addValue(QETInformation::PID_SPEED_TEXT, pidSpeedText());
 	}
 	dc.addValue(QETInformation::ELMT_TERMINAL_NUMBER, terminalNumberForDisplay());
 	dc.addValue(QETInformation::ELMT_CONDUCTOR_TEXT,  conductorTextForDisplay());

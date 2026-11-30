@@ -70,6 +70,7 @@ namespace
 	const QString decimal_word = QStringLiteral("decimal_separator");
 	const QString insulation_stub_word = QStringLiteral("insulation_stub");
 	const QString spare_text_word = QStringLiteral("spare_text");
+	const QString two_speeds_text_word = QStringLiteral("two_speeds_text");
 		/// A length of the insulation stubs read from @p text, in mm with a
 		/// point or a comma; false, nothing changed, when it is not one
 	bool insulationStubFromText(const QString &text, qreal &mm)
@@ -1262,7 +1263,8 @@ bool PidCodification::isDataName(const QString &name)
 		//the texts made of them
 	const QStringList taken{PidTag::trainKey(), PidTag::orderKey(),
 							PidTag::lettersKey(), QETInformation::PID_TAG_ID,
-							QETInformation::PID_TAG_REST, QETInformation::PID_STANDBY_TEXT};
+							QETInformation::PID_TAG_REST, QETInformation::PID_STANDBY_TEXT,
+							QETInformation::PID_SPEED_TEXT};
 	return !taken.contains(dataPrefix() + name);
 }
 
@@ -1322,6 +1324,18 @@ QString PidCodification::spareText() const
 	return spare_text.trimmed().isEmpty()
 			? QCoreApplication::translate("PidCodification", "Spare in its crate")
 			: spare_text.trimmed();
+}
+
+/**
+	@brief PidCodification::twoSpeedsText
+	@return what a motor with two speeds writes on the folio: the text of
+	the project, else a short default in the language of QElectroTech
+*/
+QString PidCodification::twoSpeedsText() const
+{
+	return two_speeds_text.trimmed().isEmpty()
+			? QCoreApplication::translate("PidCodification", "2S", "a motor with two speeds, written above it")
+			: two_speeds_text.trimmed();
 }
 
 /**
@@ -1658,6 +1672,7 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 		result.tag_models = other.tag_models;
 		result.parallel_numbering = other.parallel_numbering;
 		result.spare_text = other.spare_text;
+		result.two_speeds_text = other.two_speeds_text;
 		result.drawn_connections = other.drawn_connections;
 		result.drawn_families = other.drawn_families;
 		result.tool_symbols = other.tool_symbols;
@@ -1753,6 +1768,9 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 	}
 	if (!spare_text.trimmed().isEmpty()) {
 		block.setAttribute(spare_text_word, spare_text.trimmed());
+	}
+	if (!two_speeds_text.trimmed().isEmpty()) {
+		block.setAttribute(two_speeds_text_word, two_speeds_text.trimmed());
 	}
 	if (!drawn_connections.isEmpty()) {
 		block.setAttribute(drawn_connections_word, connectionsToText(drawn_connections));
@@ -1903,6 +1921,7 @@ void PidCodification::fromXml(const QDomElement &parent)
 	insulation_stub = defaultInsulationStub();
 	insulationStubFromText(block.attribute(insulation_stub_word), insulation_stub);
 	spare_text = block.attribute(spare_text_word).trimmed();
+	two_speeds_text = block.attribute(two_speeds_text_word).trimmed();
 	drawn_connections = connectionsFromText(block.attribute(drawn_connections_word));
 		//None written: all of them
 	drawn_families = block.hasAttribute(drawn_families_word)
@@ -2030,6 +2049,10 @@ QString PidCodification::presentationToCsv() const
 	if (!spare_text.trimmed().isEmpty()) {
 		text += QStringLiteral("text_option;") + spare_text_word + QLatin1Char(';')
 				+ csvField(spare_text.trimmed()) + QLatin1Char('\n');
+	}
+	if (!two_speeds_text.trimmed().isEmpty()) {
+		text += QStringLiteral("text_option;") + two_speeds_text_word + QLatin1Char(';')
+				+ csvField(two_speeds_text.trimmed()) + QLatin1Char('\n');
 	}
 	if (!drawn_connections.isEmpty()) {
 		text +=QStringLiteral("text_option;") + drawn_connections_word + QLatin1Char(';')
@@ -2245,6 +2268,13 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 					++left_out;
 				} else {
 					codification.spare_text = fields.value(2);
+				}
+			} else if (fields.value(1) == two_speeds_text_word) {
+					//As the text of a spare
+				if (fields.value(2).isEmpty()) {
+					++left_out;
+				} else {
+					codification.two_speeds_text = fields.value(2);
 				}
 			} else if (fields.value(1) == drawn_connections_word) {
 				int unknown = 0;
@@ -2517,6 +2547,7 @@ bool PidCodification::operator==(const PidCodification &other) const
 			&& tag_models == other.tag_models
 			&& parallel_numbering == other.parallel_numbering
 			&& spare_text == other.spare_text
+			&& two_speeds_text == other.two_speeds_text
 			&& fluid_family_colors == other.fluid_family_colors
 			&& object_colors == other.object_colors
 			&& status_colors == other.status_colors

@@ -263,17 +263,35 @@ class Element : public QetGraphicsItem
 				stored.
 			*/
 		QString pidStandbyText() const;
-			/// A text of this element shows pidStandbyText(), alone or in a
-			/// composite text
-		bool showsStandbyText() const;
-			/// A new text showing pidStandbyText(), centred under what this
-			/// element shows, of the size of its labels, not added yet
-			/// (addDynamicTextItem()): what the Data section places when the
-			/// symbol becomes a spare kept in its crate
-		DynamicElementTextItem *newStandbyText();
-			/// The text of the project for a spare changed: the texts
-			/// showing it are drawn again
-		void refreshStandbyText();
+			/**
+				What this P&ID symbol writes on the folio of its speed
+				(QETInformation::PID_SPEED_TEXT): the text of its project
+				(PidCodification::twoSpeedsText()) when its option
+				PidCodification::speedOption() is at twoSpeeds(), nothing
+				otherwise. Display only, nothing is stored.
+			*/
+		QString pidSpeedText() const;
+			/// A text of this element shows the information @p info_name
+			/// (PID_STANDBY_TEXT, PID_SPEED_TEXT), alone or in a composite
+			/// text
+		bool showsInformationText(const QString &info_name) const;
+			/**
+				A new text showing the information @p info_name, of the
+				size of the labels of this element, not added yet
+				(addDynamicTextItem()):
+				- PID_STANDBY_TEXT, centred under what this element shows:
+				  what the Data section places when the symbol becomes a
+				  spare kept in its crate;
+				- PID_SPEED_TEXT, right of its drive (the parts its
+				  options "motor" and "gear" draw), level with the middle
+				  of the motor or gearbox on its axis: what is placed
+				  when the motor comes to have two speeds.
+			*/
+		DynamicElementTextItem *newPidText(const QString &info_name);
+			/// What a text showing @p info_name reads changed (the text of
+			/// the project, the options): the texts showing it are drawn
+			/// again
+		void refreshInformationText(const QString &info_name);
 		QString infoForDisplay(const QString &info_name,
 							   const Element *drawn_on = nullptr);
 		QString designationForDisplay(const QString &label,

@@ -89,6 +89,54 @@ class tst_elementdata : public QObject
 		return doc.documentElement();
 	}
 
+		// A pump whose motor stands on its axis, or left of a gearbox which
+		// does (step 9a-quater): the signal terminal S1 at the top of what
+		// stands on the axis, x = 0, as the symbols of step 9a-ter
+	static QDomElement gearedDefinition(QDomDocument &doc)
+	{
+		const QString style = QStringLiteral(
+			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\" antialias=\"false\"");
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"pid_family=\"equipment\" pid_class=\"pump\" "
+			"width=\"80\" height=\"80\" hotspot_x=\"40\" hotspot_y=\"40\">"
+			"<uuid uuid=\"{66666666-6666-6666-6666-666666666666}\"/><names><name lang=\"en\">Geared pump</name></names>"
+			"<options>"
+			"<option name=\"motor\" default=\"electric\"><names><name lang=\"en\">Motor</name></names>"
+			"<value name=\"electric\"><names><name lang=\"en\">Electric</name></names></value></option>"
+			"<option name=\"speed\" default=\"fixed\"><names><name lang=\"en\">Speed</name></names>"
+			"<value name=\"fixed\"><names><name lang=\"en\">Fixed</name></names></value>"
+			"<value name=\"two_speeds\"><names><name lang=\"en\">Two speeds</name></names></value></option>"
+			"<option name=\"gear\" default=\"none\"><names><name lang=\"en\">Gearbox</name></names>"
+			"<value name=\"none\"><names><name lang=\"en\">None</name></names></value>"
+			"<value name=\"fixed\"><names><name lang=\"en\">Gearbox</name></names></value></option>"
+			"</options>"
+			"<description>"
+			"<ellipse x=\"-10\" y=\"10\" width=\"20\" height=\"20\" %1/>"
+			"<ellipse x=\"-10\" y=\"-30\" width=\"20\" height=\"20\" show_if=\"motor=electric;gear=none\" %1/>"
+			"<ellipse x=\"-30\" y=\"-30\" width=\"20\" height=\"20\" show_if=\"motor=electric;gear=fixed\" %1/>"
+			"<rect x=\"-10\" y=\"-30\" width=\"20\" height=\"20\" show_if=\"gear=fixed\" %1/>"
+			"<terminal uuid=\"{%2}\" name=\"N1\" x=\"-10\" y=\"20\" orientation=\"w\" type=\"Generic\"/>"
+			"<terminal uuid=\"{%3}\" name=\"N2\" x=\"10\" y=\"20\" orientation=\"e\" type=\"Generic\"/>"
+			"<terminal uuid=\"{%4}\" name=\"S1\" x=\"0\" y=\"-30\" orientation=\"n\" type=\"Generic\" medium=\"signal\"/>"
+			"</description></definition>")
+			.arg(style, QUuid::createUuid().toString(QUuid::WithoutBraces),
+				 QUuid::createUuid().toString(QUuid::WithoutBraces),
+				 QUuid::createUuid().toString(QUuid::WithoutBraces)));
+		return doc.documentElement();
+	}
+
+		// The text of @p element showing @p info_name, null when none does
+	static DynamicElementTextItem *textOf(Element *element, const QString &info_name)
+	{
+		for (DynamicElementTextItem *text : element->dynamicTextItems()) {
+			if (text->infoName() == info_name) {
+				return text;
+			}
+		}
+		return nullptr;
+	}
+
 	static ElementsLocation add(QETProject &project, const QString &file, const QDomElement &definition)
 	{
 		project.embeddedElementCollection()->addElementDefinition(
@@ -153,7 +201,7 @@ class tst_elementdata : public QObject
 		// fitting without class and an electrical symbol
 	QETProject *m_project = nullptr;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_pump, m_valve, m_fitting, m_electrical, m_driven;
+	ElementsLocation m_pump, m_valve, m_fitting, m_electrical, m_driven, m_geared;
 
 	static QComboBox *starterList(const ElementDataWidget &section)
 	{
@@ -180,9 +228,11 @@ class tst_elementdata : public QObject
 			m_project = new QETProject();
 			m_project->embeddedElementCollection()->createDir(
 						QStringLiteral("import"), QStringLiteral("test"), NamesList());
-			QDomDocument d1, d2, d3, d4, d5;
+			QDomDocument d1, d2, d3, d4, d5, d6;
 			m_driven = add(*m_project, "driven.elmt", drivenDefinition(d5));
 			QVERIFY(m_driven.exist());
+			m_geared = add(*m_project, "geared.elmt", gearedDefinition(d6));
+			QVERIFY(m_geared.exist());
 			m_pump = add(*m_project, "pump.elmt", definition(d1, "11111111-1111-1111-1111-111111111111", "Pump",
 							QStringLiteral("pid_family=\"equipment\" pid_class=\"pump\" prefix=\"PC\"")));
 			m_valve = add(*m_project, "valve.elmt", definition(d2, "22222222-2222-2222-2222-222222222222", "Valve",
@@ -579,7 +629,7 @@ class tst_elementdata : public QObject
 				"data;pump;standby;Standby\n"));
 			m_project->setPidCodification(codification);
 			Element *pump = place(m_folio, m_pump);
-			QVERIFY(!pump->showsStandbyText());
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_STANDBY_TEXT));
 			QCOMPARE(pump->pidStandbyText(), QString());
 			const int before = pump->dynamicTextItems().size();
 
@@ -593,11 +643,11 @@ class tst_elementdata : public QObject
 			};
 
 			pick(PidCodification::standbyInstalled());
-			QVERIFY(!pump->showsStandbyText());
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_STANDBY_TEXT));
 			QCOMPARE(pump->dynamicTextItems().size(), before);
 
 			pick(PidCodification::standbySpare());
-			QVERIFY(pump->showsStandbyText());
+			QVERIFY(pump->showsInformationText(QETInformation::PID_STANDBY_TEXT));
 			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
 			DynamicElementTextItem *text = pump->dynamicTextItems().last();
 			QCOMPARE(text->infoName(), QETInformation::PID_STANDBY_TEXT);
@@ -644,7 +694,7 @@ class tst_elementdata : public QObject
 			m_folio->undoStack().undo();
 			QCOMPARE(pump->dynamicTextItems().size(), before);
 			QVERIFY(!pump->elementInformations().contains(PidCodification::standbyKey()));
-			QVERIFY(!pump->showsStandbyText());
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_STANDBY_TEXT));
 			m_folio->undoStack().redo();
 			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
 			QCOMPARE(pump->dynamicTextItems().last()->toPlainText(), QStringLiteral("Spare in its crate"));
@@ -877,6 +927,131 @@ class tst_elementdata : public QObject
 			Element *coil = place(m_folio, m_electrical);
 			QVERIFY(PidDataOptions::faults(coil).isEmpty());
 			QVERIFY(PidDataOptions::proposals(coil).isEmpty());
+		}
+
+			// A motor which comes to have two speeds says so on the folio
+			// (step 9a-quater): a text right of its drive, level with the
+			// middle of its motor, in the same undo step as the option;
+			// empty when it has one speed again, and there again, where it
+			// was put, with two
+		void aMotorWithTwoSpeedsWritesItAboveIt()
+		{
+			Element *pump = place(m_folio, m_geared);
+			QVERIFY(pump);
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_SPEED_TEXT));
+			QCOMPARE(pump->pidSpeedText(), QString());
+			const int before = pump->dynamicTextItems().size();
+			QUndoStack &stack = m_folio->undoStack();
+
+			stack.push(PidDataOptions::optionsCommand(pump, speed(PidCodification::twoSpeeds())));
+			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
+			DynamicElementTextItem *text = textOf(pump, QETInformation::PID_SPEED_TEXT);
+			QVERIFY(text);
+			QCOMPARE(text->toPlainText(), QStringLiteral("2S"));
+			QCOMPARE(pump->pidSpeedText(), QStringLiteral("2S"));
+				// right of the motor (x = 10), level with its middle (y = -20)
+			QRectF placed = text->mapRectToItem(pump, text->boundingRect());
+			QVERIFY2(qAbs(placed.center().y() + 20.0) < 1.0 && placed.left() > 5.0 && placed.left() < 12.0,
+					 qPrintable(QStringLiteral("%1 %2").arg(placed.left()).arg(placed.center().y())));
+
+				// one step with the option
+			stack.undo();
+			QCOMPARE(pump->dynamicTextItems().size(), before);
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_SPEED_TEXT));
+			stack.redo();
+			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
+			text = textOf(pump, QETInformation::PID_SPEED_TEXT);
+			QVERIFY(text);
+			QCOMPARE(text->toPlainText(), QStringLiteral("2S"));
+
+				// moved, then one speed: it shows nothing, and stays
+			text->setPos(text->pos().x(), -60);
+			stack.push(PidDataOptions::optionsCommand(pump, ElementOptions::Choices()));
+			QCOMPARE(text->toPlainText(), QString());
+			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
+				// two speeds again: the same text, where it was put
+			stack.push(PidDataOptions::optionsCommand(pump, speed(PidCodification::twoSpeeds())));
+			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
+			QCOMPARE(text->toPlainText(), QStringLiteral("2S"));
+			QCOMPARE(text->pos().y(), -60.0);
+
+				// with a gearbox, the motor left of it: right of the gearbox
+				// (x = 10), level with its middle
+			Element *geared = place(m_folio, m_geared);
+			stack.push(PidDataOptions::optionsCommand(geared, {{QStringLiteral("gear"), QStringLiteral("fixed")},
+															   {QStringLiteral("speed"), PidCodification::twoSpeeds()}}));
+			DynamicElementTextItem *other = textOf(geared, QETInformation::PID_SPEED_TEXT);
+			QVERIFY(other);
+			placed = other->mapRectToItem(geared, other->boundingRect());
+			QVERIFY2(qAbs(placed.center().y() + 20.0) < 1.0 && placed.left() > 5.0 && placed.left() < 12.0,
+					 qPrintable(QStringLiteral("%1 %2").arg(placed.left()).arg(placed.center().y())));
+
+				// the text is a setting of the presentation of the project
+			PidCodification codification;
+			codification.two_speeds_text = QStringLiteral("2V");
+			m_project->setPidCodification(codification);
+			QCOMPARE(text->toPlainText(), QStringLiteral("2V"));
+			QCOMPARE(other->toPlainText(), QStringLiteral("2V"));
+
+				// saved as any text of the element: the name of what it shows
+			QDomDocument doc;
+			QCOMPARE(text->toXml(doc).firstChildElement(QStringLiteral("info_name")).text(),
+					 QETInformation::PID_SPEED_TEXT);
+		}
+
+			// A symbol placed with two speeds (options of the project, a copy
+			// like another) shows them at once, once; nothing for the others
+		void aPlacedMotorWithTwoSpeedsShowsThem()
+		{
+			Element *pump = place(m_folio, m_geared);
+			PidDataOptions::takeSpeedText(pump);
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_SPEED_TEXT));
+			const int before = pump->dynamicTextItems().size();
+			pump->setOptionChoices(speed(PidCodification::twoSpeeds()));
+			PidDataOptions::takeSpeedText(pump);
+			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
+			QVERIFY(pump->showsInformationText(QETInformation::PID_SPEED_TEXT));
+			PidDataOptions::takeSpeedText(pump);
+			QCOMPARE(pump->dynamicTextItems().size(), before + 1);
+
+				// an electrical symbol, a P&ID one without the option
+			Element *coil = place(m_folio, m_electrical);
+			coil->setOptionChoices(speed(PidCodification::twoSpeeds()));
+			QCOMPARE(coil->pidSpeedText(), QString());
+			const int coil_texts = coil->dynamicTextItems().size();
+			PidDataOptions::takeSpeedText(coil);
+			QCOMPARE(coil->dynamicTextItems().size(), coil_texts);
+			Element *plain = place(m_folio, m_pump);
+			QCOMPARE(plain->pidSpeedText(), QString());
+		}
+
+			// The text of two speeds is a setting of the presentation, kept by
+			// the project and by a file; none: a short default
+		void theTextOfTwoSpeedsIsASetting()
+		{
+			QCOMPARE(PidCodification().twoSpeedsText(), QStringLiteral("2S"));
+			int skipped = -1;
+			const PidCodification read = PidCodification::fromCsv(QStringLiteral(
+				"text_option;two_speeds_text;2V\n"
+				"text_option;two_speeds_text;\n"), &skipped);
+			QCOMPARE(skipped, 1);
+			QCOMPARE(read.twoSpeedsText(), QStringLiteral("2V"));
+			QVERIFY(read.hasTextSettings());
+			QVERIFY(read.presentationToCsv().contains(QStringLiteral("text_option;two_speeds_text;2V\n")));
+			QVERIFY(!read.codesToCsv().contains(QStringLiteral("two_speeds_text")));
+			QCOMPARE(PidCodification::fromCsv(read.presentationToCsv()).two_speeds_text, QStringLiteral("2V"));
+			QDomDocument doc;
+			QDomElement holder = doc.createElement(QStringLiteral("project"));
+			holder.appendChild(read.toXml(doc));
+			PidCodification back;
+			back.fromXml(holder);
+			QCOMPARE(back, read);
+			QDomDocument other;
+			PidCodification plain;
+			plain.fluids << PidCodification::Entry{QStringLiteral("W01"), QStringLiteral("Raw water"), QString()};
+			QVERIFY(!plain.toXml(other).hasAttribute(QStringLiteral("two_speeds_text")));
+				// a datum cannot take the name of this text
+			QVERIFY(!PidCodification::isDataName(QStringLiteral("speed_text")));
 		}
 
 		void anElectricalElementIsAsBefore()
