@@ -705,6 +705,14 @@ line.*
   `pid_standby_text`, which the texts of a symbol may use too
   (`%{pid_standby_text}`). No editor of these declarations yet:
   they come from the file of codes.
+- **Two speeds**: no standard has a sign for a motor with two speeds, so
+  the option `speed` of a drive at `two_speeds` draws nothing; the symbol
+  writes it instead, as a spare does: a text placed right of the drive
+  (the motor, or the gearbox on the axis), level with its middle, in the
+  same change as the option, or at once for a symbol placed with two
+  speeds. It shows `pid_speed_text`, never stored, empty while the speed
+  is fixed or variable. What it writes is a setting of the presentation
+  (`text_option;two_speeds_text;2V`; none: `2S`, translated).
 - **Line designation**: the model of the lines in the presentation of the
   project (CSV line `tag_model;line;{fluid} {size} {material}`, or the
   *Models* section of the *Texts* tab) puts the
@@ -951,6 +959,8 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<pid_codification>` | `<data_field name classes label unit kind values dexpi show_if/>` | `name` in small letters (`power`); `classes` = the `pid_class` of the symbols which have it, separated by spaces; `kind` = `number`, `list`, `yes_no`; `values` of a list separated by bars, each one may end with a condition on the options of the symbol between brackets (`drive[speed=variable]`, words of `show_if`); `show_if` = the condition the whole datum wants (in the CSV: brackets after its name, `bypass[speed=variable]`) | no data field; `kind` = text; no condition | the project declares data for its symbols; a value or a datum goes with some options only |
 | `.qet`, `<pid_codification>` | `spare_text` | what a spare kept in its crate writes on the folio | the name of the value, translated | the project has a text of its own |
 | `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_standby_text</info_name>` | a text of the element as QElectroTech writes them | none | the *Data* section placed the text of a spare; another QElectroTech shows it empty |
+| `.qet`, `<pid_codification>` | `two_speeds_text` | what a motor with two speeds writes on the folio | `2S`, translated (`2V` in French) | the project has a text of its own |
+| `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_speed_text</info_name>` | a text of the element as QElectroTech writes them | none | the option `speed` of the symbol came to `two_speeds`; another QElectroTech shows it empty |
 | `.qet`, `<pid_codification>` | `insulation_stub` | length of the insulation stubs in mm | `8` | another length |
 | `.qet`, `<pid_codification>` | `<line_kind code name width pattern/>` | `code` = `main`, `secondary`, `auxiliary` or a code the project adds; `name` (an added kind only); `width` in mm; `pattern` = `solid`, `dashes`, `short_dashes`, `dash_dot` | the three kinds of ISO 10628-1: 1 mm; 0.5 mm; 0.5 mm in dashes | a kind of ISO changed, or a kind added (page *P&ID*, *Lines*) |
 | `.qet`, `<pid_codification>` | `symbols_follow_pipes` | `false` | `true`: valves and instruments on a line take the color their pipes agree on | they keep the color of their family |
