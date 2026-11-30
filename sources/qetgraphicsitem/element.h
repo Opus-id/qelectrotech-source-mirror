@@ -476,6 +476,19 @@ class Element : public QetGraphicsItem
 			/// its choices: a change of the project later does not reach it.
 			/// Only for a symbol placed new, not a copy of another one.
 		void takeOptionDefaults(const PidCodification &codification);
+			/// The identifier of the tags of this symbol were it placed now
+			/// (step 9e): for a P&ID symbol (a family), the one @p
+			/// codification gives its symbol by the name of its file
+			/// (PidCodification::symbolIdentifier()); else, and for any
+			/// other symbol, the one of its definition (attribute prefix),
+			/// else the one of its folder (autonum::elementPrefixForLocation())
+		QString identifierIn(const PidCodification &codification) const;
+			/// Give this new P&ID element the identifier identifierIn()
+			/// finds in @p codification; an electrical one keeps its own
+		void takeIdentifier(const PidCodification &codification);
+			/// Give this placed element the identifier @p prefix, written
+			/// in the database of its project (an undo step: PidIdentifierCommand)
+		void changePrefix(const QString &prefix);
 			/// The model of the tags of the family of this P&ID symbol in
 			/// its project (PidTag), empty when there is none
 		QString pidTagModel() const;
@@ -483,6 +496,9 @@ class Element : public QetGraphicsItem
 			/// fields and the identifier of this element; as it is when
 			/// it has no field or the project no model
 		DiagramContext withPidLabel(const DiagramContext &information) const;
+			/// As above, this element having the identifier @p prefix
+			/// (PidTag::identifierUndo())
+		DiagramContext withPidLabel(const DiagramContext &information, const QString &prefix) const;
 			/// Give this element the label its tag makes now: after its
 			/// identifier or the model of its project changed. Nothing to
 			/// undo, the label follows them

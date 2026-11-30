@@ -877,6 +877,8 @@ QString QetScriptApi::addElement(int folioIndex, const QString &locationPath, do
 		log(QStringLiteral("qet.addElement: could not build element from '%1'").arg(locationPath));
 		return QString();
 	}
+		//A P&ID symbol: the identifier its project gives it, as when placed by hand
+	element->takeIdentifier(m_project->pidCodification());
 
 	const QPointF pos(x, y);
 	element->setPos(pos);

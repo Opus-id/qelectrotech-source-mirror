@@ -144,6 +144,15 @@ class PidConfigPage : public ProjectConfigPage
 							  const QString &value = QString());
 			/// Remove the lines selected of the defaults of the options
 		void removeSelectedOptionDefaults();
+			/// Add a line to the identifiers of the symbols
+			/// (PidCodification::symbol_identifiers, step 9e): the symbol
+			/// @p symbol, the identifier @p identifier. Without a symbol, an
+			/// empty line whose symbol is edited.
+		void addIdentifier(const QString &symbol = QString(), const QString &identifier = QString());
+			/// Remove the lines selected of the identifiers of the symbols
+		void removeSelectedIdentifiers();
+			/// The table of the identifiers of the symbols, a tab of the codes
+		QTableWidget *identifierTable() const {return m_identifier_table;}
 			/// Add a kind of line (PidCodification::line_kinds, step 8r-6):
 			/// an empty line whose code is edited
 		void addLineKind();
@@ -178,6 +187,12 @@ class PidConfigPage : public ProjectConfigPage
 			/// Take the defaults of the options from their table: the lines
 			/// whose three words can be names, the others in orange
 		void readOptionDefaultTable();
+			/// Fill the table of the identifiers of the symbols from the page
+		void showIdentifiers();
+			/// Take the identifiers of the symbols from their table: the
+			/// lines with a symbol said once and an identifier, the others
+			/// in orange
+		void readIdentifierTable();
 			/// Fill the table of the kinds of line from the page
 		void showLineKinds();
 			/// Take the kinds of line from their table: the lines whose code
@@ -289,6 +304,9 @@ class PidConfigPage : public ProjectConfigPage
 		QTableWidget *m_option_default_table = nullptr;
 		QPushButton *m_add_option_default = nullptr;
 		QPushButton *m_remove_option_default = nullptr;
+			/// The identifiers of the symbols, a tab of the codes: a line by
+			/// symbol, the name of its file then its identifier
+		QTableWidget *m_identifier_table = nullptr;
 			/// The kinds of line of the project: code, name, width in mm,
 			/// pattern (a list in the cell), a picture of the line (step 8r-6)
 		QTableWidget *m_line_kind_table = nullptr;

@@ -119,6 +119,10 @@ namespace
 		/// its <data_field>, and a line of its own in a file
 	const QString data_value_tag = QStringLiteral("value");
 	const QString data_value_word = QStringLiteral("data_value");
+		/// An identifier of a symbol (symbol_identifiers): a child of the
+		/// block, and a line of a file
+	const QString identifier_tag = QStringLiteral("symbol_identifier");
+	const QString identifier_word = QStringLiteral("identifier");
 
 		/// @p text cut at the bars which are not between brackets: the
 		/// values of a list, each with its condition
@@ -1723,6 +1727,19 @@ void PidCodification::dropDefaultSignalMarks()
 }
 
 /**
+	@brief PidCodification::symbolName
+	See the declaration
+*/
+QString PidCodification::symbolName(const QString &file_name)
+{
+	QString name = file_name.trimmed();
+	if (name.endsWith(QLatin1String(".elmt"), Qt::CaseInsensitive)) {
+		name.chop(5);
+	}
+	return name.trimmed();
+}
+
+/**
 	@brief PidCodification::completedWith
 	See the declaration
 */
@@ -1776,6 +1793,10 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 	if (data_fields.isEmpty()) {
 		result.data_fields = other.data_fields;
 	}
+		//And a file which gives identifiers of symbols
+	if (symbol_identifiers.isEmpty()) {
+		result.symbol_identifiers = other.symbol_identifiers;
+	}
 	return result;
 }
 
@@ -1808,6 +1829,13 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 		QDomElement e = document.createElement(QStringLiteral("tag_model"));
 		e.setAttribute(QStringLiteral("family"), it.key());
 		e.setAttribute(QStringLiteral("value"), it.value());
+		block.appendChild(e);
+	}
+	for (auto it = symbol_identifiers.cbegin() ; it != symbol_identifiers.cend() ; ++it)
+	{
+		QDomElement e = document.createElement(identifier_tag);
+		e.setAttribute(QStringLiteral("symbol"), it.key());
+		e.setAttribute(identifier_word, it.value());
 		block.appendChild(e);
 	}
 	if (parallel_numbering) {
@@ -1995,6 +2023,17 @@ void PidCodification::fromXml(const QDomElement &parent)
 		const QString model = e.attribute(QStringLiteral("value"));
 		if (!family.isEmpty() && !model.trimmed().isEmpty() && !tag_models.contains(family)) {
 			tag_models.insert(family, model);
+		}
+	}
+	symbol_identifiers.clear();
+	for (QDomElement e = block.firstChildElement(identifier_tag) ; !e.isNull() ;
+		 e = e.nextSiblingElement(identifier_tag))
+	{
+		const QString symbol = symbolName(e.attribute(QStringLiteral("symbol")));
+		const QString identifier = e.attribute(identifier_word).trimmed();
+			//The first one said of a symbol is kept
+		if (!symbol.isEmpty() && !identifier.isEmpty() && !symbol_identifiers.contains(symbol)) {
+			symbol_identifiers.insert(symbol, identifier);
 		}
 	}
 	parallel_numbering = block.attribute(numbering_word) == parallel_word;
@@ -2262,6 +2301,10 @@ QString PidCodification::codesToCsv() const
 	for (const QPair<int, int> &pair : equal_nominals) {
 		text += QStringLiteral("dn_equal;") + QString::number(pair.first) + QLatin1Char(';')
 				+ QString::number(pair.second) + QLatin1Char('\n');
+	}
+	for (auto it = symbol_identifiers.cbegin() ; it != symbol_identifiers.cend() ; ++it) {
+		text += identifier_word + QLatin1Char(';') + csvField(it.key()) + QLatin1Char(';')
+				+ csvField(it.value()) + QLatin1Char('\n');
 	}
 		//A datum of the symbols by line, its last empty fields left out
 	for (const DataField &field : data_fields) {
@@ -2560,6 +2603,19 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 			}
 			continue;
 		}
+		if (kind == identifier_word || kind == QLatin1String("identifiant"))
+		{
+				//No symbol, no identifier, a symbol said twice
+			const QString symbol = symbolName(fields.value(1));
+			const QString identifier = fields.value(2).trimmed();
+			if (symbol.isEmpty() || identifier.isEmpty()
+				|| codification.symbol_identifiers.contains(symbol)) {
+				++left_out;
+			} else {
+				codification.symbol_identifiers.insert(symbol, identifier);
+			}
+			continue;
+		}
 		if (kind == line_kind_tag || kind == QLatin1String("genre_ligne"))
 		{
 				//A code that cannot be one, a width or a pattern not read
@@ -2705,6 +2761,7 @@ bool PidCodification::operator==(const PidCodification &other) const
 			&& instrument_letters == other.instrument_letters
 			&& equal_nominals == other.equal_nominals
 			&& tag_models == other.tag_models
+			&& symbol_identifiers == other.symbol_identifiers
 			&& parallel_numbering == other.parallel_numbering
 			&& spare_text == other.spare_text
 			&& two_speeds_text == other.two_speeds_text

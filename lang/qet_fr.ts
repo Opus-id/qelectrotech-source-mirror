@@ -19178,6 +19178,45 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
             <numerusform>%n grandeurs des symboles</numerusform>
         </translation>
     </message>
+    <message>
+        <source>Symbol</source>
+        <translation>Symbole</translation>
+    </message>
+    <message>
+        <source>Identifier</source>
+        <translation>Identifiant</translation>
+    </message>
+    <message>
+        <source>Identifiers</source>
+        <translation>Identifiants</translation>
+    </message>
+    <message>
+        <source>The name of the file of the symbol, without .elmt: pump_centrifugal.</source>
+        <translation>Le nom du fichier du symbole, sans .elmt : pump_centrifugal.</translation>
+    </message>
+    <message>
+        <source>The identifier of the tags of this symbol, the {id} of the models: PC.</source>
+        <translation>L&apos;identifiant des repères de ce symbole, le {id} des modèles : PC.</translation>
+    </message>
+    <message>
+        <source>The identifier a P&amp;ID symbol takes in the tags of this project, by the name of its file. A symbol not listed takes the one of its symbol file, if any. A symbol takes it when it is placed or its type changed: for those already placed, select them, then &quot;Apply the identifiers&quot; in the P&amp;ID tag of the selection.</source>
+        <translation>L&apos;identifiant qu&apos;un symbole P&amp;ID prend dans les repères de ce projet, d&apos;après le nom de son fichier. Un symbole absent de la liste prend celui de son fichier de symbole, s&apos;il en a un. Un symbole le prend à sa pose ou quand son type change : pour ceux déjà posés, les sélectionner, puis « Appliquer les identifiants » dans le repère P&amp;ID de la sélection.</translation>
+    </message>
+    <message>
+        <source>This symbol is already given an identifier above: this line is left out.</source>
+        <translation>Ce symbole a déjà un identifiant plus haut : cette ligne est laissée de côté.</translation>
+    </message>
+    <message>
+        <source>A symbol and an identifier are needed: this line is left out.</source>
+        <translation>Il faut un symbole et un identifiant : cette ligne est laissée de côté.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n identifier(s) of symbols</source>
+        <translation>
+            <numerusform>%n identifiant de symbole</numerusform>
+            <numerusform>%n identifiants de symboles</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>SignalMark</name>
@@ -19431,6 +19470,25 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <location filename="../sources/ui/pidselectiontagwidget.cpp" line="537"/>
         <source>Tag and information</source>
         <translation>Repère et informations</translation>
+    </message>
+    <message>
+        <source>Apply the identifiers</source>
+        <translation>Appliquer les identifiants</translation>
+    </message>
+    <message>
+        <source>Give the P&amp;ID symbols of the selection the identifier the project gives them now: the one of the list of identifiers of its codification, else the one of their symbol. Their labels follow. Useful after the list is changed or imported. Done at once, the changes pending first.</source>
+        <translation>Donne aux symboles P&amp;ID de la sélection l&apos;identifiant que le projet leur donne maintenant : celui de la liste des identifiants de sa codification, sinon celui de leur symbole. Leurs repères suivent. Utile après une modification ou un import de la liste. Fait tout de suite, après ce qui était tapé.</translation>
+    </message>
+    <message>
+        <source>Nothing to change: every symbol has the identifier of the project.</source>
+        <translation>Rien à changer : chaque symbole a déjà l&apos;identifiant du projet.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n symbol(s) given another identifier</source>
+        <translation>
+            <numerusform>%n symbole a changé d&apos;identifiant</numerusform>
+            <numerusform>%n symboles ont changé d&apos;identifiant</numerusform>
+        </translation>
     </message>
 </context>
 <context>
@@ -42171,6 +42229,13 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>; </source>
         <comment>between two things a choice of an option does</comment>
         <translation> ; </translation>
+    </message>
+</context>
+<context>
+    <name>PidTag</name>
+    <message>
+        <source>Apply the identifiers of the project</source>
+        <translation>Appliquer les identifiants du projet</translation>
     </message>
 </context>
 </TS>

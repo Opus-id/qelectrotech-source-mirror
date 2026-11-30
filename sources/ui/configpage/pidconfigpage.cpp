@@ -462,6 +462,26 @@ void PidConfigPage::initWidgets()
 		tab_layout->addLayout(equal);
 		m_code_tabs->addTab(materials_tab, list_names.at(i));
 	}
+		//The identifiers of the symbols (step 9e): the last tab of the codes,
+		//which the buttons under them act on too
+	m_identifier_table = new QTableWidget(0, 2, this);
+	m_identifier_table->setObjectName(QStringLiteral("identifiers"));
+	m_identifier_table->setHorizontalHeaderLabels({tr("Symbol"), tr("Identifier")});
+	m_identifier_table->horizontalHeaderItem(0)->setToolTip(wrapped(
+				tr("The name of the file of the symbol, without .elmt: pump_centrifugal.")));
+	m_identifier_table->horizontalHeaderItem(1)->setToolTip(wrapped(
+				tr("The identifier of the tags of this symbol, the {id} of the models: PC.")));
+	m_identifier_table->setToolTip(wrapped(tr("The identifier a P&ID symbol takes in the tags of this project, "
+										  "by the name of its file. A symbol not listed takes the one of "
+										  "its symbol file, if any. A symbol takes it when it is placed or "
+										  "its type changed: for those already placed, select them, then "
+										  "\"Apply the identifiers\" in the P&ID tag of the selection.")));
+	m_identifier_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+	m_identifier_table->setSelectionMode(QAbstractItemView::ExtendedSelection);
+	m_identifier_table->verticalHeader()->hide();
+	m_identifier_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+	connect(m_identifier_table, &QTableWidget::itemChanged, this, &PidConfigPage::readIdentifierTable);
+	m_code_tabs->addTab(m_identifier_table, tr("Identifiers"));
 	m_add_entry = new QPushButton(tr("Add"), this);
 	m_add_entry->setObjectName(QStringLiteral("add_entry"));
 	m_remove_entry = new QPushButton(tr("Remove"), this);
@@ -1217,7 +1237,105 @@ void PidConfigPage::showCodification(bool fill_codes, bool codes_from_project)
 	showToolSymbols();
 	showSignalMarks();
 	showOptionDefaults();
+	showIdentifiers();
 	showLineKinds();
+}
+
+/**
+	@brief PidConfigPage::showIdentifiers
+	See the declaration
+*/
+void PidConfigPage::showIdentifiers()
+{
+	const QSignalBlocker blocker(m_identifier_table);
+	m_identifier_table->setRowCount(0);
+	const QMap<QString, QString> identifiers = m_codification.symbol_identifiers;
+	for (auto it = identifiers.cbegin() ; it != identifiers.cend() ; ++it)
+	{
+		const int row = m_identifier_table->rowCount();
+		m_identifier_table->insertRow(row);
+		m_identifier_table->setItem(row, 0, new QTableWidgetItem(it.key()));
+		m_identifier_table->setItem(row, 1, new QTableWidgetItem(it.value()));
+	}
+}
+
+/**
+	@brief PidConfigPage::readIdentifierTable
+	See the declaration. A line being typed, not whole yet, is kept in the
+	table and left out of the project.
+*/
+void PidConfigPage::readIdentifierTable()
+{
+	const QSignalBlocker blocker(m_identifier_table);
+	m_codification.symbol_identifiers.clear();
+	for (int row = 0 ; row < m_identifier_table->rowCount() ; ++row)
+	{
+		for (int column = 0 ; column < 2 ; ++column) {
+			if (!m_identifier_table->item(row, column)) {
+				m_identifier_table->setItem(row, column, new QTableWidgetItem());
+			}
+		}
+		const QString symbol = PidCodification::symbolName(m_identifier_table->item(row, 0)->text());
+		const QString identifier = m_identifier_table->item(row, 1)->text().trimmed();
+			//The first line of a symbol is the one kept
+		const bool twice = m_codification.symbol_identifiers.contains(symbol);
+		const bool taken = !symbol.isEmpty() && !identifier.isEmpty() && !twice;
+		if (taken) {
+			m_codification.symbol_identifiers.insert(symbol, identifier);
+		}
+		const bool empty = symbol.isEmpty() && identifier.isEmpty();
+		for (int column = 0 ; column < 2 ; ++column)
+		{
+			QTableWidgetItem *item = m_identifier_table->item(row, column);
+			item->setBackground(taken || empty ? QBrush() : QBrush(QColor(255, 200, 120)));
+			item->setToolTip(taken || empty ? QString()
+											: twice ? wrapped(tr("This symbol is already given an "
+																 "identifier above: this line is "
+																 "left out."))
+													: wrapped(tr("A symbol and an identifier are "
+																 "needed: this line is left out.")));
+		}
+	}
+}
+
+/**
+	@brief PidConfigPage::addIdentifier
+	See the declaration
+*/
+void PidConfigPage::addIdentifier(const QString &symbol, const QString &identifier)
+{
+	const int row = m_identifier_table->rowCount();
+	{
+		const QSignalBlocker blocker(m_identifier_table);
+		m_identifier_table->insertRow(row);
+		m_identifier_table->setItem(row, 0, new QTableWidgetItem(symbol));
+		m_identifier_table->setItem(row, 1, new QTableWidgetItem(identifier));
+	}
+	readIdentifierTable();
+	if (symbol.isEmpty()) {
+		m_identifier_table->setCurrentCell(row, 0);
+		m_identifier_table->editItem(m_identifier_table->item(row, 0));
+	}
+}
+
+/**
+	@brief PidConfigPage::removeSelectedIdentifiers
+	See the declaration
+*/
+void PidConfigPage::removeSelectedIdentifiers()
+{
+	QList<int> rows;
+	for (const QModelIndex &index : m_identifier_table->selectionModel()->selectedRows()) {
+		rows << index.row();
+	}
+	std::sort(rows.begin(), rows.end(), std::greater<int>());
+	{
+		const QSignalBlocker blocker(m_identifier_table);
+		for (int row : std::as_const(rows)) {
+			m_identifier_table->removeRow(row);
+		}
+	}
+	readIdentifierTable();
 }
 
 /**
@@ -1638,6 +1756,7 @@ void PidConfigPage::adjustReadOnly()
 	}
 	m_reset_signal_marks->setEnabled(!read_only);
 	m_option_default_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
+	m_identifier_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
 	m_add_option_default->setEnabled(!read_only);
 	m_remove_option_default->setEnabled(!read_only);
 	m_line_kind_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
@@ -2190,6 +2309,10 @@ PidCodification::List PidConfigPage::shownList() const
 */
 void PidConfigPage::addEntry()
 {
+	if (m_code_tabs->currentWidget() == m_identifier_table) {
+		addIdentifier();
+		return;
+	}
 	QTableWidget *table = m_code_tables.value(shownList());
 	const int row = table->rowCount();
 	{
@@ -2224,6 +2347,10 @@ QString PidConfigPage::codeMessage() const
 */
 void PidConfigPage::removeSelectedEntries()
 {
+	if (m_code_tabs->currentWidget() == m_identifier_table) {
+		removeSelectedIdentifiers();
+		return;
+	}
 	const PidCodification::List list = shownList();
 	QTableWidget *table = m_code_tables.value(list);
 	QList<int> rows;
@@ -2682,7 +2809,9 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 	const bool presentation = read.hasColors() || read.hasTextSettings();
 	QStringList what;
 	const int data_fields = int(read.data_fields.size());
-	if (read.hasCodeLists() || (sizes_alone.isEmpty() && !presentation && !signal_marks && !data_fields)) {
+	const int identifiers = int(read.symbol_identifiers.size());
+	if (read.hasCodeLists() || (sizes_alone.isEmpty() && !presentation && !signal_marks && !data_fields
+								&& !identifiers)) {
 		what << tr("%1 fluids, %2 materials, %3 functional units and %4 instrument letters")
 				.arg(read.fluids.size()).arg(read.materials.size())
 				.arg(read.functional_units.size()).arg(read.instrument_letters.size());
@@ -2699,6 +2828,10 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 		//So are the data of the symbols, which replace those of the page
 	if (data_fields) {
 		what << tr("%n data field(s) of the symbols", "", data_fields);
+	}
+		//And the identifiers of the symbols (step 9e)
+	if (identifiers) {
+		what << tr("%n identifier(s) of symbols", "", identifiers);
 	}
 	QString message = tr("Read: %1. Apply this page to keep them.").arg(what.join(QStringLiteral("; ")));
 	if (skipped) {

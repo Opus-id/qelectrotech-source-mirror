@@ -159,8 +159,15 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	m_result = new QLabel(group);
 	m_result->setObjectName(QStringLiteral("result"));
 	m_result->setWordWrap(true);
+	m_identifiers = new QPushButton(tr("Apply the identifiers"), group);
+	m_identifiers->setObjectName(QStringLiteral("identifiers"));
+	m_identifiers->setToolTip(PidToolTip::wrapped(tr("Give the P&ID symbols of the selection the identifier the project gives "
+									 "them now: the one of the list of identifiers of its codification, else "
+									 "the one of their symbol. Their labels follow. Useful after the list "
+									 "is changed or imported. Done at once, the changes pending first.")));
 	auto *number_row = new QHBoxLayout();
 	number_row->addWidget(m_number);
+	number_row->addWidget(m_identifiers);
 	number_row->addWidget(m_result, 1);
 	form->addRow(number_row);
 
@@ -173,6 +180,7 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	connect(m_unit->lineEdit(), &QLineEdit::editingFinished, this, &PidSelectionTagWidget::ownFieldDone);
 	connect(m_train, &QLineEdit::editingFinished, this, &PidSelectionTagWidget::ownFieldDone);
 	connect(m_number, &QPushButton::clicked, this, [this]() { number(); });
+	connect(m_identifiers, &QPushButton::clicked, this, [this]() { applyIdentifiers(); });
 
 	setElements(elements, other_items);
 }
@@ -360,6 +368,7 @@ void PidSelectionTagWidget::readElements()
 						  .arg(list.size()).arg(m_selected));
 	}
 	m_number->setEnabled(!list.isEmpty());
+	m_identifiers->setEnabled(!list.isEmpty());
 }
 
 QString PidSelectionTagWidget::unitCode() const
@@ -521,6 +530,28 @@ int PidSelectionTagWidget::number()
 	push(new PidSelectionTagCommand(changes, tr("Number the selected symbols")));
 	m_result->setText(tr("%n symbol(s) numbered", "", int(changes.size())));
 	return int(changes.size());
+}
+
+/**
+	@brief PidSelectionTagWidget::applyIdentifiers
+	See the declaration
+*/
+int PidSelectionTagWidget::applyIdentifiers()
+{
+	if (m_live_edit) {
+		push(associatedUndo());
+	} else {
+		apply();
+	}
+	int changed = 0;
+	QUndoCommand *undo = PidTag::identifierUndo(project(), tagged(), &changed);
+	if (!undo) {
+		m_result->setText(tr("Nothing to change: every symbol has the identifier of the project."));
+		return 0;
+	}
+	push(undo);
+	m_result->setText(tr("%n symbol(s) given another identifier", "", changed));
+	return changed;
 }
 
 /**

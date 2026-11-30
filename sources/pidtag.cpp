@@ -28,8 +28,11 @@
 #include "qetgraphicsitem/elementtextitemgroup.h"
 #include "qetinformation.h"
 #include "qetproject.h"
+#include "undocommand/changeelementinformationcommand.h"
 
+#include <QCoreApplication>
 #include <QHash>
+#include <QPointer>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStringList>
@@ -523,4 +526,78 @@ QString PidTag::sameTagKey(const Tagged &tag)
 		return QString();
 	}
 	return keyOf(tag.unit, tag.id, tag.train) + QChar(0x1f) + order;
+}
+
+namespace {
+
+/**
+	The identifiers of symbols given again (PidTag::identifierUndo()): the
+	identifier of each element, then its information, whose label the model
+	makes of the new identifier. Never joined to the step before it.
+*/
+class PidIdentifierCommand : public ChangeElementInformationCommand
+{
+	public:
+		using Prefixes = QMap<QPointer<Element>, QPair<QString, QString>>;
+		PidIdentifierCommand(const Prefixes &prefixes,
+							 const QMap<QPointer<Element>, QPair<DiagramContext, DiagramContext>> &information) :
+			ChangeElementInformationCommand(information),
+			m_prefixes(prefixes)
+		{
+			setText(QCoreApplication::translate("PidTag", "Apply the identifiers of the project"));
+		}
+		int id() const override {return -1;}
+		void undo() override
+		{
+			for (auto it = m_prefixes.cbegin() ; it != m_prefixes.cend() ; ++it) {
+				if (it.key()) it.key()->changePrefix(it.value().first);
+			}
+			ChangeElementInformationCommand::undo();
+		}
+		void redo() override
+		{
+			for (auto it = m_prefixes.cbegin() ; it != m_prefixes.cend() ; ++it) {
+				if (it.key()) it.key()->changePrefix(it.value().second);
+			}
+			ChangeElementInformationCommand::redo();
+		}
+
+	private:
+		Prefixes m_prefixes;
+};
+
+}
+
+QUndoCommand *PidTag::identifierUndo(QETProject *project,
+									 const QList<Element *> &elements,
+									 int *changed)
+{
+	if (changed) {
+		*changed = 0;
+	}
+	if (!project) {
+		return nullptr;
+	}
+	const PidCodification &codification = project->pidCodification();
+	PidIdentifierCommand::Prefixes prefixes;
+	QMap<QPointer<Element>, QPair<DiagramContext, DiagramContext>> information;
+	for (Element *element : elements)
+	{
+		if (!element || element->pidFamily().isEmpty()) continue;
+		const QString old_prefix = element->getPrefix();
+		const QString new_prefix = element->identifierIn(codification);
+		if (new_prefix == old_prefix) continue;
+		const QPointer<Element> pointer(element);
+		prefixes.insert(pointer, qMakePair(old_prefix, new_prefix));
+		const DiagramContext old_information = element->elementInformations();
+		information.insert(pointer, qMakePair(old_information,
+											  element->withPidLabel(old_information, new_prefix)));
+	}
+	if (prefixes.isEmpty()) {
+		return nullptr;
+	}
+	if (changed) {
+		*changed = int(prefixes.size());
+	}
+	return new PidIdentifierCommand(prefixes, information);
 }

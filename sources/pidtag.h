@@ -26,13 +26,15 @@
 class DiagramContext;
 class Element;
 class QETProject;
+class QUndoCommand;
 
 /**
 	@brief The PidTag namespace
 	The tag of a P&ID symbol is made of fields, which the model of its
 	project puts together into its label: the functional unit it belongs
-	to, the identifier of its type, given by its symbol (Element::getPrefix()),
-	the train it is in and its order, as "{unit} {id} {train}{order:2}".
+	to, the identifier of its type (Element::getPrefix(): the one the project
+	gives its symbol, PidCodification::symbol_identifiers, else the one of
+	the symbol), the train it is in and its order, as "{unit} {id} {train}{order:2}".
 
 	The unit, the train and the order are information of the placed element
 	(its elementInformations, saved as any other). The functional unit is the
@@ -205,6 +207,19 @@ namespace PidTag
 		/// value ("05" is 5); empty for a label typed by hand or a tag
 		/// without an order, which no other tag is the same as
 	QString sameTagKey(const Tagged &tag);
+
+		/**
+			The step which gives each P&ID symbol of @p elements (a family)
+			the identifier @p project gives it now (Element::identifierIn():
+			its list of identifiers, else its symbol, else its folder), its
+			label being made again by the model (step 9e): one undo step, or
+			nullptr when no identifier changes. @p changed, when given, is
+			how many symbols change. Only the elements given: never every
+			symbol of the project, whose folios would all be built.
+		*/
+	QUndoCommand *identifierUndo(QETProject *project,
+								 const QList<Element *> &elements,
+								 int *changed = nullptr);
 }
 
 #endif

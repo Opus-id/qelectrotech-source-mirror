@@ -146,6 +146,24 @@ class PidCodification
 			/// a tag are typed (PidTag::lettersKey()): a help only, a tag may
 			/// have others, and a code changed or removed here changes no tag
 		QList<Entry> instrument_letters;
+			/// The identifier of the tags of a P&ID symbol (PidTag, the {id}
+			/// of a model) by the name of the file of the symbol without its
+			/// extension, "pump_centrifugal" -> "PC" (step 9e): a code of the
+			/// project, so that one collection serves several codifications.
+			/// A symbol it has not takes the identifier its definition or its
+			/// folder gives (Element::identifierIn()). A placed symbol takes
+			/// it when it is placed or its type changed, or when the list is
+			/// applied to it again: a change here changes no tag by itself.
+			/// Written only when there is one.
+		QMap<QString, QString> symbol_identifiers;
+			/// The name of the symbol whose file is @p file_name in
+			/// symbol_identifiers: without its extension ".elmt" and trimmed
+		static QString symbolName(const QString &file_name);
+			/// The identifier symbol_identifiers gives the symbol whose file
+			/// is @p file_name, none when it has none
+		QString symbolIdentifier(const QString &file_name) const {
+			return symbol_identifiers.value(symbolName(file_name));
+		}
 
 		QList<Entry> &entries(List list);
 		const QList<Entry> &entries(List list) const;
@@ -752,7 +770,8 @@ class PidCodification
 		QLocale locale() const;
 
 		bool hasCodes() const {
-			return hasCodeLists() || !equal_nominals.isEmpty() || !data_fields.isEmpty();
+			return hasCodeLists() || !equal_nominals.isEmpty() || !data_fields.isEmpty()
+					|| !symbol_identifiers.isEmpty();
 		}
 		bool hasCodeLists() const {
 			return !fluids.isEmpty() || !materials.isEmpty() || !functional_units.isEmpty()
@@ -796,8 +815,9 @@ class PidCodification
 			/// This codification, with the codes of @p other when it has
 			/// none (and its equal DN when it has none either), its colours
 			/// when it has none, its settings of texts when it has none, its
-			/// marks of signal lines when it says none and the data of its
-			/// symbols when it declares none: a file of codes
+			/// marks of signal lines when it says none, the data of its
+			/// symbols when it declares none and the identifiers of its
+			/// symbols when it gives none: a file of codes
 			/// does not take the colours of a project away, nor the reverse
 		PidCodification completedWith(const PidCodification &other) const;
 
@@ -862,7 +882,11 @@ class PidCodification
 			/// the name and each value may end with a condition on the options
 			/// of the symbol between brackets, "drive[speed=variable]", the cell
 			/// between quotes for a ";" (DataField::condition, value_conditions);
-			/// a file which has some says them all); the separator
+			/// a file which has some says them all), and of lines
+			/// "identifier;pump_centrifugal;PC" ("identifiant": the name of
+			/// the file of a symbol, ".elmt" left out, and the identifier of
+			/// its tags, symbol_identifiers; a file which has some says them
+			/// all); the separator
 			/// may also be a tab or a comma, a first line naming the columns
 			/// is skipped, and so is a line that cannot be read, counted in
 			/// @p skipped. Returns the codification read, empty when none.
@@ -879,8 +903,9 @@ class PidCodification
 			/// kept in the settings, for new projects. The codes stay out,
 			/// kept apart (codesToCsv())
 		QString presentationToCsv() const;
-			/// The codes, the sizes of the materials, the equal DN and the
-			/// data of the symbols, as lines fromCsv() reads: the codification
+			/// The codes, the sizes of the materials, the equal DN, the data
+			/// and the identifiers of the symbols, as lines fromCsv() reads:
+			/// the codification
 			/// kept in the settings, for new projects, apart from the
 			/// presentation, as a company may keep its colours with codes of
 			/// another client

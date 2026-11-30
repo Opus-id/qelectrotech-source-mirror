@@ -1071,6 +1071,11 @@ qet_add_app_test(tst_elementoptions tst_elementoptions.cpp)
 # the project and in its presentation file, set from a symbol or a table.
 qet_add_app_test(tst_optiondefaults tst_optiondefaults.cpp)
 
+# The identifier of the tags of a P&ID symbol given by its project (9e): a
+# list of the codification by name of symbol file, read from a CSV file; taken
+# when placed or changed, applied again to a selection in one undo step.
+qet_add_app_test(tst_pididentifiers tst_pididentifiers.cpp)
+
 # The nominal diameter of a nozzle: a default in the symbol, shown under the
 # name of the nozzle, that a placed element can change. Saved with the project
 # only when it differs, and never passed on to the pipe connected there.

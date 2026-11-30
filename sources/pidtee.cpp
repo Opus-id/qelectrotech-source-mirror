@@ -427,6 +427,7 @@ Element *PidTee::build(Diagram *diagram, QString *error, bool import)
 	}
 	tee->takeLabelSize(diagram->project()->pidCodification());
 	tee->takeOptionDefaults(diagram->project()->pidCodification());
+	tee->takeIdentifier(diagram->project()->pidCodification());
 	return tee;
 }
 

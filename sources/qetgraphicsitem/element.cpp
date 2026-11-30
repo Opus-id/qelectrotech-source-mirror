@@ -1074,6 +1074,47 @@ void Element::takeOptionDefaults(const PidCodification &codification)
 }
 
 /**
+	@brief Element::identifierIn
+	See the declaration
+*/
+QString Element::identifierIn(const PidCodification &codification) const
+{
+	if (!m_data.m_pid_family.isEmpty()) {
+		const QString listed = codification.symbolIdentifier(m_location.fileName());
+		if (!listed.isEmpty()) {
+			return listed;
+		}
+	}
+	return m_data.m_prefix.isEmpty() ? autonum::elementPrefixForLocation(m_location)
+									 : m_data.m_prefix;
+}
+
+/**
+	@brief Element::takeIdentifier
+	See the declaration
+*/
+void Element::takeIdentifier(const PidCodification &codification)
+{
+	if (m_data.m_pid_family.isEmpty()) {
+		return;
+	}
+	setPrefix(identifierIn(codification));
+}
+
+/**
+	@brief Element::changePrefix
+	See the declaration
+*/
+void Element::changePrefix(const QString &prefix)
+{
+	if (prefix == m_prefix) {
+		return;
+	}
+	setPrefix(prefix);
+	scheduleTextsStore();
+}
+
+/**
 	@brief Element::pidTagModel
 	See the declaration
 */
@@ -1092,6 +1133,11 @@ QString Element::pidTagModel() const
 */
 DiagramContext Element::withPidLabel(const DiagramContext &information) const
 {
+	return withPidLabel(information, getPrefix());
+}
+
+DiagramContext Element::withPidLabel(const DiagramContext &information, const QString &prefix) const
+{
 	const QString model = pidTagModel();
 	if (model.isEmpty() || !PidTag::hasFields(information)) {
 		return information;
@@ -1100,7 +1146,7 @@ DiagramContext Element::withPidLabel(const DiagramContext &information) const
 	result.addValue(QStringLiteral("label"),
 					PidTag::label(model,
 								  information.value(PidTag::unitKey()).toString(),
-								  PidTag::identifier(information, getPrefix()),
+								  PidTag::identifier(information, prefix),
 								  information.value(PidTag::trainKey()).toString(),
 								  information.value(PidTag::orderKey()).toString()));
 		//A formula would make another label (actualLabel())
@@ -5880,12 +5926,15 @@ bool Element::changeLocation(const ElementsLocation &location)
 	m_picture = picture;
 	m_low_zoom_picture = low_zoom_picture;
 		//The identifier of the new type, found as when it is placed: the one
-		//of its symbol, else the one of its folder, else none -- never the
-		//identifier of the old type. The tag keeps its unit, its train and
-		//its order
+		//the project gives its symbol, else the one of its symbol, else the
+		//one of its folder, else none -- never the identifier of the old
+		//type. The tag keeps its unit, its train and its order
 	m_data.m_prefix = location.xml().attribute(QStringLiteral("prefix")).trimmed();
-	setPrefix(m_data.m_prefix.isEmpty() ? autonum::elementPrefixForLocation(location)
-										: m_data.m_prefix);
+	{
+		const Diagram *folio = diagram();
+		setPrefix(identifierIn(folio && folio->project() ? folio->project()->pidCodification()
+														 : PidCodification()));
+	}
 	updatePidLabel();
 	updateDrawnRect();
 	setToolTip(name());

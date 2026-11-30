@@ -492,6 +492,7 @@ bool DiagramEventAddElement::buildElement()
 	}
 	m_element->takeLabelSize(m_diagram->project()->pidCodification());
 	m_element->takeOptionDefaults(m_diagram->project()->pidCodification());
+	m_element->takeIdentifier(m_diagram->project()->pidCodification());
 		//Everything is good
 	return true;
 }
@@ -598,6 +599,8 @@ Element *DiagramEventAddElement::createElement() const
 		element->setUnlinkedNozzles(m_like_unlinked);
 	}
 	element->takeLabelSize(m_diagram->project()->pidCodification());
+		//The identifier the project gives its symbol (step 9e)
+	element->takeIdentifier(m_diagram->project()->pidCodification());
 		//A list its options leave one value has it at once (step 9a-bis)
 	PidDataOptions::takeData(element, m_diagram->project()->pidCodification());
 		//The mirrors given while it was placed (step 8r-4)

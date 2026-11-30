@@ -44,7 +44,10 @@ class QPushButton;
 	- "Number": the symbols without an order get the next ones, folio by
 	  folio, then from left to right and from top to bottom
 	  (PidTag::newOrders()); with "Number again", every symbol of the
-	  selection, the orders it had being freed.
+	  selection, the orders it had being freed;
+	- "Apply the identifiers": each symbol takes the identifier its project
+	  gives it now (PidTag::identifierUndo(), step 9e), as after a change of
+	  the list of identifiers of the codification.
 	Giving a unit or a train numbers nothing. Each change is one undo step,
 	never joined to another one.
 */
@@ -79,6 +82,9 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 		int number();
 			/// The change "Number" would make, or nullptr when none
 		QUndoCommand *numberingUndo() const;
+			/// "Apply the identifiers", as the button: the pending changes
+			/// applied first. @return how many symbols changed identifier
+		int applyIdentifiers();
 
 			/// As the user would: type, tick
 		void setUnitText(const QString &text);
@@ -114,6 +120,7 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 		QLineEdit *m_train = nullptr;
 		QCheckBox *m_again = nullptr;
 		QPushButton *m_number = nullptr;
+		QPushButton *m_identifiers = nullptr;
 		QLabel *m_result = nullptr;
 
 		QString m_unit_initial;

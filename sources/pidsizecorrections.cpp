@@ -297,6 +297,7 @@ Element *buildReducer(Diagram *folio, bool import)
 	}
 	reducer->takeLabelSize(folio->project()->pidCodification());
 	reducer->takeOptionDefaults(folio->project()->pidCodification());
+	reducer->takeIdentifier(folio->project()->pidCodification());
 	return reducer;
 }
 

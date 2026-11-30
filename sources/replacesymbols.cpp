@@ -190,6 +190,8 @@ ReplaceSymbols::Result ReplaceSymbols::build(Diagram *diagram, const QList<Eleme
 			result.problem = QObject::tr("The symbol could not be loaded.");
 			return result;
 		}
+			//A P&ID symbol: the identifier its project gives it
+		element->takeIdentifier(diagram->project()->pidCodification());
 		element->setPos(old_element->pos());
 		element->setRotation(old_element->rotation());
 		element->setHorizontalMirror(old_element->hasHorizontalMirror());
