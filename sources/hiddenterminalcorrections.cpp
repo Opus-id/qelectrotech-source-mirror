@@ -20,6 +20,7 @@
 
 #include "diagram.h"
 #include "diagramcontent.h"
+#include "piddataoptions.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
@@ -156,7 +157,9 @@ QUndoCommand *apply(const Proposal &proposal)
 			return nullptr;
 		}
 		auto *undo = new QUndoCommand(proposal.text);
-		new ChangeElementOptionsCommand(element, proposal.choices, undo);
+			//The data of a P&ID symbol which follow its options with them
+			//(step 9a-bis); nothing more for another symbol
+		PidDataOptions::optionsCommand(element, proposal.choices, undo);
 		return undo;
 	}
 

@@ -246,6 +246,8 @@ int ElementPictureFactory::readableKey(const QTransform &texts_transform)
 void ElementPictureFactory::dropCache(const ElementsLocation &location)
 {
 	const QUuid uuid = cacheKey(location);
+		//Few, and kept by text: all read again
+	m_option_parts_rects.clear();
 		//The drawings of the same symbol with options chosen too
 	const QList<QUuid> option_keys = m_option_keys.values(uuid);
 	m_option_keys.remove(uuid);
@@ -509,6 +511,51 @@ QPicture ElementPictureFactory::pictureFromDefinition(const QDomElement &definit
 	painter.end();
 	qDeleteAll(primitives_.m_texts);
 	return picture;
+}
+
+/**
+	@brief ElementPictureFactory::optionPartsRect
+	See the declaration. Kept by symbol, choices and options: asked at each
+	paint of a symbol which has such a mark.
+*/
+QRectF ElementPictureFactory::optionPartsRect(const ElementsLocation &location, const Choices &choices,
+											  const QStringList &options)
+{
+	const QString key = location.toString() + QLatin1Char('\n') + ElementOptions::key(choices)
+						+ QLatin1Char('\n') + options.join(QLatin1Char(','));
+	const auto kept = m_option_parts_rects.constFind(key);
+	if (kept != m_option_parts_rects.constEnd()) {
+		return kept.value();
+	}
+	const QDomElement definition = location.xml();
+	ElementOptions symbol_options;
+	symbol_options.fromXml(definition);
+	const Choices resolved = symbol_options.resolved(choices);
+	QPicture picture;
+	QPainter painter(&picture);
+	primitives primitives_;
+	bool drawn = false;
+	const QDomElement description = definition.firstChildElement(QStringLiteral("description"));
+	for (QDomElement part = description.firstChildElement() ; !part.isNull() ;
+		 part = part.nextSiblingElement())
+	{
+		const QString show_if = part.attribute(QStringLiteral("show_if"));
+		if (show_if.isEmpty() || !ElementOptions::isShown(show_if, resolved)) {
+			continue;
+		}
+		const QStringList named = ElementOptions::optionNames(show_if);
+		if (std::none_of(named.cbegin(), named.cend(),
+						 [&options](const QString &name) { return options.contains(name); })) {
+			continue;
+		}
+		parseElement(part, painter, primitives_);
+		drawn = true;
+	}
+	painter.end();
+	qDeleteAll(primitives_.m_texts);
+	const QRectF rect = drawn ? QRectF(picture.boundingRect()) : QRectF();
+	m_option_parts_rects.insert(key, rect);
+	return rect;
 }
 
 /**

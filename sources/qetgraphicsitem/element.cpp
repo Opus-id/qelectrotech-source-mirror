@@ -30,6 +30,7 @@
 #include <drawinglayers/drawinglayers.h>
 #include <elementsmover.h>
 #include <leaderline.h>
+#include <piddataoptions.h>
 #include <pidduplicatetags.h>
 #include <pidflow.h>
 #include <pidnozzlemagnet.h>
@@ -1639,6 +1640,7 @@ void Element::paint(
 	drawFlowDisagreement(painter);
 	PidOffPage::drawVeil(this, painter);
 	PidDuplicateTags::drawOnSymbol(this, painter);
+	PidDataOptions::drawVeil(this, painter);
 
 		//Draw the selection rectangle
 	if ( isSelected() || m_mouse_over ) {
@@ -3869,6 +3871,9 @@ void Element::setElementInformations(DiagramContext dc)
 		//Its tag may now be held by another, or not any more
 	if (!m_data.m_pid_family.isEmpty()) {
 		PidDuplicateTags::changed();
+			//A datum may now go against its options, or not any more
+			//(PidDataOptions::drawVeil())
+		update();
 	}
 
 	bool label_changed = old_info.value("label").toString() != dc.value("label").toString();
@@ -4619,10 +4624,12 @@ void Element::hoverEnterEvent(QGraphicsSceneHoverEvent *e)
 
 	m_mouse_over = true;
 		//What its orange disc says (drawFlowDisagreement()), the veil of a
-		//pipe off-page connector (PidOffPage::drawVeil()) and that of a tag
-		//held elsewhere (PidDuplicateTags)
+		//pipe off-page connector (PidOffPage::drawVeil()), that of a tag
+		//held elsewhere (PidDuplicateTags) and that of a datum against the
+		//options of the symbol (PidDataOptions)
 	const QStringList disagreements = flowDisagreements() + PidOffPage::warnings(this)
-									  + PidDuplicateTags::warnings(this);
+									  + PidDuplicateTags::warnings(this)
+									  + PidDataOptions::warnings(this);
 	if (disagreements.isEmpty()) {
 		setToolTip(name());
 	} else {

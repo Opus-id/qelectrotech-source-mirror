@@ -177,15 +177,54 @@ class PidCodification
 			QStringList values;
 				/// The name DEXPI gives it, kept for an export; none here
 			QString dexpi;
+				/// When a symbol has it: a condition on the options of the
+				/// symbol, with the words of show_if ("speed=variable", see
+				/// ElementOptions::isShown()); none, always. Written in a
+				/// file after the name, between brackets:
+				/// "bypass[speed=variable]".
+			QString condition;
+				/// When a value of the list may be chosen: a condition on the
+				/// options of the symbol, by value; a value without one
+				/// always may. Written in a file after the value, between
+				/// brackets: "drive[speed=variable]".
+			QMap<QString, QString> value_conditions;
 
 			QString key() const { return dataPrefix() + name; }
 			QString title() const { return label.isEmpty() ? name : label; }
+				/// Whether a symbol whose options are @p resolved
+				/// (ElementOptions::resolved()) has it; a condition on an
+				/// option it does not offer holds, as for show_if
+			bool isShownWith(const ElementOptions::Choices &resolved) const {
+				return condition.isEmpty() || ElementOptions::isShown(condition, resolved);
+			}
+				/// Whether @p value may be chosen with the options
+				/// @p resolved: always for a value without a condition, or
+				/// one the list does not have
+			bool allows(const QString &value, const ElementOptions::Choices &resolved) const {
+				return !value_conditions.contains(value)
+						|| ElementOptions::isShown(value_conditions.value(value), resolved);
+			}
+				/// The values of the list that may be chosen with the
+				/// options @p resolved, in order
+			QStringList allowedValues(const ElementOptions::Choices &resolved) const;
+				/// The values as a file writes them, separated by bars, each
+				/// with its condition between brackets
+			QString valuesText() const;
 			bool operator==(const DataField &other) const {
 				return name == other.name && classes == other.classes && label == other.label
 						&& unit == other.unit && kind == other.kind && values == other.values
-						&& dexpi == other.dexpi;
+						&& dexpi == other.dexpi && condition == other.condition
+						&& value_conditions == other.value_conditions;
 			}
 		};
+			/// Splits "name[condition]" into @p name and @p condition (none
+			/// without brackets); false when the brackets are not closed at
+			/// the end or the condition cannot be read (isDataCondition())
+		static bool splitCondition(const QString &text, QString &name, QString &condition);
+			/// @p condition can be read: "option=value,value" separated by
+			/// ";", or such lists separated by "|", with names an option may
+			/// have (ElementOptions::isValidName())
+		static bool isDataCondition(const QString &condition);
 			/// The data of the symbols the project declares, in the order
 			/// they are shown
 		QList<DataField> data_fields;
@@ -780,6 +819,9 @@ class PidCodification
 			/// spaces, its name, what the user reads, its unit, its kind
 			/// (dataKindFromString()), then for a list its values separated by
 			/// bars, "direct|starter|drive", and last the name DEXPI gives it;
+			/// the name and each value may end with a condition on the options
+			/// of the symbol between brackets, "drive[speed=variable]", the cell
+			/// between quotes for a ";" (DataField::condition, value_conditions);
 			/// a file which has some says them all); the separator
 			/// may also be a tab or a comma, a first line naming the columns
 			/// is skipped, and so is a line that cannot be read, counted in

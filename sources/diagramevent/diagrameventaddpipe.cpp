@@ -21,6 +21,7 @@
 #include "../diagram.h"
 #include "../factory/elementfactory.h"
 #include "../pidcodification.h"
+#include "../piddataoptions.h"
 #include "../pidfreeend.h"
 #include "../pidprocessconnection.h"
 #include "../pipeconnection.h"
@@ -1058,6 +1059,7 @@ void DiagramEventAddPipe::drawPipe(Terminal *start, const QPointF &start_point,
 		}
 		element->takeLabelSize(m_diagram->project()->pidCodification());
 		element->takeOptionDefaults(m_diagram->project()->pidCodification());
+		PidDataOptions::takeData(element, m_diagram->project()->pidCodification());
 		const int turns = (int(facing) - int(nozzle->orientation()) + 4) % 4;
 		element->setRotation(90.0 * turns);
 		element->setPos(QPointF());

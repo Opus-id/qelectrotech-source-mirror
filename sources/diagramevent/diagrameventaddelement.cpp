@@ -36,6 +36,7 @@
 #include <diagramcontent.h>
 #include <autoconnect.h>
 #include <pidtag.h>
+#include <piddataoptions.h>
 #include <pidnozzlemagnet.h>
 #include <pidlinemagnet.h>
 #include <shortcutmanager.h>
@@ -597,6 +598,8 @@ Element *DiagramEventAddElement::createElement() const
 		element->setUnlinkedNozzles(m_like_unlinked);
 	}
 	element->takeLabelSize(m_diagram->project()->pidCodification());
+		//A list its options leave one value has it at once (step 9a-bis)
+	PidDataOptions::takeData(element, m_diagram->project()->pidCodification());
 		//The mirrors given while it was placed (step 8r-4)
 	if (m_element) {
 		element->setHorizontalMirror(m_element->hasHorizontalMirror());

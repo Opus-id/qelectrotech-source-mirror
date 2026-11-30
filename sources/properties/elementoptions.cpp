@@ -208,6 +208,26 @@ bool ElementOptions::isShown(const QString &show_if, const Choices &resolved)
 }
 
 /**
+	@brief ElementOptions::optionNames
+	See the declaration
+*/
+QStringList ElementOptions::optionNames(const QString &show_if)
+{
+	QStringList names;
+	for (const QString &alternative : show_if.split(QLatin1Char('|'), Qt::SkipEmptyParts)) {
+		for (const QString &condition : alternative.split(QLatin1Char(';'), Qt::SkipEmptyParts))
+		{
+			const int equal = condition.indexOf(QLatin1Char('='));
+			const QString name = equal > 0 ? condition.left(equal).trimmed() : QString();
+			if (!name.isEmpty() && !names.contains(name)) {
+				names << name;
+			}
+		}
+	}
+	return names;
+}
+
+/**
 	@brief ElementOptions::key
 	@param choices
 	@return "option=value" for each choice, separated by ";", in the order

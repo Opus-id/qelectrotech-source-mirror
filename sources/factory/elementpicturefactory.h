@@ -128,6 +128,12 @@ class ElementPictureFactory
 		void dropCache(const ElementsLocation &location);
 		QPicture pictureFromDefinition(const QDomElement &definition,
 									   const Choices &choices = Choices()) const;
+			/// What the parts of the symbol at @p location drawn with the
+			/// options @p choices cover, of those whose show_if speaks of
+			/// one of @p options (ElementOptions::optionNames()): where a
+			/// mark about these options goes. Empty when none is drawn.
+		QRectF optionPartsRect(const ElementsLocation &location, const Choices &choices,
+							   const QStringList &options);
 
 	private:
 		ElementPictureFactory() {}
@@ -176,6 +182,8 @@ class ElementPictureFactory
 			/// (cacheKey() with choices), by the key of its plain drawing,
 			/// for dropCache()
 		QMultiHash<QUuid, QUuid> m_option_keys;
+			/// See optionPartsRect(), emptied by dropCache()
+		QHash<QString, QRectF> m_option_parts_rects;
 		static ElementPictureFactory* m_factory;
 };
 

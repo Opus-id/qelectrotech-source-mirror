@@ -42085,4 +42085,32 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <translation>L&apos;ordre des lignes est celui des révisions, la plus récente en dernier</translation>
     </message>
 </context>
+<context>
+    <name>PidDataOptions</name>
+    <message>
+        <source>%1: %2</source>
+        <comment>an option of a symbol and its value</comment>
+        <translation>%1 : %2</translation>
+    </message>
+    <message>
+        <source>%1 &quot;%2&quot; does not go with the options of the symbol (%3).</source>
+        <comment>a datum of a symbol, its value, the options in cause</comment>
+        <translation>%1 « %2 » ne va pas avec les options du symbole (%3).</translation>
+    </message>
+    <message>
+        <source>%1 is filled, but the symbol has no such datum with its options (%2).</source>
+        <comment>a datum of a symbol, the options in cause</comment>
+        <translation>%1 est rempli, mais le symbole n&apos;a pas cette donnée avec ses options (%2).</translation>
+    </message>
+    <message>
+        <source>Set %1 to %2</source>
+        <comment>context menu action: a datum of a symbol, a value</comment>
+        <translation>Passer %1 à %2</translation>
+    </message>
+    <message>
+        <source>Empty %1</source>
+        <comment>context menu action: a datum of a symbol</comment>
+        <translation>Vider %1</translation>
+    </message>
+</context>
 </TS>

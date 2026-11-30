@@ -115,16 +115,46 @@ namespace
 	const QString data_tag = QStringLiteral("data_field");
 	const QString data_word = QStringLiteral("data");
 
+		/// @p text cut at the bars which are not between brackets: the
+		/// values of a list, each with its condition
+	QStringList splitValues(const QString &text)
+	{
+		QStringList parts;
+		QString part;
+		int depth = 0;
+		for (const QChar c : text)
+		{
+			if (c == QLatin1Char('[')) {
+				++depth;
+			} else if (c == QLatin1Char(']') && depth > 0) {
+				--depth;
+			} else if (c == PidCodification::dataValueSeparator() && depth == 0) {
+				parts << part;
+				part.clear();
+				continue;
+			}
+			part += c;
+		}
+		parts << part;
+		return parts;
+	}
+
 		/// A datum of the symbols read from a file, in @p field: its classes
 		/// separated by spaces, its name, what the user reads, its unit, the
 		/// word of its kind, its values separated by bars and the name DEXPI
-		/// gives it; false when the word of its kind is not one
+		/// gives it; the name and each value may end with a condition between
+		/// brackets. False when the word of its kind is not one, or a
+		/// condition cannot be read.
 	bool dataFieldFromTexts(const QString &classes, const QString &name, const QString &label,
 							const QString &unit, const QString &kind, const QString &values,
 							const QString &dexpi, PidCodification::DataField &field)
 	{
 		field = PidCodification::DataField();
-		field.name = name.trimmed().toLower();
+		QString plain_name;
+		if (!PidCodification::splitCondition(name, plain_name, field.condition)) {
+			return false;
+		}
+		field.name = plain_name.toLower();
 		for (const QString &word : classes.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
 			if (!field.classes.contains(word)) {
 				field.classes << word;
@@ -132,9 +162,18 @@ namespace
 		}
 		field.label = label.trimmed();
 		field.unit = unit.trimmed();
-		for (const QString &value : values.split(PidCodification::dataValueSeparator(), Qt::SkipEmptyParts)) {
-			if (!value.trimmed().isEmpty() && !field.values.contains(value.trimmed())) {
-				field.values << value.trimmed();
+		for (const QString &text : splitValues(values))
+		{
+			QString value, condition;
+			if (!PidCodification::splitCondition(text, value, condition)) {
+				return false;
+			}
+			if (value.isEmpty() || field.values.contains(value)) {
+				continue;
+			}
+			field.values << value;
+			if (!condition.isEmpty()) {
+				field.value_conditions.insert(value, condition);
 			}
 		}
 		field.dexpi = dexpi.trimmed();
@@ -1240,6 +1279,7 @@ bool PidCodification::addDataField(DataField field)
 	if (field.key() == standbyKey()) {
 		field.kind = DataKind::List;
 		field.values = standbyValues();
+		field.value_conditions.clear();
 	}
 	if (!isDataName(field.name) || field.classes.isEmpty()
 		|| (field.kind == DataKind::List) == field.values.isEmpty()) {
@@ -1300,6 +1340,94 @@ QList<PidCodification::DataField> PidCodification::dataFieldsOf(const QString &p
 		}
 	}
 	return fields;
+}
+
+/**
+	@brief PidCodification::DataField::allowedValues
+	See the declaration
+*/
+QStringList PidCodification::DataField::allowedValues(const ElementOptions::Choices &resolved) const
+{
+	QStringList allowed;
+	for (const QString &value : values) {
+		if (allows(value, resolved)) {
+			allowed << value;
+		}
+	}
+	return allowed;
+}
+
+/**
+	@brief PidCodification::DataField::valuesText
+	See the declaration
+*/
+QString PidCodification::DataField::valuesText() const
+{
+	QStringList texts;
+	for (const QString &value : values)
+	{
+		const QString condition = value_conditions.value(value);
+		texts << (condition.isEmpty() ? value
+									  : value + QLatin1Char('[') + condition + QLatin1Char(']'));
+	}
+	return texts.join(dataValueSeparator());
+}
+
+/**
+	@brief PidCodification::splitCondition
+	See the declaration
+*/
+bool PidCodification::splitCondition(const QString &text, QString &name, QString &condition)
+{
+	const QString trimmed = text.trimmed();
+	const int open = trimmed.indexOf(QLatin1Char('['));
+	if (open < 0)
+	{
+		if (trimmed.contains(QLatin1Char(']'))) {
+			return false;
+		}
+		name = trimmed;
+		condition.clear();
+		return true;
+	}
+	if (!trimmed.endsWith(QLatin1Char(']'))) {
+		return false;
+	}
+	const QString inside = trimmed.mid(open + 1, trimmed.size() - open - 2).trimmed();
+	if (inside.contains(QLatin1Char('[')) || inside.contains(QLatin1Char(']'))
+		|| !isDataCondition(inside)) {
+		return false;
+	}
+	name = trimmed.left(open).trimmed();
+	condition = inside;
+	return true;
+}
+
+/**
+	@brief PidCodification::isDataCondition
+	See the declaration
+*/
+bool PidCodification::isDataCondition(const QString &condition)
+{
+	const QStringList alternatives = condition.split(QLatin1Char('|'));
+	for (const QString &alternative : alternatives)
+	{
+		const QStringList parts = alternative.split(QLatin1Char(';'));
+		for (const QString &part : parts)
+		{
+			const int equal = part.indexOf(QLatin1Char('='));
+			if (equal <= 0 || !ElementOptions::isValidName(part.left(equal).trimmed())) {
+				return false;
+			}
+			const QStringList values = part.mid(equal + 1).split(QLatin1Char(','));
+			for (const QString &value : values) {
+				if (!ElementOptions::isValidName(value.trimmed())) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
 }
 
 QString PidCodification::dataKindToString(DataKind kind)
@@ -1694,10 +1822,13 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 			e.setAttribute(QStringLiteral("kind"), dataKindToString(field.kind));
 		}
 		if (!field.values.isEmpty()) {
-			e.setAttribute(QStringLiteral("values"), field.values.join(dataValueSeparator()));
+			e.setAttribute(QStringLiteral("values"), field.valuesText());
 		}
 		if (!field.dexpi.isEmpty()) {
 			e.setAttribute(QStringLiteral("dexpi"), field.dexpi);
+		}
+		if (!field.condition.isEmpty()) {
+			e.setAttribute(QStringLiteral("show_if"), field.condition);
 		}
 		block.appendChild(e);
 	}
@@ -1825,9 +1956,13 @@ void PidCodification::fromXml(const QDomElement &parent)
 	for (QDomElement e = block.firstChildElement(data_tag) ; !e.isNull() ;
 		 e = e.nextSiblingElement(data_tag))
 	{
-			//One which cannot be read, or named as another, is left out
+			//One which cannot be read, or named as another, is left out; its
+			//condition is an attribute of its own, as in a definition
+		const QString show_if = e.attribute(QStringLiteral("show_if")).trimmed();
+		const QString name = e.attribute(QStringLiteral("name"))
+							 + (show_if.isEmpty() ? QString() : QLatin1Char('[') + show_if + QLatin1Char(']'));
 		DataField field;
-		if (dataFieldFromTexts(e.attribute(QStringLiteral("classes")), e.attribute(QStringLiteral("name")),
+		if (dataFieldFromTexts(e.attribute(QStringLiteral("classes")), name,
 							   e.attribute(QStringLiteral("label")), e.attribute(QStringLiteral("unit")),
 							   e.attribute(QStringLiteral("kind")), e.attribute(QStringLiteral("values")),
 							   e.attribute(QStringLiteral("dexpi")), field)) {
@@ -1988,9 +2123,11 @@ QString PidCodification::codesToCsv() const
 	}
 		//A datum of the symbols by line, its last empty fields left out
 	for (const DataField &field : data_fields) {
-		QStringList fields{data_word, csvField(field.classes.join(QLatin1Char(' '))), field.name,
+		const QString name = field.condition.isEmpty()
+							 ? field.name : field.name + QLatin1Char('[') + field.condition + QLatin1Char(']');
+		QStringList fields{data_word, csvField(field.classes.join(QLatin1Char(' '))), csvField(name),
 						   csvField(field.label), csvField(field.unit), dataKindToString(field.kind),
-						   csvField(field.values.join(dataValueSeparator())), csvField(field.dexpi)};
+						   csvField(field.valuesText()), csvField(field.dexpi)};
 		while (fields.last().isEmpty()) {
 			fields.removeLast();
 		}

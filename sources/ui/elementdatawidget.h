@@ -27,6 +27,7 @@
 #include <QPointer>
 
 class QFormLayout;
+class QLabel;
 class QETProject;
 
 /**
@@ -91,6 +92,9 @@ class ElementDataWidget : public AbstractElementPropertiesEditorWidget
 		{
 			PidCodification::DataField field;
 			QWidget *editor = nullptr;
+				/// Its name, orange with a tool tip when the options of the
+				/// symbol are against it (step 9a-bis)
+			QLabel *label = nullptr;
 				/// The text a line of text was given: while it has it, the
 				/// line was not touched
 			QString shown;

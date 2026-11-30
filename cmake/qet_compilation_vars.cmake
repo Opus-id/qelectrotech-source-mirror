@@ -302,6 +302,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/pidcodification.h
   ${QET_DIR}/sources/pidtag.cpp
   ${QET_DIR}/sources/pidtag.h
+  ${QET_DIR}/sources/piddataoptions.cpp
+  ${QET_DIR}/sources/piddataoptions.h
   ${QET_DIR}/sources/pidduplicatetags.cpp
   ${QET_DIR}/sources/pidduplicatetags.h
   ${QET_DIR}/sources/pidlists.cpp

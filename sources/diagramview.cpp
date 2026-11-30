@@ -22,6 +22,7 @@
 #include "pidoffpage.h"
 #include "pidsizecorrections.h"
 #include "hiddenterminalcorrections.h"
+#include "piddataoptions.h"
 #include "pidduplicatetags.h"
 #include "traversalcorrections.h"
 #include "itemdescription.h"
@@ -3873,6 +3874,7 @@ void DiagramView::contextMenuEvent(QContextMenuEvent *e)
 		updateHiddenTerminalCorrections();
 		updateTraversalCorrections();
 		updateDuplicateTagCorrection();
+		updateDataOptionsCorrections();
 			//The selection may just have changed under the mouse
 		if (QETDiagramEditor *qde = diagramEditor()) {
 			qde->m_create_similar->setEnabled(similarSource() != nullptr);
@@ -4272,6 +4274,33 @@ void DiagramView::updateDuplicateTagCorrection()
 			m_diagram->undoStack().push(undo);
 		}
 	});
+}
+
+/**
+	@brief DiagramView::updateDataOptionsCorrections
+	9a-bis: the right click on one P&ID symbol a datum of which goes against
+	its options (a value they do not allow, a datum they do not have, filled)
+	adds the proposals of PidDataOptions to the "Correct" submenu (after
+	updateFlowCorrections(), which clears it): a value they allow, a value of
+	an option which makes the datum right, emptying the datum. Each is one
+	undo step. Not on a read-only diagram.
+*/
+void DiagramView::updateDataOptionsCorrections()
+{
+	const QList<QGraphicsItem *> selected = m_diagram->selectedItems();
+	if (m_diagram->isReadOnly() || selected.size() != 1) {
+		return;
+	}
+	const QList<PidDataOptions::Proposal> found = PidDataOptions::proposals(selected.first());
+	for (const PidDataOptions::Proposal &proposal : found)
+	{
+		QAction *action = m_correct_menu->addAction(proposal.text);
+		connect(action, &QAction::triggered, this, [this, proposal]() {
+			if (QUndoCommand *undo = PidDataOptions::apply(proposal)) {
+				m_diagram->undoStack().push(undo);
+			}
+		});
+	}
 }
 
 /**

@@ -104,6 +104,8 @@ class ElementOptions
 			/// aside: the part is drawn, as a version of QElectroTech that
 			/// knows nothing of options draws it.
 		static bool isShown(const QString &show_if, const Choices &resolved);
+			/// The option names @p show_if speaks of, in order, each once
+		static QStringList optionNames(const QString &show_if);
 			/// Whether @p name may name an option or a value: letters,
 			/// digits, "_" and "-", so that show_if can be read back
 		static bool isValidName(const QString &name);

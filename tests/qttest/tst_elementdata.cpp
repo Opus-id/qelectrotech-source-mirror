@@ -5,6 +5,7 @@
 #include "ElementsCollection/xmlelementcollection.h"
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
+#include "piddataoptions.h"
 #include "pidtag.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
@@ -14,6 +15,7 @@
 #include "ui/elementdatawidget.h"
 #include "ui/elementinfopartwidget.h"
 #include "ui/elementinfowidget.h"
+#include "ui/elementoptionswidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/elementtagwidget.h"
 
@@ -49,6 +51,40 @@ class tst_elementdata : public QObject
 			"</description></definition>")
 			.arg(attributes, uuid, name,
 				 QUuid::createUuid().toString(QUuid::WithoutBraces),
+				 QUuid::createUuid().toString(QUuid::WithoutBraces)));
+		return doc.documentElement();
+	}
+
+		// A pump with a motor (electric or thermal, a circle) and a speed
+		// (fixed, variable: an arrow across it, two speeds: nothing drawn),
+		// as the symbols of step 9a-ter
+	static QDomElement drivenDefinition(QDomDocument &doc)
+	{
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"pid_family=\"equipment\" pid_class=\"pump\" "
+			"width=\"80\" height=\"80\" hotspot_x=\"40\" hotspot_y=\"40\">"
+			"<uuid uuid=\"{55555555-5555-5555-5555-555555555555}\"/><names><name lang=\"en\">Driven pump</name></names>"
+			"<options>"
+			"<option name=\"motor\" default=\"electric\"><names><name lang=\"en\">Motor</name></names>"
+			"<value name=\"electric\"><names><name lang=\"en\">Electric</name></names></value>"
+			"<value name=\"thermal\"><names><name lang=\"en\">Thermal</name></names></value></option>"
+			"<option name=\"speed\" default=\"fixed\"><names><name lang=\"en\">Speed</name></names>"
+			"<value name=\"fixed\"><names><name lang=\"en\">Fixed</name></names></value>"
+			"<value name=\"variable\"><names><name lang=\"en\">Variable</name></names></value>"
+			"<value name=\"two_speeds\"><names><name lang=\"en\">Two speeds</name></names></value></option>"
+			"</options>"
+			"<description>"
+			"<ellipse x=\"-30\" y=\"10\" width=\"20\" height=\"20\" style=\"line-style:normal;"
+			"line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
+			"<ellipse x=\"-10\" y=\"-30\" width=\"20\" height=\"20\" show_if=\"motor=electric,thermal\" "
+			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
+			"<line x1=\"-12\" y1=\"-8\" x2=\"12\" y2=\"-32\" show_if=\"speed=variable\" "
+			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
+			"<terminal uuid=\"{%1}\" name=\"N1\" x=\"-40\" y=\"20\" orientation=\"w\" type=\"Generic\"/>"
+			"<terminal uuid=\"{%2}\" name=\"N2\" x=\"0\" y=\"20\" orientation=\"e\" type=\"Generic\"/>"
+			"</description></definition>")
+			.arg(QUuid::createUuid().toString(QUuid::WithoutBraces),
 				 QUuid::createUuid().toString(QUuid::WithoutBraces)));
 		return doc.documentElement();
 	}
@@ -92,6 +128,17 @@ class tst_elementdata : public QObject
 			"data;pump;note;;;text;;PumpNote\n");
 	}
 
+		// A starter which follows the options of the pump, and a datum which
+		// a pump at variable speed has only (step 9a-bis)
+	static QString conditionLines()
+	{
+		return QStringLiteral(
+			"kind;code;name;family\n"
+			"data;pump;starter;Starter;;list;\"direct[motor=electric;speed=fixed]|soft starter[speed=fixed]|"
+			"two speeds[speed=two_speeds]|drive[speed=variable]\"\n"
+			"data;pump;bypass[speed=variable];Bypass;;yes_no\n");
+	}
+
 	static QStringList customKeys(QWidget *tab)
 	{
 		QStringList keys;
@@ -106,7 +153,26 @@ class tst_elementdata : public QObject
 		// fitting without class and an electrical symbol
 	QETProject *m_project = nullptr;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_pump, m_valve, m_fitting, m_electrical;
+	ElementsLocation m_pump, m_valve, m_fitting, m_electrical, m_driven;
+
+	static QComboBox *starterList(const ElementDataWidget &section)
+	{
+		return qobject_cast<QComboBox *>(section.fieldOf(QStringLiteral("pid_starter")));
+	}
+
+	static QStringList listed(QComboBox *list)
+	{
+		QStringList values;
+		for (int i = 0 ; list && i < list->count() ; ++i) {
+			values << list->itemData(i).toString();
+		}
+		return values;
+	}
+
+	static ElementOptions::Choices speed(const QString &value)
+	{
+		return {{QStringLiteral("speed"), value}};
+	}
 
 	private slots:
 		void init()
@@ -114,7 +180,9 @@ class tst_elementdata : public QObject
 			m_project = new QETProject();
 			m_project->embeddedElementCollection()->createDir(
 						QStringLiteral("import"), QStringLiteral("test"), NamesList());
-			QDomDocument d1, d2, d3, d4;
+			QDomDocument d1, d2, d3, d4, d5;
+			m_driven = add(*m_project, "driven.elmt", drivenDefinition(d5));
+			QVERIFY(m_driven.exist());
 			m_pump = add(*m_project, "pump.elmt", definition(d1, "11111111-1111-1111-1111-111111111111", "Pump",
 							QStringLiteral("pid_family=\"equipment\" pid_class=\"pump\" prefix=\"PC\"")));
 			m_valve = add(*m_project, "valve.elmt", definition(d2, "22222222-2222-2222-2222-222222222222", "Valve",
@@ -208,6 +276,68 @@ class tst_elementdata : public QObject
 			const PidCodification replaced = one.completedWith(kept);
 			QCOMPARE(replaced.data_fields.size(), 1);
 			QCOMPARE(replaced.fluids.size(), 1);
+		}
+
+			// A value of a list, or a whole datum, may want an option of the
+			// symbol (step 9a-bis): its condition between brackets, with the
+			// words of show_if; kept by the project and by its file of codes
+		void aValueMayWantAnOption()
+		{
+			int skipped = -1;
+			const PidCodification read = PidCodification::fromCsv(conditionLines() + QStringLiteral(
+				"data;pump;bad1;Bad;;list;\"a[speed]|b\"\n"             // no "="
+				"data;pump;bad2;Bad;;list;\"a[speed=fixed|b\"\n"        // not closed
+				"data;pump;bad3[speed=];Bad;;yes_no\n"                  // no value
+				"data;pump;bad4;Bad;;list;\"a[sp eed=fixed]|b\"\n"),    // not a name
+				&skipped);
+			QCOMPARE(skipped, 4);
+			QCOMPARE(read.data_fields.size(), 2);
+
+			const PidCodification::DataField starter = read.data_fields.at(0);
+			QCOMPARE(starter.values, QStringList({QStringLiteral("direct"), QStringLiteral("soft starter"),
+												 QStringLiteral("two speeds"), QStringLiteral("drive")}));
+			QCOMPARE(starter.value_conditions.value(QStringLiteral("direct")),
+					 QStringLiteral("motor=electric;speed=fixed"));
+			QVERIFY(starter.condition.isEmpty());
+			const PidCodification::DataField bypass = read.data_fields.at(1);
+			QCOMPARE(bypass.name, QStringLiteral("bypass"));
+			QCOMPARE(bypass.condition, QStringLiteral("speed=variable"));
+			QCOMPARE(ElementOptions::optionNames(starter.value_conditions.value(QStringLiteral("direct"))),
+					 QStringList({QStringLiteral("motor"), QStringLiteral("speed")}));
+
+				// the values the options allow, in order
+			const ElementOptions::Choices fixed{{QStringLiteral("motor"), QStringLiteral("electric")},
+												{QStringLiteral("speed"), QStringLiteral("fixed")}};
+			QCOMPARE(starter.allowedValues(fixed),
+					 QStringList({QStringLiteral("direct"), QStringLiteral("soft starter")}));
+			const ElementOptions::Choices variable{{QStringLiteral("motor"), QStringLiteral("electric")},
+												   {QStringLiteral("speed"), QStringLiteral("variable")}};
+			QCOMPARE(starter.allowedValues(variable), QStringList({QStringLiteral("drive")}));
+			const ElementOptions::Choices thermal{{QStringLiteral("motor"), QStringLiteral("thermal")},
+												  {QStringLiteral("speed"), QStringLiteral("fixed")}};
+			QCOMPARE(starter.allowedValues(thermal), QStringList({QStringLiteral("soft starter")}));
+				// a symbol without these options: every value
+			QCOMPARE(starter.allowedValues({}), starter.values);
+			QVERIFY(starter.allows(QStringLiteral("not in the list"), variable));
+			QVERIFY(bypass.isShownWith(variable));
+			QVERIFY(!bypass.isShownWith(fixed));
+			QVERIFY(bypass.isShownWith({}));
+
+				// kept by the project, and by its file of codes
+			QDomDocument doc;
+			QDomElement holder = doc.createElement(QStringLiteral("project"));
+			holder.appendChild(read.toXml(doc));
+			const QDomElement written = holder.firstChildElement().lastChildElement(QStringLiteral("data_field"));
+			QCOMPARE(written.attribute(QStringLiteral("name")), QStringLiteral("bypass"));
+			QCOMPARE(written.attribute(QStringLiteral("show_if")), QStringLiteral("speed=variable"));
+			PidCodification back;
+			back.fromXml(holder);
+			QCOMPARE(back, read);
+			QCOMPARE(PidCodification::fromCsv(read.codesToCsv()), read);
+			QVERIFY(read.codesToCsv().contains(QStringLiteral(
+				"data;pump;starter;Starter;;list;\"direct[motor=electric;speed=fixed]|soft starter[speed=fixed]|"
+				"two speeds[speed=two_speeds]|drive[speed=variable]\"\n")));
+			QVERIFY(read.codesToCsv().contains(QStringLiteral("data;pump;bypass[speed=variable];Bypass;;yes_no\n")));
 		}
 
 			// The section has the lines of the class of the symbol, and only
@@ -594,6 +724,161 @@ class tst_elementdata : public QObject
 
 			// An electrical element has no P&ID tab: its custom properties
 			// are all shown in the Informations tab, as before
+			// The list offers the values the options allow; a datum they
+			// do not have has no line (step 9a-bis)
+		void aListOffersWhatTheOptionsAllow()
+		{
+			m_project->setPidCodification(PidCodification::fromCsv(conditionLines()));
+			Element *pump = place(m_folio, m_driven);
+			QVERIFY(pump);
+			ElementDataWidget section(pump);
+			QCOMPARE(listed(starterList(section)),
+					 QStringList({QString(), QStringLiteral("direct"), QStringLiteral("soft starter")}));
+			QVERIFY(!section.fieldOf(QStringLiteral("pid_bypass")));
+
+				// the section follows the options
+			pump->setOptionChoices(speed(QStringLiteral("variable")));
+			QCOMPARE(listed(starterList(section)), QStringList({QString(), QStringLiteral("drive")}));
+			QVERIFY(qobject_cast<QCheckBox *>(section.fieldOf(QStringLiteral("pid_bypass"))));
+
+				// a symbol without these options: every value
+			Element *plain = place(m_folio, m_pump);
+			ElementDataWidget other(plain);
+			QCOMPARE(listed(starterList(other)).size(), 5);
+			QVERIFY(other.fieldOf(QStringLiteral("pid_bypass")));
+		}
+
+			// An option changed changes the data with it, in one undo step
+		void anOptionChangedChangesTheDataWithIt()
+		{
+			m_project->setPidCodification(PidCodification::fromCsv(conditionLines()));
+			Element *pump = place(m_folio, m_driven);
+			give(pump, QStringLiteral("pid_starter"), QStringLiteral("direct"));
+			QUndoStack &stack = m_folio->undoStack();
+
+				// variable speed: the one value left
+			stack.push(PidDataOptions::optionsCommand(pump, speed(QStringLiteral("variable"))));
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
+			stack.undo();
+			QCOMPARE(pump->optionChoices(), ElementOptions::Choices());
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("direct"));
+			stack.redo();
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
+
+				// back to fixed: two values left, it goes
+			stack.push(PidDataOptions::optionsCommand(pump, ElementOptions::Choices()));
+			QVERIFY(held(pump, QStringLiteral("pid_starter")).isEmpty());
+				// a thermal engine at fixed speed: one value left, an empty
+				// list takes it
+			stack.push(PidDataOptions::optionsCommand(pump, {{QStringLiteral("motor"), QStringLiteral("thermal")}}));
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("soft starter"));
+
+				// several symbols at once, as the Type and options section
+				// does them; a datum the options do not have keeps its value
+			Element *second = place(m_folio, m_driven);
+			give(second, QStringLiteral("pid_bypass"), QStringLiteral("true"));
+			second->setOptionChoices(speed(QStringLiteral("variable")));
+			stack.push(ElementOptionsWidget::choose({pump, second}, QStringLiteral("speed"),
+													QStringLiteral("two_speeds")));
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("two speeds"));
+			QCOMPARE(held(second, QStringLiteral("pid_starter")), QStringLiteral("two speeds"));
+			QCOMPARE(held(second, QStringLiteral("pid_bypass")), QStringLiteral("true"));
+			stack.undo();
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("soft starter"));
+			QVERIFY(held(second, QStringLiteral("pid_starter")).isEmpty());
+
+				// the options and the data, two changes of one step
+			pump->setOptionChoices(ElementOptions::Choices());
+			give(pump, QStringLiteral("pid_starter"), QStringLiteral("direct"));
+			QUndoCommand *undo = PidDataOptions::optionsCommand(pump, speed(QStringLiteral("variable")));
+			QVERIFY(undo);
+			QCOMPARE(undo->childCount(), 2);
+			delete undo;
+		}
+
+			// A symbol placed takes the one value its options leave
+		void aPlacedSymbolTakesTheOneValue()
+		{
+			const PidCodification codification = PidCodification::fromCsv(conditionLines());
+			int state = 0;
+			Element *pump = ElementFactory::Instance()->createElement(m_driven, nullptr, &state);
+			QVERIFY(pump);
+			PidDataOptions::takeData(pump, codification);
+			QVERIFY(held(pump, QStringLiteral("pid_starter")).isEmpty());   // fixed: two values
+			pump->setOptionChoices(speed(QStringLiteral("variable")));
+			PidDataOptions::takeData(pump, codification);
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
+			delete pump;
+		}
+
+			// A value the options do not allow, or a datum they do not have
+			// which is filled, come from elsewhere: reported, never changed
+			// unasked; the "Correct" submenu proposes
+		void aWrongDatumIsReported()
+		{
+			m_project->setPidCodification(PidCodification::fromCsv(conditionLines()));
+			Element *pump = place(m_folio, m_driven);
+			QVERIFY(PidDataOptions::faults(pump).isEmpty());
+			QVERIFY(PidDataOptions::veilRect(pump).isEmpty());
+			give(pump, QStringLiteral("pid_starter"), QStringLiteral("drive"));   // as a script would
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
+
+			const QList<PidDataOptions::Fault> faults = PidDataOptions::faults(pump);
+			QCOMPARE(faults.size(), 1);
+			QCOMPARE(faults.first().kind, PidDataOptions::Fault::Value);
+			QCOMPARE(faults.first().options, QStringList({QStringLiteral("speed")}));
+			QCOMPARE(PidDataOptions::warnings(pump),
+					 QStringList({QStringLiteral("Starter \"drive\" does not go with the options of the symbol (Speed: Fixed).")}));
+				// the veil: over the motor (the arrow is not drawn), not
+				// over the whole drawing
+			const QRectF veil = PidDataOptions::veilRect(pump);
+			QVERIFY(!veil.isEmpty());
+			QVERIFY(veil.top() < -25 && veil.bottom() < 0);
+			QVERIFY(veil.width() < 30);
+
+				// the list keeps it, and shows it, its name in orange
+			ElementDataWidget section(pump);
+			QCOMPARE(listed(starterList(section)),
+					 QStringList({QString(), QStringLiteral("direct"), QStringLiteral("soft starter"),
+								  QStringLiteral("drive")}));
+			QCOMPARE(starterList(section)->currentData().toString(), QStringLiteral("drive"));
+
+				// a value the options allow, or the option which allows it
+			QList<PidDataOptions::Proposal> proposals = PidDataOptions::proposals(pump);
+			QStringList texts;
+			for (const PidDataOptions::Proposal &proposal : proposals) texts << proposal.text;
+			QCOMPARE(texts, QStringList({QStringLiteral("Set Starter to direct"),
+										 QStringLiteral("Set Starter to soft starter"),
+										 QStringLiteral("Set Speed to Variable")}));
+			m_folio->undoStack().push(PidDataOptions::apply(proposals.last()));
+			QCOMPARE(pump->optionChoices(), speed(QStringLiteral("variable")));
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("drive"));
+			QVERIFY(PidDataOptions::faults(pump).isEmpty());
+			m_folio->undoStack().undo();
+			m_folio->undoStack().push(PidDataOptions::apply(proposals.first()));
+			QCOMPARE(held(pump, QStringLiteral("pid_starter")), QStringLiteral("direct"));
+			QVERIFY(PidDataOptions::faults(pump).isEmpty());
+
+				// a datum the options do not have, filled: shown, reported
+			give(pump, QStringLiteral("pid_bypass"), QStringLiteral("true"));
+			QCOMPARE(PidDataOptions::faults(pump).size(), 1);
+			QCOMPARE(PidDataOptions::faults(pump).first().kind, PidDataOptions::Fault::Datum);
+			ElementDataWidget again(pump);
+			QVERIFY(again.fieldOf(QStringLiteral("pid_bypass")));
+			proposals = PidDataOptions::proposals(pump);
+			texts.clear();
+			for (const PidDataOptions::Proposal &proposal : proposals) texts << proposal.text;
+			QCOMPARE(texts, QStringList({QStringLiteral("Set Speed to Variable"), QStringLiteral("Empty Bypass")}));
+			m_folio->undoStack().push(PidDataOptions::apply(proposals.last()));
+			QVERIFY(held(pump, QStringLiteral("pid_bypass")).isEmpty());
+			QVERIFY(PidDataOptions::faults(pump).isEmpty());
+
+				// nothing for an electrical symbol
+			Element *coil = place(m_folio, m_electrical);
+			QVERIFY(PidDataOptions::faults(coil).isEmpty());
+			QVERIFY(PidDataOptions::proposals(coil).isEmpty());
+		}
+
 		void anElectricalElementIsAsBefore()
 		{
 			m_project->setPidCodification(PidCodification::fromCsv(dataLines()));

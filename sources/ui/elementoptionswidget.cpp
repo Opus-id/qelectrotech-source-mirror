@@ -19,6 +19,7 @@
 
 #include "../diagram.h"
 #include "../factory/elementpicturefactory.h"
+#include "../piddataoptions.h"
 #include "../pidstatus.h"
 #include "../qetpalette.h"
 #include "../qetgraphicsitem/element.h"
@@ -244,8 +245,9 @@ QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
 		} else {
 			choices.insert(option, value);
 		}
+			//The data which follow the options with them (step 9a-bis)
 		if (choices != element->optionChoices()) {
-			new ChangeElementOptionsCommand(element, choices, undo);
+			PidDataOptions::optionsCommand(element, choices, undo);
 			++changed;
 		}
 	}
@@ -406,11 +408,9 @@ QUndoCommand *ElementOptionsWidget::associatedUndo() const
 	if (!m_element) {
 		return nullptr;
 	}
-	const ElementOptions::Choices choices = chosen();
-	if (choices == m_element->optionChoices()) {
-		return nullptr;
-	}
-	return new ChangeElementOptionsCommand(m_element, choices);
+		//The data which follow the options with them, one undo step
+		//(step 9a-bis)
+	return PidDataOptions::optionsCommand(m_element, chosen());
 }
 
 /**

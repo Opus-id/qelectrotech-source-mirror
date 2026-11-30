@@ -22,12 +22,14 @@
 #include <diagram.h>
 #include <qetgraphicsitem/dynamicelementtextitem.h>
 #include <qetgraphicsitem/element.h>
+#include <piddataoptions.h>
 #include <qetproject.h>
 #include <undocommand/changeelementinformationcommand.h>
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QHash>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -108,8 +110,19 @@ QList<PidCodification::DataField> ElementDataWidget::fieldsOf(const Element *ele
 		return fields;
 	}
 	const QETProject *project = element->diagram() ? element->diagram()->project() : nullptr;
-	if (project) {
-		fields = project->pidCodification().dataFieldsOf(element->elementData().m_pid_class);
+	const DiagramContext information = element->elementInformations();
+	if (project)
+	{
+		const QList<PidCodification::DataField> declared =
+				project->pidCodification().dataFieldsOf(element->elementData().m_pid_class);
+			//A datum the options of the symbol do not have has no line,
+			//unless it is filled: shown then, and reported (step 9a-bis)
+		const ElementOptions::Choices resolved = element->resolvedOptions();
+		for (const PidCodification::DataField &field : declared) {
+			if (field.isShownWith(resolved) || !information.value(field.key()).toString().isEmpty()) {
+				fields << field;
+			}
+		}
 	}
 		//What is filled and has no line anywhere else gets one here, so that
 		//hides() never hides a value for good
@@ -118,7 +131,6 @@ QList<PidCodification::DataField> ElementDataWidget::fieldsOf(const Element *ele
 		shown << field.key();
 	}
 	const QString prefix = PidCodification::dataPrefix();
-	const DiagramContext information = element->elementInformations();
 	for (const QString &key : information.keys())
 	{
 		if (!key.startsWith(prefix) || shown.contains(key)
@@ -169,6 +181,8 @@ void ElementDataWidget::setElement(Element *element)
 			//Undone, redone, changed elsewhere, or a new type (another class)
 		connect(m_element, &Element::elementInfoChange, this, &ElementDataWidget::updateUi);
 		connect(m_element, &Element::symbolChanged, this, &ElementDataWidget::updateUi);
+			//The values a list offers follow the options (step 9a-bis)
+		connect(m_element, &Element::optionChoicesChanged, this, &ElementDataWidget::updateUi);
 	}
 	if (m_project) {
 		connect(m_project, &QETProject::pidCodificationChanged, this, &ElementDataWidget::updateUi);
@@ -251,8 +265,8 @@ void ElementDataWidget::buildRows(const QList<PidCodification::DataField> &field
 		if (!field.unit.isEmpty()) {
 			line->addWidget(new QLabel(field.unit, holder));
 		}
-		m_form->insertRow(int(m_rows.size()),
-						  new QLabel(tr("%1:").arg(declared ? field.title() : field.key()), this), holder);
+		row.label = new QLabel(tr("%1:").arg(declared ? field.title() : field.key()), this);
+		m_form->insertRow(int(m_rows.size()), row.label, holder);
 		m_rows << row;
 	}
 }
@@ -276,9 +290,22 @@ void ElementDataWidget::updateUi()
 	}
 
 	const DiagramContext information = m_element->elementInformations();
+	const ElementOptions::Choices resolved = m_element->resolvedOptions();
+		//What the options of the symbol say against a line (step 9a-bis)
+	QHash<QString, QString> faults;
+	for (const PidDataOptions::Fault &fault : PidDataOptions::faults(m_element)) {
+		faults.insert(fault.field.key(), PidDataOptions::warning(m_element, fault));
+	}
 	for (Row &row : m_rows)
 	{
 		const QString held = information.value(row.field.key()).toString();
+		const QString fault = faults.value(row.field.key());
+		if (row.label)
+		{
+				//In the orange of the warnings of the panels
+			row.label->setStyleSheet(fault.isEmpty() ? QString() : QStringLiteral("color: #c05000;"));
+			row.label->setToolTip(fault);
+		}
 		const QSignalBlocker blocker(row.editor);
 		if (auto *box = qobject_cast<QCheckBox *>(row.editor)) {
 			box->setChecked(held == yes);
@@ -287,10 +314,12 @@ void ElementDataWidget::updateUi()
 		{
 			list->clear();
 			list->addItem(QString(), QString());
-			for (const QString &value : std::as_const(row.field.values)) {
+				//The values the options of the symbol allow
+			for (const QString &value : row.field.allowedValues(resolved)) {
 				list->addItem(PidCodification::dataValueName(row.field, value), value);
 			}
-				//A value the list has no more is kept, and shown
+				//A value the list has no more, or which the options do not
+				//allow, is kept, and shown
 			int index = held.isEmpty() ? 0 : list->findData(held);
 			if (index < 0) {
 				list->addItem(held, held);
