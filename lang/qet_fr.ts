@@ -23324,6 +23324,26 @@ Donnez-leur une autre numérotation d&apos;abord.</numerusform>
         <translation>Nomenclature P&amp;ID</translation>
     </message>
     <message>
+        <location filename="../sources/reports/projectreports.cpp" line="400"/>
+        <source>P&amp;ID line list</source>
+        <translation>Liste des lignes P&amp;ID</translation>
+    </message>
+    <message>
+        <location filename="../sources/reports/projectreports.cpp" line="406"/>
+        <source>(no number)</source>
+        <translation>(sans numéro)</translation>
+    </message>
+    <message>
+        <location filename="../sources/reports/projectreports.cpp" line="415"/>
+        <source>P&amp;ID elements by line</source>
+        <translation>Éléments par ligne P&amp;ID</translation>
+    </message>
+    <message>
+        <location filename="../sources/reports/projectreports.cpp" line="427"/>
+        <source>P&amp;ID pipes</source>
+        <translation>Tuyauteries P&amp;ID</translation>
+    </message>
+    <message>
         <source>Revision clouds</source>
         <translation>Nuages de révision</translation>
     </message>

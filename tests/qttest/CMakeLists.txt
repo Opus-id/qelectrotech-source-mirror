@@ -1110,6 +1110,13 @@ qet_add_app_test(tst_pidequipmentlist tst_pidequipmentlist.cpp)
 add_dependencies(tst_pidequipmentlist qelectrotech)
 target_compile_definitions(tst_pidequipmentlist PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+# The line list of a P&ID (step 9f-bis): the pipes, their ends, the symbols of
+# each line and the lines through TEMP views, folios built or not, a signal
+# line in none; what the pipes say of a valve in the equipment list.
+qet_add_app_test(tst_pidlinelist tst_pidlinelist.cpp)
+add_dependencies(tst_pidlinelist qelectrotech)
+target_compile_definitions(tst_pidlinelist PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 # "Correct" on a size reported (8r-3 a): a diamond of two sizes offers its size
 # to the line or the size of the line to the nozzle; an inline item between two
 # sizes, either for the whole line; a band, the sizes of the series around it.

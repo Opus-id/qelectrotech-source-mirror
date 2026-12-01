@@ -228,7 +228,7 @@ private slots:
 	{
 		const QString equipment = QStringLiteral(
 				"uuid,label,unit,unit_name,train,identifier,number,family,role,type,description,"
-				"folio_number,folio,position,folio_uuid,class");
+				"folio_number,folio,position,folio_uuid,class,dn,nominal_pressure,piping_class,material,line_number");
 		QCOMPARE(PidLists::equipmentColumns().join(QLatin1Char(',')), equipment);
 		QCOMPARE(PidLists::equipmentDataColumns().join(QLatin1Char(',')), QStringLiteral("uuid,name,value"));
 		const Result list = run({QStringLiteral("--query"),

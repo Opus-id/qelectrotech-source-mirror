@@ -20,6 +20,7 @@
 #include "dataBase/projectdatabase.h"
 #include "pidcodification.h"
 #include "pidtag.h"
+#include "properties/terminaldata.h"
 
 #include <QDebug>
 #include <QDomDocument>
@@ -44,6 +45,69 @@ namespace
 		return QStringLiteral("COALESCE((SELECT v.value FROM main.element_value v "
 							  "WHERE v.element_uuid = e.uuid AND v.section = '%1' AND v.name = '%2' LIMIT 1), '')")
 				.arg(section, name);
+	}
+
+		/// The datum @p name of the pipe c, as its attribute in the file
+		/// ("pid_dn"), '' for none
+	QString pipeValue(const QString &name)
+	{
+		return QStringLiteral("COALESCE((SELECT cp.value FROM main.conductor_properties cp "
+							  "WHERE cp.conductor_uuid = c.uuid AND cp.name = '%1' LIMIT 1), '')").arg(name);
+	}
+
+		/// The type of the placed symbol @p alias: what follows the last '/'
+		/// of its location, without its extension -- RTRIM() takes from its
+		/// end every character that is no '/', which leaves the folders
+	QString typeOf(const QString &alias)
+	{
+		return QStringLiteral("COALESCE(REPLACE(REPLACE(%1.definition, "
+							  "RTRIM(%1.definition, REPLACE(%1.definition, '/', '')), ''), '.elmt', ''), '')")
+				.arg(alias);
+	}
+
+		/// The values @p column takes in the rows of @p from where @p where
+		/// holds, each once, joined by " / ": a size, the largest first, else
+		/// in the order of the text; '' for none
+	QString joined(const QString &column, const QString &from, const QString &where, bool size,
+				   const QString &separator = QStringLiteral(" / "))
+	{
+		return QStringLiteral("COALESCE((SELECT GROUP_CONCAT(joined_value, '%5') FROM (SELECT DISTINCT %1 AS joined_value "
+							  "FROM %2 WHERE %3 AND %1 <> '' ORDER BY %4)), '')")
+				.arg(column, from, where,
+					 size ? QStringLiteral("CAST(joined_value AS REAL) DESC, joined_value") : QStringLiteral("joined_value"),
+					 separator);
+	}
+
+		/// The sizes the placed symbols give their nozzles (<pid_nozzles>,
+		/// element_value): (element_uuid, nozzle, dn), to be joined
+	QString nozzleSizes()
+	{
+		return QStringLiteral("(SELECT nz_name.element_uuid AS element_uuid, nz_name.value AS nozzle, "
+							  "nz_dn.value AS dn FROM main.element_value nz_name "
+							  "JOIN main.element_value nz_dn ON nz_dn.element_uuid = nz_name.element_uuid "
+							  "AND nz_dn.section = nz_name.section AND nz_dn.ord = nz_name.ord AND nz_dn.name = 'dn' "
+							  "WHERE nz_name.section = 'pid_nozzles/nozzle' AND nz_name.name = 'name' "
+							  "AND TRIM(COALESCE(nz_dn.value, '')) <> '')");
+	}
+
+		/// The data of a pipe that have a column of their own in
+		/// pipesView(), column then attribute; the others go to pipeDataView()
+	const QList<QPair<QString, QString>> &pipeData()
+	{
+		static const QList<QPair<QString, QString>> data{
+			{QStringLiteral("line_number"), QStringLiteral("pid_line_number")},
+			{QStringLiteral("dn"), QStringLiteral("pid_dn")},
+			{QStringLiteral("od"), QStringLiteral("pid_od")},
+			{QStringLiteral("fluid"), QStringLiteral("pid_fluid")},
+			{QStringLiteral("material"), QStringLiteral("pid_material")},
+			{QStringLiteral("piping_class"), QStringLiteral("pid_piping_class")},
+			{QStringLiteral("nominal_pressure"), QStringLiteral("pid_nominal_pressure")},
+			{QStringLiteral("flow"), QStringLiteral("pid_flow")},
+			{QStringLiteral("line_kind"), QStringLiteral("pid_line_kind")},
+			{QStringLiteral("status"), QStringLiteral("pid_status")},
+			{QStringLiteral("insulation_kind"), QStringLiteral("pid_insulation_kind")},
+			{QStringLiteral("insulation"), QStringLiteral("pid_insulation")}};
+		return data;
 	}
 
 		/// The codification the project database @p db holds: the project
@@ -72,6 +136,11 @@ namespace
 QString PidLists::equipmentView()     { return QStringLiteral("qet_pid_equipment"); }
 QString PidLists::equipmentDataView() { return QStringLiteral("qet_pid_equipment_data"); }
 QString PidLists::codesTable()        { return QStringLiteral("qet_pid_codes"); }
+QString PidLists::pipesView()         { return QStringLiteral("qet_pid_pipes"); }
+QString PidLists::pipeDataView()      { return QStringLiteral("qet_pid_pipe_data"); }
+QString PidLists::pipeEndsView()      { return QStringLiteral("qet_pid_pipe_ends"); }
+QString PidLists::lineElementsView()  { return QStringLiteral("qet_pid_line_elements"); }
+QString PidLists::linesView()         { return QStringLiteral("qet_pid_lines"); }
 
 QStringList PidLists::equipmentColumns()
 {
@@ -80,7 +149,8 @@ QStringList PidLists::equipmentColumns()
 			QStringLiteral("number"), QStringLiteral("family"), QStringLiteral("role"),
 			QStringLiteral("type"), QStringLiteral("description"), QStringLiteral("folio_number"),
 			QStringLiteral("folio"), QStringLiteral("position"), QStringLiteral("folio_uuid"),
-			QStringLiteral("class")};
+			QStringLiteral("class"), QStringLiteral("dn"), QStringLiteral("nominal_pressure"),
+			QStringLiteral("piping_class"), QStringLiteral("material"), QStringLiteral("line_number")};
 }
 
 QStringList PidLists::equipmentDataColumns()
@@ -88,10 +158,51 @@ QStringList PidLists::equipmentDataColumns()
 	return {QStringLiteral("uuid"), QStringLiteral("name"), QStringLiteral("value")};
 }
 
+QStringList PidLists::pipeColumns()
+{
+	QStringList columns{QStringLiteral("uuid")};
+	for (const auto &datum : pipeData()) {
+		columns << datum.first;
+		if (datum.first == QLatin1String("fluid") || datum.first == QLatin1String("material"))
+			columns << datum.first + QStringLiteral("_name");
+	}
+	for (const QString &end : {QStringLiteral("from"), QStringLiteral("to")})
+		for (const QString &part : {QStringLiteral("uuid"), QStringLiteral("label"),
+									QStringLiteral("type"), QStringLiteral("nozzle")})
+			columns << end + QLatin1Char('_') + part;
+	return columns << QStringLiteral("folio_number") << QStringLiteral("folio") << QStringLiteral("folio_uuid");
+}
+
+QStringList PidLists::pipeEndColumns()
+{
+	return {QStringLiteral("pipe_uuid"), QStringLiteral("line_number"), QStringLiteral("element_uuid"),
+			QStringLiteral("nozzle"), QStringLiteral("dn")};
+}
+
+QStringList PidLists::lineElementColumns()
+{
+	return {QStringLiteral("line_number"), QStringLiteral("uuid"), QStringLiteral("label"),
+			QStringLiteral("type"), QStringLiteral("family"), QStringLiteral("place"), QStringLiteral("dn"),
+			QStringLiteral("folio_number"), QStringLiteral("folio"), QStringLiteral("position")};
+}
+
+QStringList PidLists::lineColumns()
+{
+	QStringList columns;
+	for (const QString &column : pipeColumns()) {
+		if (column == QLatin1String("uuid")) continue;
+		if (column.startsWith(QLatin1String("from_"))) break;
+		columns << column;
+	}
+	return columns << QStringLiteral("ends") << QStringLiteral("end_uuids")
+				   << QStringLiteral("pipes") << QStringLiteral("folios");
+}
+
 bool PidLists::namedIn(const QString &sql)
 {
 	static const QRegularExpression objects(
-			QStringLiteral("\\bqet_pid_(equipment|equipment_data|codes)\\b"),
+			QStringLiteral("\\bqet_pid_(equipment|equipment_data|codes|pipes|pipe_data|pipe_ends"
+						   "|line_elements|lines)\\b"),
 			QRegularExpression::CaseInsensitiveOption);
 	return objects.match(sql).hasMatch();
 }
@@ -111,12 +222,135 @@ bool PidLists::refresh(QSqlDatabase db)
 					   "list TEXT NOT NULL, code TEXT NOT NULL, name TEXT, "
 					   "PRIMARY KEY (list, code))").arg(codesTable()));
 
+		//The pipes, one row per pipe drawn: the inner SELECT reads its data
+		//and its two ends, the outer one names its fluid and its material
+	QString pipe = QStringLiteral("SELECT c.uuid AS uuid");
+	for (const auto &datum : pipeData())
+		pipe += QStringLiteral(", ") + pipeValue(datum.second) + QStringLiteral(" AS ") + datum.first;
+	for (const QString &n : {QStringLiteral("1"), QStringLiteral("2")}) {
+		const QString end = n == QLatin1String("1") ? QStringLiteral("from") : QStringLiteral("to");
+		pipe += QStringLiteral(", c.terminal%1_element_uuid AS %2_uuid, COALESCE(ei%1.label, '') AS %2_label, ")
+					.arg(n, end)
+				+ typeOf(QStringLiteral("e") + n)
+				+ QStringLiteral(" AS %2_type, COALESCE(t%1.name, '') AS %2_nozzle").arg(n, end);
+	}
+	pipe += QStringLiteral(
+			", d.pos AS folio_number, di.folio AS folio, c.diagram_uuid AS folio_uuid "
+			"FROM main.conductor c "
+			"LEFT JOIN main.terminal t1 ON t1.uuid = c.terminal1_uuid AND t1.element_uuid = c.terminal1_element_uuid "
+			"LEFT JOIN main.terminal t2 ON t2.uuid = c.terminal2_uuid AND t2.element_uuid = c.terminal2_element_uuid "
+			"LEFT JOIN main.element e1 ON e1.uuid = c.terminal1_element_uuid "
+			"LEFT JOIN main.element e2 ON e2.uuid = c.terminal2_element_uuid "
+			"LEFT JOIN main.element_info ei1 ON ei1.element_uuid = c.terminal1_element_uuid "
+			"LEFT JOIN main.element_info ei2 ON ei2.element_uuid = c.terminal2_element_uuid "
+			"LEFT JOIN main.diagram d ON d.uuid = c.diagram_uuid "
+			"LEFT JOIN main.diagram_info di ON di.diagram_uuid = c.diagram_uuid "
+			"WHERE EXISTS (SELECT 1 FROM main.conductor_properties m WHERE m.conductor_uuid = c.uuid "
+			"AND m.name = 'medium' AND m.value = '%1')").arg(TerminalData::mediumToString(TerminalData::Pipe));
+	QStringList pipe_columns;
+	for (const QString &column : pipeColumns()) {
+		if (column.endsWith(QLatin1String("_name")))
+			pipe_columns << QStringLiteral("COALESCE((SELECT k.name FROM temp.%1 k WHERE k.list = '%2' "
+										   "AND k.code = p.%2), '') AS %3")
+							.arg(codesTable(), column.chopped(5), column);
+		else
+			pipe_columns << QStringLiteral("p.%1 AS %1").arg(column);
+	}
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(pipesView()));
+	run(QStringLiteral("CREATE TEMP VIEW %1 AS SELECT ").arg(pipesView())
+		+ pipe_columns.join(QStringLiteral(", ")) + QStringLiteral(" FROM (") + pipe + QStringLiteral(") p"));
+
+		//What each pipe holds besides: its other "pid_" data
+	QStringList fixed;
+	for (const auto &datum : pipeData())
+		fixed << QStringLiteral("'%1'").arg(datum.second);
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(pipeDataView()));
+	run(QStringLiteral(
+			"CREATE TEMP VIEW %1 AS SELECT cp.conductor_uuid AS uuid, cp.name AS name, cp.value AS value "
+			"FROM main.conductor_properties cp "
+			"WHERE cp.name LIKE 'pid\\_%' ESCAPE '\\' AND cp.name NOT IN (%2) "
+			"AND TRIM(COALESCE(cp.value, '')) <> '' "
+			"AND cp.conductor_uuid IN (SELECT uuid FROM temp.%3)")
+		.arg(pipeDataView(), fixed.join(QStringLiteral(", ")), pipesView()));
+
+		//Where the pipes end, one row per end; the size of a nozzle given
+		//one by the placed symbol is its own (a nozzle which follows its
+		//pipe, as those of a valve in line, never keeps one:
+		//Element::setNozzleDiameters())
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(pipeEndsView()));
+	QStringList ends;
+	for (const QString &end : {QStringLiteral("from"), QStringLiteral("to")})
+		ends << QStringLiteral("SELECT p.uuid AS pipe_uuid, p.line_number AS line_number, "
+							   "p.%1_uuid AS element_uuid, p.%1_nozzle AS nozzle, "
+							   "COALESCE(nz.dn, p.dn) AS dn FROM temp.%2 p LEFT JOIN ").arg(end, pipesView())
+				+ nozzleSizes()
+				+ QStringLiteral(" nz ON nz.element_uuid = p.%1_uuid AND nz.nozzle = p.%1_nozzle "
+								 "WHERE COALESCE(p.%1_uuid, '') <> ''").arg(end);
+	run(QStringLiteral("CREATE TEMP VIEW %1 AS ").arg(pipeEndsView()) + ends.join(QStringLiteral(" UNION ALL ")));
+
+		//The symbols a numbered line touches: on it where two of its ends
+		//meet or more, else one of its ends
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(lineElementsView()));
+	run(QStringLiteral(
+			"CREATE TEMP VIEW %1 AS SELECT x.line_number AS line_number, x.element_uuid AS uuid, "
+			"COALESCE(ei.label, '') AS label, ").arg(lineElementsView())
+		+ typeOf(QStringLiteral("e")) + QStringLiteral(" AS type, ")
+		+ ownValue(QStringLiteral("pid_symbol"), QStringLiteral("family")) + QStringLiteral(" AS family, "
+			"CASE WHEN x.ends > 1 THEN 'on_line' ELSE 'end' END AS place, ")
+		+ joined(QStringLiteral("y.dn"), QStringLiteral("temp.%1 y").arg(pipeEndsView()),
+				 QStringLiteral("y.line_number = x.line_number AND y.element_uuid = x.element_uuid"), true)
+		+ QStringLiteral(" AS dn, d.pos AS folio_number, di.folio AS folio, e.pos AS position "
+			"FROM (SELECT line_number, element_uuid, COUNT(*) AS ends FROM temp.%1 "
+			"WHERE line_number <> '' GROUP BY line_number, element_uuid) x "
+			"LEFT JOIN main.element e ON e.uuid = x.element_uuid "
+			"LEFT JOIN main.element_info ei ON ei.element_uuid = x.element_uuid "
+			"LEFT JOIN main.diagram d ON d.uuid = e.diagram_uuid "
+			"LEFT JOIN main.diagram_info di ON di.diagram_uuid = e.diagram_uuid").arg(pipeEndsView()));
+
+		//The lines: each datum of their pipes, the symbols they end on
+	QStringList line_columns{QStringLiteral("l.line_number AS line_number")};
+	const QString of_line = QStringLiteral("q.line_number = l.line_number");
+	const QString pipes_q = QStringLiteral("temp.%1 q").arg(pipesView());
+	for (const QString &column : lineColumns()) {
+		if (column == QLatin1String("line_number")) continue;
+		if (column == QLatin1String("ends")) break;
+		const bool size = column == QLatin1String("dn") || column == QLatin1String("od")
+				|| column == QLatin1String("nominal_pressure");
+		line_columns << joined(QStringLiteral("q.") + column, pipes_q, of_line, size)
+						+ QStringLiteral(" AS ") + column;
+	}
+	const QString ends_of = QStringLiteral(
+			"COALESCE((SELECT GROUP_CONCAT(n, ', ') FROM (SELECT %1 AS n FROM temp.%2 z "
+			"WHERE z.line_number = l.line_number AND z.place = 'end' "
+			"ORDER BY z.folio_number, z.position, z.uuid)), '') AS %3");
+	line_columns << ends_of.arg(QStringLiteral("CASE WHEN z.label <> '' THEN z.label ELSE z.type END"),
+								lineElementsView(), QStringLiteral("ends"))
+				 << ends_of.arg(QStringLiteral("z.uuid"), lineElementsView(), QStringLiteral("end_uuids"))
+				 << QStringLiteral("l.pipes AS pipes")
+				 << joined(QStringLiteral("q.folio_number"), pipes_q, of_line, true, QStringLiteral(", "))
+					+ QStringLiteral(" AS folios");
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(linesView()));
+	run(QStringLiteral("CREATE TEMP VIEW %1 AS SELECT ").arg(linesView())
+		+ line_columns.join(QStringLiteral(", "))
+		+ QStringLiteral(" FROM (SELECT line_number, COUNT(*) AS pipes FROM temp.%1 GROUP BY line_number) l")
+			.arg(pipesView()));
+
 		//One row per placed symbol of a family that has a tag, once it has
 		//one. The inner SELECT reads the fields, the outer one names the
-		//unit and chooses the identifier (PidTag::identifier()).
-		//type: what follows the last '/' of the symbol's location, without
-		//its extension -- RTRIM() takes from its end every character that
-		//is no '/', which leaves the folders.
+		//unit and chooses the identifier (PidTag::identifier()); last, for
+		//a valve or an instrument, what the pipes on its nozzles say.
+	const QString in_line = QStringLiteral("CASE WHEN s.family IN ('valve', 'instrument') THEN %1 ELSE '' END AS %2");
+	const QString on_symbol = QStringLiteral("(q.from_uuid = s.uuid OR q.to_uuid = s.uuid)");
+	const QString pipe_side = QStringList{
+			in_line.arg(joined(QStringLiteral("y.dn"), QStringLiteral("temp.%1 y").arg(pipeEndsView()),
+							   QStringLiteral("y.element_uuid = s.uuid"), true), QStringLiteral("dn")),
+			in_line.arg(joined(QStringLiteral("q.nominal_pressure"), pipes_q, on_symbol, true),
+						QStringLiteral("nominal_pressure")),
+			in_line.arg(joined(QStringLiteral("q.piping_class"), pipes_q, on_symbol, false),
+						QStringLiteral("piping_class")),
+			in_line.arg(joined(QStringLiteral("q.material"), pipes_q, on_symbol, false), QStringLiteral("material")),
+			in_line.arg(joined(QStringLiteral("q.line_number"), pipes_q, on_symbol, false),
+						QStringLiteral("line_number"))}.join(QStringLiteral(", "));
 	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(equipmentView()));
 	run(QStringLiteral(
 			"CREATE TEMP VIEW %1 AS SELECT "
@@ -126,9 +360,10 @@ bool PidLists::refresh(QSqlDatabase db)
 			"CASE WHEN s.letters <> '' THEN s.letters ELSE s.prefix END AS identifier, "
 			"s.number AS number, s.family AS family, s.role AS role, s.type AS type, "
 			"s.description AS description, s.folio_number AS folio_number, s.folio AS folio, "
-			"s.position AS position, s.folio_uuid AS folio_uuid, s.class AS class "
-			"FROM (SELECT e.uuid AS uuid, ei.label AS label, ")
+			"s.position AS position, s.folio_uuid AS folio_uuid, s.class AS class, ")
 		.arg(equipmentView(), codesTable())
+		+ pipe_side
+		+ QStringLiteral(" FROM (SELECT e.uuid AS uuid, ei.label AS label, ")
 		+ information(PidTag::unitKey()) + QStringLiteral(" AS unit, ")
 		+ information(PidTag::trainKey()) + QStringLiteral(" AS train, ")
 		+ information(PidTag::lettersKey()) + QStringLiteral(" AS letters, ")
