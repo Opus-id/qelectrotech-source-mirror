@@ -736,8 +736,9 @@ void PidConfigPage::initWidgets()
 
 	for (PipeConnection::Type type : PipeConnection::all())
 	{
-			//A plain end is drawn with the sockets: the socket its pipe brings
-		if (PipeConnection::drawnWith(type) != type) {
+			//A plain end is drawn with the sockets: the socket its pipe brings;
+			//a connection not specified is never drawn
+		if (PipeConnection::drawnWith(type) != type || !PipeConnection::isDrawable(type)) {
 			continue;
 		}
 		auto *drawn = new QCheckBox(PipeConnection::name(type), this);
@@ -746,19 +747,13 @@ void PidConfigPage::initWidgets()
 		m_drawn_connections.insert(type, drawn);
 	}
 	const QStringList family_names{tr("Equipment"), tr("Valves"), tr("Instruments"),
-								   tr("Other pipe fittings"),
+								   tr("Pipe fittings (tee, reducer…)"),
 								   tr("Other symbols (no family)")};
 	const QStringList &families = PidCodification::connectionFamilies();
 	for (int i = 0 ; i < families.size() ; ++i)
 	{
 		auto *family = new QCheckBox(family_names.value(i), this);
 		family->setObjectName(QStringLiteral("drawn_family_") + families.at(i));
-			//Those which never draw one by this setting (step 9n)
-		if (families.at(i) == QLatin1String("pipe")) {
-			family->setToolTip(wrapped(tr("A tee, a reducer, a closure and the end of a line are not "
-										  "concerned: they draw a connection only when it is set to "
-										  "\"Always\" in the Nozzles tab of the placed symbol.")));
-		}
 		connect(family, &QCheckBox::toggled, this, &PidConfigPage::readConnectionWidgets);
 		m_drawn_families.insert(families.at(i), family);
 	}

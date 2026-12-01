@@ -266,6 +266,10 @@ namespace
 		for (const QString &word : text.split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
 			bool ok = false;
 			const PipeConnection::Type type = PipeConnection::fromString(word.trimmed(), &ok);
+				//A connection not specified is never drawn: no word of this list
+			if (ok && !PipeConnection::isDrawable(type)) {
+				ok = false;
+			}
 			if (ok && !read.contains(type)) {
 				read << type;
 			} else if (!ok && unknown) {

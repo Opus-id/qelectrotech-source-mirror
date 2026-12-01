@@ -36,6 +36,11 @@
 
 	A flange is the default: a nozzle that says nothing is a flange, and a
 	flange is never written.
+
+	A nozzle may also say that its connection is not specified (Unspecified):
+	that of a symbol which is no piece of its own (a tee, the arrow at the end
+	of a line), or of a piece whose connection is not known yet. It draws no
+	mark, the pipe brings it no part, and it takes a size of any kind.
 */
 class PipeConnection
 {
@@ -48,13 +53,14 @@ class PipeConnection
 			Thread,			///< a pipe thread
 			ButtWeld,		///< a butt weld; a brazed joint too
 			Grooved,		///< a grooved end and its coupling
-			QuickCoupling	///< a quick coupling, its two halves alike
+			QuickCoupling,	///< a quick coupling, its two halves alike
+			Unspecified		///< not said: never drawn, whatever the project draws
 		};
 
 			/// All of them, in the order the lists offer them
 		static QList<Type> all()
 		{
-			return {Flange, PlainEnd, Socket, Thread, ButtWeld, Grooved, QuickCoupling};
+			return {Flange, PlainEnd, Socket, Thread, ButtWeld, Grooved, QuickCoupling, Unspecified};
 		}
 
 			/// The word the files use for @p type
@@ -68,6 +74,7 @@ class PipeConnection
 				case ButtWeld:      return QStringLiteral("butt_weld");
 				case Grooved:       return QStringLiteral("grooved");
 				case QuickCoupling: return QStringLiteral("quick_coupling");
+				case Unspecified:   return QStringLiteral("unspecified");
 			}
 			return QStringLiteral("flange");
 		}
@@ -112,16 +119,29 @@ class PipeConnection
 					return QCoreApplication::translate("PipeConnection", "Grooved");
 				case QuickCoupling:
 					return QCoreApplication::translate("PipeConnection", "Quick coupling");
+				case Unspecified:
+					return QCoreApplication::translate("PipeConnection", "Not specified");
 			}
 			return QString();
+		}
+			/// What the tool tip of a nozzle says of @p type: its name, which
+			/// stands alone there; in full for the one which names none
+		static QString toolTipText(Type type)
+		{
+			return type == Unspecified
+					? QCoreApplication::translate("PipeConnection", "Connection not specified")
+					: name(type);
 		}
 
 			/// The kinds of size a nozzle of @p type is named by, the first
 			/// being the one a number typed alone is read as. A socket as the
-			/// plain end it receives: a DN or an outside diameter.
+			/// plain end it receives: a DN or an outside diameter. A
+			/// connection not specified refuses none.
 		static QList<PipeDiameter::Kind> kinds(Type type)
 		{
 			switch (type) {
+				case Unspecified:
+					return {PipeDiameter::Nominal, PipeDiameter::Outside, PipeDiameter::Thread};
 				case Flange:
 				case QuickCoupling:
 					return {PipeDiameter::Nominal};
@@ -194,7 +214,8 @@ class PipeConnection
 			/// pipe, either side of it, after the side of a valve or astride
 			/// the end of the nozzle of an equipment; a butt weld a dot; a
 			/// grooved end a shorter line in a collar with hooks; a quick
-			/// coupling its half, a hook; a plain end nothing.
+			/// coupling its half, a hook; a plain end nothing, nor a
+			/// connection not specified.
 		static void markShapes(Type type, qreal at, QPainterPath *strokes, QPainterPath *fills)
 		{
 			const qreal d = at;
@@ -205,6 +226,7 @@ class PipeConnection
 					strokes->lineTo(d, h);
 					break;
 				case PlainEnd:
+				case Unspecified:
 					break;
 				case Socket:
 					strokes->moveTo(d + 10, -h);
@@ -243,8 +265,12 @@ class PipeConnection
 			}
 		}
 			/// A nozzle of @p type draws a mark of its own: all but a plain
-			/// end, whose drawing is the socket the pipe brings
-		static bool hasOwnMark(Type type) { return type != PlainEnd; }
+			/// end, whose drawing is the socket the pipe brings, and a
+			/// connection not specified
+		static bool hasOwnMark(Type type) { return type != PlainEnd && type != Unspecified; }
+			/// @p type is drawn when its project or its placed symbol says so:
+			/// all but a connection not specified, which nothing draws
+		static bool isDrawable(Type type) { return type != Unspecified; }
 			/// The connection whose setting of the project draws @p type: its
 			/// own, but the sockets for a plain end, which a socket joins
 		static Type drawnWith(Type type) { return type == PlainEnd ? Socket : type; }

@@ -8908,8 +8908,8 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
     </message>
     <message>
         <location filename="../sources/ui/elementnozzleswidget.cpp" line="117"/>
-        <source>Drawing of the connection: whether it is drawn at the end of the nozzle. Project: as the P&amp;ID properties of the project say, which list the connections drawn; a tee, a reducer, a closure and the end of a line draw theirs on &quot;Always&quot; only.</source>
-        <translation>Dessin du raccord au bout du piquage. Projet : comme le disent les propriétés P&amp;ID du projet, qui donnent la liste des raccords dessinés ; un Té, une réduction, une fermeture et un bout de ligne ne dessinent le leur que sur « Toujours ».</translation>
+        <source>Drawing of the connection: whether it is drawn at the end of the nozzle. Project: as the P&amp;ID properties of the project say, which list the connections drawn. A connection &quot;Not specified&quot; is never drawn.</source>
+        <translation>Dessin du raccord au bout du piquage. Projet : comme le disent les propriétés P&amp;ID du projet, qui donnent la liste des raccords dessinés. Un raccord « Non défini » n&apos;est jamais dessiné.</translation>
     </message>
     <message>
         <location filename="../sources/ui/elementnozzleswidget.cpp" line="112"/>
@@ -18771,13 +18771,8 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="496"/>
-        <source>Other pipe fittings</source>
-        <translation>Autres accessoires de tuyauterie</translation>
-    </message>
-    <message>
-        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="496"/>
-        <source>A tee, a reducer, a closure and the end of a line are not concerned: they draw a connection only when it is set to &quot;Always&quot; in the Nozzles tab of the placed symbol.</source>
-        <translation>Un Té, une réduction, une fermeture et un bout de ligne ne sont pas concernés : ils ne dessinent un raccord que s&apos;il est mis sur « Toujours » dans l&apos;onglet Piquages du symbole posé.</translation>
+        <source>Pipe fittings (tee, reducer…)</source>
+        <translation>Accessoires de tuyauterie (Té, réduction…)</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="497"/>
@@ -19535,6 +19530,16 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <location filename="../sources/pipeconnection.h" line="111"/>
         <source>Quick coupling</source>
         <translation>Raccord rapide</translation>
+    </message>
+    <message>
+        <location filename="../sources/pipeconnection.h" line="121"/>
+        <source>Not specified</source>
+        <translation>Non défini</translation>
+    </message>
+    <message>
+        <location filename="../sources/pipeconnection.h" line="129"/>
+        <source>Connection not specified</source>
+        <translation>Raccord non défini</translation>
     </message>
 </context>
 <context>

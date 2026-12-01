@@ -235,7 +235,8 @@ Conductor *PidProcessConnection::draw(Terminal *a, Terminal *b, QString *message
 			delete undo;
 			return nullptr;
 		}
-		if (ending != PipeConnection::Flange) {
+			//An end which says nothing of its connection is not gainsaid
+		if (ending != PipeConnection::Flange && ending != PipeConnection::Unspecified) {
 			note = tr("A blind flange closes a line which ended with \"%1\": change the closure if "
 					  "needed (right click, Change type).").arg(PipeConnection::name(ending));
 		}

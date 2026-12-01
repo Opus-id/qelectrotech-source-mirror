@@ -179,7 +179,7 @@ void Terminal::init()
 		//A nozzle says how a pipe is joined to it
 		//and where the fluid comes in or goes out (step 8a-bis)
 	if (d->m_medium == TerminalData::Pipe) {
-		QString tip = PipeConnection::name(d->m_connection);
+		QString tip = PipeConnection::toolTipText(d->m_connection);
 		if (d->m_flow_role == TerminalData::FlowIn) {
 			tip += QLatin1Char('\n') + tr("Inlet of the fluid");
 		} else if (d->m_flow_role == TerminalData::FlowOut) {
@@ -1901,6 +1901,11 @@ bool Terminal::drawsConnectionMark() const
 		return false;
 	}
 	const PipeConnection::Type type = connection();
+		//A connection not specified has nothing to draw, even asked for: so
+		//are a tee, a reducer or the end of a line when their symbol says so
+	if (!PipeConnection::isDrawable(type)) {
+		return false;
+	}
 	switch (markChoice()) {
 		case PipeConnection::MarkChoice::Never:
 			return false;
@@ -1908,11 +1913,6 @@ bool Terminal::drawsConnectionMark() const
 			break;
 		case PipeConnection::MarkChoice::Project:
 		{
-				//A point or the end of a line, a reducer, a closure: only
-				//when the placed symbol asks for it (step 9n)
-			if (parent_element_ && parent_element_->marksConnectionsWhenAskedOnly()) {
-				return false;
-			}
 				//A connection the project draws, on a family of symbols it
 				//draws them on
 			const PidCodification &codification = folio->project()->pidCodification();
@@ -2521,7 +2521,7 @@ void Terminal::updateDiameterToolTip()
 		return QLatin1Char('\n') + tr("Reducer laid the wrong way: large side %1, small side %2")
 								   .arg(large->diameterText(), small->diameterText());
 	};
-	QString tip = PipeConnection::name(connection());
+	QString tip = PipeConnection::toolTipText(connection());
 		//Where the fluid comes in or goes out, as the symbol says (step 8a-bis)
 	if (flowRole() == TerminalData::FlowIn) {
 		tip += QLatin1Char('\n') + tr("Inlet of the fluid");

@@ -100,10 +100,11 @@ class tst_connectionmark : public QObject
 	}
 
 		// A symbol of the pipe family (step 9n) with @p nozzles nozzles (N1
-		// west, N2 east, N3 south) and the role @p role: a tee, a reducer, a
-		// closure, a free end; without a role, the end of a line (one
-		// nozzle) or a fitting a line runs through (two)
-	static QString fittingSymbol(int number, const QString &role, int nozzles)
+		// west, N2 east, N3 south) and the role @p role: a tee; without a
+		// role, the end of a line (one nozzle) or a fitting a line runs
+		// through (two). With @p unspecified, its nozzles say that their
+		// connection is not specified; else nothing: flanges.
+	static QString fittingSymbol(int number, const QString &role, int nozzles, bool unspecified)
 	{
 		QString text = QStringLiteral(
 			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
@@ -129,6 +130,10 @@ class tst_connectionmark : public QObject
 				"<terminal uuid=\"{7d000000-0000-0000-0000-000000000023}\" name=\"N3\" x=\"0\" y=\"20\" "
 				"orientation=\"s\" type=\"Generic\" medium=\"pipe\"/>");
 		}
+		if (unspecified) {
+			text.replace(QStringLiteral("medium=\"pipe\"/>"),
+						 QStringLiteral("medium=\"pipe\" pid_connection=\"unspecified\"/>"));
+		}
 		return text + QStringLiteral("</description></definition>");
 	}
 
@@ -146,12 +151,9 @@ class tst_connectionmark : public QObject
 			{QStringLiteral("tank.elmt"), symbol(false)},
 			{QStringLiteral("valve.elmt"), symbol(true)},
 			{QStringLiteral("specbreak.elmt"), specBreakSymbol()},
-			{QStringLiteral("tee.elmt"), fittingSymbol(21, QStringLiteral("junction"), 3)},
-			{QStringLiteral("reducer.elmt"), fittingSymbol(22, QStringLiteral("reducer"), 2)},
-			{QStringLiteral("closure.elmt"), fittingSymbol(23, QStringLiteral("closure"), 1)},
-			{QStringLiteral("freeend.elmt"), fittingSymbol(24, QStringLiteral("free_end"), 1)},
-			{QStringLiteral("arrow.elmt"), fittingSymbol(25, QString(), 1)},
-			{QStringLiteral("joint.elmt"), fittingSymbol(26, QString(), 2)}};
+			{QStringLiteral("tee.elmt"), fittingSymbol(21, QStringLiteral("junction"), 3, true)},
+			{QStringLiteral("arrow.elmt"), fittingSymbol(25, QString(), 1, true)},
+			{QStringLiteral("joint.elmt"), fittingSymbol(26, QString(), 2, false)}};
 		for (const auto &file : files) {
 			QDomDocument doc;
 			doc.setContent(file.second);
@@ -240,7 +242,7 @@ class tst_connectionmark : public QObject
 				QPainterPath strokes, fills;
 				PipeConnection::markShapes(type, 4, &strokes, &fills);
 				const QRectF rect = strokes.boundingRect().united(fills.boundingRect());
-				if (type == PipeConnection::PlainEnd) {
+				if (type == PipeConnection::PlainEnd || type == PipeConnection::Unspecified) {
 					QVERIFY(strokes.isEmpty() && fills.isEmpty());
 					QVERIFY(!PipeConnection::hasOwnMark(type));
 					continue;
@@ -1214,80 +1216,122 @@ class tst_connectionmark : public QObject
 			QVERIFY2(qGray(flanged.pixel(41, 38)) >= 192, "the pipe shows in the valve");
 		}
 
-			// ---- a mark on a real piece only (step 9n) ----
-			// A tee, a reducer, a closure, the end of a line draw the mark of
-			// a connection only when the placed symbol asks for it, never by
-			// the setting of the project; a fitting a line runs through, a
-			// valve, an equipment do as the project says
-		void aPointOrAnEndOfALineMarksItsConnectionWhenAskedOnly()
+			// ---- a connection not specified (step 9n) ----
+			// A nozzle may say that its connection is not specified: that of
+			// a tee, of the arrow at the end of a line, of a piece whose
+			// connection is not known yet. Nothing draws it, neither the
+			// project nor "Always" on the placed symbol; a pipe brings no part
+			// there; it takes a size of any kind. Given a connection on the
+			// placed symbol, the nozzle does as the project says.
+		void aConnectionNotSpecifiedIsNeverDrawn()
 		{
+			const PipeConnection::Type none = PipeConnection::Unspecified;
+				// the word of the files, the names, the sizes
+			bool ok = false;
+			QCOMPARE(PipeConnection::fromString(QStringLiteral("unspecified"), &ok), none);
+			QVERIFY(ok);
+			QCOMPARE(PipeConnection::toString(none), QStringLiteral("unspecified"));
+			QVERIFY(!PipeConnection::name(none).isEmpty());
+			QVERIFY(PipeConnection::toolTipText(none) != PipeConnection::name(none));
+			QCOMPARE(PipeConnection::toolTipText(PipeConnection::Flange),
+					 PipeConnection::name(PipeConnection::Flange));
+			for (PipeConnection::Type type : PipeConnection::all()) {
+				QCOMPARE(PipeConnection::isDrawable(type), type != none);
+			}
+			QVERIFY(!PipeConnection::hasOwnMark(none) && !PipeConnection::bringsPart(none));
+			const PipeDiameter dn = PipeDiameter::nominal(15);
+			const PipeDiameter thread = PipeDiameter::threadOfNominal(dn);
+			QVERIFY(thread.isThread());
+			for (const PipeDiameter &size : {dn, PipeDiameter::outside(63), thread}) {
+				QVERIFY(PipeConnection::allows(none, size));
+				QCOMPARE(PipeConnection::fitted(none, size), size);
+			}
+
+				// a project which draws the flanges: nothing on a tee nor on the
+				// arrow at the end of a line whose nozzles say so
 			QETProject project;
 			Diagram *folio = project.addNewDiagram();
 			drawFlanges(project);
-			const QStringList asked_only{QStringLiteral("tee.elmt"), QStringLiteral("reducer.elmt"),
-										 QStringLiteral("closure.elmt"), QStringLiteral("freeend.elmt"),
-										 QStringLiteral("arrow.elmt")};
-			qreal y = 100;
-			for (const QString &file : asked_only)
-			{
-				Element *element = placeFile(project, folio, QPointF(200, y), file);
-				y += 100;
-				QVERIFY2(element, qPrintable(file));
-				QVERIFY2(element->marksConnectionsWhenAskedOnly(), qPrintable(file));
+			Element *tee = placeFile(project, folio, QPointF(400, 300), QStringLiteral("tee.elmt"));
+			Element *arrow = placeFile(project, folio, QPointF(200, 100), QStringLiteral("arrow.elmt"));
+			QVERIFY(tee && arrow && tee->isJunction());
+			for (Element *element : {tee, arrow}) {
 				for (Terminal *nozzle : element->terminals()) {
-					QVERIFY2(!nozzle->drawsConnectionMark(), qPrintable(file));
+					QCOMPARE(nozzle->connection(), none);
+					QVERIFY(!nozzle->drawsConnectionMark());
 				}
-					// asked on the placed symbol, for one nozzle: drawn
-				Terminal *n1 = terminal(element, QStringLiteral("N1"));
-				QVERIFY(n1);
-				element->setNozzleMarks({{QStringLiteral("N1"), PipeConnection::MarkChoice::Always}});
-				QVERIFY2(n1->drawsConnectionMark(), qPrintable(file));
-				element->setNozzleMarks({});
-				QVERIFY2(!n1->drawsConnectionMark(), qPrintable(file));
 			}
-
-				// a fitting a line runs through, of the same family: as the
-				// project says, on the families it draws the connections on
-			Element *joint = placeFile(project, folio, QPointF(600, 100), QStringLiteral("joint.elmt"));
-			QVERIFY(joint && !joint->marksConnectionsWhenAskedOnly());
-			Terminal *j1 = terminal(joint, QStringLiteral("N1"));
-			QVERIFY(j1->drawsConnectionMark());
+				// "Always" on the placed symbol: there is nothing to draw
+			Terminal *t1 = terminal(tee, QStringLiteral("N1"));
+			Terminal *t2 = terminal(tee, QStringLiteral("N2"));
+			QVERIFY(t1 && t2);
+			tee->setNozzleMarks({{QStringLiteral("N1"), PipeConnection::MarkChoice::Always}});
+			QVERIFY(!t1->drawsConnectionMark());
+			tee->setNozzleMarks({});
+				// a flange given to one nozzle of the placed tee: as the project
+				// says, on the families it draws the connections on
+			tee->setNozzleConnections({{QStringLiteral("N1"), PipeConnection::Flange}});
+			QCOMPARE(t1->connection(), PipeConnection::Flange);
+			QVERIFY(t1->drawsConnectionMark());
+			QVERIFY(!t2->drawsConnectionMark());
 			PidCodification no_fittings = project.pidCodification();
 			no_fittings.drawn_families.removeAll(QStringLiteral("pipe"));
 			project.setPidCodification(no_fittings);
-			QVERIFY(!j1->drawsConnectionMark());
+			QVERIFY(!t1->drawsConnectionMark());
 			no_fittings.drawn_families = PidCodification::connectionFamilies();
 			project.setPidCodification(no_fittings);
-			QVERIFY(j1->drawsConnectionMark());
+			QVERIFY(t1->drawsConnectionMark());
+			tee->setNozzleConnections({});
+			QVERIFY(!t1->drawsConnectionMark());
 
-				// a valve, an equipment: unchanged
+				// a fitting of the same family which says nothing: flanges, as
+				// before
+			Element *joint = placeFile(project, folio, QPointF(600, 100), QStringLiteral("joint.elmt"));
+			QVERIFY(joint);
+			QVERIFY(terminal(joint, QStringLiteral("N1"))->drawsConnectionMark());
+
+				// a valve whose connection is not known yet: said on the placed
+				// symbol, and nothing is drawn any more
 			Element *valve = place(project, folio, QPointF(600, 300), true);
-			Element *tank = place(project, folio, QPointF(600, 500));
-			QVERIFY(valve && tank);
-			QVERIFY(!valve->marksConnectionsWhenAskedOnly() && !tank->marksConnectionsWhenAskedOnly());
+			QVERIFY(valve);
 			Terminal *v1 = terminal(valve, QStringLiteral("N1"));
 			QVERIFY(v1->drawsConnectionMark());
-			QVERIFY(terminal(tank, QStringLiteral("N1"))->drawsConnectionMark());
+			valve->setNozzleConnections({{QStringLiteral("N1"), none}});
+			QVERIFY(!v1->drawsConnectionMark());
+			valve->setNozzleMarks({{QStringLiteral("N1"), PipeConnection::MarkChoice::Always}});
+			QVERIFY(!v1->drawsConnectionMark());
+			valve->setNozzleMarks({});
+			valve->setNozzleConnections({});
+			QVERIFY(v1->drawsConnectionMark());
 
-				// a pipe from a tee to the valve: it begins at the nozzle of
+				// a pipe from the tee to the valve: it begins at the nozzle of
 				// the tee, where it brings no flange, and beyond its
 				// counter-flange on the valve
-			Element *tee = placeFile(project, folio, QPointF(400, 300), QStringLiteral("tee.elmt"));
-			QVERIFY(tee && tee->isJunction());
-			Terminal *t2 = terminal(tee, QStringLiteral("N2"));
 			auto *pipe = new Conductor(t2, v1);
 			folio->addItem(pipe);
-			QVERIFY(!t2->drawsConnectionMark());
 			QVERIFY(!pipe->drawsPipePart(t2));
 			QCOMPARE(pipe->pipeStartAt(t2), 0.0);
 			QVERIFY(pipe->pipeStartAt(v1) > 0);
 
-				// a project which draws no connection: nothing anywhere,
-				// "always" of a placed tee still drawn
-			tee->setNozzleMarks({{QStringLiteral("N3"), PipeConnection::MarkChoice::Always}});
-			project.setPidCodification(PidCodification());
-			QVERIFY(!v1->drawsConnectionMark() && !j1->drawsConnectionMark());
-			QVERIFY(terminal(tee, QStringLiteral("N3"))->drawsConnectionMark());
+				// no setting of the project draws it: the word is left out
+			int skipped = 0;
+			const PidCodification odd = PidCodification::fromCsv(
+						QStringLiteral("text_option;drawn_connections;thread unspecified\n"), &skipped);
+			QCOMPARE(odd.drawn_connections, QList<PipeConnection::Type>({PipeConnection::Thread}));
+
+				// in the element editor: read, nothing drawn, written
+			QDomDocument doc;
+			doc.setContent(QStringLiteral(
+				"<terminal x=\"40\" y=\"40\" name=\"N1\" orientation=\"e\" type=\"Generic\" "
+				"medium=\"pipe\" pid_connection=\"unspecified\"/>"));
+			PartTerminal part(nullptr);
+			part.fromXml(doc.documentElement());
+			QCOMPARE(part.connection(), none);
+			QPainterPath dots;
+			QVERIFY(part.connectionMark(&dots).isEmpty() && dots.isEmpty());
+			QDomDocument out;
+			QCOMPARE(part.toXml(out).attribute(QStringLiteral("pid_connection")),
+					 QStringLiteral("unspecified"));
 		}
 
 			// ---- in the element editor (lot c3 of the step 6b-1c) ----
