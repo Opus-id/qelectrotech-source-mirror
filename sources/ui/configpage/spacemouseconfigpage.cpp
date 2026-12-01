@@ -297,5 +297,5 @@ QString SpaceMouseConfigPage::title() const
 
 QIcon SpaceMouseConfigPage::icon() const
 {
-	return QET::Icons::ConfigureToolbars;
+	return QET::Icons::Mouse3D;
 }

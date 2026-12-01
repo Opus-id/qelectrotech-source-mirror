@@ -427,7 +427,7 @@ QString GesturesConfigPage::title() const
 
 QIcon GesturesConfigPage::icon() const
 {
-	return QET::Icons::ConfigureShortcuts;
+	return QET::Icons::MouseGestures;
 }
 
 void GesturesConfigPage::showContext()

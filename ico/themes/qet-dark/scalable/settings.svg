@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style type="text/css" id="current-color-scheme">
+    .ColorScheme-Text { color:#dcdcdc; }
+    .ColorScheme-Highlight { color:#1892d2; }
+  </style>
+  <!-- three sliders in the ink, each line stopping at its knob -->
+  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round">
+    <path d="M14 32H27M57 32H114"/>
+    <path d="M14 64H114"/>
+    <path d="M14 96H71M101 96H114"/>
+    <circle cx="42" cy="32" r="12"/>
+    <circle cx="86" cy="96" r="12"/>
+  </g>
+  <!-- the knob being set, in the blue that marks what the page works on -->
+  <circle class="ColorScheme-Highlight" cx="70" cy="64" r="14" fill="currentColor"/>
+</svg>

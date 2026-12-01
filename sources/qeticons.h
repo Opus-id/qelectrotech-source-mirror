@@ -57,6 +57,12 @@ namespace QET {
 		extern QIcon Configure;
 		extern QIcon ConfigureShortcuts;
 		extern QIcon ConfigureToolbars;
+			// Icons of settings pages that shared another one
+		extern QIcon MouseGestures;
+		extern QIcon ShortcutBar;
+		extern QIcon Toolbars;
+		extern QIcon ToolbarCommands;
+		extern QIcon Mouse3D;
 		extern QIcon IC_CopyFile;
 		extern QIcon DefaultConductor;
 		extern QIcon DiagramAdd;

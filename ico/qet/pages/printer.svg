@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style type="text/css" id="current-color-scheme">
+    .ColorScheme-Text { color:#4d4d4d; }
+    .ColorScheme-Highlight { color:#1892d2; }
+  </style>
+  <!-- the printer, outlined in the ink: the sheet fed in, the body open
+       where the printed sheet comes out, the sheet, the light -->
+  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+    <path d="M34 50V16H94V50"/>
+    <path d="M32 92H18Q12 92 12 86V56Q12 50 18 50H110Q116 50 116 56V86Q116 92 110 92H96"/>
+    <path d="M32 78V114H96V78"/>
+  </g>
+  <circle class="ColorScheme-Text" cx="102" cy="64" r="4" fill="currentColor"/>
+  <!-- what is printed on it, in the blue that marks what the page works on -->
+  <path class="ColorScheme-Highlight" d="M42 96H86M42 106H74" fill="none" stroke="currentColor"
+        stroke-width="5" stroke-linecap="round"/>
+</svg>

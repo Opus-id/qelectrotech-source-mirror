@@ -239,14 +239,13 @@ namespace {
 		"titleblock-bottom", "titleblock-right",
 		// Breeze art in full color
 		"document-open-recent", "image-x-eps",
-		"preferences-desktop-user", "printer", "settings", "user-busy",
-		"user-online"};
+		"preferences-desktop-user", "user-busy", "user-online"};
 
 	/// Icons of kOffPalette whose outline falls short of 3:1 on one of
 	/// the two windows. Take an icon off the list once it reads.
 	const QStringList kLowContrast = {
 		"diagram_bg", "folder-only-this",
-		"plasmagik", "preferences-desktop-user", "printer", "settings",
+		"plasmagik", "preferences-desktop-user",
 		"terminalstrip", "user-busy", "user-online"};
 
 	/**
@@ -887,7 +886,9 @@ void tst_qeticons::panelProjectIconStaysSmall()
 void tst_qeticons::configPageIconsComeAtPageSize()
 {
 	const QStringList pages = {"settings", "project", "diagram", "plasmagik", "printer",
-	                           "document-export", "terminalstrip", "configure-shortcuts"};
+	                           "document-export", "terminalstrip", "configure-shortcuts",
+	                           "shortcut-bar", "input-mouse", "toolbars", "toolbar-commands",
+	                           "spacemouse"};
 	QStringList small;
 	for (const QString &theme : {"qet", "qet-dark"})
 	{

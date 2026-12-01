@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style type="text/css" id="current-color-scheme">
+    .ColorScheme-Text { color:#4d4d4d; }
+    .ColorScheme-Highlight { color:#1892d2; }
+  </style>
+  <!-- the bar, outlined in the ink -->
+  <rect class="ColorScheme-Text" x="8" y="42" width="112" height="44" rx="6"
+        fill="none" stroke="currentColor" stroke-width="5"/>
+  <!-- its buttons, in the ink -->
+  <g class="ColorScheme-Text" fill="currentColor">
+    <rect x="18" y="53" width="22" height="22" rx="4"/>
+    <rect x="44" y="53" width="22" height="22" rx="4"/>
+    <rect x="96" y="53" width="14" height="22" rx="4"/>
+  </g>
+  <!-- the button of a shortcut, in the blue that marks what the page works on -->
+  <rect class="ColorScheme-Highlight" x="70" y="53" width="22" height="22" rx="4" fill="currentColor"/>
+</svg>

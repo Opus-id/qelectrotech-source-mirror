@@ -132,7 +132,7 @@ QString ShortcutBarConfigPage::title() const
 
 QIcon ShortcutBarConfigPage::icon() const
 {
-	return QET::Icons::ConfigureShortcuts;
+	return QET::Icons::ShortcutBar;
 }
 
 /**

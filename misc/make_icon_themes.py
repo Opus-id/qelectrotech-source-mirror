@@ -100,9 +100,8 @@ have a 32 pixel design, used in place of both smooth vectors.
 
 A settings page icon (PAGES) is shown at 64 and 128 pixels: one SVG in
 the scalable folder serves it. Like any SVG, it has a dark copy when it
-is drawn in the text color, and none when it is colored art. The
-printer and settings pages use the Breeze art QET's PNGs were exported
-from (BREEZE_PAGES).
+is drawn in the text color, and none when it is colored art. A page may
+use Breeze art instead (BREEZE_PAGES); none does now.
 
 An SVG is recolored for the dark theme through its text color (see
 dark_svg). A colored SVG, one without a text color, gets no dark copy
@@ -327,15 +326,13 @@ BREEZE_SIZES = [16, 22, 32]
 # scalable SVG serves every size. QET name to Breeze name and the Breeze
 # size it is copied from (ico/breeze/<size>/<name>.svg). QET's PNGs of
 # these were exports of the same Breeze art.
-BREEZE_PAGES = {
-    "printer": ("printer", 64),
-    "settings": ("systemsettings", 48),
-}
+BREEZE_PAGES = {}
 
 # Page icons, QET name to SVG, relative to ico/.
 PAGES = {name: f"breeze/{size}/{breeze}.svg" for name, (breeze, size) in BREEZE_PAGES.items()}
-PAGES["configure-shortcuts"] = "qet/pages/configure-shortcuts.svg"
-PAGES["pid-diagram"] = "qet/pages/pid-diagram.svg"
+for page in ["configure-shortcuts", "input-mouse", "pid-diagram", "printer", "settings",
+             "shortcut-bar", "spacemouse", "toolbar-commands", "toolbars"]:
+    PAGES[page] = f"qet/pages/{page}.svg"
 
 # The app icon's theme name. Its PNGs, one per size, stay in
 # ico/app/hicolor/<size>/apps/, where the packaging scripts install them from.

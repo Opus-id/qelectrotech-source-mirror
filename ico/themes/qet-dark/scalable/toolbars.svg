@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style type="text/css" id="current-color-scheme">
+    .ColorScheme-Text { color:#dcdcdc; }
+    .ColorScheme-Highlight { color:#1892d2; }
+  </style>
+  <!-- two toolbars, one under the other, outlined in the ink -->
+  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="5">
+    <rect x="8" y="22" width="112" height="36" rx="6"/>
+    <rect x="8" y="70" width="80" height="36" rx="6"/>
+  </g>
+  <!-- their buttons, in the ink -->
+  <g class="ColorScheme-Text" fill="currentColor">
+    <rect x="30" y="31" width="18" height="18" rx="3"/>
+    <rect x="54" y="31" width="18" height="18" rx="3"/>
+    <rect x="78" y="31" width="18" height="18" rx="3"/>
+    <rect x="30" y="79" width="18" height="18" rx="3"/>
+    <rect x="54" y="79" width="18" height="18" rx="3"/>
+  </g>
+  <!-- the handle each bar is moved by, in the blue that marks what the page works on -->
+  <g class="ColorScheme-Highlight" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round">
+    <path d="M18 31V49M23 31V49"/>
+    <path d="M18 79V97M23 79V97"/>
+  </g>
+</svg>

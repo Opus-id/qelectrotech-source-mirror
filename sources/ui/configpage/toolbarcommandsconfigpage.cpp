@@ -175,7 +175,7 @@ QString ToolbarCommandsConfigPage::title() const
 
 QIcon ToolbarCommandsConfigPage::icon() const
 {
-	return QET::Icons::ConfigureToolbars;
+	return QET::Icons::ToolbarCommands;
 }
 
 /**

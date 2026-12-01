@@ -84,5 +84,5 @@ QString ToolbarsConfigPage::title() const
 
 QIcon ToolbarsConfigPage::icon() const
 {
-	return QET::Icons::ConfigureToolbars;
+	return QET::Icons::Toolbars;
 }

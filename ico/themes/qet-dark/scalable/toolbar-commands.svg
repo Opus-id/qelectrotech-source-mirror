@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style type="text/css" id="current-color-scheme">
+    .ColorScheme-Text { color:#dcdcdc; }
+    .ColorScheme-PositiveText { color:#239d57; }
+  </style>
+  <!-- a toolbar, outlined in the ink, with its buttons -->
+  <rect class="ColorScheme-Text" x="6" y="42" width="80" height="44" rx="6"
+        fill="none" stroke="currentColor" stroke-width="5"/>
+  <g class="ColorScheme-Text" fill="currentColor">
+    <rect x="16" y="53" width="20" height="22" rx="4"/>
+    <rect x="40" y="53" width="20" height="22" rx="4"/>
+    <rect x="64" y="53" width="12" height="22" rx="4"/>
+  </g>
+  <!-- a command added to it: a white plus on a green disc -->
+  <circle class="ColorScheme-PositiveText" cx="104" cy="64" r="19" fill="currentColor"/>
+  <path d="M104 54V74M94 64H114" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+</svg>

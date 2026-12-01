@@ -50,6 +50,11 @@ namespace QET {
 		QIcon Configure;
 		QIcon ConfigureShortcuts;
 		QIcon ConfigureToolbars;
+		QIcon MouseGestures;
+		QIcon ShortcutBar;
+		QIcon Toolbars;
+		QIcon ToolbarCommands;
+		QIcon Mouse3D;
 		QIcon IC_CopyFile;
 		QIcon DefaultConductor;
 		QIcon DiagramAdd;
@@ -457,6 +462,11 @@ void QET::Icons::initIcons()
 	Configure           = QIcon::fromTheme("configure");
 	ConfigureShortcuts  = QIcon::fromTheme("configure-shortcuts");
 	ConfigureToolbars   = QIcon::fromTheme("configure-toolbars");
+	MouseGestures       = QIcon::fromTheme("input-mouse");
+	ShortcutBar         = QIcon::fromTheme("shortcut-bar");
+	Toolbars            = QIcon::fromTheme("toolbars");
+	ToolbarCommands     = QIcon::fromTheme("toolbar-commands");
+	Mouse3D             = QIcon::fromTheme("spacemouse");
 	IC_CopyFile         = QIcon::fromTheme("item-copy");
 	DiagramAdd          = QIcon::fromTheme("folio-new");
 	Diagram             = QIcon::fromTheme("diagram");

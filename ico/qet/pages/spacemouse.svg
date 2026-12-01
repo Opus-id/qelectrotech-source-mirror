@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <style type="text/css" id="current-color-scheme">
+    .ColorScheme-Text { color:#4d4d4d; }
+    .ColorScheme-Highlight { color:#1892d2; }
+  </style>
+  <!-- the 3D mouse, outlined in the ink: its base and the cap on it -->
+  <g class="ColorScheme-Text" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">
+    <path d="M14 114L24 90H104L114 114Z"/>
+    <rect x="36" y="56" width="56" height="34" rx="12"/>
+  </g>
+  <!-- the ways the cap moves the view: aside and round, in the blue that marks what the page works on -->
+  <g class="ColorScheme-Highlight" fill="none" stroke="currentColor" stroke-width="5"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M26 40H102M36 30L26 40L36 50M92 30L102 40L92 50"/>
+    <path d="M44 20A30 12 0 0 1 84 20M84 20L76 14M84 20L76 26"/>
+  </g>
+</svg>

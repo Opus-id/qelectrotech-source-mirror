@@ -36,10 +36,15 @@
         <file alias="themes/qet/scalable/selection-replace.svg">qet/scalable/selection-replace.svg</file>
         <file alias="themes/qet/scalable/snap-to-grid.svg">qet/scalable/snap-to-grid.svg</file>
         <file alias="themes/qet/scalable/structure-box.svg">qet/scalable/structure-box.svg</file>
-        <file alias="themes/qet/scalable/printer.svg">breeze/64/printer.svg</file>
-        <file alias="themes/qet/scalable/settings.svg">breeze/48/systemsettings.svg</file>
         <file alias="themes/qet/scalable/configure-shortcuts.svg">qet/pages/configure-shortcuts.svg</file>
+        <file alias="themes/qet/scalable/input-mouse.svg">qet/pages/input-mouse.svg</file>
         <file alias="themes/qet/scalable/pid-diagram.svg">qet/pages/pid-diagram.svg</file>
+        <file alias="themes/qet/scalable/printer.svg">qet/pages/printer.svg</file>
+        <file alias="themes/qet/scalable/settings.svg">qet/pages/settings.svg</file>
+        <file alias="themes/qet/scalable/shortcut-bar.svg">qet/pages/shortcut-bar.svg</file>
+        <file alias="themes/qet/scalable/spacemouse.svg">qet/pages/spacemouse.svg</file>
+        <file alias="themes/qet/scalable/toolbar-commands.svg">qet/pages/toolbar-commands.svg</file>
+        <file alias="themes/qet/scalable/toolbars.svg">qet/pages/toolbars.svg</file>
         <file alias="themes/qet/16x16/align-horizontal-center.svg">qet/scalable/16/align-horizontal-center.svg</file>
         <file alias="themes/qet/22x22/align-horizontal-center.svg">themes/generated/scalable-22/align-horizontal-center.svg</file>
         <file alias="themes/qet/32x32/align-horizontal-center.svg">qet/scalable/16/align-horizontal-center.svg</file>
@@ -2930,7 +2935,14 @@
         <file>themes/qet-dark/scalable/snap-to-grid.svg</file>
         <file>themes/qet-dark/scalable/structure-box.svg</file>
         <file>themes/qet-dark/scalable/configure-shortcuts.svg</file>
+        <file>themes/qet-dark/scalable/input-mouse.svg</file>
         <file>themes/qet-dark/scalable/pid-diagram.svg</file>
+        <file>themes/qet-dark/scalable/printer.svg</file>
+        <file>themes/qet-dark/scalable/settings.svg</file>
+        <file>themes/qet-dark/scalable/shortcut-bar.svg</file>
+        <file>themes/qet-dark/scalable/spacemouse.svg</file>
+        <file>themes/qet-dark/scalable/toolbar-commands.svg</file>
+        <file>themes/qet-dark/scalable/toolbars.svg</file>
         <file>themes/qet-dark/scalable-16/align-horizontal-center.svg</file>
         <file>themes/qet-dark/scalable-22/align-horizontal-center.svg</file>
         <file>themes/qet-dark/scalable-16/align-horizontal-left.svg</file>
