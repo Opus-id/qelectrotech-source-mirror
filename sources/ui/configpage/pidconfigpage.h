@@ -153,6 +153,17 @@ class PidConfigPage : public ProjectConfigPage
 		void removeSelectedIdentifiers();
 			/// The table of the identifiers of the symbols, a tab of the codes
 		QTableWidget *identifierTable() const {return m_identifier_table;}
+			/// Add a line to the piping classes (PidCodification::
+			/// piping_classes, step 9f): the class @p piping_class. Without a
+			/// code, an empty line whose code is edited.
+		void addPipingClass(const PidCodification::PipingClass &piping_class = {});
+			/// Remove the lines selected of the piping classes; no pipe is
+			/// changed
+		void removeSelectedPipingClasses();
+			/// The table of the piping classes, a tab of the codes after the
+			/// materials: code, name, material (a list in the cell), PN, DN
+			/// mini, DN maxi
+		QTableWidget *pipingClassTable() const { return m_class_table; }
 			/// Add a kind of line (PidCodification::line_kinds, step 8r-6):
 			/// an empty line whose code is edited
 		void addLineKind();
@@ -193,6 +204,19 @@ class PidConfigPage : public ProjectConfigPage
 			/// lines with a symbol said once and an identifier, the others
 			/// in orange
 		void readIdentifierTable();
+			/// Fill the table of the piping classes from the page
+		void showPipingClasses();
+			/// Take the piping classes from their table: the lines with a
+			/// code said once and DN which can be read; in orange, those
+			/// left out and those kept with a fault
+			/// (PidCodification::faultsOf())
+		void readPipingClassTable();
+			/// Offer in @p box the materials of the page, "(None)" first,
+			/// and @p code chosen, said not in the project when it is not
+		void fillClassMaterials(QComboBox *box, const QString &code);
+			/// The lists of the materials of the classes follow those of the
+			/// page, each keeping its choice
+		void refreshClassMaterials();
 			/// Fill the table of the kinds of line from the page
 		void showLineKinds();
 			/// Take the kinds of line from their table: the lines whose code
@@ -307,6 +331,8 @@ class PidConfigPage : public ProjectConfigPage
 			/// The identifiers of the symbols, a tab of the codes: a line by
 			/// symbol, the name of its file then its identifier
 		QTableWidget *m_identifier_table = nullptr;
+			/// The piping classes, a tab of the codes (step 9f)
+		QTableWidget *m_class_table = nullptr;
 			/// The kinds of line of the project: code, name, width in mm,
 			/// pattern (a list in the cell), a picture of the line (step 8r-6)
 		QTableWidget *m_line_kind_table = nullptr;

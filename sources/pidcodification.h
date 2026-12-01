@@ -168,6 +168,60 @@ class PidCodification
 		QList<Entry> &entries(List list);
 		const QList<Entry> &entries(List list) const;
 
+			/// A piping class of the project (step 9f), such as "A10",
+			/// galvanised steel PN 10 from DN 10 to DN 50: a pipe given it
+			/// takes its material and its nominal pressure, which stay written
+			/// on the pipe (PipeProperties::piping_class, material,
+			/// nominal_pressure). A field left empty says nothing: a class may
+			/// have a code and a name only. A pipe may bear a class the project
+			/// has not, as free text.
+		struct PipingClass
+		{
+				/// The code written on the pipe, unique in the list
+			QString code;
+				/// What it is, in the language of the project
+			QString name;
+				/// The code of a material, which the project may not have
+			QString material;
+				/// As typed on a pipe: the number alone ("10")
+			QString nominal_pressure;
+				/// The smallest and the largest DN of its pipes, on the series
+				/// of its material; 0: no bound
+			int dn_min = 0;
+			int dn_max = 0;
+
+			bool operator==(const PipingClass &other) const {
+				return code == other.code && name == other.name && material == other.material
+						&& nominal_pressure == other.nominal_pressure && dn_min == other.dn_min
+						&& dn_max == other.dn_max;
+			}
+		};
+			/// The piping classes of the project, in the order of their codes;
+			/// none by default. Written only when there is one.
+		QList<PipingClass> piping_classes;
+			/// The piping class of code @p code, or nullptr
+		const PipingClass *pipingClass(const QString &code) const;
+			/// Add @p piping_class after the others, its fields trimmed;
+			/// false, nothing changed, without a code, with a code already
+			/// there, or with a bound below 0
+		bool addPipingClass(PipingClass piping_class);
+			/// What is wrong with a piping class, which keeps it all the same
+		enum class ClassFault {
+				/// Its material is not one of the project
+			UnknownMaterial,
+				/// Its DN mini is above its DN maxi
+			MinAboveMax,
+				/// Its DN mini, or maxi, is no size of its material
+			MinNotASize,
+			MaxNotASize
+		};
+			/// What is wrong with @p piping_class in this project, in the
+			/// order of ClassFault; none for a class right. The bounds are
+			/// checked against the sizes of its material only, when the
+			/// project has it with sizes, DN said equal being the same
+			/// (sameNominal()).
+		QList<ClassFault> faultsOf(const PipingClass &piping_class) const;
+
 			/// What a datum of a symbol is, see DataField
 		enum class DataKind { Text, Number, List, YesNo };
 			/// A datum the project asks of its symbols of some classes (step
@@ -771,7 +825,7 @@ class PidCodification
 
 		bool hasCodes() const {
 			return hasCodeLists() || !equal_nominals.isEmpty() || !data_fields.isEmpty()
-					|| !symbol_identifiers.isEmpty();
+					|| !symbol_identifiers.isEmpty() || !piping_classes.isEmpty();
 		}
 		bool hasCodeLists() const {
 			return !fluids.isEmpty() || !materials.isEmpty() || !functional_units.isEmpty()
@@ -816,8 +870,9 @@ class PidCodification
 			/// none (and its equal DN when it has none either), its colours
 			/// when it has none, its settings of texts when it has none, its
 			/// marks of signal lines when it says none, the data of its
-			/// symbols when it declares none and the identifiers of its
-			/// symbols when it gives none: a file of codes
+			/// symbols when it declares none, the identifiers of its
+			/// symbols when it gives none and its piping classes when it has
+			/// none: a file of codes
 			/// does not take the colours of a project away, nor the reverse
 		PidCodification completedWith(const PidCodification &other) const;
 
@@ -886,6 +941,11 @@ class PidCodification
 			/// "identifier;pump_centrifugal;PC" ("identifiant": the name of
 			/// the file of a symbol, ".elmt" left out, and the identifier of
 			/// its tags, symbol_identifiers; a file which has some says them
+			/// all), and of lines "piping_class;A10;Steel PN 10;M01;10;10;50"
+			/// ("classe": a piping class, its code, its name, the code of its
+			/// material, its nominal pressure, its DN mini and maxi, each but
+			/// the code may be empty, and the last ones left out; a material
+			/// the file has not is kept; a file which has some says them
 			/// all); the separator
 			/// may also be a tab or a comma, a first line naming the columns
 			/// is skipped, and so is a line that cannot be read, counted in
@@ -903,8 +963,9 @@ class PidCodification
 			/// kept in the settings, for new projects. The codes stay out,
 			/// kept apart (codesToCsv())
 		QString presentationToCsv() const;
-			/// The codes, the sizes of the materials, the equal DN, the data
-			/// and the identifiers of the symbols, as lines fromCsv() reads:
+			/// The codes, the sizes of the materials, the piping classes, the
+			/// equal DN, the data and the identifiers of the symbols, as lines
+			/// fromCsv() reads:
 			/// the codification
 			/// kept in the settings, for new projects, apart from the
 			/// presentation, as a company may keep its colours with codes of

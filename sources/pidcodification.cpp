@@ -123,6 +123,9 @@ namespace
 		/// block, and a line of a file
 	const QString identifier_tag = QStringLiteral("symbol_identifier");
 	const QString identifier_word = QStringLiteral("identifier");
+		/// A piping class (step 9f): a child of the block, and a line of a
+		/// file
+	const QString piping_class_tag = QStringLiteral("piping_class");
 
 		/// @p text cut at the bars which are not between brackets: the
 		/// values of a list, each with its condition
@@ -1630,6 +1633,71 @@ void PidCodification::sortCodes()
 			return codeLessThan(a.code, b.code);
 		});
 	}
+	std::stable_sort(piping_classes.begin(), piping_classes.end(),
+					 [](const PipingClass &a, const PipingClass &b) {
+		return codeLessThan(a.code, b.code);
+	});
+}
+
+const PidCodification::PipingClass *PidCodification::pipingClass(const QString &code) const
+{
+	for (const PipingClass &piping_class : piping_classes) {
+		if (piping_class.code == code) return &piping_class;
+	}
+	return nullptr;
+}
+
+/**
+	@brief PidCodification::addPipingClass
+	See the declaration
+*/
+bool PidCodification::addPipingClass(PipingClass piping_class)
+{
+	piping_class.code = piping_class.code.trimmed();
+	piping_class.name = piping_class.name.trimmed();
+	piping_class.material = piping_class.material.trimmed();
+	piping_class.nominal_pressure = piping_class.nominal_pressure.trimmed();
+	if (piping_class.code.isEmpty() || pipingClass(piping_class.code)
+		|| piping_class.dn_min < 0 || piping_class.dn_max < 0) {
+		return false;
+	}
+	piping_classes << piping_class;
+	return true;
+}
+
+/**
+	@brief PidCodification::faultsOf
+	See the declaration
+*/
+QList<PidCodification::ClassFault> PidCodification::faultsOf(const PipingClass &piping_class) const
+{
+	QList<ClassFault> faults;
+	const Entry *entry = piping_class.material.isEmpty() ? nullptr : material(piping_class.material);
+	if (!piping_class.material.isEmpty() && !entry) {
+		faults << ClassFault::UnknownMaterial;
+	}
+	if (piping_class.dn_min && piping_class.dn_max && piping_class.dn_min > piping_class.dn_max) {
+		faults << ClassFault::MinAboveMax;
+	}
+		//A material without sizes takes no pipe a size, one without DN names
+		//none by its DN: nothing to check
+	if (!entry || std::none_of(entry->sizes.cbegin(), entry->sizes.cend(),
+							   [](const Size &size) { return size.nominal != 0; })) {
+		return faults;
+	}
+	auto isSize = [this, entry](int dn) {
+		for (const Size &size : entry->sizes) {
+			if (size.nominal && sameNominal(size.nominal, dn)) return true;
+		}
+		return false;
+	};
+	if (piping_class.dn_min && !isSize(piping_class.dn_min)) {
+		faults << ClassFault::MinNotASize;
+	}
+	if (piping_class.dn_max && !isSize(piping_class.dn_max)) {
+		faults << ClassFault::MaxNotASize;
+	}
+	return faults;
 }
 
 const PidCodification::Entry *PidCodification::fluid(const QString &code) const
@@ -1801,6 +1869,10 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 	if (symbol_identifiers.isEmpty()) {
 		result.symbol_identifiers = other.symbol_identifiers;
 	}
+		//And a file which has piping classes (step 9f)
+	if (piping_classes.isEmpty()) {
+		result.piping_classes = other.piping_classes;
+	}
 	return result;
 }
 
@@ -1821,6 +1893,29 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 	writeList(document, block, QStringLiteral("material"), materials);
 	writeList(document, block, QStringLiteral("functional_unit"), functional_units);
 	writeList(document, block, letters_tag, instrument_letters);
+		//The piping classes, after the materials: what is empty is not
+		//written
+	for (const PipingClass &piping_class : piping_classes)
+	{
+		QDomElement e = document.createElement(piping_class_tag);
+		e.setAttribute(QStringLiteral("code"), piping_class.code);
+		if (!piping_class.name.isEmpty()) {
+			e.setAttribute(QStringLiteral("name"), piping_class.name);
+		}
+		if (!piping_class.material.isEmpty()) {
+			e.setAttribute(QStringLiteral("material"), piping_class.material);
+		}
+		if (!piping_class.nominal_pressure.isEmpty()) {
+			e.setAttribute(QStringLiteral("pn"), piping_class.nominal_pressure);
+		}
+		if (piping_class.dn_min) {
+			e.setAttribute(QStringLiteral("dn_min"), piping_class.dn_min);
+		}
+		if (piping_class.dn_max) {
+			e.setAttribute(QStringLiteral("dn_max"), piping_class.dn_max);
+		}
+		block.appendChild(e);
+	}
 	for (const QPair<int, int> &pair : equal_nominals)
 	{
 		QDomElement e = document.createElement(equal_tag);
@@ -2011,6 +2106,21 @@ void PidCodification::fromXml(const QDomElement &parent)
 	materials = readList(block, QStringLiteral("material"));
 	functional_units = readList(block, QStringLiteral("functional_unit"));
 	instrument_letters = readList(block, letters_tag);
+	piping_classes.clear();
+	for (QDomElement e = block.firstChildElement(piping_class_tag) ; !e.isNull() ;
+		 e = e.nextSiblingElement(piping_class_tag))
+	{
+			//One without a code, or with a code read already, is left out; a
+			//bound which cannot be read is none
+		PipingClass piping_class;
+		piping_class.code = e.attribute(QStringLiteral("code"));
+		piping_class.name = e.attribute(QStringLiteral("name"));
+		piping_class.material = e.attribute(QStringLiteral("material"));
+		piping_class.nominal_pressure = e.attribute(QStringLiteral("pn"));
+		piping_class.dn_min = nominalOfText(e.attribute(QStringLiteral("dn_min")));
+		piping_class.dn_max = nominalOfText(e.attribute(QStringLiteral("dn_max")));
+		addPipingClass(piping_class);
+	}
 	equal_nominals.clear();
 	for (QDomElement e = block.firstChildElement(equal_tag) ; !e.isNull() ;
 		 e = e.nextSiblingElement(equal_tag))
@@ -2301,6 +2411,18 @@ QString PidCodification::codesToCsv() const
 					+ (size.nominal ? QString::number(size.nominal) : QString())
 					+ (size.by_default ? QStringLiteral(";default") : QString()) + QLatin1Char('\n');
 		}
+	}
+		//A piping class by line, after the materials, its last empty fields
+		//left out (step 9f)
+	for (const PipingClass &piping_class : piping_classes) {
+		QStringList fields{piping_class_tag, csvField(piping_class.code), csvField(piping_class.name),
+						   csvField(piping_class.material), csvField(piping_class.nominal_pressure),
+						   piping_class.dn_min ? QString::number(piping_class.dn_min) : QString(),
+						   piping_class.dn_max ? QString::number(piping_class.dn_max) : QString()};
+		while (fields.last().isEmpty()) {
+			fields.removeLast();
+		}
+		text += fields.join(QLatin1Char(';')) + QLatin1Char('\n');
 	}
 	for (const QPair<int, int> &pair : equal_nominals) {
 		text += QStringLiteral("dn_equal;") + QString::number(pair.first) + QLatin1Char(';')
@@ -2620,6 +2742,25 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 			}
 			continue;
 		}
+		if (kind == piping_class_tag || kind == QLatin1String("classe")
+			|| kind == QLatin1String("classe_tuyauterie"))
+		{
+				//No code, a code said twice, a DN which cannot be read; a
+				//material the file has not is kept (step 9f)
+			PipingClass piping_class;
+			piping_class.code = fields.value(1);
+			piping_class.name = fields.value(2);
+			piping_class.material = fields.value(3);
+			piping_class.nominal_pressure = fields.value(4);
+			const QString dn_min = fields.value(5), dn_max = fields.value(6);
+			piping_class.dn_min = nominalOfText(dn_min);
+			piping_class.dn_max = nominalOfText(dn_max);
+			if ((!dn_min.isEmpty() && !piping_class.dn_min) || (!dn_max.isEmpty() && !piping_class.dn_max)
+				|| !codification.addPipingClass(piping_class)) {
+				++left_out;
+			}
+			continue;
+		}
 		if (kind == line_kind_tag || kind == QLatin1String("genre_ligne"))
 		{
 				//A code that cannot be one, a width or a pattern not read
@@ -2766,6 +2907,7 @@ bool PidCodification::operator==(const PidCodification &other) const
 			&& equal_nominals == other.equal_nominals
 			&& tag_models == other.tag_models
 			&& symbol_identifiers == other.symbol_identifiers
+			&& piping_classes == other.piping_classes
 			&& parallel_numbering == other.parallel_numbering
 			&& spare_text == other.spare_text
 			&& two_speeds_text == other.two_speeds_text

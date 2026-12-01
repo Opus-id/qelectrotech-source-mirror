@@ -138,6 +138,31 @@ namespace {
 		return item;
 	}
 
+		/// The columns of the piping classes (step 9f)
+	constexpr int class_code_column = 0;
+	constexpr int class_name_column = 1;
+	constexpr int class_material_column = 2;
+	constexpr int class_pn_column = 3;
+	constexpr int class_dn_min_column = 4;
+	constexpr int class_dn_max_column = 5;
+	constexpr int class_columns = 6;
+		/// The DN typed in a bound of a piping class, "50" or "DN 50", in
+		/// @p dn; 0 for nothing. False when it is not a whole DN.
+	bool classBound(const QString &text, int &dn)
+	{
+		QString typed = text.trimmed();
+		if (typed.startsWith(QLatin1String("DN"), Qt::CaseInsensitive)) {
+			typed = typed.mid(2).trimmed();
+		}
+		if (typed.isEmpty()) {
+			dn = 0;
+			return true;
+		}
+		bool ok = false;
+		dn = typed.toInt(&ok);
+		return ok && dn > 0;
+	}
+
 	const QList<PidCodification::List> code_lists{PidCodification::List::Fluids,
 												  PidCodification::List::Materials,
 												  PidCodification::List::Units,
@@ -482,6 +507,45 @@ void PidConfigPage::initWidgets()
 	m_identifier_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
 	connect(m_identifier_table, &QTableWidget::itemChanged, this, &PidConfigPage::readIdentifierTable);
 	m_code_tabs->addTab(m_identifier_table, tr("Identifiers"));
+		//The piping classes (step 9f), after the materials they name; the
+		//buttons under the codes act on them too
+	m_class_table = new QTableWidget(0, class_columns, this);
+	m_class_table->setObjectName(QStringLiteral("piping_classes"));
+	m_class_table->setHorizontalHeaderLabels({tr("Code"), tr("Name"), tr("Material"), tr("PN"),
+											  tr("DN min"), tr("DN max")});
+	m_class_table->horizontalHeaderItem(class_code_column)->setToolTip(wrapped(
+				tr("The code of the class, written on the pipes: A10.")));
+	m_class_table->horizontalHeaderItem(class_material_column)->setToolTip(wrapped(
+				tr("The material a pipe given this class takes, among those of the project. "
+				   "(None): the class says no material.")));
+	m_class_table->horizontalHeaderItem(class_pn_column)->setToolTip(wrapped(
+				tr("The nominal pressure a pipe given this class takes, as typed on a pipe: 10. "
+				   "Empty: the class says none.")));
+	m_class_table->horizontalHeaderItem(class_dn_min_column)->setToolTip(wrapped(
+				tr("The smallest DN of the pipes of this class, a size of its material. Empty: "
+				   "no bound. A branch of a tee bears the class of its line: the range must "
+				   "cover the small branches too.")));
+	m_class_table->horizontalHeaderItem(class_dn_max_column)->setToolTip(wrapped(
+				tr("The largest DN of the pipes of this class, a size of its material. Empty: "
+				   "no bound.")));
+	m_class_table->setToolTip(wrapped(tr("The piping classes of the project. A class is chosen on a pipe; "
+										 "it gives the pipe its material and its nominal pressure, which "
+										 "stay written on the pipe. Changing a class here changes no "
+										 "pipe already drawn. A field left empty says nothing.")));
+	m_class_table->setSelectionBehavior(QAbstractItemView::SelectRows);
+	m_class_table->setSelectionMode(QAbstractItemView::ExtendedSelection);
+	m_class_table->verticalHeader()->hide();
+	for (int column = 0 ; column < class_columns ; ++column) {
+		m_class_table->horizontalHeader()->setSectionResizeMode(
+					column, column == class_name_column ? QHeaderView::Stretch : QHeaderView::ResizeToContents);
+	}
+	connect(m_class_table, &QTableWidget::itemChanged, this, &PidConfigPage::readPipingClassTable);
+	int materials_tab = 0;
+	while (materials_tab < m_code_tabs->count() && !m_code_tabs->widget(materials_tab)->isAncestorOf(
+			   m_code_tables.value(PidCodification::List::Materials))) {
+		++materials_tab;
+	}
+	m_code_tabs->insertTab(materials_tab + 1, m_class_table, tr("Piping classes"));
 	m_add_entry = new QPushButton(tr("Add"), this);
 	m_add_entry->setObjectName(QStringLiteral("add_entry"));
 	m_remove_entry = new QPushButton(tr("Remove"), this);
@@ -1239,6 +1303,7 @@ void PidConfigPage::showCodification(bool fill_codes, bool codes_from_project)
 	showSignalMarks();
 	showOptionDefaults();
 	showIdentifiers();
+	showPipingClasses();
 	showLineKinds();
 }
 
@@ -1337,6 +1402,186 @@ void PidConfigPage::removeSelectedIdentifiers()
 		}
 	}
 	readIdentifierTable();
+}
+
+/**
+	@brief PidConfigPage::fillClassMaterials
+	See the declaration
+*/
+void PidConfigPage::fillClassMaterials(QComboBox *box, const QString &code)
+{
+	const QSignalBlocker blocker(box);
+	box->clear();
+	box->addItem(tr("(None)"), QString());
+	for (const PidCodification::Entry &material : std::as_const(m_codification.materials)) {
+		box->addItem(material.name.isEmpty() ? material.code
+											 : material.code + QStringLiteral(" – ") + material.name,
+					 material.code);
+	}
+		//A material the project has not stays chosen, as the class keeps it
+	if (!code.isEmpty() && !m_codification.material(code)) {
+		box->addItem(tr("%1 (not in the project)", "a material").arg(code), code);
+	}
+	box->setCurrentIndex(std::max(0, box->findData(code)));
+	box->setEnabled(!m_project->isReadOnly());
+}
+
+/**
+	@brief PidConfigPage::refreshClassMaterials
+	See the declaration
+*/
+void PidConfigPage::refreshClassMaterials()
+{
+	if (!m_class_table) {
+		return;
+	}
+	for (int row = 0 ; row < m_class_table->rowCount() ; ++row) {
+		if (auto *box = qobject_cast<QComboBox *>(m_class_table->cellWidget(row, class_material_column))) {
+			fillClassMaterials(box, box->currentData().toString());
+		}
+	}
+	readPipingClassTable();
+}
+
+/**
+	@brief PidConfigPage::showPipingClasses
+	See the declaration
+*/
+void PidConfigPage::showPipingClasses()
+{
+	{
+		const QSignalBlocker blocker(m_class_table);
+		m_class_table->setRowCount(0);
+	}
+	const QList<PidCodification::PipingClass> classes = m_codification.piping_classes;
+	for (const PidCodification::PipingClass &piping_class : classes) {
+		addPipingClass(piping_class);
+	}
+	readPipingClassTable();
+}
+
+/**
+	@brief PidConfigPage::readPipingClassTable
+	See the declaration. A line being typed, not whole yet, is kept in the
+	table and left out of the project.
+*/
+void PidConfigPage::readPipingClassTable()
+{
+	const QSignalBlocker blocker(m_class_table);
+	m_codification.piping_classes.clear();
+	for (int row = 0 ; row < m_class_table->rowCount() ; ++row)
+	{
+		for (int column = 0 ; column < class_columns ; ++column) {
+			if (column != class_material_column && !m_class_table->item(row, column)) {
+				m_class_table->setItem(row, column, new QTableWidgetItem());
+			}
+		}
+		auto text = [this, row](int column) { return m_class_table->item(row, column)->text().trimmed(); };
+		const auto *material = qobject_cast<QComboBox *>(m_class_table->cellWidget(row, class_material_column));
+		PidCodification::PipingClass piping_class;
+		piping_class.code = text(class_code_column);
+		piping_class.name = text(class_name_column);
+		piping_class.material = material ? material->currentData().toString() : QString();
+		piping_class.nominal_pressure = text(class_pn_column);
+		const bool min_read = classBound(text(class_dn_min_column), piping_class.dn_min);
+		const bool max_read = classBound(text(class_dn_max_column), piping_class.dn_max);
+		const bool bounds = min_read && max_read;
+			//The first line of a code is the one kept
+		const bool twice = !piping_class.code.isEmpty() && m_codification.pipingClass(piping_class.code);
+		const bool taken = bounds && !twice && m_codification.addPipingClass(piping_class);
+		const bool empty = piping_class.code.isEmpty() && piping_class.name.isEmpty()
+						   && piping_class.material.isEmpty() && piping_class.nominal_pressure.isEmpty()
+						   && text(class_dn_min_column).isEmpty() && text(class_dn_max_column).isEmpty();
+		QStringList says;
+		if (!taken && !empty) {
+			says << (twice ? tr("This code is already given to a class above: this line is left out.")
+						   : !bounds ? tr("A DN mini or maxi is a whole number, or nothing: this line is "
+										  "left out.")
+									 : tr("A code is needed: this line is left out."));
+		}
+		const QList<PidCodification::ClassFault> faults = taken ? m_codification.faultsOf(piping_class)
+																: QList<PidCodification::ClassFault>();
+		for (PidCodification::ClassFault fault : faults) {
+			switch (fault) {
+				case PidCodification::ClassFault::UnknownMaterial:
+					says << tr("The material %1 is not one of the project.").arg(piping_class.material);
+					break;
+				case PidCodification::ClassFault::MinAboveMax:
+					says << tr("The DN mini is above the DN maxi.");
+					break;
+				case PidCodification::ClassFault::MinNotASize:
+					says << tr("DN %1 is no size of the material %2.").arg(piping_class.dn_min)
+							.arg(piping_class.material);
+					break;
+				case PidCodification::ClassFault::MaxNotASize:
+					says << tr("DN %1 is no size of the material %2.").arg(piping_class.dn_max)
+							.arg(piping_class.material);
+					break;
+			}
+		}
+		if (taken && !says.isEmpty()) {
+			says.prepend(tr("The class is kept, but:"));
+		}
+		const QString tip = says.isEmpty() ? QString() : wrapped(says.join(QLatin1Char(' ')));
+		for (int column = 0 ; column < class_columns ; ++column)
+		{
+			if (column == class_material_column) {
+				continue;
+			}
+			QTableWidgetItem *item = m_class_table->item(row, column);
+			item->setBackground(says.isEmpty() ? QBrush() : QBrush(QColor(255, 200, 120)));
+			item->setToolTip(tip);
+		}
+	}
+}
+
+/**
+	@brief PidConfigPage::addPipingClass
+	See the declaration
+*/
+void PidConfigPage::addPipingClass(const PidCodification::PipingClass &piping_class)
+{
+	const int row = m_class_table->rowCount();
+	{
+		const QSignalBlocker blocker(m_class_table);
+		m_class_table->insertRow(row);
+		auto bound = [](int dn) { return dn ? QString::number(dn) : QString(); };
+		m_class_table->setItem(row, class_code_column, new QTableWidgetItem(piping_class.code));
+		m_class_table->setItem(row, class_name_column, new QTableWidgetItem(piping_class.name));
+		m_class_table->setItem(row, class_pn_column, new QTableWidgetItem(piping_class.nominal_pressure));
+		m_class_table->setItem(row, class_dn_min_column, new QTableWidgetItem(bound(piping_class.dn_min)));
+		m_class_table->setItem(row, class_dn_max_column, new QTableWidgetItem(bound(piping_class.dn_max)));
+		auto *material = new QComboBox(m_class_table);
+		material->setObjectName(QStringLiteral("class_material"));
+		fillClassMaterials(material, piping_class.material);
+		connect(material, &QComboBox::activated, this, &PidConfigPage::readPipingClassTable);
+		m_class_table->setCellWidget(row, class_material_column, material);
+	}
+	readPipingClassTable();
+	if (piping_class.code.isEmpty()) {
+		m_class_table->setCurrentCell(row, class_code_column);
+		m_class_table->editItem(m_class_table->item(row, class_code_column));
+	}
+}
+
+/**
+	@brief PidConfigPage::removeSelectedPipingClasses
+	See the declaration
+*/
+void PidConfigPage::removeSelectedPipingClasses()
+{
+	QList<int> rows;
+	for (const QModelIndex &index : m_class_table->selectionModel()->selectedRows()) {
+		rows << index.row();
+	}
+	std::sort(rows.begin(), rows.end(), std::greater<int>());
+	{
+		const QSignalBlocker blocker(m_class_table);
+		for (int row : std::as_const(rows)) {
+			m_class_table->removeRow(row);
+		}
+	}
+	readPipingClassTable();
 }
 
 /**
@@ -1758,6 +2003,12 @@ void PidConfigPage::adjustReadOnly()
 	m_reset_signal_marks->setEnabled(!read_only);
 	m_option_default_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
 	m_identifier_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
+	m_class_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
+	for (int row = 0 ; row < m_class_table->rowCount() ; ++row) {
+		if (QWidget *material = m_class_table->cellWidget(row, class_material_column)) {
+			material->setEnabled(!read_only);
+		}
+	}
 	m_add_option_default->setEnabled(!read_only);
 	m_remove_option_default->setEnabled(!read_only);
 	m_line_kind_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
@@ -2232,6 +2483,9 @@ void PidConfigPage::readCodeTable(PidCodification::List list)
 	}
 	if (list == PidCodification::List::Materials) {
 		showSizes();
+			//The classes name the materials: a material removed or renamed
+			//touches no class, which says so (step 9f)
+		refreshClassMaterials();
 	}
 }
 
@@ -2301,7 +2555,16 @@ void PidConfigPage::codeItemChanged(QTableWidgetItem *item)
 */
 PidCodification::List PidConfigPage::shownList() const
 {
-	return code_lists.value(m_code_tabs->currentIndex(), PidCodification::List::Fluids);
+		//By the table the tab holds: the tabs of the identifiers and of the
+		//piping classes are among them
+	const QWidget *shown = m_code_tabs->currentWidget();
+	for (PidCodification::List list : code_lists) {
+		const QTableWidget *table = m_code_tables.value(list);
+		if (shown && (shown == table || shown->isAncestorOf(table))) {
+			return list;
+		}
+	}
+	return PidCodification::List::Fluids;
 }
 
 /**
@@ -2312,6 +2575,10 @@ void PidConfigPage::addEntry()
 {
 	if (m_code_tabs->currentWidget() == m_identifier_table) {
 		addIdentifier();
+		return;
+	}
+	if (m_code_tabs->currentWidget() == m_class_table) {
+		addPipingClass();
 		return;
 	}
 	QTableWidget *table = m_code_tables.value(shownList());
@@ -2350,6 +2617,10 @@ void PidConfigPage::removeSelectedEntries()
 {
 	if (m_code_tabs->currentWidget() == m_identifier_table) {
 		removeSelectedIdentifiers();
+		return;
+	}
+	if (m_code_tabs->currentWidget() == m_class_table) {
+		removeSelectedPipingClasses();
 		return;
 	}
 	const PidCodification::List list = shownList();
@@ -2811,8 +3082,9 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 	QStringList what;
 	const int data_fields = int(read.data_fields.size());
 	const int identifiers = int(read.symbol_identifiers.size());
+	const int classes = int(read.piping_classes.size());
 	if (read.hasCodeLists() || (sizes_alone.isEmpty() && !presentation && !signal_marks && !data_fields
-								&& !identifiers)) {
+								&& !identifiers && !classes)) {
 		what << tr("%1 fluids, %2 materials, %3 functional units and %4 instrument letters")
 				.arg(read.fluids.size()).arg(read.materials.size())
 				.arg(read.functional_units.size()).arg(read.instrument_letters.size());
@@ -2833,6 +3105,10 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 		//And the identifiers of the symbols (step 9e)
 	if (identifiers) {
 		what << tr("%n identifier(s) of symbols", "", identifiers);
+	}
+		//And the piping classes (step 9f), which change no pipe drawn
+	if (classes) {
+		what << tr("%n piping class(es)", "", classes);
 	}
 	QString message = tr("Read: %1. Apply this page to keep them.").arg(what.join(QStringLiteral("; ")));
 		//A list of identifiers changes no tag by itself (step 9e)

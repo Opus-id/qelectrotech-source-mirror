@@ -19220,6 +19220,90 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <source>The symbols already placed keep their identifiers: select them, then &quot;Apply the identifiers&quot; in the P&amp;ID tag of the selection.</source>
         <translation>Les symboles déjà posés gardent leur identifiant : les sélectionner, puis « Appliquer les identifiants » dans le cadre Repère P&amp;ID de la sélection.</translation>
     </message>
+    <message>
+        <source>Piping classes</source>
+        <translation>Classes de tuyauterie</translation>
+    </message>
+    <message>
+        <source>PN</source>
+        <translation>PN</translation>
+    </message>
+    <message>
+        <source>DN min</source>
+        <translation>DN mini</translation>
+    </message>
+    <message>
+        <source>DN max</source>
+        <translation>DN maxi</translation>
+    </message>
+    <message>
+        <source>(None)</source>
+        <translation>(Aucun)</translation>
+    </message>
+    <message>
+        <source>%1 (not in the project)</source>
+        <comment>a material</comment>
+        <translation>%1 (absent du projet)</translation>
+    </message>
+    <message>
+        <source>The code of the class, written on the pipes: A10.</source>
+        <translation>Le code de la classe, écrit sur les tuyauteries : A10.</translation>
+    </message>
+    <message>
+        <source>The material a pipe given this class takes, among those of the project. (None): the class says no material.</source>
+        <translation>Le matériau que prend une tuyauterie à qui l&apos;on donne cette classe, parmi ceux du projet. (Aucun) : la classe ne dit aucun matériau.</translation>
+    </message>
+    <message>
+        <source>The nominal pressure a pipe given this class takes, as typed on a pipe: 10. Empty: the class says none.</source>
+        <translation>La pression nominale que prend une tuyauterie à qui l&apos;on donne cette classe, telle qu&apos;on la tape sur une tuyauterie : 10. Vide : la classe n&apos;en dit aucune.</translation>
+    </message>
+    <message>
+        <source>The smallest DN of the pipes of this class, a size of its material. Empty: no bound. A branch of a tee bears the class of its line: the range must cover the small branches too.</source>
+        <translation>Le plus petit DN des tuyauteries de cette classe, une taille de son matériau. Vide : pas de limite. La dérivation d&apos;un Té porte la classe de sa ligne : la plage doit couvrir aussi les petites dérivations.</translation>
+    </message>
+    <message>
+        <source>The largest DN of the pipes of this class, a size of its material. Empty: no bound.</source>
+        <translation>Le plus grand DN des tuyauteries de cette classe, une taille de son matériau. Vide : pas de limite.</translation>
+    </message>
+    <message>
+        <source>The piping classes of the project. A class is chosen on a pipe; it gives the pipe its material and its nominal pressure, which stay written on the pipe. Changing a class here changes no pipe already drawn. A field left empty says nothing.</source>
+        <translation>Les classes de tuyauterie du projet. Une classe se choisit sur une tuyauterie ; elle lui donne son matériau et sa pression nominale, qui restent écrits sur la tuyauterie. Modifier une classe ici ne change aucune tuyauterie déjà dessinée. Un champ laissé vide ne dit rien.</translation>
+    </message>
+    <message>
+        <source>This code is already given to a class above: this line is left out.</source>
+        <translation>Ce code est déjà donné à une classe plus haut : cette ligne est laissée de côté.</translation>
+    </message>
+    <message>
+        <source>A DN mini or maxi is a whole number, or nothing: this line is left out.</source>
+        <translation>Un DN mini ou maxi est un nombre entier, ou rien : cette ligne est laissée de côté.</translation>
+    </message>
+    <message>
+        <source>A code is needed: this line is left out.</source>
+        <translation>Il faut un code : cette ligne est laissée de côté.</translation>
+    </message>
+    <message>
+        <source>The material %1 is not one of the project.</source>
+        <translation>Le matériau %1 n&apos;est pas un matériau du projet.</translation>
+    </message>
+    <message>
+        <source>The DN mini is above the DN maxi.</source>
+        <translation>Le DN mini est plus grand que le DN maxi.</translation>
+    </message>
+    <message>
+        <source>DN %1 is no size of the material %2.</source>
+        <translation>DN %1 n&apos;est pas une taille du matériau %2.</translation>
+    </message>
+    <message>
+        <source>The class is kept, but:</source>
+        <translation>La classe est gardée, mais :</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n piping class(es)</source>
+        <translation>
+            <numerusform>%n classe de tuyauterie</numerusform>
+            <numerusform>%n classes de tuyauterie</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>SignalMark</name>

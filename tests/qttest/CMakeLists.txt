@@ -1078,6 +1078,10 @@ qet_add_app_test(tst_optiondefaults tst_optiondefaults.cpp)
 # list of the codification by name of symbol file, read from a CSV file; taken
 # when placed or changed, applied again to a selection in one undo step.
 qet_add_app_test(tst_pididentifiers tst_pididentifiers.cpp)
+# The piping classes of a P&ID project (9f-a): a list of its codification
+# (code, name, material, PN, DN mini and maxi), read from and written to a CSV
+# file, kept in .qet, .qetz and .qetdb; a tab of the page, faults in orange.
+qet_add_app_test(tst_pipingclass tst_pipingclass.cpp)
 
 # The nominal diameter of a nozzle: a default in the symbol, shown under the
 # name of the nozzle, that a placed element can change. Saved with the project
