@@ -134,7 +134,6 @@
 #include "ui/dialogwaiting.h"
 #include "undocommand/addelementtextcommand.h"
 #include "undocommand/changeelementinformationcommand.h"
-#include "undocommand/changepidcodificationcommand.h"
 #include "qetinformation.h"
 #include "utils/qetsettings.h"
 #include "utils/qetutils.h"
@@ -1461,83 +1460,6 @@ void QETDiagramEditor::setUpActions()
 		if (dialog.exec() == QDialog::Accepted)
 			project->setLanguages(dialog.languages());
 	});
-		//The codification of the pipes of the project, read from a file kept
-		//by the company: none is shipped with QElectroTech
-	m_import_pid_codification = new QAction(tr("Import a P&&ID codification..."), this);
-	m_import_pid_codification->setStatusTip(
-				tr("Read the codes of the fluids and materials of the pipe lines from a CSV file"));
-	connect(m_import_pid_codification, &QAction::triggered, this, [this]() {
-		ProjectView *view = currentProjectView();
-		if (!view || !view->project()) return;
-		QETProject *project = view->project();
-		if (project->isReadOnly()) return;
-			//Several files at once: the codes, the diameters...
-		const QStringList paths = QFileDialog::getOpenFileNames(
-					this, tr("Import a P&ID codification"), QString(),
-					tr("CSV files (*.csv *.txt);;All files (*)"));
-		if (paths.isEmpty()) return;
-		QStringList unreadable;
-		const QString text = PidCodification::textOfFiles(paths, &unreadable);
-		if (!unreadable.isEmpty()) {
-			QET::QetMessageBox::warning(this, tr("Import a P&ID codification"),
-										tr("The file %1 could not be read.").arg(unreadable.join(QStringLiteral(", "))));
-			return;
-		}
-		const QString path = paths.join(QStringLiteral(", "));
-		int skipped = 0;
-		const PidCodification codification = PidCodification::fromCsv(text, &skipped);
-		if (codification.isEmpty()) {
-			QET::QetMessageBox::warning(this, tr("Import a P&ID codification"),
-										tr("Nothing could be read from %1.\n\n"
-										   "Each line is expected as: kind;code;name;family, kind being "
-										   "for instance \"fluid\", \"material\", \"unit\", \"letters\" "
-										   "or \"identifier\".").arg(path));
-			return;
-		}
-			//What the file brings, each part on its line: a part it has
-			//replaces that of the project, the others stay (completedWith())
-		QStringList parts;
-		if (codification.hasCodeLists()) {
-			parts << tr("%1 fluids, %2 materials, %3 functional units and %4 instrument letters "
-						"(together, they replace those of the project)")
-					 .arg(codification.fluids.size()).arg(codification.materials.size())
-					 .arg(codification.functional_units.size()).arg(codification.instrument_letters.size());
-		}
-		if (!codification.symbol_identifiers.isEmpty()) {
-			parts << tr("%n identifier(s) of symbols", "", int(codification.symbol_identifiers.size()));
-		}
-		if (!codification.data_fields.isEmpty()) {
-			parts << tr("%n data field(s) of the symbols", "", int(codification.data_fields.size()));
-		}
-		if (!codification.signal_marks.isEmpty()) {
-			parts << tr("the marks of the signal lines");
-		}
-		if (codification.hasColors() || codification.hasTextSettings()) {
-			parts << tr("the presentation (colors, texts, connections, models of tags)");
-		}
-		const QString brought = QStringLiteral("• ") + parts.join(QStringLiteral("\n• "));
-		if (!project->pidCodification().isEmpty()
-			&& QET::QetMessageBox::question(
-				   this, tr("Import a P&ID codification"),
-				   tr("The file brings:\n%1\n\nWhat it does not have stays as it is in the project. "
-					  "Import it?").arg(brought),
-				   QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) {
-			return;
-		}
-		project->undoStack()->push(new ChangePidCodificationCommand(
-			project, codification.completedWith(project->pidCodification())));
-		QET::QetMessageBox::information(
-					this, tr("Import a P&ID codification"),
-					tr("Imported:\n%1").arg(brought)
-						//A list of identifiers changes no tag by itself (step 9e)
-					+ (codification.symbol_identifiers.isEmpty()
-					   ? QString()
-					   : QStringLiteral("\n\n") + tr("The symbols already placed keep their identifiers: "
-													 "select them, then \"Apply the identifiers\" in the "
-													 "P&ID tag of the selection."))
-					+ (skipped ? QStringLiteral("\n\n") + tr("%n line(s) could not be read.", "", skipped)
-							   : QString()));
-	});
 		//The saves a .qetdb keeps, and keeping them or not (QETDB-S6-SCOPE.md)
 	m_project_history = new QAction(tr("History of saves..."), this);
 	ShortcutManager::instance().registerAction(m_project_history, "diagrameditor.project_history", tr("Diagram editors"), QKeySequence());
@@ -2766,7 +2688,6 @@ void QETDiagramEditor::setUpMenu()
 		//Every check above at once, in the Check panel
 	menu_project->addAction(m_check_project);
 	menu_project->addAction(m_project_languages);
-	menu_project->addAction(m_import_pid_codification);
 	menu_project -> addSeparator();
 	menu_project -> addAction(m_csv_export);
 	menu_project -> addAction(m_export_cable_list);
@@ -4659,7 +4580,6 @@ void QETDiagramEditor::slot_updateActions()
 	m_reports->setEnabled(opened_project);
 	m_plants_locations->setEnabled(opened_project);
 	m_project_languages->setEnabled(opened_project);
-	m_import_pid_codification->setEnabled(opened_project);
 	m_project_history             -> setEnabled(opened_project);
 	m_export_delivery             -> setEnabled(opened_project);
 	m_project_add_diagram         -> setEnabled(editable_project);

@@ -307,9 +307,6 @@ class QETDiagramEditor : public QETMainWindow
 		QAction *m_reports = nullptr;
 		QAction *m_plants_locations = nullptr;
 		QAction* m_project_languages = nullptr;
-			/// The codes of the fluids and materials of the pipes, read from
-			/// a file the company keeps (PidCodification)
-		QAction* m_import_pid_codification = nullptr;
 
 		QAction
 		*m_tabbed_view_mode,		///< Display projects as tabs

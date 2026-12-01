@@ -2761,8 +2761,8 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 		m_code_message->setText(
 					unknown.isEmpty()
 					? tr("Nothing could be read from %1. Each line is expected as: "
-						 "kind;code;name;family, kind being \"fluid\", \"material\", "
-						 "\"unit\" or \"letters\".").arg(path)
+						 "kind;code;name;family, kind being for instance \"fluid\", \"material\", "
+						 "\"unit\", \"letters\" or \"identifier\".").arg(path)
 					: tr("%1 gives sizes to materials this page has not: %2. Nothing changed.")
 					  .arg(path, unknown.join(QStringLiteral(", "))));
 		return false;
@@ -2834,6 +2834,12 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 		what << tr("%n identifier(s) of symbols", "", identifiers);
 	}
 	QString message = tr("Read: %1. Apply this page to keep them.").arg(what.join(QStringLiteral("; ")));
+		//A list of identifiers changes no tag by itself (step 9e)
+	if (identifiers) {
+		message += QStringLiteral(" ") + tr("The symbols already placed keep their identifiers: "
+											"select them, then \"Apply the identifiers\" in the "
+											"P&ID tag of the selection.");
+	}
 	if (skipped) {
 		message += QStringLiteral(" ") + tr("%n line(s) could not be read.", "", skipped);
 	}

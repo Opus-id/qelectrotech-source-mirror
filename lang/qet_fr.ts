@@ -18422,11 +18422,6 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="150"/>
-        <source>Nothing could be read from %1. Each line is expected as: kind;code;name;family, kind being &quot;fluid&quot;, &quot;material&quot;, &quot;unit&quot; or &quot;letters&quot;.</source>
-        <translation>Rien n&apos;a pu être lu dans %1. Chaque ligne doit avoir la forme : genre;code;nom;famille, le genre étant « fluid », « material », « unit » ou « letters ».</translation>
-    </message>
-    <message>
-        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="150"/>
         <source>Replace the codes of this page with %1 fluids, %2 materials, %3 functional units and %4 instrument letters?</source>
         <translation>Remplacer les codes de cette page par %1 fluides, %2 matériaux, %3 unités fonctionnelles et %4 lettres d&apos;instrument ?</translation>
     </message>
@@ -19216,6 +19211,14 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
             <numerusform>%n identifiant de symbole</numerusform>
             <numerusform>%n identifiants de symboles</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Nothing could be read from %1. Each line is expected as: kind;code;name;family, kind being for instance &quot;fluid&quot;, &quot;material&quot;, &quot;unit&quot;, &quot;letters&quot; or &quot;identifier&quot;.</source>
+        <translation>Rien n&apos;a pu être lu dans %1. Chaque ligne est attendue sous la forme : sorte;code;nom;famille, la sorte étant par exemple « fluid », « material », « unit », « letters » ou « identifier ».</translation>
+    </message>
+    <message>
+        <source>The symbols already placed keep their identifiers: select them, then &quot;Apply the identifiers&quot; in the P&amp;ID tag of the selection.</source>
+        <translation>Les symboles déjà posés gardent leur identifiant : les sélectionner, puis « Appliquer les identifiants » dans le cadre Repère P&amp;ID de la sélection.</translation>
     </message>
 </context>
 <context>
@@ -23962,58 +23965,6 @@ Options disponibles :
 <context>
     <name>QETDiagramEditor</name>
     <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>Import a P&amp;&amp;ID codification...</source>
-        <translation>Importer une codification P&amp;&amp;ID...</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>Read the codes of the fluids and materials of the pipe lines from a CSV file</source>
-        <translation>Lire les codes des fluides et des matériaux des tuyauteries dans un fichier CSV</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>Import a P&amp;ID codification</source>
-        <translation>Importer une codification P&amp;ID</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>CSV files (*.csv *.txt);;All files (*)</source>
-        <translation>Fichiers CSV (*.csv *.txt);;Tous les fichiers (*)</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>The file %1 could not be read.</source>
-        <translation>Le fichier %1 n&apos;a pas pu être lu.</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>No fluid and no material could be read from %1.
-
-Each line is expected as: kind;code;name;family, kind being &quot;fluid&quot; or &quot;material&quot;.</source>
-        <translation>Aucun fluide ni aucun matériau n&apos;a pu être lu dans %1.
-
-Chaque ligne doit avoir la forme : nature;code;nom;famille, la nature étant « fluide » (fluid) ou « matériau » (material).</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>Replace the codification of the project with %1 fluids and %2 materials?</source>
-        <translation>Remplacer la codification du projet par %1 fluides et %2 matériaux ?</translation>
-    </message>
-    <message>
-        <location filename="../sources/qetdiagrameditor.cpp" line="1148"/>
-        <source>%1 fluids and %2 materials imported.</source>
-        <translation>%1 fluides et %2 matériaux importés.</translation>
-    </message>
-    <message numerus="yes">
-        <location filename="../sources/qetdiagrameditor.cpp" line="1194"/>
-        <source>%n line(s) could not be read.</source>
-        <translation>
-            <numerusform>%n ligne n&apos;a pas pu être lue.</numerusform>
-            <numerusform>%n lignes n&apos;ont pas pu être lues.</numerusform>
-        </translation>
-    </message>
-    <message>
         <location filename="../sources/qetdiagrameditor.cpp" line="752"/>
         <source>Place symbol texts</source>
         <translation>Placer les textes du symbole</translation>
@@ -27402,60 +27353,6 @@ Déponter et/ou supprimer les niveaux des bornes concerné afin de pouvoir les s
     <message>
         <source>Draws a cloud with a remark of a reviewer: printed only when asked</source>
         <translation>Dessine un nuage avec une remarque de relecture : imprimé seulement sur demande</translation>
-    </message>
-    <message>
-        <source>Nothing could be read from %1.
-
-Each line is expected as: kind;code;name;family, kind being for instance &quot;fluid&quot;, &quot;material&quot;, &quot;unit&quot;, &quot;letters&quot; or &quot;identifier&quot;.</source>
-        <translation>Rien n&apos;a pu être lu dans %1.
-
-Chaque ligne est attendue sous la forme : sorte;code;nom;famille, la sorte étant par exemple « fluid », « material », « unit », « letters » ou « identifier ».</translation>
-    </message>
-    <message>
-        <source>%1 fluids, %2 materials, %3 functional units and %4 instrument letters (together, they replace those of the project)</source>
-        <translation>%1 fluides, %2 matériaux, %3 unités fonctionnelles et %4 lettres d&apos;instrument (ensemble, ils remplacent ceux du projet)</translation>
-    </message>
-    <message numerus="yes">
-        <source>%n identifier(s) of symbols</source>
-        <translation>
-            <numerusform>%n identifiant de symbole</numerusform>
-            <numerusform>%n identifiants de symboles</numerusform>
-        </translation>
-    </message>
-    <message numerus="yes">
-        <source>%n data field(s) of the symbols</source>
-        <translation>
-            <numerusform>%n donnée des symboles</numerusform>
-            <numerusform>%n données des symboles</numerusform>
-        </translation>
-    </message>
-    <message>
-        <source>the marks of the signal lines</source>
-        <translation>les marques des lignes de signal</translation>
-    </message>
-    <message>
-        <source>the presentation (colors, texts, connections, models of tags)</source>
-        <translation>la présentation (couleurs, textes, raccords, modèles de repère)</translation>
-    </message>
-    <message>
-        <source>The file brings:
-%1
-
-What it does not have stays as it is in the project. Import it?</source>
-        <translation>Le fichier apporte :
-%1
-
-Ce qu&apos;il n&apos;a pas reste tel quel dans le projet. L&apos;importer ?</translation>
-    </message>
-    <message>
-        <source>Imported:
-%1</source>
-        <translation>Importé :
-%1</translation>
-    </message>
-    <message>
-        <source>The symbols already placed keep their identifiers: select them, then &quot;Apply the identifiers&quot; in the P&amp;ID tag of the selection.</source>
-        <translation>Les symboles déjà posés gardent leur identifiant : les sélectionner, puis « Appliquer les identifiants » dans le cadre Repère P&amp;ID de la sélection.</translation>
     </message>
 </context>
 <context>

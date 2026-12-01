@@ -451,6 +451,8 @@ class tst_pididentifiers : public QObject
 			QVERIFY(page.importCsv(path));
 			QCOMPARE(page.identifierTable()->rowCount(), 2);
 			QVERIFY(page.codeMessage().contains(QStringLiteral("2")));
+				// the symbols placed keep theirs: the page says how to give it them
+			QVERIFY(page.codeMessage().contains(QStringLiteral("Apply the identifiers")));
 			page.applyProjectConf();
 			QCOMPARE(project.pidCodification().symbol_identifiers.value(QStringLiteral("valve_ball")),
 					 QStringLiteral("VBO"));
