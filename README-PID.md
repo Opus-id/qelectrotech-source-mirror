@@ -1026,15 +1026,35 @@ columns keep their names in every language, and its key is `uuid`, the
 placed symbol's, never the tag. The same rows are read from outside, from a
 `.qet`, a `.qetz` or a `.qetdb`, without building the folios:
 `qelectrotech --query "SELECT * FROM qet_pid_equipment" project.qet`.
-Three objects, made when a query names one and never saved in a file (a
+
+Three lists more give the lines: *P&ID line list*, one row per line number
+(the pipes without one together, last, as *(no number)*), each datum of its
+pipes (the values found joined by " / ": `150 / 100` where a reducer
+changes the size, the flow as typed) and the symbols where it ends;
+*P&ID elements by line*, the symbols each numbered line touches, `on_line`
+where two of its ends meet or more (a valve, the run of a tee, a reducer),
+`end` where one does (equipment, the branch of a tee, a page reference);
+*P&ID pipes*, one row per pipe drawn, its two ends as drawn, then one
+column per other datum. The ends are those of the drawing, not the
+direction of flow, which is worked out on the folio only. Signal lines are
+in none of them. A valve or an instrument gets in the equipment list what
+the pipes on its nozzles say of it: its size (that of a nozzle given one,
+else the pipe's), its PN, class, material and line number.
+
+Eight objects, made when a query names one and never saved in a file (a
 `.qetdb` holding a view another QElectroTech does not know would be
 refused by it); a column is only ever added, at the end:
 
 | Name | One row per | Columns |
 |---|---|---|
-| `qet_pid_equipment` | placed symbol with a tag | `uuid`, `label`, `unit`, `unit_name` (from the codification), `train`, `identifier` (letters of an instrument, else the prefix of the symbol), `number`, `family`, `role`, `type` (name of the symbol's file), `description`, `folio_number`, `folio`, `position`, `folio_uuid`, `class` (the `pid_class` of the symbol) |
+| `qet_pid_equipment` | placed symbol with a tag | `uuid`, `label`, `unit`, `unit_name` (from the codification), `train`, `identifier` (letters of an instrument, else the prefix of the symbol), `number`, `family`, `role`, `type` (name of the symbol's file), `description`, `folio_number`, `folio`, `position`, `folio_uuid`, `class` (the `pid_class` of the symbol), then for a valve or an instrument only `dn`, `nominal_pressure`, `piping_class`, `material`, `line_number` (of the pipes on its nozzles, joined by " / ") |
 | `qet_pid_equipment_data` | value such a symbol holds | `uuid`, `name` (`pid_power`, `option_motor`), `value` |
 | `qet_pid_codes` | code of the codification | `list` (`unit`, `fluid`, `material`, `letters`), `code`, `name` |
+| `qet_pid_pipes` | pipe | `uuid`, `line_number`, `dn`, `od`, `fluid`, `fluid_name`, `material`, `material_name`, `piping_class`, `nominal_pressure`, `flow`, `line_kind`, `status`, `insulation_kind`, `insulation`, then for each end (`from_`, `to_`) `uuid`, `label`, `type`, `nozzle`, then `folio_number`, `folio`, `folio_uuid` |
+| `qet_pid_pipe_data` | other datum a pipe holds | `uuid`, `name` (`pid_spool`, `pid_jacket_material`), `value` |
+| `qet_pid_pipe_ends` | end of a pipe | `pipe_uuid`, `line_number`, `element_uuid`, `nozzle`, `dn` |
+| `qet_pid_line_elements` | numbered line and symbol it touches | `line_number`, `uuid`, `label`, `type`, `family`, `place` (`on_line`, `end`), `dn`, `folio_number`, `folio`, `position` |
+| `qet_pid_lines` | line number (`''` for none) | `line_number`, the data of `qet_pid_pipes` from `dn` to `insulation`, `ends` (label, else type), `end_uuids`, `pipes`, `folios` |
 
 The electrical lists leave the P&ID out. Pipes and signal lines are in no
 list of wires: the wiring list (window, `--export-wiring`), the list of
