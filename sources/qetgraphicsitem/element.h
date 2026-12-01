@@ -455,6 +455,18 @@ class Element : public QetGraphicsItem
 		bool isLineMark() const {
 			return ElementData::isLineMarkRole(m_data.m_pid_role);
 		}
+			/// True for a symbol whose nozzles draw the mark of their
+			/// connection only when the placed symbol asks for it
+			/// (PipeConnection::MarkChoice::Always), never by the setting
+			/// of its project (step 9n): it is no piece to connect, or
+			/// its drawing says it already. A junction (a tee is where a
+			/// line meets another), a reducer, a closure (a blind flange),
+			/// the free end of a pipe, and any other end of a line: a
+			/// symbol of the pipe family with a single nozzle (an arrow of
+			/// inlet or outlet, an off-page connector, a battery limit, a
+			/// vent, a strainer). A valve, an instrument, an equipment do
+			/// as their project says.
+		bool marksConnectionsWhenAskedOnly() const;
 			/// Draw the symbol again in the colour its project sets now
 		void updateInk();
 			/// The colour the project gives the label of this symbol: that

@@ -206,7 +206,8 @@ void ElementNozzlesWidget::buildFields()
 					  int(PipeConnection::MarkChoice::Never));
 		mark->setToolTip(PidToolTip::wrapped(tr("Drawing of the connection: whether it is drawn at the end of the "
 							"nozzle. Project: as the P&ID properties of the project say, which list "
-							"the connections drawn.")));
+							"the connections drawn; a tee, a reducer, a closure and the end of a "
+							"line draw theirs on \"Always\" only.")));
 		auto *list = new QComboBox(this);
 			//A nozzle has no material: the DN, then the outside diameters
 		DiameterList::setUp(list, codification.nozzleSizes(), codification.locale());

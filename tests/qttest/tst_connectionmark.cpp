@@ -99,8 +99,41 @@ class tst_connectionmark : public QObject
 			"</description></definition>");
 	}
 
+		// A symbol of the pipe family (step 9n) with @p nozzles nozzles (N1
+		// west, N2 east, N3 south) and the role @p role: a tee, a reducer, a
+		// closure, a free end; without a role, the end of a line (one
+		// nozzle) or a fitting a line runs through (two)
+	static QString fittingSymbol(int number, const QString &role, int nozzles)
+	{
+		QString text = QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"pid_family=\"pipe\" %1%2"
+			"width=\"60\" height=\"60\" hotspot_x=\"30\" hotspot_y=\"30\">"
+			"<uuid uuid=\"{7d1111%3-1111-1111-1111-111111111111}\"/>"
+			"<names><name lang=\"en\">Fitting</name></names><description>"
+			"<line x1=\"-10\" y1=\"-10\" x2=\"10\" y2=\"-10\" end1=\"none\" end2=\"none\" "
+			"length1=\"1.5\" length2=\"1.5\" antialias=\"false\" "
+			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\"/>"
+			"<terminal uuid=\"{7d000000-0000-0000-0000-000000000021}\" name=\"N1\" x=\"-20\" y=\"0\" "
+			"orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>")
+				.arg(role.isEmpty() ? QString() : QStringLiteral("pid_role=\"%1\" ").arg(role),
+					 nozzles == 2 ? QStringLiteral("pid_inline=\"true\" ") : QString())
+				.arg(number);
+		if (nozzles >= 2) {
+			text += QStringLiteral(
+				"<terminal uuid=\"{7d000000-0000-0000-0000-000000000022}\" name=\"N2\" x=\"20\" y=\"0\" "
+				"orientation=\"e\" type=\"Generic\" medium=\"pipe\"/>");
+		}
+		if (nozzles >= 3) {
+			text += QStringLiteral(
+				"<terminal uuid=\"{7d000000-0000-0000-0000-000000000023}\" name=\"N3\" x=\"0\" y=\"20\" "
+				"orientation=\"s\" type=\"Generic\" medium=\"pipe\"/>");
+		}
+		return text + QStringLiteral("</description></definition>");
+	}
+
 		// The symbols of these tests in the project: an equipment, a valve,
-		// a spec break
+		// a spec break, and those of the pipe family of the step 9n
 	static void ensureSymbols(QETProject &project)
 	{
 		const QString dir = QStringLiteral("import/marks");
@@ -112,7 +145,13 @@ class tst_connectionmark : public QObject
 		const QList<QPair<QString, QString>> files{
 			{QStringLiteral("tank.elmt"), symbol(false)},
 			{QStringLiteral("valve.elmt"), symbol(true)},
-			{QStringLiteral("specbreak.elmt"), specBreakSymbol()}};
+			{QStringLiteral("specbreak.elmt"), specBreakSymbol()},
+			{QStringLiteral("tee.elmt"), fittingSymbol(21, QStringLiteral("junction"), 3)},
+			{QStringLiteral("reducer.elmt"), fittingSymbol(22, QStringLiteral("reducer"), 2)},
+			{QStringLiteral("closure.elmt"), fittingSymbol(23, QStringLiteral("closure"), 1)},
+			{QStringLiteral("freeend.elmt"), fittingSymbol(24, QStringLiteral("free_end"), 1)},
+			{QStringLiteral("arrow.elmt"), fittingSymbol(25, QString(), 1)},
+			{QStringLiteral("joint.elmt"), fittingSymbol(26, QString(), 2)}};
 		for (const auto &file : files) {
 			QDomDocument doc;
 			doc.setContent(file.second);
@@ -1173,6 +1212,82 @@ class tst_connectionmark : public QObject
 			QVERIFY(pipe->pipeStartAt(v1) > 0);
 			const QImage flanged = render(folio, QPointF(310, 200));
 			QVERIFY2(qGray(flanged.pixel(41, 38)) >= 192, "the pipe shows in the valve");
+		}
+
+			// ---- a mark on a real piece only (step 9n) ----
+			// A tee, a reducer, a closure, the end of a line draw the mark of
+			// a connection only when the placed symbol asks for it, never by
+			// the setting of the project; a fitting a line runs through, a
+			// valve, an equipment do as the project says
+		void aPointOrAnEndOfALineMarksItsConnectionWhenAskedOnly()
+		{
+			QETProject project;
+			Diagram *folio = project.addNewDiagram();
+			drawFlanges(project);
+			const QStringList asked_only{QStringLiteral("tee.elmt"), QStringLiteral("reducer.elmt"),
+										 QStringLiteral("closure.elmt"), QStringLiteral("freeend.elmt"),
+										 QStringLiteral("arrow.elmt")};
+			qreal y = 100;
+			for (const QString &file : asked_only)
+			{
+				Element *element = placeFile(project, folio, QPointF(200, y), file);
+				y += 100;
+				QVERIFY2(element, qPrintable(file));
+				QVERIFY2(element->marksConnectionsWhenAskedOnly(), qPrintable(file));
+				for (Terminal *nozzle : element->terminals()) {
+					QVERIFY2(!nozzle->drawsConnectionMark(), qPrintable(file));
+				}
+					// asked on the placed symbol, for one nozzle: drawn
+				Terminal *n1 = terminal(element, QStringLiteral("N1"));
+				QVERIFY(n1);
+				element->setNozzleMarks({{QStringLiteral("N1"), PipeConnection::MarkChoice::Always}});
+				QVERIFY2(n1->drawsConnectionMark(), qPrintable(file));
+				element->setNozzleMarks({});
+				QVERIFY2(!n1->drawsConnectionMark(), qPrintable(file));
+			}
+
+				// a fitting a line runs through, of the same family: as the
+				// project says, on the families it draws the connections on
+			Element *joint = placeFile(project, folio, QPointF(600, 100), QStringLiteral("joint.elmt"));
+			QVERIFY(joint && !joint->marksConnectionsWhenAskedOnly());
+			Terminal *j1 = terminal(joint, QStringLiteral("N1"));
+			QVERIFY(j1->drawsConnectionMark());
+			PidCodification no_fittings = project.pidCodification();
+			no_fittings.drawn_families.removeAll(QStringLiteral("pipe"));
+			project.setPidCodification(no_fittings);
+			QVERIFY(!j1->drawsConnectionMark());
+			no_fittings.drawn_families = PidCodification::connectionFamilies();
+			project.setPidCodification(no_fittings);
+			QVERIFY(j1->drawsConnectionMark());
+
+				// a valve, an equipment: unchanged
+			Element *valve = place(project, folio, QPointF(600, 300), true);
+			Element *tank = place(project, folio, QPointF(600, 500));
+			QVERIFY(valve && tank);
+			QVERIFY(!valve->marksConnectionsWhenAskedOnly() && !tank->marksConnectionsWhenAskedOnly());
+			Terminal *v1 = terminal(valve, QStringLiteral("N1"));
+			QVERIFY(v1->drawsConnectionMark());
+			QVERIFY(terminal(tank, QStringLiteral("N1"))->drawsConnectionMark());
+
+				// a pipe from a tee to the valve: it begins at the nozzle of
+				// the tee, where it brings no flange, and beyond its
+				// counter-flange on the valve
+			Element *tee = placeFile(project, folio, QPointF(400, 300), QStringLiteral("tee.elmt"));
+			QVERIFY(tee && tee->isJunction());
+			Terminal *t2 = terminal(tee, QStringLiteral("N2"));
+			auto *pipe = new Conductor(t2, v1);
+			folio->addItem(pipe);
+			QVERIFY(!t2->drawsConnectionMark());
+			QVERIFY(!pipe->drawsPipePart(t2));
+			QCOMPARE(pipe->pipeStartAt(t2), 0.0);
+			QVERIFY(pipe->pipeStartAt(v1) > 0);
+
+				// a project which draws no connection: nothing anywhere,
+				// "always" of a placed tee still drawn
+			tee->setNozzleMarks({{QStringLiteral("N3"), PipeConnection::MarkChoice::Always}});
+			project.setPidCodification(PidCodification());
+			QVERIFY(!v1->drawsConnectionMark() && !j1->drawsConnectionMark());
+			QVERIFY(terminal(tee, QStringLiteral("N3"))->drawsConnectionMark());
 		}
 
 			// ---- in the element editor (lot c3 of the step 6b-1c) ----

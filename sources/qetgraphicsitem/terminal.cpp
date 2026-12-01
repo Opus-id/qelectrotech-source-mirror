@@ -1908,6 +1908,11 @@ bool Terminal::drawsConnectionMark() const
 			break;
 		case PipeConnection::MarkChoice::Project:
 		{
+				//A point or the end of a line, a reducer, a closure: only
+				//when the placed symbol asks for it (step 9n)
+			if (parent_element_ && parent_element_->marksConnectionsWhenAskedOnly()) {
+				return false;
+			}
 				//A connection the project draws, on a family of symbols it
 				//draws them on
 			const PidCodification &codification = folio->project()->pidCodification();

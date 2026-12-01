@@ -797,6 +797,24 @@ bool Element::isPipeInline() const
 }
 
 /**
+	@brief Element::marksConnectionsWhenAskedOnly
+	See the declaration
+*/
+bool Element::marksConnectionsWhenAskedOnly() const
+{
+	if (isJunction() || isReducer() || isClosure() || isFreeEnd()) {
+		return true;
+	}
+		//Any other end of a line: an arrow, an off-page connector, a vent...
+	if (m_data.m_pid_family != QLatin1String("pipe")) {
+		return false;
+	}
+	return std::count_if(m_terminals.cbegin(), m_terminals.cend(), [](const Terminal *terminal) {
+		return terminal->medium() == TerminalData::Pipe;
+	}) == 1;
+}
+
+/**
 	@brief Element::pipeRun
 	@return the names of the nozzles a line runs through, which have its size
 	and which a change of DN goes through: those the symbol names (pid_run,
