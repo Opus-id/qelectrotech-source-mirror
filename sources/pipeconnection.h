@@ -57,10 +57,11 @@ class PipeConnection
 			Unspecified		///< not said: never drawn, whatever the project draws
 		};
 
-			/// All of them, in the order the lists offer them
+			/// All of them, in the order the lists offer them: the one which
+			/// says nothing first, as the empty choice of a list
 		static QList<Type> all()
 		{
-			return {Flange, PlainEnd, Socket, Thread, ButtWeld, Grooved, QuickCoupling, Unspecified};
+			return {Unspecified, Flange, PlainEnd, Socket, Thread, ButtWeld, Grooved, QuickCoupling};
 		}
 
 			/// The word the files use for @p type
