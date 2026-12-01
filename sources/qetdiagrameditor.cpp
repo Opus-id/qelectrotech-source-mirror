@@ -1488,16 +1488,39 @@ void QETDiagramEditor::setUpActions()
 		const PidCodification codification = PidCodification::fromCsv(text, &skipped);
 		if (codification.isEmpty()) {
 			QET::QetMessageBox::warning(this, tr("Import a P&ID codification"),
-										tr("No fluid and no material could be read from %1.\n\n"
-										   "Each line is expected as: kind;code;name;family, "
-										   "kind being \"fluid\" or \"material\".").arg(path));
+										tr("Nothing could be read from %1.\n\n"
+										   "Each line is expected as: kind;code;name;family, kind being "
+										   "for instance \"fluid\", \"material\", \"unit\", \"letters\" "
+										   "or \"identifier\".").arg(path));
 			return;
 		}
+			//What the file brings, each part on its line: a part it has
+			//replaces that of the project, the others stay (completedWith())
+		QStringList parts;
+		if (codification.hasCodeLists()) {
+			parts << tr("%1 fluids, %2 materials, %3 functional units and %4 instrument letters "
+						"(together, they replace those of the project)")
+					 .arg(codification.fluids.size()).arg(codification.materials.size())
+					 .arg(codification.functional_units.size()).arg(codification.instrument_letters.size());
+		}
+		if (!codification.symbol_identifiers.isEmpty()) {
+			parts << tr("%n identifier(s) of symbols", "", int(codification.symbol_identifiers.size()));
+		}
+		if (!codification.data_fields.isEmpty()) {
+			parts << tr("%n data field(s) of the symbols", "", int(codification.data_fields.size()));
+		}
+		if (!codification.signal_marks.isEmpty()) {
+			parts << tr("the marks of the signal lines");
+		}
+		if (codification.hasColors() || codification.hasTextSettings()) {
+			parts << tr("the presentation (colors, texts, connections, models of tags)");
+		}
+		const QString brought = QStringLiteral("• ") + parts.join(QStringLiteral("\n• "));
 		if (!project->pidCodification().isEmpty()
 			&& QET::QetMessageBox::question(
 				   this, tr("Import a P&ID codification"),
-				   tr("Replace the codification of the project with %1 fluids and %2 materials?")
-				   .arg(codification.fluids.size()).arg(codification.materials.size()),
+				   tr("The file brings:\n%1\n\nWhat it does not have stays as it is in the project. "
+					  "Import it?").arg(brought),
 				   QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes) {
 			return;
 		}
@@ -1505,9 +1528,14 @@ void QETDiagramEditor::setUpActions()
 			project, codification.completedWith(project->pidCodification())));
 		QET::QetMessageBox::information(
 					this, tr("Import a P&ID codification"),
-					tr("%1 fluids and %2 materials imported.").arg(codification.fluids.size())
-					.arg(codification.materials.size())
-					+ (skipped ? QStringLiteral("\n") + tr("%n line(s) could not be read.", "", skipped)
+					tr("Imported:\n%1").arg(brought)
+						//A list of identifiers changes no tag by itself (step 9e)
+					+ (codification.symbol_identifiers.isEmpty()
+					   ? QString()
+					   : QStringLiteral("\n\n") + tr("The symbols already placed keep their identifiers: "
+													 "select them, then \"Apply the identifiers\" in the "
+													 "P&ID tag of the selection."))
+					+ (skipped ? QStringLiteral("\n\n") + tr("%n line(s) could not be read.", "", skipped)
 							   : QString()));
 	});
 		//The saves a .qetdb keeps, and keeping them or not (QETDB-S6-SCOPE.md)
