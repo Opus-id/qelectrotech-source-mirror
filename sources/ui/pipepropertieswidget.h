@@ -51,7 +51,9 @@ class QToolButton;
 	whatever the material, each pipe reached getting the outside diameter of
 	its own material (resizeLine()); reducers stop it. The spec: the
 	material, piping class and nominal pressure go on through the valves,
-	tees and reducers; spec breaks and equipment stop it (step 5l-1l). The
+	tees and reducers; spec breaks and equipment stop it (step 5l-1l). A
+	piping class of the project gives the line its material and its
+	nominal pressure, and its range of DN to the sizes offered (step 9f-b). The
 	fluid, the line number, the kind of line and the flow go on as
 	Conductor::inlineRun() says. The other fields stay on the pipes selected.
 */
@@ -136,8 +138,12 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// (PidCodification::nominalSizes()) without material, or with
 			/// one the project has not; @p several says they have several
 			/// materials, and then the DN of the project, a DN for all of
-			/// them; none, and NoSeries, when one of them has no sizes
-		PidCodification::SizeRule sizeRule(QList<PipeDiameter> *sizes, bool *several = nullptr) const;
+			/// them; none, and NoSeries, when one of them has no sizes. When
+			/// they all have one piping class of the project with a range of
+			/// DN, those of its range (PidCodification::classSizes(), step
+			/// 9f-b), whose code is written in @p piping_class
+		PidCodification::SizeRule sizeRule(QList<PipeDiameter> *sizes, bool *several = nullptr,
+										   QString *piping_class = nullptr) const;
 			/// The size typed or picked, a DN or an outside diameter, given
 			/// to the pipes: a pipe has a DN, the size of the line, and for
 			/// a material named by it an outside diameter. The one typed
@@ -158,6 +164,25 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// without one the one the user chooses, once for a DN; none for
 			/// a material named by its DN
 		void materialEdited(const QString &code);
+			/// What materialEdited() and classEdited() share: the material of
+			/// code @p material, when @p give_material, given to the pipes
+			/// and to the rest of their line (Reach::Spec), with the
+			/// questions of the outside diameters, and @p also done to each
+			/// of them, in one step (in @p parent, see applyChange()); what is
+			/// worth saying is added to @p notes
+		void changeSpec(const QString &material, bool give_material,
+						const std::function<void(PipeProperties &)> &also,
+						QStringList &notes, QUndoCommand *parent = nullptr);
+			/// The piping class of code @p code given to the pipes and to the
+			/// rest of their line (Reach::Spec), in one step (step 9f-b): a
+			/// class of the project gives its material (as materialEdited()
+			/// does, with its questions) and its nominal pressure; what it
+			/// leaves empty changes nothing. Free text, a class the project
+			/// has not, or none: the class alone. What is said: the other
+			/// pipes of the line changed, what the material changed, the
+			/// sizes of the line out of the range of the class. In @p parent
+			/// as for applyChange(); m_refused then says it.
+		void classEdited(const QString &code, QUndoCommand *parent = nullptr);
 			/// The answer to @p question among @p items, -1 for none, which
 			/// the dialog offers last as @p none. With @p remember, the
 			/// dialog has a box of this text too, unchecked, whose state is
@@ -204,6 +229,12 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// diameterMessage(). @return false when the size is refused or
 			/// the user changed nothing: no command was added then.
 		bool sizeLineIn(const QString &text, QUndoCommand *parent);
+			/// Give the line of the pipes edited the piping class of code
+			/// @p code again, as when it is chosen in the list (classEdited(),
+			/// the same questions), in the step @p parent: the commands are
+			/// added to it, nothing is pushed. What is said of it is then in
+			/// diameterMessage(). @return false when nothing changed.
+		bool giveClassIn(const QString &code, QUndoCommand *parent);
 			/// The text under the field of the diameter: a value refused, or
 			/// one which is not in the lists of the project or which does not
 			/// suit the material
@@ -239,6 +270,9 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 		QList<QPair<QLineEdit *, std::function<QString(const PipeProperties &)>>> m_text_fields;
 		QComboBox *m_fluid = nullptr;
 		QComboBox *m_material = nullptr;
+			/// The piping classes of the project, and those of the pipes it
+			/// has not (step 9f-b)
+		QComboBox *m_piping_class = nullptr;
 		QComboBox *m_kind = nullptr;
 		QComboBox *m_status = nullptr;
 		QComboBox *m_insulation_kind = nullptr;

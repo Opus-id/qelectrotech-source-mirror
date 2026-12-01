@@ -2636,7 +2636,8 @@ class tst_nozzlediameter : public QObject
 				emit edit->editingFinished();
 			};
 			auto *material_list = page.findChild<QComboBox *>(QStringLiteral("material"));
-			auto *class_field = page.findChild<QLineEdit *>(QStringLiteral("piping_class"));
+				// a list since the step 9f-b, which takes free text
+			auto *class_field = page.findChild<QComboBox *>(QStringLiteral("piping_class"))->lineEdit();
 			auto *line_number = page.findChild<QLineEdit *>(QStringLiteral("line_number"));
 			QVERIFY(material_list && class_field && line_number);
 
@@ -2681,7 +2682,8 @@ class tst_nozzlediameter : public QObject
 			QVERIFY(page.diameterMessage().contains(QStringLiteral("(A1)")));
 				// from the other side of the spec break: that side only
 			PipePropertiesWidget other_side({p6});
-			type(other_side.findChild<QLineEdit *>(QStringLiteral("piping_class")), QStringLiteral("P9"));
+			type(other_side.findChild<QComboBox *>(QStringLiteral("piping_class"))->lineEdit(),
+				 QStringLiteral("P9"));
 			QCOMPARE(piping_class(p5), QStringLiteral("P9"));
 			QCOMPARE(piping_class(p6), QStringLiteral("P9"));
 			QCOMPARE(piping_class(p4), QStringLiteral("B2"));

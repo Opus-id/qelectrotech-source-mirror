@@ -2422,9 +2422,26 @@ QString Conductor::offSeriesNote() const
 }
 
 /**
+	@brief Conductor::classNotes
+	See the declaration
+*/
+QStringList Conductor::classNotes() const
+{
+	if (m_properties.m_medium != TerminalData::Pipe || m_properties.m_pipe.piping_class.isEmpty()) {
+		return QStringList();
+	}
+	const Diagram *folio = diagram();
+	if (!folio || !folio->project()) {
+		return QStringList();
+	}
+	return folio->project()->pidCodification().classNotes(m_properties.m_pipe);
+}
+
+/**
 	@brief Conductor::drawOffSeries
 	Mark along its @p path, under the line, a pipe whose size is not one of
-	its material (offSeriesNote()): a band of orange, wide enough to be seen
+	its material (offSeriesNote()), or which goes against its piping class
+	(classNotes(), step 9f-b): a band of orange, wide enough to be seen
 	on a whole folio. It says so and blocks nothing. Like the diamonds of
 	drawDiameterGaps(), on the screen only, never printed nor exported.
 	@param painter
@@ -2436,7 +2453,7 @@ void Conductor::drawOffSeries(QPainter *painter, const QPainterPath &path,
 							  qreal line_width, qreal detail) const
 {
 	const Diagram *folio = diagram();
-	if (!folio || !folio->drawWarnings() || offSeriesNote().isEmpty()) {
+	if (!folio || !folio->drawWarnings() || (offSeriesNote().isEmpty() && classNotes().isEmpty())) {
 		return;
 	}
 	painter->save();
@@ -2742,7 +2759,7 @@ void Conductor::hoverEnterEvent(QGraphicsSceneHoverEvent *event) {
 			&& PidFlow::direction(this) != PidFlow::Direction::Unknown) {
 			notes << tr("Flow: %1", "direction of flow of a pipe").arg(PidFlow::text(this));
 		}
-		for (const QString &note : {offSeriesNote(), traversalNote()}) {
+		for (const QString &note : QStringList{offSeriesNote()} + classNotes() + QStringList{traversalNote()}) {
 			if (!note.isEmpty()) {
 				notes << note;
 			}

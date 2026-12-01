@@ -1700,6 +1700,126 @@ QList<PidCodification::ClassFault> PidCodification::faultsOf(const PipingClass &
 	return faults;
 }
 
+bool PidCodification::inRange(const PipingClass &piping_class, int dn) const
+{
+	if (piping_class.dn_min && dn < piping_class.dn_min && !sameNominal(dn, piping_class.dn_min)) {
+		return false;
+	}
+	return !piping_class.dn_max || dn <= piping_class.dn_max || sameNominal(dn, piping_class.dn_max);
+}
+
+QString PidCodification::rangeText(const PipingClass &piping_class)
+{
+	if (piping_class.dn_min && piping_class.dn_max) {
+		return QCoreApplication::translate("PidCodification", "DN %1 to %2", "range of a piping class")
+				.arg(piping_class.dn_min).arg(piping_class.dn_max);
+	}
+	if (piping_class.dn_min) {
+		return QCoreApplication::translate("PidCodification", "DN %1 or more", "range of a piping class")
+				.arg(piping_class.dn_min);
+	}
+	if (piping_class.dn_max) {
+		return QCoreApplication::translate("PidCodification", "up to DN %1", "range of a piping class")
+				.arg(piping_class.dn_max);
+	}
+	return QString();
+}
+
+/**
+	@brief PidCodification::classSizes
+	See the declaration
+*/
+QList<PipeDiameter> PidCodification::classSizes(const QList<PipeDiameter> &sizes,
+												const QString &class_code,
+												const QString &material_code) const
+{
+	const PipingClass *piping_class = class_code.isEmpty() ? nullptr : pipingClass(class_code);
+	if (!piping_class || (!piping_class->dn_min && !piping_class->dn_max)) {
+		return sizes;
+	}
+	QList<PipeDiameter> kept;
+	for (const PipeDiameter &size : sizes)
+	{
+		PipeDiameter dn = size.isNominal() ? size : PipeDiameter();
+		if (size.isOutside()) {
+			dn = nominalOf(size, material_code);
+		}
+			//An outside diameter without DN, a thread: nothing to say
+		if (!dn.isSet() || inRange(*piping_class, dn.tenths() / 10)) {
+			kept << size;
+		}
+	}
+	return kept.isEmpty() ? sizes : kept;
+}
+
+/**
+	@brief PidCodification::classNotes
+	See the declaration
+*/
+QStringList PidCodification::classNotes(const PipeProperties &p) const
+{
+	QStringList notes;
+	const QString code = p.piping_class.trimmed();
+	const PipingClass *piping_class = code.isEmpty() ? nullptr : pipingClass(code);
+	if (!piping_class) {
+		return notes;
+	}
+	const QString name = piping_class->name.isEmpty()
+			? code : code + QStringLiteral(" – ") + piping_class->name;
+	if (!piping_class->material.isEmpty() && p.material != piping_class->material) {
+		notes << (p.material.isEmpty()
+				  ? QCoreApplication::translate("PidCodification", "No material: the class %1 says %2.")
+					.arg(name, piping_class->material)
+				  : QCoreApplication::translate("PidCodification",
+												"The material %1 is not that of the class %2 (%3).")
+					.arg(p.material, name, piping_class->material));
+	}
+	const QString pn = p.nominal_pressure.trimmed();
+	if (!piping_class->nominal_pressure.isEmpty() && pn != piping_class->nominal_pressure) {
+		notes << (pn.isEmpty()
+				  ? QCoreApplication::translate("PidCodification",
+												"No nominal pressure: the class %1 says PN %2.")
+					.arg(name, piping_class->nominal_pressure)
+				  : QCoreApplication::translate("PidCodification",
+												"PN %1 is not that of the class %2 (PN %3).")
+					.arg(pn, name, piping_class->nominal_pressure));
+	}
+	const PipeDiameter dn = pipeNominal(p);
+	if (dn.isNominal() && !inRange(*piping_class, dn.tenths() / 10)) {
+		const PipeDiameter written = p.writtenSize(outsideDiameterFor(p.material));
+		notes << QCoreApplication::translate("PidCodification", "%1 is not a size of the class %2 (%3).")
+				 .arg(text(written.isSet() ? written : dn, p.material), name, rangeText(*piping_class));
+	}
+	return notes;
+}
+
+bool PidCodification::differsFromClass(const PipeProperties &p) const
+{
+	const PipingClass *piping_class = p.piping_class.trimmed().isEmpty()
+			? nullptr : pipingClass(p.piping_class.trimmed());
+	return piping_class
+			&& ((!piping_class->material.isEmpty() && p.material != piping_class->material)
+				|| (!piping_class->nominal_pressure.isEmpty()
+					&& p.nominal_pressure.trimmed() != piping_class->nominal_pressure));
+}
+
+/**
+	@brief PidCodification::giveClass
+	See the declaration
+*/
+void PidCodification::giveClass(PipeProperties &p, const PipingClass &piping_class,
+								const QMap<int, PipeDiameter> &nominal_of,
+								const QMap<QString, PipeDiameter> &outside_of) const
+{
+	p.piping_class = piping_class.code;
+	if (!piping_class.nominal_pressure.isEmpty()) {
+		p.nominal_pressure = piping_class.nominal_pressure;
+	}
+	if (!piping_class.material.isEmpty()) {
+		giveMaterial(p, piping_class.material, nominal_of, outside_of);
+	}
+}
+
 const PidCodification::Entry *PidCodification::fluid(const QString &code) const
 {
 	return find(fluids, code);

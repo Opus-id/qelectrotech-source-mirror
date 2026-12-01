@@ -277,7 +277,9 @@ class tst_pipepanel : public QObject
 
 			type(edit("diameter"), QStringLiteral("80"));
 			type(edit("flow"), QStringLiteral("120 m3/h"));
-			type(edit("piping_class"), QStringLiteral("75HB13"));
+				// a list since the step 9f-b, which takes free text
+			type(page.findChild<QComboBox *>(QStringLiteral("piping_class"))->lineEdit(),
+				 QStringLiteral("75HB13"));
 			type(edit("nominal_pressure"), QStringLiteral("PN16"));
 			type(edit("spool"), QStringLiteral("2"));
 			type(edit("external_finish"), QStringLiteral("EA"));

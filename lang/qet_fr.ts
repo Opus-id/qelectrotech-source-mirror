@@ -6223,6 +6223,11 @@ Continuer ?</translation>
         <comment>context menu action: the large size, the small one</comment>
         <translation>Insérer une réduction ici (%1 × %2)</translation>
     </message>
+    <message>
+        <source>Apply the class %1 again</source>
+        <comment>context menu action</comment>
+        <translation>Reprendre la classe %1</translation>
+    </message>
 </context>
 <context>
     <name>HiddenTerminalCorrections</name>
@@ -18226,6 +18231,41 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <comment>a motor with two speeds, written above it</comment>
         <translation>2V</translation>
     </message>
+    <message>
+        <source>DN %1 to %2</source>
+        <comment>range of a piping class</comment>
+        <translation>DN %1 à %2</translation>
+    </message>
+    <message>
+        <source>DN %1 or more</source>
+        <comment>range of a piping class</comment>
+        <translation>DN %1 et plus</translation>
+    </message>
+    <message>
+        <source>up to DN %1</source>
+        <comment>range of a piping class</comment>
+        <translation>jusqu&apos;au DN %1</translation>
+    </message>
+    <message>
+        <source>No material: the class %1 says %2.</source>
+        <translation>Pas de matériau : la classe %1 dit %2.</translation>
+    </message>
+    <message>
+        <source>The material %1 is not that of the class %2 (%3).</source>
+        <translation>Le matériau %1 n&apos;est pas celui de la classe %2 (%3).</translation>
+    </message>
+    <message>
+        <source>No nominal pressure: the class %1 says PN %2.</source>
+        <translation>Pas de pression nominale : la classe %1 dit PN %2.</translation>
+    </message>
+    <message>
+        <source>PN %1 is not that of the class %2 (PN %3).</source>
+        <translation>PN %1 n&apos;est pas celui de la classe %2 (PN %3).</translation>
+    </message>
+    <message>
+        <source>%1 is not a size of the class %2 (%3).</source>
+        <translation>%1 n&apos;est pas une taille de la classe %2 (%3).</translation>
+    </message>
 </context>
 <context>
     <name>PidConfigPage</name>
@@ -20115,6 +20155,19 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     <message>
         <source>The jacket (%1) is not larger than its pipe (%2).</source>
         <translation>La gaine (%1) n&apos;est pas plus grande que sa tuyauterie (%2).</translation>
+    </message>
+    <message>
+        <source>A class of the project gives the whole line, up to the spec breaks, its material and its nominal pressure, which stay written on the pipes, and offers the sizes of its range. A pipe which goes against its class is marked in orange; Correct &gt; Apply the class again. Choose it again after changing the class in the settings. Free text is kept as it is.</source>
+        <translation>Une classe du projet donne à toute la ligne, jusqu&apos;aux ruptures de spécification, son matériau et sa pression nominale, qui restent écrits sur les tuyauteries, et propose les tailles de sa plage. Une tuyauterie qui contredit sa classe est marquée en orange ; Corriger &gt; Reprendre la classe. La choisir de nouveau après avoir modifié la classe dans les réglages. Un texte libre est gardé tel quel.</translation>
+    </message>
+    <message>
+        <source>%1 → %2: the nearest size of the class %3 (%4).</source>
+        <translation>%1 → %2 : la taille la plus proche de la classe %3 (%4).</translation>
+    </message>
+    <message>
+        <source>%1 (not in the project)</source>
+        <comment>a piping class</comment>
+        <translation>%1 (absente du projet)</translation>
     </message>
 </context>
 <context>

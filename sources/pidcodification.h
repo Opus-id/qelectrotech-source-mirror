@@ -221,6 +221,39 @@ class PidCodification
 			/// project has it with sizes, DN said equal being the same
 			/// (sameNominal()).
 		QList<ClassFault> faultsOf(const PipingClass &piping_class) const;
+			/// The DN @p dn is in the range of @p piping_class: always for a
+			/// class without bounds; a bound said equal (sameNominal(), DN 60
+			/// and 65) being in it (step 9f-b)
+		bool inRange(const PipingClass &piping_class, int dn) const;
+			/// The range of @p piping_class as it is written in a note: "DN 10
+			/// to 50", "DN 10 or more", "up to DN 50"; none without bounds
+		static QString rangeText(const PipingClass &piping_class);
+			/// The sizes of @p sizes a pipe of the material of code
+			/// @p material_code may have in the class of code @p class_code:
+			/// those whose DN is in its range (inRange()); an outside diameter
+			/// by the DN its material gives it, kept when it has none. All of
+			/// them for a class the project has not, a class without bounds,
+			/// or when none is in its range: the class says so, it blocks
+			/// nothing (step 9f-b)
+		QList<PipeDiameter> classSizes(const QList<PipeDiameter> &sizes, const QString &class_code,
+									   const QString &material_code) const;
+			/// What the pipe @p p goes against in its piping class, one note
+			/// each, in this order: its material, its nominal pressure (as
+			/// texts, trimmed), its DN out of the range of the class; a field
+			/// of the class the pipe leaves empty too (choice b of the step
+			/// 9f-b), not its size. None for a pipe without class, or with a
+			/// class the project has not, which is free text
+		QStringList classNotes(const PipeProperties &p) const;
+			/// The pipe @p p goes against its piping class in its material or
+			/// its nominal pressure, which giveClass() puts right
+		bool differsFromClass(const PipeProperties &p) const;
+			/// Give the pipe @p p the piping class @p piping_class: its code,
+			/// its nominal pressure, and its material by giveMaterial() (with
+			/// @p nominal_of and @p outside_of); a field the class leaves empty
+			/// changes nothing. Never a question.
+		void giveClass(PipeProperties &p, const PipingClass &piping_class,
+					   const QMap<int, PipeDiameter> &nominal_of = {},
+					   const QMap<QString, PipeDiameter> &outside_of = {}) const;
 
 			/// What a datum of a symbol is, see DataField
 		enum class DataKind { Text, Number, List, YesNo };

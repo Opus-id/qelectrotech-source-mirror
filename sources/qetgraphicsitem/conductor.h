@@ -337,6 +337,13 @@ class Conductor : public QGraphicsObject
 			/// material without sizes, or of another medium. Said on hovering
 			/// it and marked by drawOffSeries()
 		QString offSeriesNote() const;
+			/// What this pipe goes against in its piping class, a class of the
+			/// project (PidCodification::classNotes(), step 9f-b): its
+			/// material, its nominal pressure, its size out of the range of
+			/// the class. Nothing for a pipe without class, with a class the
+			/// project has not, or of another medium. Said on hovering it and
+			/// marked by drawOffSeries(), as a size out of the series
+		QStringList classNotes() const;
 		void drawOffSeries(QPainter *painter, const QPainterPath &path,
 						   qreal line_width, qreal detail) const;
 			/// The symbols of its folio this pipe or signal line runs over,

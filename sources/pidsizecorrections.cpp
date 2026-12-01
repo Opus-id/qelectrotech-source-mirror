@@ -660,35 +660,66 @@ QList<PidSizeCorrections::Proposal> nozzleProposals(Terminal *nozzle)
 	return found;
 }
 
-	/// The proposals of the band of @p pipe, a size out of its series: the
-	/// sizes of its material which frame it
+	/// The proposals of the band of @p pipe: its piping class given again
+	/// when it goes against it in its material or its nominal pressure (step
+	/// 9f-b); for a size out of its series, or out of the range of its
+	/// class, the sizes of its material, in this range, which frame it
 QList<PidSizeCorrections::Proposal> bandProposals(Conductor *pipe)
 {
 	QList<PidSizeCorrections::Proposal> found;
-	if (pipe->offSeriesNote().isEmpty()) {
-		return found;
-	}
 	const PidCodification codes = codificationOf(pipe->diagram());
 	const PipeProperties &data = pipe->properties().m_pipe;
 	const QString &material = data.material;
+	const PidCodification::PipingClass *piping_class =
+			data.piping_class.isEmpty() ? nullptr : codes.pipingClass(data.piping_class);
+	if (piping_class && codes.differsFromClass(data))
+	{
+		PidSizeCorrections::Proposal proposal;
+		proposal.kind = PidSizeCorrections::Proposal::TakeClass;
+		proposal.piping_class = piping_class->code;
+		proposal.pipes = pointers({pipe});
+		proposal.text = QCoreApplication::translate("PidSizeCorrections", "Apply the class %1 again",
+													"context menu action")
+				.arg(piping_class->code);
+		found << proposal;
+	}
+	const bool off_series = !pipe->offSeriesNote().isEmpty();
+	const PipeDiameter dn = codes.pipeNominal(data);
+	const bool out_of_range = piping_class && dn.isNominal()
+			&& !codes.inRange(*piping_class, dn.tenths() / 10);
+	if (!off_series && !out_of_range) {
+		return found;
+	}
+		//The outside diameters of the material, for a size it names so
+	auto outsides = [&codes, &material]() {
+		QList<PipeDiameter> sizes, kept;
+		codes.pipeSizes(material, &sizes);
+		for (const PipeDiameter &outside : std::as_const(sizes)) {
+			if (outside.isOutside()) {
+				kept << outside;
+			}
+		}
+		return kept;
+	};
 		//The DN when it is out of the series, else the outside diameter
 	PipeDiameter size;
 	QList<PipeDiameter> series;
 	const QList<PipeDiameter> line = codes.lineSizes(material);
-	if (data.nominal.isSet() && !line.contains(data.nominal)
+	if (!off_series) {
+			//In its series, out of the range of its class: the size its
+			//material names it by
+		const bool by_outside = codes.outsideDiameterFor(material) && data.outside.isSet();
+		size = by_outside ? data.outside : dn;
+		series = by_outside ? outsides() : line;
+	} else if (data.nominal.isSet() && !line.contains(data.nominal)
 		&& !line.contains(codes.nominalIn(data.nominal, material))) {
 		size = data.nominal;
 		series = line;
 	} else {
 		size = data.outside;
-		QList<PipeDiameter> sizes;
-		codes.pipeSizes(material, &sizes);
-		for (const PipeDiameter &outside : std::as_const(sizes)) {
-			if (outside.isOutside()) {
-				series << outside;
-			}
-		}
+		series = outsides();
 	}
+	series = codes.classSizes(series, data.piping_class, material);
 	PipeDiameter below, above;
 	for (const PipeDiameter &candidate : std::as_const(series))
 	{
@@ -804,7 +835,12 @@ QUndoCommand *apply(const Proposal &proposal, QWidget *parent, QString *said, co
 		page.setChooser(chooser);
 	}
 	auto *undo = new QUndoCommand(proposal.text);
-	page.sizeLineIn(proposal.size.text(codes.locale()), undo);
+	if (proposal.kind == Proposal::TakeClass) {
+			//As when it is chosen again in the list (step 9f-b)
+		page.giveClassIn(proposal.piping_class, undo);
+	} else {
+		page.sizeLineIn(proposal.size.text(codes.locale()), undo);
+	}
 	if (said) {
 		*said = page.diameterMessage();
 	}

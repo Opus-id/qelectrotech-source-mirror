@@ -51,6 +51,13 @@ class QWidget;
 	offers "Change the line to" each of the two sizes of its material which
 	frame it, the one below and the one above (one at an end of the series).
 
+	A pipe which goes against its piping class, a class of the project
+	(Conductor::classNotes(), step 9f-b), offers "Apply the class A10 again"
+	when its material or its nominal pressure differs, as when the class is
+	chosen again in its panel, on the whole spec of the line; and, for a
+	size out of the range of the class, the sizes of the range which frame
+	it, as for a size out of the series.
+
 	A reducer laid the wrong way (Terminal::reducerReversed()) offers
 	"Reverse the reducer" (step 8r-3 b): mirrored about the axis of its
 	pipes, which go over to the nozzle facing them (5l-1h), as a flow arrow
@@ -85,11 +92,14 @@ struct Proposal {
 		/// @c nozzle of @c element as its own; ReverseReducer: the reducer
 		/// @c element mirrored about the axis of its pipes; InsertReducer:
 		/// a reducer on the pipe of @c pipes at the nozzle @c nozzle of
-		/// @c element, the piece between them taking @c size
-	enum Kind { LineSize, NozzleSize, ReverseReducer, InsertReducer };
+		/// @c element, the piece between them taking @c size; TakeClass: the
+		/// piping class @c piping_class given again to the line of @c pipes
+	enum Kind { LineSize, NozzleSize, ReverseReducer, InsertReducer, TakeClass };
 	Kind kind = LineSize;
 		/// What the submenu shows, the name of the undo step too
 	QString text;
+		/// TakeClass: the code of the class
+	QString piping_class;
 	PipeDiameter size;
 	QList<QPointer<Conductor>> pipes;
 	QPointer<Element> element;

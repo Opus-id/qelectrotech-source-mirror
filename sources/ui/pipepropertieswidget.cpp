@@ -184,6 +184,18 @@ void PipePropertiesWidget::buildUi()
 		m_refused = note;
 	});
 
+		//The piping class before the material, which it gives with the
+		//nominal pressure; on the spec of the line, up to the spec breaks
+		//(step 9f-b): a class of the project, or free text
+	m_piping_class = addListField(QStringLiteral("piping_class"), tr("Piping class:"),
+								  [](PipeProperties &p, const QString &code) { p.piping_class = code; },
+								  [this](const QString &code) { classEdited(code); });
+	m_piping_class->setToolTip(PidToolTip::wrapped(
+		tr("A class of the project gives the whole line, up to the spec breaks, its material and its "
+		   "nominal pressure, which stay written on the pipes, and offers the sizes of its range. A "
+		   "pipe which goes against its class is marked in orange; Correct > Apply the class again. "
+		   "Choose it again after changing the class in the settings. Free text is kept as it is.")));
+
 		//The material first: it gives the sizes
 	m_material = addListField(QStringLiteral("material"), tr("Material:"),
 							  [](PipeProperties &p, const QString &code) { p.material = code; },
@@ -216,9 +228,6 @@ void PipePropertiesWidget::buildUi()
 
 		//The spec of the line: on through valves, tees and reducers, up to
 		//the spec breaks, as the material
-	addTextField(QStringLiteral("piping_class"), tr("Piping class:"),
-				 [](const PipeProperties &p) { return p.piping_class; },
-				 [](PipeProperties &p, const QString &t) { p.piping_class = t; }, Reach::Spec);
 	addTextField(QStringLiteral("nominal_pressure"), tr("Nominal pressure:"),
 				 [](const PipeProperties &p) { return p.nominal_pressure; },
 				 [](PipeProperties &p, const QString &t) { p.nominal_pressure = t; }, Reach::Spec);
@@ -575,19 +584,32 @@ PidCodification PipePropertiesWidget::codification() const
 	See the declaration
 */
 PidCodification::SizeRule PipePropertiesWidget::sizeRule(QList<PipeDiameter> *sizes,
-														  bool *several) const
+														  bool *several, QString *piping_class) const
 {
 	const PidCodification codes = codification();
 	const QList<Conductor *> list = pipes();
-	QString material;
-	bool same = true;
+	QString material, class_code;
+	bool same = true, same_class = true;
 	for (int i = 0 ; i < list.size() ; ++i) {
 		const QString code = list.at(i)->properties().m_pipe.material;
+		const QString pipe_class = list.at(i)->properties().m_pipe.piping_class;
 		if (i == 0) {
 			material = code;
-		} else if (code != material) {
-			same = false;
+			class_code = pipe_class;
+		} else {
+			same = same && code == material;
+			same_class = same_class && pipe_class == class_code;
 		}
+	}
+		//The range of their class, when they have one of the project which
+		//has one (step 9f-b)
+	const PidCodification::PipingClass *range = same_class && !class_code.isEmpty()
+			? codes.pipingClass(class_code) : nullptr;
+	if (range && !range->dn_min && !range->dn_max) {
+		range = nullptr;
+	}
+	if (piping_class) {
+		*piping_class = range ? class_code : QString();
 	}
 	if (several) {
 		*several = !same && !codes.materials.isEmpty();
@@ -601,7 +623,7 @@ PidCodification::SizeRule PipePropertiesWidget::sizeRule(QList<PipeDiameter> *si
 				return PidCodification::SizeRule::NoSeries;
 			}
 		}
-		if (sizes) *sizes = codes.nominalSizes();
+		if (sizes) *sizes = codes.classSizes(codes.nominalSizes(), range ? class_code : QString(), QString());
 		return PidCodification::SizeRule::NoMaterial;
 	}
 	const PidCodification::SizeRule rule = codes.pipeSizes(material, sizes);
@@ -609,6 +631,9 @@ PidCodification::SizeRule PipePropertiesWidget::sizeRule(QList<PipeDiameter> *si
 		//whatever its material
 	if (rule == PidCodification::SizeRule::NoMaterial && sizes) {
 		*sizes = codes.nominalSizes();
+	}
+	if (sizes && range) {
+		*sizes = codes.classSizes(*sizes, class_code, material);
 	}
 	return rule;
 }
@@ -645,7 +670,8 @@ bool PipePropertiesWidget::sizeLine(const QString &text, QUndoCommand *parent)
 	const QList<Conductor *> list = pipes();
 	QList<PipeDiameter> sizes;
 	bool several = false;
-	sizeRule(&sizes, &several);
+	QString piping_class;
+	sizeRule(&sizes, &several, &piping_class);
 		//Several materials, one without sizes among them: nothing to give
 	if (list.isEmpty() || (several && sizes.isEmpty())) {
 		return false;
@@ -656,6 +682,14 @@ bool PipePropertiesWidget::sizeLine(const QString &text, QUndoCommand *parent)
 	const QString material = several ? QString() : list.first()->properties().m_pipe.material;
 	const bool known = codes.material(material);
 	const bool by_outside = codes.outsideDiameterFor(material);
+		//A size out of the range of their piping class, which is said
+		//(step 9f-b)
+	const PidCodification::PipingClass *range = piping_class.isEmpty() ? nullptr
+																	   : codes.pipingClass(piping_class);
+	auto out_of_range = [&](const PipeDiameter &size) {
+		const PipeDiameter dn = size.isOutside() ? codes.nominalOf(size, material) : size;
+		return range && dn.isNominal() && !codes.inRange(*range, dn.tenths() / 10);
+	};
 		//What all the pipes edited have, none when they differ
 	auto shared = [&list](PipeDiameter PipeProperties::*size) {
 		const PipeDiameter value = list.first()->properties().m_pipe.*size;
@@ -667,6 +701,11 @@ bool PipePropertiesWidget::sizeLine(const QString &text, QUndoCommand *parent)
 		return value;
 	};
 	auto nearest_note = [&](const PipeDiameter &from, const PipeDiameter &to) {
+		if (out_of_range(from)) {
+			return tr("%1 → %2: the nearest size of the class %3 (%4).")
+					.arg(from.text(locale), to.text(locale), piping_class,
+						 PidCodification::rangeText(*range));
+		}
 		return (known ? tr("%1 → %2: the nearest size of the material.")
 					  : tr("%1 → %2: the nearest DN the project offers."))
 				.arg(from.text(locale), to.text(locale));
@@ -737,11 +776,17 @@ bool PipePropertiesWidget::sizeLine(const QString &text, QUndoCommand *parent)
 			//The DN of a plastic pipe: its outside diameter is the one the
 			//material has for it
 		nominal = as_the_material_has_it(typed, notes);
-		const QList<PipeDiameter> allowed = codes.lineSizes(material);
+		const QList<PipeDiameter> allowed = codes.classSizes(codes.lineSizes(material), piping_class,
+															 material);
 		if (!allowed.isEmpty() && !allowed.contains(nominal)) {
-			nominal = PidCodification::nearest(typed, allowed);
-			notes << tr("%1 → %2: the nearest DN of the sizes of the material.")
-					 .arg(typed.text(locale), nominal.text(locale));
+			const PipeDiameter near = PidCodification::nearest(typed, allowed);
+			notes << (out_of_range(nominal)
+					  ? tr("%1 → %2: the nearest size of the class %3 (%4).")
+						.arg(typed.text(locale), near.text(locale), piping_class,
+							 PidCodification::rangeText(*range))
+					  : tr("%1 → %2: the nearest DN of the sizes of the material.")
+						.arg(typed.text(locale), near.text(locale)));
+			nominal = near;
 		}
 		const QList<PipeDiameter> outsides = codes.outsidesOf(nominal, material);
 		const PipeDiameter kept = shared(&PipeProperties::outside);
@@ -904,22 +949,97 @@ void PipePropertiesWidget::resizeLine(const PipeDiameter &nominal, const PipeDia
 */
 void PipePropertiesWidget::materialEdited(const QString &code)
 {
+		//What is said of it: a default outside diameter remembered, a DN
+		//found, an outside diameter replaced
+	QStringList notes;
+		//Said last, of the line as it is before the change
+	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, code);
+	changeSpec(code, true, nullptr, notes);
+	if (!line_note.isEmpty()) {
+		notes << line_note;
+	}
+		//Said after the change, which clears what was said
+	m_refused = notes.join(QLatin1Char('\n'));
+	updateUi();
+}
+
+/**
+	@brief PipePropertiesWidget::classEdited
+	See the declaration
+*/
+void PipePropertiesWidget::classEdited(const QString &code, QUndoCommand *parent)
+{
+	const PidCodification codes = codification();
+	QStringList notes;
+		//Said after what the material changed, of the line as it is before
+	const QString line_note = lineNote([](const PipeProperties &p) { return p.piping_class; }, code);
+	const PidCodification::PipingClass *found = code.isEmpty() ? nullptr : codes.pipingClass(code);
+	if (!found) {
+			//Free text, a class the project has not, or none: the class alone
+		applyChange([code](PipeProperties &p) { p.piping_class = code; }, Reach::Spec, parent);
+	} else {
+		const PidCodification::PipingClass piping_class = *found;
+		changeSpec(piping_class.material, !piping_class.material.isEmpty(),
+				   [piping_class](PipeProperties &p) {
+			p.piping_class = piping_class.code;
+			if (!piping_class.nominal_pressure.isEmpty()) {
+				p.nominal_pressure = piping_class.nominal_pressure;
+			}
+		}, notes, parent);
+			//The sizes of the line out of its range, as the material gives
+			//them, each once: said, nothing changed
+		for (Conductor *pipe : changedPipes(Reach::Spec))
+		{
+			PipeProperties after = pipe->properties().m_pipe;
+			codes.giveClass(after, piping_class);
+				//Once given, only a size out of its range is left to say
+			for (const QString &note : codes.classNotes(after)) {
+				if (!notes.contains(note)) {
+					notes << note;
+				}
+			}
+		}
+	}
+	if (!line_note.isEmpty()) {
+		notes << line_note;
+	}
+		//Said after the change, which clears what was said
+	m_refused = notes.join(QLatin1Char('\n'));
+}
+
+/**
+	@brief PipePropertiesWidget::giveClassIn
+	See the declaration
+*/
+bool PipePropertiesWidget::giveClassIn(const QString &code, QUndoCommand *parent)
+{
+	const int before = parent ? parent->childCount() : 0;
+	classEdited(code, parent);
+		//What the change does, not what is wrong before it, which the
+		//pipes still say until the step is pushed
+	m_diameter_message->setText(m_refused);
+	return parent && parent->childCount() > before;
+}
+
+/**
+	@brief PipePropertiesWidget::changeSpec
+	See the declaration
+*/
+void PipePropertiesWidget::changeSpec(const QString &code, bool give_material,
+									  const std::function<void(PipeProperties &)> &also,
+									  QStringList &notes, QUndoCommand *parent)
+{
 	const PidCodification codes = codification();
 	const QLocale locale = codes.locale();
-	const bool by_outside = codes.outsideDiameterFor(code);
+	const bool by_outside = give_material && codes.outsideDiameterFor(code);
 		//What is asked once, whatever the number of pipes: the DN of an
 		//outside diameter the materials give several, by outside diameter;
 		//the outside diameter of a DN the material has several for, by DN
 	QMap<int, PipeDiameter> nominal_of;
 	QMap<QString, PipeDiameter> outside_of;
-		//What is said of it: a default outside diameter remembered, a DN
-		//found, an outside diameter replaced
-	QStringList notes;
 		//The rest of their line too, up to the spec breaks: its sizes are
 		//asked for as those of the pipes selected
-	const QList<Conductor *> line = changedPipes(Reach::Spec);
-		//Said last, of the line as it is before the change
-	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, code);
+	const QList<Conductor *> line = give_material ? changedPipes(Reach::Spec) : QList<Conductor *>();
 	for (Conductor *pipe : line)
 	{
 		const PipeProperties p = pipe->properties().m_pipe;
@@ -968,15 +1088,14 @@ void PipePropertiesWidget::materialEdited(const QString &code)
 			notes << note;
 		}
 	}
-	applyChange([code, codes, nominal_of, outside_of](PipeProperties &p) {
-		codes.giveMaterial(p, code, nominal_of, outside_of);
-	}, Reach::Spec);
-	if (!line_note.isEmpty()) {
-		notes << line_note;
-	}
-		//Said after the change, which clears what was said
-	m_refused = notes.join(QLatin1Char('\n'));
-	updateUi();
+	applyChange([code, give_material, codes, nominal_of, outside_of, also](PipeProperties &p) {
+		if (give_material) {
+			codes.giveMaterial(p, code, nominal_of, outside_of);
+		}
+		if (also) {
+			also(p);
+		}
+	}, Reach::Spec, parent);
 }
 
 /**
@@ -1457,6 +1576,29 @@ void PipePropertiesWidget::updateUi()
 		//material, or with several, the DN it says equal as one, "DN 60/65"
 	const PidCodification codes = codification();
 	const QString material = several ? QString() : list.first()->properties().m_pipe.material;
+		//The piping classes of the project, then those of the pipes it has
+		//not, said so (step 9f-b); in a project without classes, the code
+		//typed alone, as before
+	{
+		const QSignalBlocker class_blocker(m_piping_class);
+		m_piping_class->clear();
+		m_piping_class->addItem(tr("(None)"), QString());
+		for (const PidCodification::PipingClass &piping_class : codes.piping_classes) {
+			m_piping_class->addItem(piping_class.name.isEmpty()
+									? piping_class.code
+									: piping_class.code + QStringLiteral(" – ") + piping_class.name,
+									piping_class.code);
+		}
+		for (Conductor *pipe : list) {
+			const QString code = pipe->properties().m_pipe.piping_class;
+			if (!codes.piping_classes.isEmpty() && !code.isEmpty() && m_piping_class->findData(code) < 0) {
+				m_piping_class->addItem(tr("%1 (not in the project)", "a piping class").arg(code), code);
+			}
+		}
+	}
+	showText(m_piping_class->lineEdit(), [this, shown](const PipeProperties &p) {
+		return shown(m_piping_class, p.piping_class);
+	});
 	QStringList size_texts;
 	for (const PipeDiameter &size : std::as_const(sizes)) {
 		size_texts << codes.text(size, material);
@@ -1490,6 +1632,15 @@ void PipePropertiesWidget::updateUi()
 	const QString warning = diameterWarning();
 	if (!warning.isEmpty()) {
 		lines << warning;
+	}
+		//What they go against in their piping class, as the orange band
+		//says it (step 9f-b)
+	for (Conductor *pipe : list) {
+		for (const QString &note : codes.classNotes(pipe->properties().m_pipe)) {
+			if (!lines.contains(note)) {
+				lines << note;
+			}
+		}
 	}
 	const QString message = lines.join(QLatin1Char('\n'));
 	m_diameter_message->setText(message);
