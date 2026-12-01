@@ -145,6 +145,20 @@ line.*
   junction: a tee, a cross, an injection point. The insulation goes as the
   fluid, but stops at an insulation limit too. A new pipe takes what the
   line it joins has; the branch of a tee starts as a main line.
+- **A piping class gives the line its material and its pressure**: the
+  *Piping class* list of the page, before the material, offers the classes
+  of the project (*Codification*, *Piping classes*). Choosing one gives the
+  whole spec of the line, up to the spec breaks, its code, its material
+  (the DN stays, the outside diameter follows, the usual questions) and its
+  nominal pressure, in one undo step; they stay written on the pipes. A
+  class with a range of DN offers the sizes of its range only; a size typed
+  out of it takes the nearest one of the range. A pipe which goes against
+  its class (material, pressure, a field left empty, a DN out of the range)
+  gets the orange band, its tool tip and the panel say why, and *Correct*
+  offers *Apply the class again*. A class changed in the settings changes
+  no pipe already drawn: choosing it again puts them right. A class the
+  project has not is free text, nothing is said; a project without classes
+  types the class as before. Nothing new in the file.
 - **A codification per project**: *Project > Import a P&ID codification*
   reads the codes of the fluids and materials from a CSV file the company
   keeps (lines `kind;code;name;family`); none is shipped. The page of a pipe
@@ -901,8 +915,9 @@ QElectroTech are saved byte for byte as by master.
 - A signal line ending in an empty place, or taken from a pipe where it
   has no symbol (an instrument tap, a junction, is placed on the pipe for
   now); equipment data tables.
-- Piping classes (material, pressure, wall thickness), the pressure rating
-  (PN) of the nozzles.
+- Piping classes beyond material, pressure and range of DN (wall
+  thickness, connection, gasket, allowed valves), the pressure rating (PN)
+  of the nozzles.
 - Equipment drawn to size (a tank that stretches).
 - Keeping the tags of an issued drawing set: once issued, a deleted tag
   should never be given again.
