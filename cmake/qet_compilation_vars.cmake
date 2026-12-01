@@ -166,6 +166,20 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/import/importconsent.h
   ${QET_DIR}/sources/import/fluidsim/fluidsimimport.cpp
   ${QET_DIR}/sources/import/fluidsim/fluidsimimport.h
+  ${QET_DIR}/sources/import/elementfingerprint.cpp
+  ${QET_DIR}/sources/import/elementfingerprint.h
+  ${QET_DIR}/sources/import/eplandxf/eplandxfreader.cpp
+  ${QET_DIR}/sources/import/eplandxf/eplandxfreader.h
+  ${QET_DIR}/sources/import/eplandxf/eplanelementbuilder.cpp
+  ${QET_DIR}/sources/import/eplandxf/eplanelementbuilder.h
+  ${QET_DIR}/sources/import/eplandxf/eplanimportdialog.cpp
+  ${QET_DIR}/sources/import/eplandxf/eplanimportdialog.h
+  ${QET_DIR}/sources/import/eplandxf/eplanmacroreader.cpp
+  ${QET_DIR}/sources/import/eplandxf/eplanmacroreader.h
+  ${QET_DIR}/sources/import/eplandxf/eplanpartimporter.cpp
+  ${QET_DIR}/sources/import/eplandxf/eplanpartimporter.h
+  ${QET_DIR}/sources/import/plcchannels.cpp
+  ${QET_DIR}/sources/import/plcchannels.h
   ${QET_DIR}/sources/import/splan/splanimportdialog.cpp
   ${QET_DIR}/sources/import/splan/splanimportdialog.h
   ${QET_DIR}/sources/diagramevent/macrolabels.cpp
@@ -374,6 +388,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/elementspanelwidget.h
   ${QET_DIR}/sources/elementtextpattern.cpp
   ${QET_DIR}/sources/elementtextpattern.h
+  ${QET_DIR}/sources/formatpainter.cpp
+  ${QET_DIR}/sources/formatpainter.h
   ${QET_DIR}/sources/elementtextsmover.cpp
   ${QET_DIR}/sources/elementtextsmover.h
   ${QET_DIR}/sources/exportdialog.cpp

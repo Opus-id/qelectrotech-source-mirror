@@ -1407,6 +1407,7 @@ void DiagramView::mousePressEvent(QMouseEvent *original)
 	if (e->button() == Qt::MiddleButton)
 	{
 		m_drag_last_pos = e->pos();
+		m_panning = true;
 		viewport()->setCursor(Qt::ClosedHandCursor);
 		e->accept();
 		return;
@@ -1946,6 +1947,7 @@ void DiagramView::mouseReleaseEvent(QMouseEvent *original)
 		// Stop drag view
 	if (e->button() == Qt::MiddleButton)
 	{
+		m_panning = false;
 		viewport()->setCursor(Qt::ArrowCursor);
 	}
 	else if (m_free_rubberbanding && !e->buttons())
@@ -2086,6 +2088,13 @@ bool DiagramView::gestures() const
 */
 void DiagramView::wheelEvent(QWheelEvent *event)
 {
+		//Some drivers turn the middle-button pan into wheel events:
+		//they must not zoom the view being panned
+	if (m_panning) {
+		event->accept();
+		return;
+	}
+
 	if (m_event_interface && m_event_interface->wheelEvent(event)) return;
 
 		//Zoom and scrolling
