@@ -17,6 +17,7 @@
 */
 
 #include "qetproject.h"
+#include "pidinterfaceprofile.h"
 #include "qetunits.h"
 #include "qetgraphicsitem/dimensionitem.h"
 #include "ElementsCollection/terminaluuids.h"
@@ -100,8 +101,10 @@ m_project_properties_handler{this}
 
 		//A new project keeps the texts of its turned symbols horizontal; a
 		//project saved without the setting is read with it off, so it looks
-		//as it always did (readSymbolTextsXml())
-	m_upright_symbol_texts = true;
+		//as it always did (readSymbolTextsXml()). Not in the P&ID interface
+		//profile, where the text of a turned arrow stays in its frame
+		//(PidInterfaceProfile::newProjectUprightTexts(), step 9b-1)
+	m_upright_symbol_texts = PidInterfaceProfile::newProjectUprightTexts();
 
 	QSettings settings;
 

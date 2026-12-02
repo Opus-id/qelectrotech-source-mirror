@@ -18,6 +18,7 @@
 #include "elementinfowidget.h"
 #include <qet.h>
 #include "dockfit.h"
+#include "../pidinterfaceprofile.h"
 #include <QCheckBox>
 #include <QComboBox>
 #include <QHBoxLayout>
@@ -588,7 +589,11 @@ void ElementInfoWidget::updateUi()
 	const auto element_info{m_element->elementInformations()};
 	
 	for (ElementInfoPartWidget *eipw : m_eipw_list) {
-		eipw -> setText (element_info[eipw->key()].toString());
+		const QString value = element_info[eipw->key()].toString();
+		eipw -> setText (value);
+			//An electrical row, empty, is hidden in the P&ID interface
+			//profile; filled, it shows, to be read and cleared (step 9b-1)
+		eipw -> setVisible(PidInterfaceProfile::showsInfo(eipw->key(), value));
 	}
 	refreshSchemeRow();
 	if (m_freeze_cb) {

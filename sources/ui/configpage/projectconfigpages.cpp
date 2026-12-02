@@ -17,6 +17,7 @@
 */
 #include <container/qetcontainer.h>
 #include "projectconfigpages.h"
+#include <pidinterfaceprofile.h>
 
 #include <autoNum/autonumschemecommand.h>
 #include <autoNum/elementautonumschemecommand.h>
@@ -1213,8 +1214,11 @@ void ProjectAutoNumConfigPage::initWidgets()
 		//Conductor tab
 	m_saw_conductor = new SelectAutonumW(1);
 	m_saw_conductor->setExplicitNaming();
-	tab_widget->addTab(schemeTab(m_saw_conductor, m_conductor_users_box, m_conductor_users), tr("Conductors"));
-	
+	const int conductor_tab = tab_widget->addTab(schemeTab(m_saw_conductor, m_conductor_users_box, m_conductor_users), tr("Conductors"));
+		//Hidden, not removed, in the P&ID interface profile: the indexes
+		//of the tabs stay (step 9b-1 of the P&ID fork)
+	tab_widget->setTabVisible(conductor_tab, PidInterfaceProfile::shows(QStringLiteral("autonum_conductor")));
+
 		//Element tab
 	m_saw_element = new SelectAutonumW(0);
 	m_saw_element->setExplicitNaming();

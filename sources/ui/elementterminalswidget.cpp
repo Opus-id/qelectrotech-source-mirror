@@ -21,6 +21,7 @@
 #include "terminallabeldialog.h"
 
 #include <diagram.h>
+#include <pidinterfaceprofile.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/terminal.h>
 #include <undocommand/setterminallabelcommand.h>
@@ -105,6 +106,11 @@ void ElementTerminalsWidget::terminalLabelsChanged()
 
 QString ElementTerminalsWidget::title() const
 {
+		//In the P&ID interface profile, the nozzles of the pipes and the
+		//points of the signal lines (step 9b-1 of the P&ID fork)
+	if (PidInterfaceProfile::hidesElectric()) {
+		return tr("Connections", "tab of the terminals of a symbol, P&ID interface profile");
+	}
 	return tr("Terminals");
 }
 

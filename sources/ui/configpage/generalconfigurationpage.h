@@ -93,6 +93,8 @@ class GeneralConfigurationPage : public ConfigPage
 			/// How long the mouse rests before a tool tip shows (Appearance,
 			/// Main window), see QETStyle::toolTipDelay()
 		QComboBox *m_tool_tip_delay_cb = nullptr;
+			/// The interface profile, above the tabs (PidInterfaceProfile)
+		QComboBox *m_interface_profile_cb = nullptr;
 };
 
 #endif // GENERALCONFIGURATIONPAGE_H

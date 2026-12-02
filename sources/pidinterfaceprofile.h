@@ -1,0 +1,114 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#ifndef PIDINTERFACEPROFILE_H
+#define PIDINTERFACEPROFILE_H
+
+#include <QObject>
+#include <QString>
+#include <QStringList>
+
+/**
+	@brief The PidInterfaceProfile class
+	What the windows of QElectroTech show, chosen in Configure QElectroTech >
+	General (step 9b-1 of the P&ID fork):
+	- Electric, the default: everything, with the words of QElectroTech, as
+	  it always was;
+	- Pid: the commands which serve only the electrical diagrams are hidden,
+	  never removed (terminal strips, cables, device types, PLC lists,
+	  imports of electrical software...), and the labels which stand for the
+	  wires speak of pipes and lines;
+	- All: everything, the labels speaking of lines and conductors.
+	A hidden command is hidden everywhere: in the menus, on every toolbar,
+	those the user made too, in the command search, and its key does
+	nothing. What a project holds is never changed by the profile, but for
+	the texts of turned symbols of a new project (newProjectUprightTexts()).
+
+	The commands hidden are in one list, hiddenCommands(), by the id they
+	have in the shortcuts (ShortcutManager) or by their object name.
+*/
+class PidInterfaceProfile : public QObject
+{
+		Q_OBJECT
+	public:
+		enum Profile { Electric, Pid, All };
+
+			/// The one object which says when the profile changes
+		static PidInterfaceProfile &instance();
+
+			/// The key of the settings which keeps the profile; no key for
+			/// Electric. Out of the prefixes of ConfigProfile::partOf(), it is
+			/// one of the "other settings" a configuration file carries
+		static QString settingsKey();
+			/// The word written in the settings for @p profile, and back
+		static QString word(Profile profile);
+		static Profile fromWord(const QString &word);
+
+			/// The profile chosen, read from the settings the first time
+		static Profile current();
+			/// Choose @p profile: written in the settings, and changed() is
+			/// emitted when it is another one
+		static void setCurrent(Profile profile);
+			/// Forget the profile read, so that the next current() reads the
+			/// settings again (after a configuration file is loaded, in tests)
+		static void reload();
+
+			/// True when the profile hides the commands of the electrical
+			/// diagrams: the P&ID profile
+		static bool hidesElectric() { return current() == Pid; }
+
+			/// The commands hidden by the P&ID profile: ids of
+			/// ShortcutManager ("diagrameditor.terminal_numbering"), object
+			/// names of an action, a menu or a toolbar ("part_import_menu",
+			/// "connections"), or ids of the toolbar widgets
+			/// ("widget:conductor_color")
+		static QStringList hiddenCommands();
+			/// False when the profile hides the command @p name
+		static bool shows(const QString &name);
+
+			/// The information of an element which only an electrical
+			/// diagram fills: the P&ID profile hides their rows while empty
+		static QStringList electricInfoKeys();
+			/// False when the row of the information @p key holding @p value
+			/// is hidden by the profile: an electrical one, empty, in the P&ID
+			/// profile. A row which holds a value always shows, to be read
+			/// and cleared
+		static bool showsInfo(const QString &key, const QString &value);
+
+			/// The text of a label which stands for the wires: @p electric
+			/// (that of QElectroTech) in the Electric profile, @p pid in the
+			/// P&ID one, @p all in the All one
+		static QString text(const QString &electric, const QString &pid, const QString &all);
+
+			/// Whether a new project keeps the texts of its turned symbols
+			/// horizontal: not in the P&ID profile, where an arrow or an
+			/// off-page connector turned on a vertical frame keeps its text in
+			/// the frame (decision of 24/11/2026); yes otherwise, as before
+		static bool newProjectUprightTexts() { return current() != Pid; }
+
+	signals:
+			/// The profile has changed: the windows show and name their
+			/// commands again
+		void changed();
+
+	private:
+		PidInterfaceProfile() = default;
+		static Profile &cached();
+		static bool &read();
+};
+
+#endif // PIDINTERFACEPROFILE_H

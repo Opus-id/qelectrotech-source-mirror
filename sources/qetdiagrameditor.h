@@ -247,6 +247,9 @@ class QETDiagramEditor : public QETMainWindow
 		void applyTextFormat();
 		void placeSymbolTexts(Qt::Alignment where);
 		void replaceSelectedSymbols();
+			/// Show the commands and name the labels as the interface
+			/// profile says (PidInterfaceProfile)
+		void applyInterfaceProfile();
 
 	private slots:
 		void updateTextGridButton();

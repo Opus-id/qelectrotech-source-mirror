@@ -17,6 +17,7 @@
 */
 #include "shortcutbarsettings.h"
 
+#include "pidinterfaceprofile.h"
 #include "qetgraphicsitem/conductor.h"
 #include "shortcutmanager.h"
 
@@ -78,7 +79,11 @@ QString ShortcutBarSettings::title(Context context)
 		case Selection:
 			return QCoreApplication::translate("ShortcutBarSettings", "Selected elements");
 		case Conductor:
-			return QCoreApplication::translate("ShortcutBarSettings", "Selected lines and conductors");
+				//The words of the interface profile (step 9b-1 of the P&ID fork)
+			return PidInterfaceProfile::text(
+				QCoreApplication::translate("ShortcutBarSettings", "Selected conductors"),
+				QCoreApplication::translate("ShortcutBarSettings", "Selected pipes and lines"),
+				QCoreApplication::translate("ShortcutBarSettings", "Selected lines and conductors"));
 	}
 	return QString();
 }

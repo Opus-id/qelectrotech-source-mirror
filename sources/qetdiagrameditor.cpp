@@ -102,6 +102,7 @@
 #include "projectview.h"
 #include "qetproject.h"
 #include "pidcodification.h"
+#include "pidinterfaceprofile.h"
 #include "selectioncategories.h"
 #include "ui/selectbycriteriadialog.h"
 #include "qetgraphicsitem/ViewItem/qetgraphicstableitem.h"
@@ -191,6 +192,7 @@
 #include <QJsonObject>
 #include <QTime>
 #include <QStatusBar>
+#include <QMenuBar>
 #include <QCursor>
 #include <QToolTip>
 #include <QHBoxLayout>
@@ -422,6 +424,11 @@ QETDiagramEditor::QETDiagramEditor(const QStringList &files, QWidget *parent) :
 		display_menu->addAction(fold_left->action());
 		display_menu->addAction(fold_right->action());
 	}
+		//Last, once the toolbars are restored: the commands and the labels
+		//of the interface profile, again whenever it changes
+	applyInterfaceProfile();
+	connect(&PidInterfaceProfile::instance(), &PidInterfaceProfile::changed,
+			this, &QETDiagramEditor::applyInterfaceProfile);
 
 		//If valid file path is given as arguments
 	uint opened_projects = 0;
@@ -1207,7 +1214,7 @@ void QETDiagramEditor::setUpActions()
 	m_shown_kinds_menu = new QMenu(tr("Show"), this);
 	const QList<QPair<ShownKinds::Kind, QString>> kinds {
 		{ShownKinds::SymbolTexts,     tr("Element texts")},
-		{ShownKinds::WireNumbers,     tr("Texts of lines and conductors")},
+		{ShownKinds::WireNumbers,     tr("Conductor texts")},
 		{ShownKinds::FreeTexts,       tr("Text fields")},
 		{ShownKinds::Shapes,          tr("Shapes")},
 		{ShownKinds::Pictures,        tr("Pictures")},
@@ -1240,7 +1247,7 @@ void QETDiagramEditor::setUpActions()
 		{Diagram::SelectionFilter::All,         tr("Everything")},
 		{Diagram::SelectionFilter::Automatic,   tr("Automatic: symbols with their texts")},
 		{Diagram::SelectionFilter::Symbols,     tr("Symbols")},
-		{Diagram::SelectionFilter::Conductors,  tr("Lines and conductors")},
+		{Diagram::SelectionFilter::Conductors,  tr("Conductors")},
 		{Diagram::SelectionFilter::FreeTexts,   tr("Free texts")},
 		{Diagram::SelectionFilter::SymbolTexts, tr("Symbol texts")}};
 	for (const auto &selection_filter : selection_filters) {
@@ -1568,6 +1575,9 @@ void QETDiagramEditor::setUpActions()
 
 		//Add a table of the devices (#1878 B9)
 	m_add_device_list = new QAction(QET::Icons::TableOfContent, tr("Add a device list"), this);
+		//Named for the interface profile (PidInterfaceProfile::hiddenCommands()),
+		//as the other lists below
+	m_add_device_list->setObjectName(QStringLiteral("add_device_list"));
 	connect(m_add_device_list, &QAction::triggered, this, [this]() {
 		if (this->currentDiagramView()) {
 			QetGraphicsTableFactory::createAndAddListTable(this->currentDiagramView()->diagram(), ListQueryWidget::Device);
@@ -1576,6 +1586,7 @@ void QETDiagramEditor::setUpActions()
 
 		//Add a table of the wires (#1878 B10)
 	m_add_wiring_table = new QAction(QET::Icons::TableOfContent, tr("Add a wiring table"), this);
+	m_add_wiring_table->setObjectName(QStringLiteral("add_wiring_table"));
 	connect(m_add_wiring_table, &QAction::triggered, this, [this]() {
 		if (this->currentDiagramView()) {
 			QetGraphicsTableFactory::createAndAddListTable(this->currentDiagramView()->diagram(), ListQueryWidget::Wiring);
@@ -1584,12 +1595,14 @@ void QETDiagramEditor::setUpActions()
 
 		//Add a table of the PLC I/O and of the signals (#1878 B11)
 	m_add_plc_list = new QAction(QET::Icons::TableOfContent, tr("Add a PLC list"), this);
+	m_add_plc_list->setObjectName(QStringLiteral("add_plc_list"));
 	connect(m_add_plc_list, &QAction::triggered, this, [this]() {
 		if (this->currentDiagramView()) {
 			QetGraphicsTableFactory::createAndAddListTable(this->currentDiagramView()->diagram(), ListQueryWidget::Plc);
 		}
 	});
 	m_add_signal_list = new QAction(QET::Icons::TableOfContent, tr("Add a signal list"), this);
+	m_add_signal_list->setObjectName(QStringLiteral("add_signal_list"));
 	connect(m_add_signal_list, &QAction::triggered, this, [this]() {
 		if (this->currentDiagramView()) {
 			QetGraphicsTableFactory::createAndAddListTable(this->currentDiagramView()->diagram(), ListQueryWidget::Signal);
@@ -1598,6 +1611,7 @@ void QETDiagramEditor::setUpActions()
 
 		//Add a cable list
 	m_add_cable_list = new QAction(QET::Icons::TableOfContent, tr("Add a cable list"), this);
+	m_add_cable_list->setObjectName(QStringLiteral("add_cable_list"));
 	connect(m_add_cable_list, &QAction::triggered, this, [this]() {
 		if (this->currentDiagramView()) {
 			QetGraphicsTableFactory::createAndAddCableList(this->currentDiagramView()->diagram());
@@ -1606,6 +1620,7 @@ void QETDiagramEditor::setUpActions()
 
 		//Export the whole cable list to CSV, every column of the list
 	m_export_cable_list = new QAction(QET::Icons::DocumentSpreadsheet, tr("Export the cable list to CSV format"), this);
+	m_export_cable_list->setObjectName(QStringLiteral("export_cable_list"));
 	connect(m_export_cable_list, &QAction::triggered, [this]() {
 		QETProject *project = this->currentProject();
 		if (!project) {
@@ -1672,6 +1687,7 @@ void QETDiagramEditor::setUpActions()
 	// Cable numbering: the rule the project numbers its cables with, and
 	// the numbering of every cable of that project at once
 	m_cable_numbering = new QAction(QET::Icons::AutoNum, tr("Cable numbering"), this);
+	m_cable_numbering->setObjectName(QStringLiteral("cable_numbering"));
 	m_cable_numbering->setStatusTip(
 		tr("Shows the cable numbering rule of the project and "
 		   "renumbers its cables with it"));
@@ -6928,6 +6944,125 @@ void QETDiagramEditor::updateSelectionFilterButton()
 		}
 	}
 	m_selection_filter_button->setText(tr("Select: %1").arg(name));
+}
+
+/**
+	@brief QETDiagramEditor::applyInterfaceProfile
+	Show or hide the commands the interface profile hides, and name the
+	labels which stand for the wires as it says (PidInterfaceProfile, step
+	9b-1 of the P&ID fork). In the Electric profile, the default, the window
+	is that of QElectroTech. A hidden command keeps its place: shown again,
+	it is where it was, on the toolbars of the user too.
+*/
+void QETDiagramEditor::applyInterfaceProfile()
+{
+	const bool hide = PidInterfaceProfile::hidesElectric();
+
+	for (const QString &name : PidInterfaceProfile::hiddenCommands())
+	{
+		if (QAction *action = ShortcutManager::instance().action(name, this)) {
+			action->setVisible(!hide);
+		} else if (QAction *widget = m_toolbar_widgets.value(name)) {
+			widget->setVisible(!hide);
+		} else if (auto *bar = findChild<QToolBar *>(name, Qt::FindDirectChildrenOnly)) {
+				//Its commands too, which the user may have put on another
+				//toolbar, and the line which shows it in the toolbars' menu
+			if (bar == m_connections_tool_bar) {
+				for (QAction *action : std::as_const(m_connection_actions))
+					action->setVisible(!hide);
+			}
+			bar->toggleViewAction()->setVisible(!hide);
+			if (hide && bar->isVisible()) {
+				bar->setProperty("shown_before_profile", true);
+				bar->hide();
+			} else if (!hide && bar->property("shown_before_profile").toBool()) {
+				bar->setProperty("shown_before_profile", QVariant());
+				bar->show();
+			}
+		} else if (auto *menu = findChild<QMenu *>(name)) {
+			menu->menuAction()->setVisible(!hide);
+		} else if (auto *action = findChild<QAction *>(name)) {
+			action->setVisible(!hide);
+		}
+	}
+
+		//A menu of the menu bar whose commands are all hidden is hidden
+		//with them (Numbering, in the P&ID profile)
+	for (QAction *entry : menuBar()->actions())
+	{
+		QMenu *menu = entry->menu();
+		if (!menu) continue;
+		if (!hide) {
+			if (entry->property("hidden_by_profile").toBool()) {
+				entry->setProperty("hidden_by_profile", QVariant());
+				entry->setVisible(true);
+			}
+			continue;
+		}
+		bool commands = false, shown = false;
+		for (QAction *action : menu->actions()) {
+			if (action->isSeparator()) continue;
+			commands = true;
+			shown = shown || action->isVisible();
+		}
+		if (commands && !shown && entry->isVisible()) {
+			entry->setProperty("hidden_by_profile", true);
+			entry->setVisible(false);
+		}
+	}
+
+		//The labels which stand for the wires: those of QElectroTech in the
+		//Electric profile, kept the first time; pipes and lines in the P&ID
+		//one; lines and conductors when everything is shown
+	const auto relabel = [](QAction *action, const QString &pid, const QString &all,
+							 const QString &pid_tip = QString(), const QString &all_tip = QString()) {
+		if (!action) return;
+		if (!action->property("electric_text").isValid()) {
+			action->setProperty("electric_text", action->text());
+			action->setProperty("electric_tip", action->statusTip());
+		}
+		action->setText(PidInterfaceProfile::text(
+							action->property("electric_text").toString(), pid, all));
+		if (!pid_tip.isEmpty()) {
+			action->setStatusTip(PidInterfaceProfile::text(
+									 action->property("electric_tip").toString(), pid_tip, all_tip));
+		}
+	};
+	const auto byData = [](QMenu *menu, int data) -> QAction * {
+		for (QAction *action : menu->actions()) {
+			if (action->data().toInt() == data) return action;
+		}
+		return nullptr;
+	};
+	relabel(byData(m_selection_filter_menu, int(Diagram::SelectionFilter::Conductors)),
+			tr("Pipes and lines", "selection filter, P&ID interface profile"),
+			tr("Lines and conductors", "selection filter, all shown"));
+	relabel(byData(m_shown_kinds_menu, int(ShownKinds::WireNumbers)),
+			tr("Texts of pipes and lines", "Display > Show, P&ID interface profile"),
+			tr("Texts of lines and conductors", "Display > Show, all shown"));
+	relabel(m_conductor_reset,
+			tr("Reset pipes and lines"), tr("Reset lines and conductors"),
+			tr("Reset the path of the pipes and lines, ignoring the changes made by hand", "status bar tip"),
+			tr("Reset the path of the lines and conductors, ignoring the changes made by hand", "status bar tip"));
+	relabel(ShortcutManager::instance().action(QStringLiteral("diagrameditor.select_all_conductors"), this),
+			tr("Select all pipes and lines"), tr("Select all lines and conductors"),
+			tr("Selects all pipes and lines on the sheet, deselects the rest", "status bar tip"),
+			tr("Selects all lines and conductors on the sheet, deselects the rest", "status bar tip"));
+	relabel(m_auto_conductor,
+			tr("Automatic creation of pipes and lines"), tr("Automatic creation of lines and conductors"),
+			tr("Create the pipes and lines between aligned terminals when possible", "status bar tip"),
+			tr("Create the lines and conductors between aligned terminals when possible", "status bar tip"));
+		//A pipe is always cut by a symbol placed on it (step 5l-1y): the
+		//button decides for the signal lines, and for the wires
+	relabel(m_auto_break_conductor,
+			tr("Automatic cut of the signal lines"), tr("Automatic cut of the signal lines and conductors"),
+			tr("Cut the signal lines a symbol is placed on; a pipe is always cut", "status bar tip"),
+			tr("Cut the signal lines and conductors a symbol is placed on; a pipe is always cut", "status bar tip"));
+	relabel(m_text_clearance,
+			tr("Keep texts clear of pipes and lines..."), tr("Keep texts clear of lines and conductors..."),
+			tr("Move the texts that sit on a pipe or a line off it, in one undo step", "status bar tip"),
+			tr("Move the texts that sit on a line or a conductor off it, in one undo step", "status bar tip"));
+	updateSelectionFilterButton();
 }
 
 /**

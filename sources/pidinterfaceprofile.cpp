@@ -1,0 +1,188 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#include "pidinterfaceprofile.h"
+
+#include "qetinformation.h"
+
+#include <QSettings>
+
+PidInterfaceProfile &PidInterfaceProfile::instance()
+{
+	static PidInterfaceProfile profile;
+	return profile;
+}
+
+QString PidInterfaceProfile::settingsKey()
+{
+	return QStringLiteral("diagrameditor/interface_profile");
+}
+
+QString PidInterfaceProfile::word(Profile profile)
+{
+	switch (profile) {
+		case Pid: return QStringLiteral("pid");
+		case All: return QStringLiteral("all");
+		case Electric: break;
+	}
+	return QStringLiteral("electric");
+}
+
+PidInterfaceProfile::Profile PidInterfaceProfile::fromWord(const QString &word)
+{
+	if (word == QLatin1String("pid")) return Pid;
+	if (word == QLatin1String("all")) return All;
+	return Electric;
+}
+
+PidInterfaceProfile::Profile &PidInterfaceProfile::cached()
+{
+	static Profile profile = Electric;
+	return profile;
+}
+
+bool &PidInterfaceProfile::read()
+{
+	static bool done = false;
+	return done;
+}
+
+PidInterfaceProfile::Profile PidInterfaceProfile::current()
+{
+	if (!read()) {
+		cached() = fromWord(QSettings().value(settingsKey()).toString());
+		read() = true;
+	}
+	return cached();
+}
+
+void PidInterfaceProfile::setCurrent(Profile profile)
+{
+	const Profile before = current();
+	QSettings settings;
+		//The default is not written: a computer which never chose a
+		//profile has no key
+	if (profile == Electric) {
+		settings.remove(settingsKey());
+	} else {
+		settings.setValue(settingsKey(), word(profile));
+	}
+	cached() = profile;
+	read() = true;
+	if (profile != before) {
+		emit instance().changed();
+	}
+}
+
+void PidInterfaceProfile::reload()
+{
+	const Profile before = current();
+	read() = false;
+	if (current() != before) {
+		emit instance().changed();
+	}
+}
+
+QStringList PidInterfaceProfile::hiddenCommands()
+{
+	return {
+			//Edit menu: the contacts of a relay, a junction drawn as a dot
+			//(a P&ID has its tee symbol), the terminal plans, the generic
+			//devices, the cables and the bridges
+		QStringLiteral("diagrameditor.contact_display"),
+		QStringLiteral("diagrameditor.show_as_dot"),
+		QStringLiteral("diagrameditor.add_terminal_strip"),
+		QStringLiteral("diagrameditor.add_generic_device"),
+		QStringLiteral("diagrameditor.add_cable"),
+		QStringLiteral("diagrameditor.add_bridge"),
+			//Project menu: terminal strips and their bridges, potentials,
+			//wire ends, device types, wire, label and cable lists
+		QStringLiteral("diagrameditor.terminal_strip_labels"),
+		QStringLiteral("diagrameditor.terminal_strip_bridges"),
+		QStringLiteral("diagrameditor.bridges_join_potential"),
+		QStringLiteral("diagrameditor.check_potential_types"),
+		QStringLiteral("diagrameditor.check_open_wire_ends"),
+		QStringLiteral("diagrameditor.device_types"),
+		QStringLiteral("diagrameditor.check_device_types"),
+		QStringLiteral("diagrameditor.part_types"),
+		QStringLiteral("export_cable_list"),
+		QStringLiteral("diagrameditor.export_conductor_names"),
+		QStringLiteral("diagrameditor.export_label_lists"),
+		QStringLiteral("diagrameditor.export_wiring_list"),
+		QStringLiteral("diagrameditor.wiring_list_view"),
+			//Numbering menu: terminals and cables
+		QStringLiteral("diagrameditor.terminal_numbering"),
+		QStringLiteral("cable_numbering"),
+			//Lists menu: PLC, terminal strips, cables, devices, wiring,
+			//signals
+		QStringLiteral("add_plc_list"),
+		QStringLiteral("diagrameditor.terminal_strip_dialog"),
+		QStringLiteral("diagrameditor.terminal_strip_plugin"),
+		QStringLiteral("add_cable_list"),
+		QStringLiteral("add_device_list"),
+		QStringLiteral("add_wiring_table"),
+		QStringLiteral("add_signal_list"),
+			//File menu: the imports of electrical and fluid power software,
+			//the import of manufacturer parts, also in the collections
+		QStringLiteral("import_splan"),
+		QStringLiteral("import_wscad"),
+		QStringLiteral("import_eplan_project"),
+		QStringLiteral("import_fluidsim"),
+		QStringLiteral("part_import_menu"),
+		QStringLiteral("import_edz"),
+			//The cabinet layout
+		QStringLiteral("cabinet_layout_menu"),
+			//The Connections toolbar (corners and tees of wires), the colour
+			//of a wire in one click: the colours of a P&ID are those of its
+			//project
+		QStringLiteral("connections"),
+		QStringLiteral("widget:conductor_color"),
+			//The conductor line of the automatic numbering panel and the
+			//conductor tab of the numbering of the project properties
+		QStringLiteral("autonum_conductor")
+	};
+}
+
+bool PidInterfaceProfile::shows(const QString &name)
+{
+	return !hidesElectric() || !hiddenCommands().contains(name);
+}
+
+QStringList PidInterfaceProfile::electricInfoKeys()
+{
+	return {QETInformation::ELMT_TERMINAL_NUMBER,
+			QETInformation::ELMT_DEVICE_TYPE,
+			QETInformation::ELMT_VOLTAGE_RATING,
+			QETInformation::ELMT_CURRENT_RATING};
+}
+
+bool PidInterfaceProfile::showsInfo(const QString &key, const QString &value)
+{
+	return !hidesElectric()
+			|| !value.trimmed().isEmpty()
+			|| !electricInfoKeys().contains(key);
+}
+
+QString PidInterfaceProfile::text(const QString &electric, const QString &pid, const QString &all)
+{
+	switch (current()) {
+		case Pid: return pid;
+		case All: return all;
+		case Electric: break;
+	}
+	return electric;
+}

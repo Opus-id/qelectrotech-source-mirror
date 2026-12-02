@@ -21,6 +21,7 @@
 #include <elementscategoryeditor.h>
 #include <import/edz/edzimporter.h>
 #include <newelementwizard.h>
+#include <pidinterfaceprofile.h>
 #include <qetapp.h>
 #include <qetdiagrameditor.h>
 #include <qeticons.h>
@@ -470,7 +471,9 @@ void ElementsCollectionWidget::customContextMenu(const QPoint &point)
 			{
 				if (!feci->isMacrosCollection()) {
 					m_context_menu->addAction(m_new_element);
-					m_context_menu->addAction(m_import_edz);
+						//Not in the P&ID interface profile (step 9b-1)
+					if (PidInterfaceProfile::shows(QStringLiteral("import_edz")))
+						m_context_menu->addAction(m_import_edz);
 				}
 				m_context_menu->addAction(m_new_directory);
 				if (!feci->isCollectionRoot())

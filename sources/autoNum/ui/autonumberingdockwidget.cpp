@@ -21,6 +21,7 @@
 #include <diagramview.h>
 #include <qetgraphicsitem/element.h>
 #include <qeticons.h>
+#include <pidinterfaceprofile.h>
 #include <autoNum/elementautonumschemecommand.h>
 #include "counterwarning.h"
 #include "renumberpreviewdialog.h"
@@ -73,6 +74,22 @@ AutoNumberingDockWidget::AutoNumberingDockWidget(QWidget *parent) :
 	connect(ui->m_element_cb, qOverload<int>(&QComboBox::currentIndexChanged),
 			this, &AutoNumberingDockWidget::updateApplyEnabled);
 	m_element_apply_pb->setEnabled(false);
+
+		//The conductor line is hidden in the P&ID interface profile, and
+		//shown again when another one is chosen (step 9b-1 of the P&ID fork)
+	const auto apply_profile = [this]() {
+		const bool shown = PidInterfaceProfile::shows(QStringLiteral("autonum_conductor"));
+		for (QWidget *widget : {static_cast<QWidget *>(ui->label_2),
+								static_cast<QWidget *>(ui->m_conductor_cb),
+								static_cast<QWidget *>(ui->m_conductor_reset_start_pb),
+								static_cast<QWidget *>(ui->m_conductor_value_le),
+								static_cast<QWidget *>(ui->m_conductor_increase_sb),
+								static_cast<QWidget *>(ui->m_conductor_next_le)}) {
+			widget->setVisible(shown);
+		}
+	};
+	apply_profile();
+	connect(&PidInterfaceProfile::instance(), &PidInterfaceProfile::changed, this, apply_profile);
 
 	this->setDisabled(true);
 }

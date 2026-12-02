@@ -59,6 +59,7 @@
 #include <devicetype/devicetypeplacement.h>
 #include <diagramevent/diagrameventaddpaste.h>
 #include <ElementsCollection/elementslocation.h>
+#include <pidinterfaceprofile.h>
 #include <pidtooltip.h>
 #include <qetstyle.h>
 #include <QComboBox>
@@ -117,6 +118,34 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 	ui->setupUi(this);
 		//A tab taller than the window scrolls on its own, not the page
 	scrollTabs(ui->tabWidget);
+
+		//The interface profile, above the tabs: what the windows show
+		//(step 9b-1 of the P&ID fork)
+	{
+		auto *row = new QWidget(this);
+		auto *row_layout = new QHBoxLayout(row);
+		row_layout->setContentsMargins(0, 0, 0, 0);
+		auto *label = new QLabel(tr("Interface profile:"), row);
+		m_interface_profile_cb = new QComboBox(row);
+		m_interface_profile_cb->setObjectName(QStringLiteral("m_interface_profile_cb"));
+		m_interface_profile_cb->addItem(tr("Electrical"), int(PidInterfaceProfile::Electric));
+		m_interface_profile_cb->addItem(tr("P&ID", "interface profile"), int(PidInterfaceProfile::Pid));
+		m_interface_profile_cb->addItem(tr("Show everything", "interface profile"), int(PidInterfaceProfile::All));
+		m_interface_profile_cb->setCurrentIndex(
+			m_interface_profile_cb->findData(int(PidInterfaceProfile::current())));
+		m_interface_profile_cb->setToolTip(PidToolTip::wrapped(
+			tr("Electrical: QElectroTech as it always was.\n"
+			   "P&ID: the commands which serve only the electrical diagrams are hidden, never removed "
+			   "(terminal strips, cables, device types, PLC lists, imports of electrical software...), "
+			   "and the labels speak of pipes and lines. A new project turns the texts of its turned "
+			   "symbols with them.\n"
+			   "Show everything: every command, the labels speaking of lines and conductors.")));
+		label->setBuddy(m_interface_profile_cb);
+		row_layout->addWidget(label);
+		row_layout->addWidget(m_interface_profile_cb);
+		row_layout->addStretch(1);
+		ui->verticalLayout_6->insertWidget(0, row);
+	}
 
 	QSettings settings;
 	
@@ -636,6 +665,11 @@ void GeneralConfigurationPage::applyConf()
 		}
 			//At once: the style asks it at each move of the mouse
 		QETStyle::setToolTipDelay(delay);
+	}
+		//At once too: the windows show their commands again when it changes
+	if (m_interface_profile_cb) {
+		PidInterfaceProfile::setCurrent(
+			PidInterfaceProfile::Profile(m_interface_profile_cb->currentData().toInt()));
 	}
 
 	settings.setValue("diagrameditor/grid_display_startup", ui->grid_startup_cb->isChecked());

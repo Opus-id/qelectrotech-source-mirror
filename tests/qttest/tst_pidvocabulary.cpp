@@ -9,6 +9,7 @@
 #include "factory/elementfactory.h"
 #include "itemdescription.h"
 #include "pidcodification.h"
+#include "pidinterfaceprofile.h"
 #include "qetdiagrameditor.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/conductortextitem.h"
@@ -21,6 +22,7 @@
 
 #include <QAction>
 #include <QDomDocument>
+#include <QScopeGuard>
 #include <QUndoStack>
 
 // The words for the lines of a P&ID (step 6-5): a pipe and a signal line are
@@ -28,7 +30,8 @@
 // status bar says "Pipe" with the line number and the size, "Signal line"
 // with the type of signal; the sentences of the undo captions count the
 // pipes and the signal lines apart; the labels which stand for all of them
-// say "lines and conductors". A wire is called a conductor as before.
+// say "lines and conductors" when everything is shown (step 9b-1). A wire is
+// called a conductor as before.
 class tst_pidvocabulary : public QObject
 {
 	Q_OBJECT
@@ -242,8 +245,14 @@ class tst_pidvocabulary : public QObject
 
 			// The selection filter, the kinds shown and the context of the
 			// shortcut bar stand for wires, pipes and signal lines together
+			// when everything is shown (interface profile "All", step 9b-1;
+			// the other profiles: tst_pidinterfaceprofile)
 		void theGeneralLabelsSayLinesAndConductors()
 		{
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::All);
+			const auto back = qScopeGuard([] {
+				PidInterfaceProfile::setCurrent(PidInterfaceProfile::Electric);
+			});
 			QCOMPARE(ShortcutBarSettings::title(ShortcutBarSettings::Conductor),
 					 QStringLiteral("Selected lines and conductors"));
 

@@ -21,6 +21,7 @@
 #include "elementinfopartwidget.h"
 #include "elementinfowidget.h"
 #include "devicetypechangedialog.h"
+#include "../pidinterfaceprofile.h"
 #include "devicetypechooser.h"
 
 #include <devicetype/devicetype.h>
@@ -947,6 +948,9 @@ void ElementArticlesWidget::updateUi()
 		const QString val = element_info.value(part->key()).toString();
 		m_loaded_values.insert(part->key(), val);
 		part->setText(val);
+			//The device type, empty, is hidden in the P&ID interface
+			//profile (step 9b-1)
+		part->setVisible(PidInterfaceProfile::showsInfo(part->key(), val));
 	}
 
 	m_designation_edited.fill(false);

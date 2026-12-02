@@ -10504,6 +10504,7 @@ Continuer ?</translation>
 </context>
 <context>
     <name>ElementTerminalsWidget</name>
+    <message><source>Connections</source><comment>tab of the terminals of a symbol, P&amp;ID interface profile</comment><translation>Raccordements</translation></message>
     <message>
         <location filename="../sources/ui/elementterminalswidget.cpp" line="48"/>
         <source>What a row changes belongs to this copy of the symbol: the definition keeps its own values, and so do the other copies of the symbol.</source>
@@ -12376,6 +12377,15 @@ que vous créez. entrées de texte et nombres sont
 </context>
 <context>
     <name>GeneralConfigurationPage</name>
+    <message><source>Interface profile:</source><translation>Profil d&apos;interface :</translation></message>
+    <message><source>Electrical</source><translation>Électricité</translation></message>
+    <message><source>P&amp;ID</source><comment>interface profile</comment><translation>P&amp;ID</translation></message>
+    <message><source>Show everything</source><comment>interface profile</comment><translation>Tout afficher</translation></message>
+    <message><source>Electrical: QElectroTech as it always was.
+P&amp;ID: the commands which serve only the electrical diagrams are hidden, never removed (terminal strips, cables, device types, PLC lists, imports of electrical software...), and the labels speak of pipes and lines. A new project turns the texts of its turned symbols with them.
+Show everything: every command, the labels speaking of lines and conductors.</source><translation>Électricité : QElectroTech tel qu&apos;il a toujours été.
+P&amp;ID : les commandes qui ne servent qu&apos;aux schémas électriques sont masquées, jamais supprimées (borniers, câbles, types d&apos;appareils, listes d&apos;automates, imports de logiciels électriques...), et les libellés parlent de tuyauteries et de lignes. Un projet neuf fait tourner les textes de ses symboles pivotés avec eux.
+Tout afficher : toutes les commandes, les libellés parlant de lignes et de conducteurs.</translation></message>
     <message>
         <location filename="../sources/ui/configpage/generalconfigurationpage.ui" line="717"/>
         <source>Enable chained folio reports for report elements</source>
@@ -24171,6 +24181,30 @@ Options disponibles :
 </context>
 <context>
     <name>QETDiagramEditor</name>
+    <message><source>Pipes and lines</source><comment>selection filter, P&amp;ID interface profile</comment><translation>Tuyauteries et lignes</translation></message>
+    <message><source>Lines and conductors</source><comment>selection filter, all shown</comment><translation>Lignes et conducteurs</translation></message>
+    <message><source>Texts of pipes and lines</source><comment>Display &gt; Show, P&amp;ID interface profile</comment><translation>Textes des tuyauteries et lignes</translation></message>
+    <message><source>Texts of lines and conductors</source><comment>Display &gt; Show, all shown</comment><translation>Textes des lignes et conducteurs</translation></message>
+    <message><source>Reset pipes and lines</source><translation>Réinitialiser les tuyauteries et lignes</translation></message>
+    <message><source>Reset lines and conductors</source><translation>Réinitialiser les lignes et conducteurs</translation></message>
+    <message><source>Reset the path of the pipes and lines, ignoring the changes made by hand</source><comment>status bar tip</comment><translation>Recalcule le tracé des tuyauteries et lignes, sans les modifications faites à la main</translation></message>
+    <message><source>Reset the path of the lines and conductors, ignoring the changes made by hand</source><comment>status bar tip</comment><translation>Recalcule le tracé des lignes et conducteurs, sans les modifications faites à la main</translation></message>
+    <message><source>Select all pipes and lines</source><translation>Sélectionner toutes les tuyauteries et lignes</translation></message>
+    <message><source>Select all lines and conductors</source><translation>Sélectionner toutes les lignes et tous les conducteurs</translation></message>
+    <message><source>Selects all pipes and lines on the sheet, deselects the rest</source><comment>status bar tip</comment><translation>Sélectionne toutes les tuyauteries et lignes du folio, désélectionne le reste</translation></message>
+    <message><source>Selects all lines and conductors on the sheet, deselects the rest</source><comment>status bar tip</comment><translation>Sélectionne toutes les lignes et tous les conducteurs du folio, désélectionne le reste</translation></message>
+    <message><source>Automatic creation of pipes and lines</source><translation>Création automatique des tuyauteries et lignes</translation></message>
+    <message><source>Automatic creation of lines and conductors</source><translation>Création automatique des lignes et conducteurs</translation></message>
+    <message><source>Create the pipes and lines between aligned terminals when possible</source><comment>status bar tip</comment><translation>Crée les tuyauteries et lignes entre deux raccordements alignés, quand c&apos;est possible</translation></message>
+    <message><source>Create the lines and conductors between aligned terminals when possible</source><comment>status bar tip</comment><translation>Crée les lignes et conducteurs entre deux bornes alignées, quand c&apos;est possible</translation></message>
+    <message><source>Automatic cut of the signal lines</source><translation>Coupure automatique des lignes de signal</translation></message>
+    <message><source>Automatic cut of the signal lines and conductors</source><translation>Coupure automatique des lignes de signal et conducteurs</translation></message>
+    <message><source>Cut the signal lines a symbol is placed on; a pipe is always cut</source><comment>status bar tip</comment><translation>Coupe la ligne de signal sur laquelle un symbole est posé ; une tuyauterie est toujours coupée</translation></message>
+    <message><source>Cut the signal lines and conductors a symbol is placed on; a pipe is always cut</source><comment>status bar tip</comment><translation>Coupe la ligne de signal ou le conducteur sur lequel un symbole est posé ; une tuyauterie est toujours coupée</translation></message>
+    <message><source>Keep texts clear of pipes and lines...</source><translation>Garder les textes à l&apos;écart des tuyauteries et lignes...</translation></message>
+    <message><source>Keep texts clear of lines and conductors...</source><translation>Garder les textes à l&apos;écart des lignes et conducteurs...</translation></message>
+    <message><source>Move the texts that sit on a pipe or a line off it, in one undo step</source><comment>status bar tip</comment><translation>Écarte les textes posés sur une tuyauterie ou une ligne, en une seule annulation</translation></message>
+    <message><source>Move the texts that sit on a line or a conductor off it, in one undo step</source><comment>status bar tip</comment><translation>Écarte les textes posés sur une ligne ou un conducteur, en une seule annulation</translation></message>
     <message>
         <location filename="../sources/qetdiagrameditor.cpp" line="752"/>
         <source>Place symbol texts</source>
@@ -35420,6 +35454,8 @@ Les autres champs ne sont pas utilisés.</translation>
 </context>
 <context>
     <name>ShortcutBarSettings</name>
+    <message><source>Selected conductors</source><translation>Conducteurs sélectionnés</translation></message>
+    <message><source>Selected pipes and lines</source><translation>Tuyauteries et lignes sélectionnées</translation></message>
     <message>
         <location filename="../sources/shortcutbarsettings.cpp" line="77"/>
         <source>Sheet, nothing selected</source>
