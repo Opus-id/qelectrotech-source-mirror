@@ -113,6 +113,10 @@ namespace
 	const QString serial_word = QStringLiteral("serial");
 	const QString parallel_word = QStringLiteral("parallel");
 	const QString letters_word = QStringLiteral("letters");
+		/// What the analysers measure (step 9g): a child of the block, and
+		/// the kind of a line of a file
+	const QString analysis_tag = QStringLiteral("analysis_parameter");
+	const QString analysis_word = QStringLiteral("analysis");
 	const QString data_tag = QStringLiteral("data_field");
 	const QString data_word = QStringLiteral("data");
 		/// The label and the description of a value of a list: a child of
@@ -1291,6 +1295,7 @@ QList<PidCodification::Entry> &PidCodification::entries(List list)
 		case List::Materials: return materials;
 		case List::Units:     return functional_units;
 		case List::Letters:   return instrument_letters;
+		case List::Analyses:  return analysis_parameters;
 	}
 	return functional_units;
 }
@@ -1627,7 +1632,7 @@ bool PidCodification::codeLessThan(const QString &a, const QString &b)
 */
 void PidCodification::sortCodes()
 {
-	for (List list : {List::Fluids, List::Materials, List::Units, List::Letters}) {
+	for (List list : {List::Fluids, List::Materials, List::Units, List::Letters, List::Analyses}) {
 		QList<Entry> &codes = entries(list);
 		std::stable_sort(codes.begin(), codes.end(), [](const Entry &a, const Entry &b) {
 			return codeLessThan(a.code, b.code);
@@ -1943,6 +1948,7 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 		result.materials = other.materials;
 		result.functional_units = other.functional_units;
 		result.instrument_letters = other.instrument_letters;
+		result.analysis_parameters = other.analysis_parameters;
 			//A file may say the equal DN only
 		if (equal_nominals.isEmpty()) {
 			result.equal_nominals = other.equal_nominals;
@@ -2013,6 +2019,7 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 	writeList(document, block, QStringLiteral("material"), materials);
 	writeList(document, block, QStringLiteral("functional_unit"), functional_units);
 	writeList(document, block, letters_tag, instrument_letters);
+	writeList(document, block, analysis_tag, analysis_parameters);
 		//The piping classes, after the materials: what is empty is not
 		//written
 	for (const PipingClass &piping_class : piping_classes)
@@ -2226,6 +2233,7 @@ void PidCodification::fromXml(const QDomElement &parent)
 	materials = readList(block, QStringLiteral("material"));
 	functional_units = readList(block, QStringLiteral("functional_unit"));
 	instrument_letters = readList(block, letters_tag);
+	analysis_parameters = readList(block, analysis_tag);
 	piping_classes.clear();
 	for (QDomElement e = block.firstChildElement(piping_class_tag) ; !e.isNull() ;
 		 e = e.nextSiblingElement(piping_class_tag))
@@ -2522,6 +2530,7 @@ QString PidCodification::codesToCsv() const
 	write(QStringLiteral("material"), materials);
 	write(QStringLiteral("unit"), functional_units);
 	write(letters_word, instrument_letters);
+	write(analysis_word, analysis_parameters);
 		//A size of a material by line: its outside diameter, then its DN
 	for (const Entry &entry : materials) {
 		for (const Size &size : entry.sizes) {
@@ -2633,7 +2642,7 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 {
 	PidCodification codification;
 	int left_out = 0;
-	QSet<QString> fluid_codes, material_codes, unit_codes, letter_codes;
+	QSet<QString> fluid_codes, material_codes, unit_codes, letter_codes, analysis_codes;
 		//The sizes read, with the code of their material, which may come
 		//after them
 	struct SizeLine { QString code; int outside; int nominal; bool by_default; };
@@ -2939,6 +2948,10 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 							 || kind == QLatin1String("unite_fonctionnelle");
 		const bool is_letters = kind == letters_word || kind == QLatin1String("lettres")
 								|| kind == QLatin1String("instrument_letters");
+		const bool is_analysis = kind == analysis_word || kind == QLatin1String("analyse")
+								 || kind == QLatin1String("analysis_parameter")
+								 || kind == QStringLiteral("paramètre_analysé")
+								 || kind == QLatin1String("parametre_analyse");
 		Entry entry;
 		entry.code = fields.value(1);
 		entry.name = fields.value(2);
@@ -2954,7 +2967,7 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 									 || named.startsWith(QLatin1String("ext"));
 			entry.family.clear();
 		}
-		const bool is_list = is_fluid || is_material || is_unit || is_letters;
+		const bool is_list = is_fluid || is_material || is_unit || is_letters || is_analysis;
 		if (!is_list || entry.code.isEmpty())
 		{
 				//A line naming the columns is not a line left out: the
@@ -2965,12 +2978,13 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 			}
 			continue;
 		}
-			//Letters have a meaning, no family
-		if (is_letters) {
+			//Letters have a meaning, no family; nor has what an analyser
+			//measures
+		if (is_letters || is_analysis) {
 			entry.family.clear();
 		}
 		QSet<QString> &codes = is_fluid ? fluid_codes : is_material ? material_codes
-										: is_unit ? unit_codes : letter_codes;
+										: is_unit ? unit_codes : is_letters ? letter_codes : analysis_codes;
 		if (codes.contains(entry.code)) {
 			++left_out;
 			continue;
@@ -2979,7 +2993,8 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 		(is_fluid ? codification.fluids
 				  : is_material ? codification.materials
 								: is_unit ? codification.functional_units
-										  : codification.instrument_letters) << entry;
+										  : is_letters ? codification.instrument_letters
+													   : codification.analysis_parameters) << entry;
 	}
 		//Each size to its material; those of a material the file does not
 		//list are kept apart for who asks them
@@ -3024,6 +3039,7 @@ bool PidCodification::operator==(const PidCodification &other) const
 	return fluids == other.fluids && materials == other.materials
 			&& functional_units == other.functional_units
 			&& instrument_letters == other.instrument_letters
+			&& analysis_parameters == other.analysis_parameters
 			&& equal_nominals == other.equal_nominals
 			&& tag_models == other.tag_models
 			&& symbol_identifiers == other.symbol_identifiers

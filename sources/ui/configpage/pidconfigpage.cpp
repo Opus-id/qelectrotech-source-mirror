@@ -166,7 +166,15 @@ namespace {
 	const QList<PidCodification::List> code_lists{PidCodification::List::Fluids,
 												  PidCodification::List::Materials,
 												  PidCodification::List::Units,
-												  PidCodification::List::Letters};
+												  PidCodification::List::Letters,
+												  PidCodification::List::Analyses};
+
+		/// A list which only helps to type: no pipe nor tag bears its codes,
+		/// so that a code changed or removed there changes nothing
+	bool isHelpList(PidCodification::List list)
+	{
+		return list == PidCodification::List::Letters || list == PidCodification::List::Analyses;
+	}
 
 	QString codeOf(const QTableWidget *table, int row)
 	{
@@ -350,9 +358,10 @@ void PidConfigPage::initWidgets()
 	m_code_tabs = new QTabWidget(this);
 	m_code_tabs->setObjectName(QStringLiteral("code_lists"));
 	const QStringList list_names{tr("Fluids"), tr("Materials"), tr("Functional units"),
-								 tr("Instrument letters")};
+								 tr("Instrument letters"), tr("Analysed parameters")};
 	const QStringList object_names{QStringLiteral("fluids"), QStringLiteral("materials"),
-								   QStringLiteral("units"), QStringLiteral("letters")};
+								   QStringLiteral("units"), QStringLiteral("letters"),
+								   QStringLiteral("analyses")};
 	for (int i = 0 ; i < code_lists.size() ; ++i)
 	{
 		const PidCodification::List list = code_lists.at(i);
@@ -371,6 +380,12 @@ void PidConfigPage::initWidgets()
 										 "while the letters of a tag are typed: a help only. A tag may "
 										 "have others, and changing or removing letters here changes "
 										 "no tag.")));
+		}
+		if (list == PidCodification::List::Analyses) {
+			table->setToolTip(wrapped(tr("What the analysers measure (pH, chlorine...), offered while "
+										 "the analysed parameter of an instrument bubble is typed: a "
+										 "help only. A bubble may have another, and changing or "
+										 "removing one here changes no bubble.")));
 		}
 		if (materials) {
 			table->horizontalHeaderItem(2)->setToolTip(wrapped(
@@ -2531,9 +2546,9 @@ void PidConfigPage::codeItemChanged(QTableWidgetItem *item)
 		}
 		table->scrollToItem(item);
 		const QString original = item->data(original_role).toString();
-			//Letters of instruments: no tag bears them
+			//Letters of instruments, parameters analysed: no tag bears them
 		m_code_message->setText(!original.isEmpty() && original != code
-								&& list != PidCodification::List::Letters
+								&& !isHelpList(list)
 								? tr("The pipes and the symbols bearing the code %1 will take the code %2 "
 									 "when this page is applied.").arg(original, code)
 								: QString());
@@ -2951,8 +2966,8 @@ ChangePidCodificationCommand::CodeChanges PidConfigPage::codeChanges() const
 	ChangePidCodificationCommand::CodeChanges changes;
 	for (PidCodification::List list : code_lists)
 	{
-			//Letters of instruments: no tag bears them
-		if (list == PidCodification::List::Letters) {
+			//Letters of instruments, parameters analysed: no tag bears them
+		if (isHelpList(list)) {
 			continue;
 		}
 		const QTableWidget *table = m_code_tables.value(list);
@@ -3041,9 +3056,10 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 	}
 	if (read.hasCodeLists() && m_codification.hasCodeLists()
 		&& !confirm(tr("Replace the codes of this page with %1 fluids, %2 materials, %3 "
-					   "functional units and %4 instrument letters?").arg(read.fluids.size())
-					.arg(read.materials.size()).arg(read.functional_units.size())
-					.arg(read.instrument_letters.size()))) {
+					   "functional units, %4 instrument letters and %5 analysed parameters?")
+					.arg(read.fluids.size()).arg(read.materials.size())
+					.arg(read.functional_units.size()).arg(read.instrument_letters.size())
+					.arg(read.analysis_parameters.size()))) {
 		return false;
 	}
 	if (replaced && !confirm(tr("Replace the sizes of %n material(s) of this page?", "", replaced))) {
@@ -3085,9 +3101,11 @@ bool PidConfigPage::importCsv(const QStringList &paths)
 	const int classes = int(read.piping_classes.size());
 	if (read.hasCodeLists() || (sizes_alone.isEmpty() && !presentation && !signal_marks && !data_fields
 								&& !identifiers && !classes)) {
-		what << tr("%1 fluids, %2 materials, %3 functional units and %4 instrument letters")
+		what << tr("%1 fluids, %2 materials, %3 functional units, %4 instrument letters and %5 "
+				   "analysed parameters")
 				.arg(read.fluids.size()).arg(read.materials.size())
-				.arg(read.functional_units.size()).arg(read.instrument_letters.size());
+				.arg(read.functional_units.size()).arg(read.instrument_letters.size())
+				.arg(read.analysis_parameters.size());
 	} else if (!sizes_alone.isEmpty()) {
 		what << tr("the sizes of %n material(s)", "", int(sizes_alone.size()));
 	}

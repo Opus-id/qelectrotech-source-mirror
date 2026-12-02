@@ -41,6 +41,13 @@ class QETProject;
 	tells when another element of the project already has it. Live, a field
 	is applied when it is left, with undo.
 
+	An instrument has besides what is written beside its bubble (step 9g,
+	besideKeys()): what an analyser measures, those of its project offered
+	(PidCodification::analysis_parameters), another typed as it is, and the
+	limits of its measurement, high and low, typed in capitals. A text
+	showing one is placed by the same change when it is first filled
+	(Element::newPidText()); emptied, the text stays and shows nothing.
+
 	When the project has a model of tag for the family, an empty order is
 	given the next one of its unit, identifier and train
 	(PidTag::nextOrder()) as soon as the unit is there, and follows them
@@ -61,6 +68,12 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 			/// the fields of its tag, the letters for an instrument only;
 			/// none when it is not wanted
 		static QStringList shownKeys(const Element *element);
+			/// The keys of what is written beside an instrument bubble: the
+			/// parameter analysed, the high and the low limits
+		static QStringList besideKeys();
+			/// The limits typed in @p field, in capitals, one space between
+			/// two
+		static QString limitsOf(const QLineEdit *field);
 
 		void setElement(Element *element) override;
 		void apply() override;
@@ -80,14 +93,19 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 		QLineEdit *trainField() const { return m_train; }
 		QLineEdit *orderField() const { return m_order; }
 		QPushButton *nextButton() const { return m_next; }
+		QComboBox *analysisField() const { return m_analysis; }
+		QLineEdit *limitsHighField() const { return m_limits_high; }
+		QLineEdit *limitsLowField() const { return m_limits_low; }
 		QLabel *labelShown() const { return m_label; }
 		QLabel *duplicateShown() const { return m_duplicate; }
 
 	private:
 		void fillUnits();
 		void fillLetters();
+		void fillAnalyses();
 		QString unitCode() const;
 		QString lettersCode() const;
+		QString analysisCode() const;
 		void showLabel(const DiagramContext &information);
 		void applyIfLive();
 		void fillOrder(bool asked);
@@ -106,6 +124,12 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 		QString m_auto_order;
 		QLabel *m_label = nullptr;
 		QLabel *m_duplicate = nullptr;
+		QComboBox *m_analysis = nullptr;
+		QLabel *m_analysis_title = nullptr;
+		QLineEdit *m_limits_high = nullptr;
+		QLabel *m_limits_high_title = nullptr;
+		QLineEdit *m_limits_low = nullptr;
+		QLabel *m_limits_low_title = nullptr;
 		QPointer<QETProject> m_project;
 };
 

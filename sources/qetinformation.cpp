@@ -527,6 +527,9 @@ QString QETInformation::translatedInfoKey(const QString &info)
 	else if (info == PID_TAG_ID)                         return QObject::tr("Tag, identifier (letters)");
 	else if (info == PID_TAG_REST)                       return QObject::tr("Tag, without its identifier");
 	else if (info == PID_STANDBY_TEXT)                   return QObject::tr("Standby, text of a spare in its crate");
+	else if (info == PID_LIMITS_HIGH)                    return QObject::tr("Limits, high side");
+	else if (info == PID_LIMITS_LOW)                     return QObject::tr("Limits, low side");
+	else if (info == PID_ANALYSIS)                       return QObject::tr("Analysed parameter");
 
 	QString property;
 	int connection = 0;

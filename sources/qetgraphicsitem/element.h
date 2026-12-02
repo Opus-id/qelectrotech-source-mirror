@@ -275,8 +275,8 @@ class Element : public QetGraphicsItem
 			*/
 		QString pidSpeedText() const;
 			/// A text of this element shows the information @p info_name
-			/// (PID_STANDBY_TEXT, PID_SPEED_TEXT), alone or in a composite
-			/// text
+			/// (PID_STANDBY_TEXT, PID_SPEED_TEXT, PID_LIMITS_HIGH...), alone
+			/// or in a composite text
 		bool showsInformationText(const QString &info_name) const;
 			/**
 				A new text showing the information @p info_name, of the
@@ -288,9 +288,24 @@ class Element : public QetGraphicsItem
 				- PID_SPEED_TEXT, right of its drive (the parts its
 				  options "motor" and "gear" draw), level with the middle
 				  of the motor or gearbox on its axis: what is placed
-				  when the motor comes to have two speeds.
+				  when the motor comes to have two speeds;
+				- PID_LIMITS_HIGH and PID_LIMITS_LOW, half a millimetre
+				  right of its drawing, above and below its centre line,
+				  from which they grow when a limit is added (step 9g);
+				- PID_ANALYSIS, under its drawing, from the middle of its
+				  right half: clear of a line leaving its bottom.
+				The tag section of an instrument bubble places the last
+				three when they are first filled.
 			*/
 		DynamicElementTextItem *newPidText(const QString &info_name);
+			/**
+				What a text of a P&ID symbol showing the limits
+				@p value of its side @p high writes: one limit by line,
+				from the centre line outwards, so the farthest high one
+				first ("AH SHH" -> "SHH\nAH") and the farthest low one
+				last ("AL SLL" -> "AL\nSLL") (ISO 14617-6, annex E).
+			*/
+		static QString stackedLimits(const QString &value, bool high);
 			/// What a text showing @p info_name reads changed (the text of
 			/// the project, the options): the texts showing it are drawn
 			/// again

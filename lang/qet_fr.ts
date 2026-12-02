@@ -9073,6 +9073,36 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <source>Tag</source>
         <translation>Repère</translation>
     </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="120"/>
+        <source>What the analyser measures (pH, chlorine...), written at the bottom right of the bubble; those of the codification of the project are offered, another may be typed. Several are separated by a comma (pH, T°).</source>
+        <translation>Ce que mesure l&apos;analyseur (pH, chlore…), écrit en bas à droite de la bulle ; ceux de la codification du projet sont proposés, un autre peut être saisi. Plusieurs se séparent par une virgule (pH, T°).</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="130"/>
+        <source>Analysed parameter:</source>
+        <translation>Paramètre analysé :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="136"/>
+        <source>The high limits of the measurement (alarm A, switching S, safety Z: AH SHH), separated by spaces from the nearest to the centre line outwards; written right of the bubble, above its centre line, one by line</source>
+        <translation>Les seuils hauts de la mesure (alarme A, commutation S, sécurité Z : AH SHH), séparés par des espaces, du plus proche de l&apos;axe au plus éloigné ; écrits à droite de la bulle, au-dessus de son axe, un par ligne</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="140"/>
+        <source>High limits:</source>
+        <translation>Seuils hauts :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="146"/>
+        <source>The low limits of the measurement (AL SLL), separated by spaces from the nearest to the centre line outwards; written right of the bubble, below its centre line, one by line</source>
+        <translation>Les seuils bas de la mesure (AL SLL), séparés par des espaces, du plus proche de l&apos;axe au plus éloigné ; écrits à droite de la bulle, sous son axe, un par ligne</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="149"/>
+        <source>Low limits:</source>
+        <translation>Seuils bas :</translation>
+    </message>
 </context>
 <context>
     <name>ElementOptionsWidget</name>
@@ -18462,18 +18492,28 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="150"/>
-        <source>Replace the codes of this page with %1 fluids, %2 materials, %3 functional units and %4 instrument letters?</source>
-        <translation>Remplacer les codes de cette page par %1 fluides, %2 matériaux, %3 unités fonctionnelles et %4 lettres d&apos;instrument ?</translation>
+        <source>Replace the codes of this page with %1 fluids, %2 materials, %3 functional units, %4 instrument letters and %5 analysed parameters?</source>
+        <translation>Remplacer les codes de cette page par %1 fluides, %2 matériaux, %3 unités fonctionnelles, %4 lettres d&apos;instrument et %5 paramètres analysés ?</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="150"/>
-        <source>%1 fluids, %2 materials, %3 functional units and %4 instrument letters</source>
-        <translation>%1 fluides, %2 matériaux, %3 unités fonctionnelles et %4 lettres d&apos;instrument</translation>
+        <source>%1 fluids, %2 materials, %3 functional units, %4 instrument letters and %5 analysed parameters</source>
+        <translation>%1 fluides, %2 matériaux, %3 unités fonctionnelles, %4 lettres d&apos;instrument et %5 paramètres analysés</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="287"/>
         <source>Instrument letters</source>
         <translation>Lettres d&apos;instrument</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="287"/>
+        <source>Analysed parameters</source>
+        <translation>Paramètres analysés</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="287"/>
+        <source>What the analysers measure (pH, chlorine...), offered while the analysed parameter of an instrument bubble is typed: a help only. A bubble may have another, and changing or removing one here changes no bubble.</source>
+        <translation>Ce que mesurent les analyseurs (pH, chlore…), proposé pendant la saisie du paramètre analysé d&apos;une bulle d&apos;instrumentation : une aide seulement. Une bulle peut en avoir un autre, et changer ou retirer un paramètre ici ne change aucune bulle.</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="300"/>
@@ -32862,6 +32902,18 @@ Comment voulez-vous les placer ?</translation>
     <message>
         <source>Standby, text of a spare in its crate</source>
         <translation>Secours, texte d&apos;un secours en caisse</translation>
+    </message>
+    <message>
+        <source>Limits, high side</source>
+        <translation>Seuils hauts</translation>
+    </message>
+    <message>
+        <source>Limits, low side</source>
+        <translation>Seuils bas</translation>
+    </message>
+    <message>
+        <source>Analysed parameter</source>
+        <translation>Paramètre analysé</translation>
     </message>
     <message>
         <source>Revisions</source>

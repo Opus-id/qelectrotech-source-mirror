@@ -38,6 +38,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTemporaryDir>
+#include <QTextDocument>
 
 // The tag of a P&ID symbol is made of fields: the functional unit, the
 // identifier its symbol gives, the train and the order of the placed element,
@@ -1327,6 +1328,184 @@ class tst_elementtag : public QObject
 			QVERIFY(!saved.contains(QStringLiteral("name=\"pid_tag_")));
 				// a name in the lists of the information
 			QVERIFY(!QETInformation::translatedInfoKey(QETInformation::PID_TAG_REST).isEmpty());
+		}
+
+			// Step 9g: the limits of a measurement are written one by line,
+			// from the centre line of the bubble outwards (ISO 14617-6,
+			// annex E); only on a P&ID symbol
+		void theLimitsAreStackedFromTheCentreLine()
+		{
+			QCOMPARE(Element::stackedLimits(QStringLiteral("AH SHH"), true), QStringLiteral("SHH\nAH"));
+			QCOMPARE(Element::stackedLimits(QStringLiteral(" AL   SLL "), false), QStringLiteral("AL\nSLL"));
+			QCOMPARE(Element::stackedLimits(QStringLiteral("SH"), true), QStringLiteral("SH"));
+			QCOMPARE(Element::stackedLimits(QStringLiteral("  "), false), QString());
+
+			Element *i = place(m_folio, m_i);
+			Element *e = place(m_folio, m_e);
+			QVERIFY(i && e);
+			for (Element *element : {i, e}) {
+				DiagramContext information = element->elementInformations();
+				information.addValue(QETInformation::PID_LIMITS_HIGH, QStringLiteral("AH SHH"));
+				element->setElementInformations(information);
+			}
+			QCOMPARE(i->infoForDisplay(QETInformation::PID_LIMITS_HIGH), QStringLiteral("SHH\nAH"));
+				// an electrical symbol shows what it holds, as before
+			QCOMPARE(e->infoForDisplay(QETInformation::PID_LIMITS_HIGH), QStringLiteral("AH SHH"));
+				// a name in the lists of the information
+			QVERIFY(!QETInformation::translatedInfoKey(QETInformation::PID_LIMITS_LOW).isEmpty());
+			QVERIFY(!QETInformation::translatedInfoKey(QETInformation::PID_ANALYSIS).isEmpty());
+		}
+
+			// Step 9g: the tag section of a bubble has what is written beside
+			// it: the parameter analysed, those of the project offered, and
+			// the limits, typed in capitals. A text is placed the first time
+			// one is filled, by the same change: the limits right of the
+			// drawing, either side of its centre line, the parameter under it,
+			// right of its middle. Emptied, the text stays and shows nothing.
+		void theBubbleWritesWhatIsBesideIt()
+		{
+			PidCodification codification = instruments();
+			codification.analysis_parameters
+					<< PidCodification::Entry{QStringLiteral("pH"), QStringLiteral("Potentiel hydrogène"), QString()}
+					<< PidCodification::Entry{QStringLiteral("Cl2"), QStringLiteral("Chlore libre"), QString()};
+			m_project->setPidCodification(codification);
+			Element *i = place(m_folio, m_i);
+			Element *a = place(m_folio, m_a);
+			QVERIFY(i && a);
+
+				// an equipment has none of the fields
+			ElementTagWidget equipment(a);
+			QVERIFY(equipment.analysisField()->isHidden());
+			QVERIFY(equipment.limitsHighField()->isHidden());
+			QVERIFY(!equipment.edited().contains(QETInformation::PID_LIMITS_HIGH));
+			QVERIFY(!ElementTagWidget::shownKeys(a).contains(QETInformation::PID_ANALYSIS));
+			QVERIFY(ElementTagWidget::shownKeys(i).contains(QETInformation::PID_ANALYSIS));
+
+			ElementTagWidget tab(i);
+			QVERIFY(!tab.analysisField()->isHidden());
+			QVERIFY(!tab.limitsLowField()->isHidden());
+			QCOMPARE(tab.analysisField()->count(), 3);   // nothing, pH, Cl2
+			tab.setLiveEdit(true);
+			const int texts = int(i->dynamicTextItems().size());
+			const QRectF drawn = i->drawingRect();
+			const qreal axis = drawn.center().y();
+			auto box = [i](DynamicElementTextItem *text) {
+				return text->mapRectToItem(i, text->boundingRect());
+			};
+
+				// the high limits, typed in small letters, two spaces
+			QLineEdit *high = tab.limitsHighField();
+			high->setText(QStringLiteral("ah  shh"));
+			emit high->textEdited(QStringLiteral("ah  shh"));
+			QCOMPARE(high->text(), QStringLiteral("AH  SHH"));
+			emit high->editingFinished();
+			QCOMPARE(i->elementInformations().value(QETInformation::PID_LIMITS_HIGH).toString(),
+					 QStringLiteral("AH SHH"));
+			DynamicElementTextItem *high_text = textOf(i, QETInformation::PID_LIMITS_HIGH);
+			QVERIFY(high_text);
+			QCOMPARE(int(i->dynamicTextItems().size()), texts + 1);
+			QCOMPARE(high_text->toPlainText(), QStringLiteral("SHH\nAH"));
+			const qreal margin = high_text->document()->documentMargin();
+			QCOMPARE(box(high_text).left() + margin, drawn.right() + 2);
+			QVERIFY(box(high_text).bottom() - margin < axis);
+
+				// the low limits, below the centre line
+			QLineEdit *low = tab.limitsLowField();
+			low->setText(QStringLiteral("AL SLL"));
+			emit low->editingFinished();
+			DynamicElementTextItem *low_text = textOf(i, QETInformation::PID_LIMITS_LOW);
+			QVERIFY(low_text);
+			QCOMPARE(low_text->toPlainText(), QStringLiteral("AL\nSLL"));
+			QCOMPARE(box(low_text).left(), box(high_text).left());
+			QVERIFY(box(low_text).top() + margin > axis);
+
+				// the parameter, picked in the list: under the drawing, right
+				// of its middle
+			tab.analysisField()->setCurrentIndex(1);
+			emit tab.analysisField()->activated(1);
+			QCOMPARE(i->elementInformations().value(QETInformation::PID_ANALYSIS).toString(), QStringLiteral("pH"));
+			DynamicElementTextItem *analysis_text = textOf(i, QETInformation::PID_ANALYSIS);
+			QVERIFY(analysis_text);
+			QCOMPARE(analysis_text->toPlainText(), QStringLiteral("pH"));
+			QVERIFY(box(analysis_text).left() + margin > drawn.center().x());
+			QVERIFY(box(analysis_text).top() + margin > drawn.bottom());
+			QCOMPARE(int(i->dynamicTextItems().size()), texts + 3);
+
+				// another typed as it is, several at once: the same text
+			QLineEdit *typed = tab.analysisField()->lineEdit();
+			typed->setText(QStringLiteral("pH, T°"));
+			emit typed->editingFinished();
+			QCOMPARE(i->elementInformations().value(QETInformation::PID_ANALYSIS).toString(),
+					 QStringLiteral("pH, T°"));
+			QCOMPARE(analysis_text->toPlainText(), QStringLiteral("pH, T°"));
+			QCOMPARE(int(i->dynamicTextItems().size()), texts + 3);
+
+				// a third high limit: the text grows upwards, from its bottom
+			const qreal bottom = box(high_text).bottom();
+			high->setText(QStringLiteral("AH SHH ZHH"));
+			emit high->editingFinished();
+			QCOMPARE(high_text->toPlainText(), QStringLiteral("ZHH\nSHH\nAH"));
+			QCOMPARE(box(high_text).bottom(), bottom);
+
+				// emptied, the text stays and shows nothing; filled again, it
+				// shows it, where it is, and no other is placed
+			low->setText(QString());
+			emit low->editingFinished();
+			QCOMPARE(textOf(i, QETInformation::PID_LIMITS_LOW), low_text);
+			QCOMPARE(low_text->toPlainText(), QString());
+			low->setText(QStringLiteral("SL"));
+			emit low->editingFinished();
+			QCOMPARE(low_text->toPlainText(), QStringLiteral("SL"));
+			QCOMPARE(int(i->dynamicTextItems().size()), texts + 3);
+
+				// what is written and where it is shown are saved
+			const QString saved = m_folio->toXml().toString();
+			QVERIFY(saved.contains(QStringLiteral("name=\"pid_limits_high\"")));
+			QVERIFY(saved.contains(QStringLiteral("<info_name>pid_analysis</info_name>")));
+
+				// the change which filled the parameter placed its text: undone,
+				// both go
+			QUndoStack &stack = m_folio->undoStack();
+			while (i->elementInformations().value(QETInformation::PID_ANALYSIS).toString() != QString()
+				   && stack.canUndo()) {
+				stack.undo();
+			}
+			QVERIFY(!textOf(i, QETInformation::PID_ANALYSIS));
+			stack.redo();
+			QCOMPARE(i->elementInformations().value(QETInformation::PID_ANALYSIS).toString(), QStringLiteral("pH"));
+			QVERIFY(textOf(i, QETInformation::PID_ANALYSIS));
+		}
+
+			// Step 9g: what the analysers measure is a list of the
+			// codification, read from a file of codes and written back
+		void theAnalysedParametersAreAListOfTheCodification()
+		{
+			int left_out = -1;
+			const PidCodification read = PidCodification::fromCsv(QStringLiteral(
+					"kind;code;name;family\n"
+					"analysis;pH;Potentiel hydrogène\n"
+					"analyse;Cl2;Chlore libre\n"
+					"paramètre_analysé;O2;Oxygène dissous\n"
+					"analysis;pH;twice\n"), &left_out);
+			QCOMPARE(left_out, 1);
+			QCOMPARE(int(read.analysis_parameters.size()), 3);
+			QCOMPARE(read.analysis_parameters.at(1).name, QStringLiteral("Chlore libre"));
+			QVERIFY(read.hasCodeLists());
+			QVERIFY(read.codesToCsv().contains(QStringLiteral("analysis;pH;Potentiel hydrogène\n")));
+			QVERIFY(!read.presentationToCsv().contains(QStringLiteral("analysis")));
+			QCOMPARE(int(read.entries(PidCodification::List::Analyses).size()), 3);
+
+				// kept in the project file
+			QDomDocument document;
+			QDomElement root = document.createElement(QStringLiteral("project"));
+			document.appendChild(root);
+			root.appendChild(read.toXml(document));
+			PidCodification back;
+			back.fromXml(root);
+			QCOMPARE(back.analysis_parameters, read.analysis_parameters);
+			QVERIFY(back == read);
+				// a file of codes brings them, a file without codes keeps them
+			QCOMPARE(PidCodification().completedWith(read).analysis_parameters, read.analysis_parameters);
 		}
 
 			// A P&ID symbol which shows its comment (an arrow of inlet or

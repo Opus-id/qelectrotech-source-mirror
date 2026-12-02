@@ -71,6 +71,14 @@ namespace QETInformation
 		//Nor what it writes when its motor has two speeds
 		//(PidCodification::twoSpeedsText()) (@sa Element::pidSpeedText)
 	static QString PID_SPEED_TEXT                    = "pid_speed_text";
+		//Stored, filled in the tag section of an instrument bubble and
+		//written beside it (step 9g): the limits of its measurement, high
+		//and low, each a list separated by spaces from the nearest to the
+		//centre line outwards ("AH SHH", ISO 14617-6 annex E), and what an
+		//analyser measures ("pH", or "pH, T°") (@sa Element::newPidText)
+	static QString PID_LIMITS_HIGH                   = "pid_limits_high";
+	static QString PID_LIMITS_LOW                    = "pid_limits_low";
+	static QString PID_ANALYSIS                      = "pid_analysis";
 	static QString ELMT_FORMULA                      = "formula";
 	/**
 		Uuid of the project's element numbering scheme the element's

@@ -413,7 +413,8 @@ bool PidLists::refresh(QSqlDatabase db)
 		{QStringLiteral("unit"), codification.functional_units},
 		{QStringLiteral("fluid"), codification.fluids},
 		{QStringLiteral("material"), codification.materials},
-		{QStringLiteral("letters"), codification.instrument_letters}};
+		{QStringLiteral("letters"), codification.instrument_letters},
+		{QStringLiteral("analysis"), codification.analysis_parameters}};
 	const bool own_transaction = db.transaction();
 	run(QStringLiteral("DELETE FROM temp.%1").arg(codesTable()));
 	query.prepare(QStringLiteral("INSERT OR IGNORE INTO temp.%1 (list, code, name) "

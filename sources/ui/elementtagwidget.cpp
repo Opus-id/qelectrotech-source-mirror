@@ -20,11 +20,13 @@
 #include <autoNum/elementautonumschemecommand.h>
 #include <diagram.h>
 #include <pidcodification.h>
+#include <piddataoptions.h>
 #include <pidtag.h>
 #include <pidtooltip.h>
 #include <placesuggestions.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/structureboxitem.h>
+#include <qetinformation.h>
 #include <qetproject.h>
 #include <undocommand/changeelementinformationcommand.h>
 
@@ -35,8 +37,10 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QRegularExpressionValidator>
 #include <QSignalBlocker>
+#include <QUndoCommand>
 
 /**
 	@brief ElementTagWidget::ElementTagWidget
@@ -109,6 +113,44 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	m_duplicate->setStyleSheet(QStringLiteral("color: #c05000"));
 	layout->addRow(m_duplicate);
 
+		//An instrument: what is written beside its bubble (step 9g), what an
+		//analyser measures, those of the project offered, and the limits of
+		//its measurement, each side of its centre line
+	m_analysis = new QComboBox(this);
+	m_analysis->setObjectName(QStringLiteral("analysis"));
+	m_analysis->setEditable(true);
+	m_analysis->setInsertPolicy(QComboBox::NoInsert);
+	m_analysis->setToolTip(PidToolTip::wrapped(tr("What the analyser measures (pH, chlorine...), written at the bottom "
+												  "right of the bubble; those of the codification of the project are "
+												  "offered, another may be typed. Several are separated by a comma "
+												  "(pH, T°).")));
+	if (QCompleter *completer = m_analysis->completer()) {
+		completer->setFilterMode(Qt::MatchContains);
+		completer->setCaseSensitivity(Qt::CaseInsensitive);
+		completer->setCompletionMode(QCompleter::PopupCompletion);
+	}
+	m_analysis_title = new QLabel(tr("Analysed parameter:"), this);
+	layout->addRow(m_analysis_title, m_analysis);
+
+	m_limits_high = new QLineEdit(this);
+	m_limits_high->setObjectName(QStringLiteral("limits_high"));
+	m_limits_high->setPlaceholderText(QStringLiteral("AH SHH"));
+	m_limits_high->setToolTip(PidToolTip::wrapped(tr("The high limits of the measurement (alarm A, switching S, "
+													 "safety Z: AH SHH), separated by spaces from the nearest to the "
+													 "centre line outwards; written right of the bubble, above its "
+													 "centre line, one by line")));
+	m_limits_high_title = new QLabel(tr("High limits:"), this);
+	layout->addRow(m_limits_high_title, m_limits_high);
+
+	m_limits_low = new QLineEdit(this);
+	m_limits_low->setObjectName(QStringLiteral("limits_low"));
+	m_limits_low->setPlaceholderText(QStringLiteral("AL SLL"));
+	m_limits_low->setToolTip(PidToolTip::wrapped(tr("The low limits of the measurement (AL SLL), separated by "
+													"spaces from the nearest to the centre line outwards; written "
+													"right of the bubble, below its centre line, one by line")));
+	m_limits_low_title = new QLabel(tr("Low limits:"), this);
+	layout->addRow(m_limits_low_title, m_limits_low);
+
 	connect(m_unit, &QComboBox::activated, this, &ElementTagWidget::keyFieldDone);
 	connect(m_unit->lineEdit(), &QLineEdit::editingFinished, this, &ElementTagWidget::keyFieldDone);
 	connect(m_letters, &QComboBox::activated, this, &ElementTagWidget::keyFieldDone);
@@ -134,6 +176,21 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 		//The label follows what is typed, before it is applied
 	for (QLineEdit *field : {m_unit->lineEdit(), m_letters->lineEdit(), m_train, m_order}) {
 		connect(field, &QLineEdit::textEdited, this, [this]() { showLabel(edited()); });
+	}
+		//What is written beside the bubble, applied when left
+	connect(m_analysis, &QComboBox::activated, this, &ElementTagWidget::applyIfLive);
+	connect(m_analysis->lineEdit(), &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
+	for (QLineEdit *limits : {m_limits_high, m_limits_low}) {
+		connect(limits, &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
+			//Capitals as they are typed, the cursor staying where it is
+		connect(limits, &QLineEdit::textEdited, this, [limits](const QString &text) {
+			const QString upper = text.toUpper();
+			if (upper != text) {
+				const int cursor = limits->cursorPosition();
+				limits->setText(upper);
+				limits->setCursorPosition(cursor);
+			}
+		});
 	}
 
 	setElement(element);
@@ -165,9 +222,18 @@ QStringList ElementTagWidget::shownKeys(const Element *element)
 	}
 	QStringList keys{PidTag::unitKey(), PidTag::trainKey(), PidTag::orderKey()};
 	if (element->elementData().m_pid_family == PidTag::instrumentFamily()) {
-		keys << PidTag::lettersKey();
+		keys << PidTag::lettersKey() << besideKeys();
 	}
 	return keys;
+}
+
+/**
+	@brief ElementTagWidget::besideKeys
+	See the declaration
+*/
+QStringList ElementTagWidget::besideKeys()
+{
+	return {QETInformation::PID_ANALYSIS, QETInformation::PID_LIMITS_HIGH, QETInformation::PID_LIMITS_LOW};
 }
 
 /**
@@ -203,12 +269,59 @@ void ElementTagWidget::setElement(Element *element)
 		connect(m_project, &QETProject::pidCodificationChanged, this, [this]() {
 			fillUnits();
 			fillLetters();
+			fillAnalyses();
 			updateUi();
 		});
 	}
 	fillUnits();
 	fillLetters();
+	fillAnalyses();
 	updateUi();
+}
+
+/**
+	@brief ElementTagWidget::fillAnalyses
+	What the analysers of the project measure, offered while the analysed
+	parameter is typed: those whose code or name holds the text typed
+*/
+void ElementTagWidget::fillAnalyses()
+{
+	const QSignalBlocker blocker(m_analysis);
+	const QString typed = m_analysis->currentText();
+	m_analysis->clear();
+	m_analysis->addItem(QString(), QString());
+	if (m_project && asksLetters()) {
+		for (const PidCodification::Entry &analysis : m_project->pidCodification().analysis_parameters) {
+			m_analysis->addItem(analysis.name.isEmpty() ? analysis.code
+														: QStringLiteral("%1 – %2").arg(analysis.code, analysis.name),
+								analysis.code);
+		}
+	}
+	m_analysis->setEditText(typed);
+}
+
+/**
+	@brief ElementTagWidget::analysisCode
+	@return the code of the parameter picked, or the text typed as it is
+*/
+QString ElementTagWidget::analysisCode() const
+{
+	const QString text = m_analysis->currentText().trimmed();
+	const int index = m_analysis->findText(text);
+	if (index > 0) {
+		return m_analysis->itemData(index).toString();
+	}
+	return text;
+}
+
+/**
+	@brief ElementTagWidget::limitsOf
+	@return the limits typed in @p field, in capitals, separated by one space
+*/
+QString ElementTagWidget::limitsOf(const QLineEdit *field)
+{
+	return field->text().toUpper().split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts)
+			.join(QLatin1Char(' '));
 }
 
 /**
@@ -321,6 +434,9 @@ DiagramContext ElementTagWidget::edited() const
 	information.addValue(PidTag::unitKey(), unitCode());
 	if (asksLetters()) {
 		information.addValue(PidTag::lettersKey(), lettersCode());
+		information.addValue(QETInformation::PID_ANALYSIS, analysisCode());
+		information.addValue(QETInformation::PID_LIMITS_HIGH, limitsOf(m_limits_high));
+		information.addValue(QETInformation::PID_LIMITS_LOW, limitsOf(m_limits_low));
 	}
 	information.addValue(PidTag::trainKey(), train);
 	information.addValue(PidTag::orderKey(), order);
@@ -361,7 +477,17 @@ void ElementTagWidget::updateUi()
 	}
 	const DiagramContext information = m_element->elementInformations();
 	{
-		const QSignalBlocker b1(m_unit), b2(m_train), b3(m_order), b4(m_letters);
+		const QSignalBlocker b1(m_unit), b2(m_train), b3(m_order), b4(m_letters),
+				b5(m_analysis), b6(m_limits_high), b7(m_limits_low);
+		const QString analysis = information.value(QETInformation::PID_ANALYSIS).toString();
+		const int analysis_index = analysis.isEmpty() ? -1 : m_analysis->findData(analysis);
+		if (analysis_index > 0) {
+			m_analysis->setCurrentIndex(analysis_index);
+		} else {
+			m_analysis->setEditText(analysis);
+		}
+		m_limits_high->setText(information.value(QETInformation::PID_LIMITS_HIGH).toString());
+		m_limits_low->setText(information.value(QETInformation::PID_LIMITS_LOW).toString());
 		const QString letters = information.value(PidTag::lettersKey()).toString();
 		const int letters_index = letters.isEmpty() ? -1 : m_letters->findData(letters);
 		if (letters_index > 0) {
@@ -391,6 +517,10 @@ void ElementTagWidget::updateUi()
 	m_identifier->setVisible(!letters);
 	m_letters_title->setVisible(letters);
 	m_letters->setVisible(letters);
+	for (QWidget *beside : std::initializer_list<QWidget *>{m_analysis_title, m_analysis, m_limits_high_title,
+															m_limits_high, m_limits_low_title, m_limits_low}) {
+		beside->setVisible(letters);
+	}
 	m_letters->lineEdit()->setPlaceholderText(identifier);
 	m_next->setEnabled(!m_element->pidTagModel().isEmpty());
 	showLabel(information);
@@ -460,8 +590,8 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 	const DiagramContext old_information = m_element->elementInformations();
 	DiagramContext new_information = edited();
 		//Fields left empty are not written, as a symbol that has no tag
-	for (const QString &key : {PidTag::unitKey(), PidTag::trainKey(), PidTag::orderKey(),
-							   PidTag::lettersKey()}) {
+	for (const QString &key : QStringList{PidTag::unitKey(), PidTag::trainKey(), PidTag::orderKey(),
+										  PidTag::lettersKey()} + besideKeys()) {
 		if (new_information.value(key).toString().isEmpty() && !old_information.contains(key)) {
 			new_information.remove(key);
 		}
@@ -469,8 +599,27 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 	if (new_information == old_information) {
 		return nullptr;
 	}
-	auto *undo = new ChangeElementInformationCommand(m_element, old_information, new_information);
-	undo->setText(tr("Change the tag of an element"));
+		//What is written beside a bubble the first time it is filled: a text
+		//is placed, in the same change, unless one of its texts shows it
+		//already (one placed before, or its symbol's). Emptied, the text
+		//stays and shows nothing.
+	QStringList placed;
+	for (const QString &key : besideKeys()) {
+		if (!new_information.value(key).toString().isEmpty() && old_information.value(key).toString().isEmpty()
+			&& !m_element->showsInformationText(key)) {
+			placed << key;
+		}
+	}
+	if (placed.isEmpty()) {
+		auto *undo = new ChangeElementInformationCommand(m_element, old_information, new_information);
+		undo->setText(tr("Change the tag of an element"));
+		return undo;
+	}
+	auto *undo = new QUndoCommand(tr("Change the tag of an element"));
+	new ChangeElementInformationCommand(m_element, old_information, new_information, undo);
+	for (const QString &key : std::as_const(placed)) {
+		PidDataOptions::addTextCommand(m_element, key, undo);
+	}
 	return undo;
 }
 

@@ -50,8 +50,8 @@
 	  fields of the tag left out, and its own choices, named "option_" then
 	  the name of the option. Only what is filled.
 	- codesTable(): the codes of the project's codification with their
-	  names (list, code, name), list being "unit", "fluid", "material" or
-	  "letters" as in a file of codes (PidCodification::fromCsv()).
+	  names (list, code, name), list being "unit", "fluid", "material",
+	  "letters" or "analysis" as in a file of codes (PidCodification::fromCsv()).
 	- pipesView(): the pipes (medium pipe; no signal line), one row per
 	  pipe drawn between two nozzles: its data as typed (the flow too, a
 	  text), the names of its fluid and its material, then its two ends as

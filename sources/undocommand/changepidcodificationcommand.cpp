@@ -71,8 +71,10 @@ ChangePidCodificationCommand::~ChangePidCodificationCommand() = default;
 int ChangePidCodificationCommand::usersOf(QETProject *project, PidCodification::List list,
 										  const QString &code)
 {
-		//The letters of the instruments are a help to type: no tag bears them
-	if (!project || code.isEmpty() || list == PidCodification::List::Letters) {
+		//The letters of the instruments are a help to type: no tag bears
+		//them; nor does a parameter analysed, typed freely
+	if (!project || code.isEmpty() || list == PidCodification::List::Letters
+		|| list == PidCodification::List::Analyses) {
 		return 0;
 	}
 	int users = 0;

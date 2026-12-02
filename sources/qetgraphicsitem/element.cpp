@@ -79,6 +79,8 @@
 #include <QTextDocument>
 #include <QTimer>
 #include <QPointer>
+#include <QRegularExpression>
+#include <algorithm>
 #include <diagramview.h>
 
 static const QString plcTerminalKeys[] = {
@@ -5149,6 +5151,12 @@ QString Element::infoForDisplay(const QString &info_name, const Element *drawn_o
 	if (info_name == QETInformation::PID_SPEED_TEXT) {
 		return pidSpeedText();
 	}
+		//The limits of a P&ID symbol, one by line from its centre line
+	if (!m_data.m_pid_family.isEmpty()
+		&& (info_name == QETInformation::PID_LIMITS_HIGH || info_name == QETInformation::PID_LIMITS_LOW)) {
+		return stackedLimits(m_data.m_informations.value(info_name).toString(),
+							 info_name == QETInformation::PID_LIMITS_HIGH);
+	}
 	if (m_data.m_type == ElementData::Terminal
 		&& QETInformation::isTerminalConductorInfo(info_name)) {
 		return conductorInfoForDisplay(info_name);
@@ -5422,12 +5430,19 @@ bool Element::showsInformationText(const QString &info_name) const
 DynamicElementTextItem *Element::newPidText(const QString &info_name)
 {
 	const bool speed = info_name == QETInformation::PID_SPEED_TEXT;
+	const bool high = info_name == QETInformation::PID_LIMITS_HIGH;
+	const bool low = info_name == QETInformation::PID_LIMITS_LOW;
+	const bool analysis = info_name == QETInformation::PID_ANALYSIS;
 	auto *text = new DynamicElementTextItem(this);
 	text->setTextFrom(DynamicElementTextItem::ElementInfo);
 	text->setInfoName(info_name);
-		//It stays where it is put when what it reads changes (centred, or
-		//from its left), and level when the symbol turns
-	text->setAlignment(speed ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignHCenter | Qt::AlignTop);
+		//It stays where it is put when what it reads changes (centred, from
+		//its left, or from its bottom: high limits grow upwards, away from
+		//the centre line), and level when the symbol turns
+	text->setAlignment(speed ? Qt::AlignLeft | Qt::AlignVCenter
+							 : high ? Qt::AlignLeft | Qt::AlignBottom
+									: (low || analysis) ? Qt::AlignLeft | Qt::AlignTop
+														: Qt::AlignHCenter | Qt::AlignTop);
 	text->setKeepVisualRotation(true);
 	const Diagram *folio = diagram();
 	const int size = (folio && folio->project()) ? labelSize(folio->project()->pidCodification()) : 0;
@@ -5436,8 +5451,30 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 		font.setPointSize(size);
 		text->setFont(font);
 	}
-	text->setPlainText(speed ? pidSpeedText() : pidStandbyText());
+	text->setPlainText(infoForDisplay(info_name));
 	const QSizeF room = text->boundingRect().size();
+		//Half a millimetre between the drawing and the letters, not their
+		//box, which has a margin
+	const qreal margin = text->document()->documentMargin();
+
+	if (high || low || analysis)
+	{
+			//Beside the drawing of the bubble, round or oval: what its
+			//options show of it
+		const QRectF drawn = drawingRect();
+		if (analysis) {
+				//Under it, from the middle of its right half: a line leaving
+				//its bottom (the connection to the process) stays clear
+			text->setPos(drawn.center().x() + drawn.width() / 4 - margin, drawn.bottom() + 2 - margin);
+			return text;
+		}
+			//Right of it, either side of its centre line, where a signal
+			//line leaving its side passes
+		const qreal axis = drawn.center().y();
+		text->setPos(drawn.right() + 2 - margin,
+					 high ? axis - 1 - room.height() + margin : axis + 1 - margin);
+		return text;
+	}
 
 	if (speed)
 	{
@@ -5463,10 +5500,7 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 			}
 		}
 		const qreal middle = (top + drive.bottom()) / 2;
-			//Half a millimetre between the drive and the letters, not their
-			//box, which has a margin
-		const qreal gap = 2 - text->document()->documentMargin();
-		text->setPos(drive.right() + gap, middle - room.height() / 2);
+		text->setPos(drive.right() + 2 - margin, middle - room.height() / 2);
 		return text;
 	}
 
@@ -5483,6 +5517,19 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 	}
 	text->setPos(shown.center().x() - room.width() / 2, shown.bottom());
 	return text;
+}
+
+/**
+	@brief Element::stackedLimits
+	See the declaration
+*/
+QString Element::stackedLimits(const QString &value, bool high)
+{
+	QStringList limits = value.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+	if (high) {
+		std::reverse(limits.begin(), limits.end());
+	}
+	return limits.join(QLatin1Char('\n'));
 }
 
 /**
@@ -5509,6 +5556,12 @@ void Element::addDisplayValues(DiagramContext &dc)
 		}
 		dc.addValue(QETInformation::PID_STANDBY_TEXT, pidStandbyText());
 		dc.addValue(QETInformation::PID_SPEED_TEXT, pidSpeedText());
+			//The limits, one by line from the centre line (step 9g)
+		for (const QString &key : {QETInformation::PID_LIMITS_HIGH, QETInformation::PID_LIMITS_LOW}) {
+			if (m_data.m_informations.contains(key)) {
+				dc.addValue(key, infoForDisplay(key));
+			}
+		}
 	}
 	dc.addValue(QETInformation::ELMT_TERMINAL_NUMBER, terminalNumberForDisplay());
 	dc.addValue(QETInformation::ELMT_CONDUCTOR_TEXT,  conductorTextForDisplay());

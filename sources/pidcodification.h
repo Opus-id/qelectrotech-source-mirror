@@ -134,7 +134,7 @@ class PidCodification
 		};
 
 			/// The lists of codes
-		enum class List { Fluids, Materials, Units, Letters };
+		enum class List { Fluids, Materials, Units, Letters, Analyses };
 
 		QList<Entry> fluids;
 		QList<Entry> materials;
@@ -146,6 +146,11 @@ class PidCodification
 			/// a tag are typed (PidTag::lettersKey()): a help only, a tag may
 			/// have others, and a code changed or removed here changes no tag
 		QList<Entry> instrument_letters;
+			/// What the analysers of the project measure ("pH", "Cl2"), offered
+			/// while the analysed parameter of a bubble is typed
+			/// (QETInformation::PID_ANALYSIS, step 9g): a help only, as the
+			/// letters
+		QList<Entry> analysis_parameters;
 			/// The identifier of the tags of a P&ID symbol (PidTag, the {id}
 			/// of a model) by the name of the file of the symbol without its
 			/// extension, "pump_centrifugal" -> "PC" (step 9e): a code of the
@@ -862,7 +867,7 @@ class PidCodification
 		}
 		bool hasCodeLists() const {
 			return !fluids.isEmpty() || !materials.isEmpty() || !functional_units.isEmpty()
-					|| !instrument_letters.isEmpty();
+					|| !instrument_letters.isEmpty() || !analysis_parameters.isEmpty();
 		}
 		bool hasColors() const {
 			return !fluid_family_colors.isEmpty() || !object_colors.isEmpty()
@@ -916,9 +921,9 @@ class PidCodification
 		void fromXml(const QDomElement &parent);
 
 			/// Reads a text file of lines "kind;code;name;family", kind being
-			/// "fluid", "material", "unit" (a functional unit) or "letters"
-			/// (letters of identification of an instrument; or their
-			/// French words), the last field of a material being "od" (or
+			/// "fluid", "material", "unit" (a functional unit), "letters"
+			/// (letters of identification of an instrument) or "analysis"
+			/// (what an analyser measures; or their French words), the last field of a material being "od" (or
 			/// "Ø") when its pipes are named by their outside diameter, of
 			/// lines "size;M05;125;100" ("taille": a size of a material,
 			/// which may come before or after it, its outside diameter then
