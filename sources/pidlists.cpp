@@ -263,6 +263,23 @@ bool PidLists::refresh(QSqlDatabase db)
 					   "list TEXT NOT NULL, code TEXT NOT NULL, name TEXT, "
 					   "PRIMARY KEY (list, code))").arg(codesTable()));
 
+		//The pipes, their ends and the symbols of each line are read many
+		//times by the lists made of them, once per line or per symbol: as
+		//views, each read worked them all out again, and a line list took
+		//the square of the size of the project. They are TEMP tables with
+		//indexes, filled below at each refresh from the SELECT a view would
+		//have: same names, same columns, same rows. Made empty from that
+		//SELECT, so each column keeps the type a view would give it; never
+		//dropped (a query still open on one would refuse it), emptied.
+	QList<QPair<QString, QString>> kept;
+	const auto keep = [&](const QString &name, const QString &select, const QList<QStringList> &indexes) {
+		run(QStringLiteral("CREATE TEMP TABLE IF NOT EXISTS %1 AS SELECT * FROM (%2) LIMIT 0").arg(name, select));
+		for (const QStringList &columns : indexes)
+			run(QStringLiteral("CREATE INDEX IF NOT EXISTS temp.%1_by_%2 ON %1 (%3)")
+				.arg(name, columns.join(QLatin1Char('_')), columns.join(QStringLiteral(", "))));
+		kept << qMakePair(name, select);
+	};
+
 		//The pipes, one row per pipe drawn: the inner SELECT reads its data
 		//and its two ends, the outer one names its fluid and its material
 	QString pipe = QStringLiteral("SELECT c.uuid AS uuid");
@@ -297,9 +314,11 @@ bool PidLists::refresh(QSqlDatabase db)
 		else
 			pipe_columns << QStringLiteral("p.%1 AS %1").arg(column);
 	}
-	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(pipesView()));
-	run(QStringLiteral("CREATE TEMP VIEW %1 AS SELECT ").arg(pipesView())
-		+ pipe_columns.join(QStringLiteral(", ")) + QStringLiteral(" FROM (") + pipe + QStringLiteral(") p"));
+	keep(pipesView(),
+		 QStringLiteral("SELECT ") + pipe_columns.join(QStringLiteral(", ")) + QStringLiteral(" FROM (") + pipe
+		 + QStringLiteral(") p"),
+		 {{QStringLiteral("uuid")}, {QStringLiteral("line_number")}, {QStringLiteral("from_uuid")},
+		  {QStringLiteral("to_uuid")}});
 
 		//What each pipe holds besides: its other "pid_" data
 	QStringList fixed;
@@ -318,7 +337,6 @@ bool PidLists::refresh(QSqlDatabase db)
 		//one by the placed symbol is its own (a nozzle which follows its
 		//pipe, as those of a valve in line, never keeps one:
 		//Element::setNozzleDiameters())
-	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(pipeEndsView()));
 	QStringList ends;
 	for (const QString &end : {QStringLiteral("from"), QStringLiteral("to")})
 		ends << QStringLiteral("SELECT p.uuid AS pipe_uuid, p.line_number AS line_number, "
@@ -327,14 +345,15 @@ bool PidLists::refresh(QSqlDatabase db)
 				+ nozzleSizes()
 				+ QStringLiteral(" nz ON nz.element_uuid = p.%1_uuid AND nz.nozzle = p.%1_nozzle "
 								 "WHERE COALESCE(p.%1_uuid, '') <> ''").arg(end);
-	run(QStringLiteral("CREATE TEMP VIEW %1 AS ").arg(pipeEndsView()) + ends.join(QStringLiteral(" UNION ALL ")));
+	keep(pipeEndsView(), ends.join(QStringLiteral(" UNION ALL ")),
+		 {{QStringLiteral("line_number"), QStringLiteral("element_uuid")}, {QStringLiteral("element_uuid")}});
 
 		//The symbols a numbered line touches: on it where two of its ends
 		//meet or more, else one of its ends
-	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(lineElementsView()));
-	run(QStringLiteral(
-			"CREATE TEMP VIEW %1 AS SELECT x.line_number AS line_number, x.element_uuid AS uuid, "
-			"COALESCE(ei.label, '') AS label, ").arg(lineElementsView())
+	keep(lineElementsView(),
+		 QStringLiteral(
+			"SELECT x.line_number AS line_number, x.element_uuid AS uuid, "
+			"COALESCE(ei.label, '') AS label, ")
 		+ typeOf(QStringLiteral("e")) + QStringLiteral(" AS type, ")
 		+ ownValue(QStringLiteral("pid_symbol"), QStringLiteral("family")) + QStringLiteral(" AS family, "
 			"CASE WHEN x.ends > 1 THEN 'on_line' ELSE 'end' END AS place, ")
@@ -346,7 +365,8 @@ bool PidLists::refresh(QSqlDatabase db)
 			"LEFT JOIN main.element e ON e.uuid = x.element_uuid "
 			"LEFT JOIN main.element_info ei ON ei.element_uuid = x.element_uuid "
 			"LEFT JOIN main.diagram d ON d.uuid = e.diagram_uuid "
-			"LEFT JOIN main.diagram_info di ON di.diagram_uuid = e.diagram_uuid").arg(pipeEndsView()));
+			"LEFT JOIN main.diagram_info di ON di.diagram_uuid = e.diagram_uuid").arg(pipeEndsView()),
+		 {{QStringLiteral("line_number")}, {QStringLiteral("uuid")}});
 
 		//The lines: each datum of their pipes, the symbols they end on
 	QStringList line_columns{QStringLiteral("l.line_number AS line_number")};
@@ -555,6 +575,12 @@ bool PidLists::refresh(QSqlDatabase db)
 				ok = false;
 			}
 		}
+	}
+		//The tables, in the order each one reads the one before it, the
+		//pipes after the codes which name their fluid and their material
+	for (const auto &table : std::as_const(kept)) {
+		run(QStringLiteral("DELETE FROM temp.%1").arg(table.first));
+		run(QStringLiteral("INSERT INTO temp.%1 SELECT * FROM (%2)").arg(table.first, table.second));
 	}
 	if (own_transaction && !db.commit()) {
 		qDebug() << "PidLists::refresh commit" << db.lastError();

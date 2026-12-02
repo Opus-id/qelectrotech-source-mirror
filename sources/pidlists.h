@@ -80,6 +80,14 @@
 	(refresh()). Every row comes from a table filled when the project is
 	opened, so a folio not built gives the same rows.
 
+	Three of them are tables, not views: pipesView(), pipeEndsView() and
+	lineElementsView(), which the others read once per line or per symbol.
+	As views they were worked out again at each of these reads, and the
+	line list of 400 pipes took seconds, four times as long for twice the
+	pipes. refresh() fills them, with indexes, from the SELECT a view would
+	have: the same names, columns and rows, as the project stands at that
+	read. A reader sees no difference but the time.
+
 	The same lists with the direction of flow (step 9f-ter). The direction
 	is never written: it is worked out on the built folios (PidFlow), so a
 	query that names one of what follows (flowNamedIn()) has every folio
@@ -147,8 +155,10 @@ namespace PidLists
 
 		/// Make the tables and the views on @p db, a project database
 		/// (that of an open project, or a .qetdb read itself), and fill the
-		/// table of codes from the codification @p db holds. Made again each
-		/// time, so an old definition never outlives a change.
+		/// tables: the codes from the codification @p db holds, then the
+		/// pipes, their ends and the symbols of each line. The views are
+		/// made again each time, so an old definition never outlives a
+		/// change; the tables are emptied and filled again.
 		/// @return false if one of them could not be made
 	bool refresh(QSqlDatabase db);
 		/// Fill flowDirectionsTable() on @p db, which refresh() made, with
