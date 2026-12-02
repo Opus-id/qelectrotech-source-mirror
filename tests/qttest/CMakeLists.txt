@@ -1480,6 +1480,8 @@ add_executable(
   ${QET_DIR}/sources/gesturesettings.cpp
   ${QET_DIR}/sources/gesturesettings.h
   ${QET_DIR}/sources/shortcutbarsettings.cpp
+  ${QET_DIR}/sources/pidinterfaceprofile.cpp
+  ${QET_DIR}/sources/pidinterfaceprofile.h
   ${QET_DIR}/sources/diagramgestureoverlay.cpp
   ${QET_DIR}/sources/diagramgestureoverlay.h
   ${QET_DIR}/sources/ui/configpage/gesturesconfigpage.cpp
