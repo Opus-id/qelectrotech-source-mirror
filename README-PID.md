@@ -1073,9 +1073,12 @@ are read from the project database without building a folio. The last
 four hold the direction of flow, which only the built folios know: a query
 that names one has every folio built first, as a read of the drawing
 tables has, and `--query` opens a `.qetdb` as a project instead of reading
-it itself. Each of the three views has the columns of the view it is made
-of, then its own; a script chooses the plain view (fast) or the one with
-the direction:
+it itself. Each of the three views has the columns of the list it is made
+of, then its own; a script chooses the plain list (no folio built) or the
+one with the direction. The pipes, their ends and the symbols of each line
+are kept in tables filled at each read, with indexes: as views, read again
+for each line, they made the line list take the square of the size of the
+project:
 
 | Name | One row per | Columns |
 |---|---|---|
