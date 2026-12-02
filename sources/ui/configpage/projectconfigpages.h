@@ -135,6 +135,7 @@ class ProjectMainConfigPage : public ProjectConfigPage {
 	private slots:
 	void resetUsageTracker();
 	void updateWiringRulesWidgets();
+	void applyInterfaceProfile();
 	void updateCheckOptionsWidgets();
 	void updateModuleEnabled();
 	void emitPaperPxPerMm();

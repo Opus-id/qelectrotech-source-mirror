@@ -38,14 +38,32 @@
 	nothing. What a project holds is never changed by the profile, but for
 	the texts of turned symbols of a new project (newProjectUprightTexts()).
 
-	The commands hidden are in one list, hiddenCommands(), by the id they
-	have in the shortcuts (ShortcutManager) or by their object name.
+	What serves only the electrical diagrams is sorted in families (terminal
+	strips, cables, devices, wires and potentials...): the commands of each,
+	commandsOf(), by the id they have in the shortcuts (ShortcutManager) or
+	by their object name; the settings, tabs and fields of each ask
+	showsFamily() or showsSetting() where they are made. A profile shows or
+	hides whole families, and speaks one vocabulary().
 */
 class PidInterfaceProfile : public QObject
 {
 		Q_OBJECT
 	public:
 		enum Profile { Electric, Pid, All };
+			/// What serves only the electrical diagrams, family by family
+		enum Family {
+			TerminalStrips, ///< terminal strips, their bridges and plans, terminal numbers
+			Cables,         ///< cables, their lists, numbering and texts
+			Devices,        ///< device types, generic devices, parts, ratings
+			Wires,          ///< wire defaults, potentials, wire ends, wire numbers, junctions
+			Relays,         ///< contacts of a relay and the cross-references
+			Designation,    ///< reference designation (IEC 81346), drawing standard
+			CabinetLayout,  ///< the cabinet layout
+			ElectricImports,///< imports of electrical and fluid power software, parts
+			ElectricLists   ///< PLC, device, wiring and signal lists, labels
+		};
+			/// The words of the labels which stand for the wires
+		enum Vocabulary { ElectricWords, PidWords, BothWords };
 
 			/// The one object which says when the profile changes
 		static PidInterfaceProfile &instance();
@@ -71,27 +89,53 @@ class PidInterfaceProfile : public QObject
 			/// diagrams: the P&ID profile
 		static bool hidesElectric() { return current() == Pid; }
 
-			/// The commands hidden by the P&ID profile: ids of
-			/// ShortcutManager ("diagrameditor.terminal_numbering"), object
-			/// names of an action, a menu or a toolbar ("part_import_menu",
-			/// "connections"), or ids of the toolbar widgets
-			/// ("widget:conductor_color")
+			/// Every family, in the order a page lists them
+		static QList<Family> families();
+			/// True when the profile shows the family @p family: every one
+			/// but in the P&ID profile, which hides them all
+		static bool showsFamily(Family family) { Q_UNUSED(family) return !hidesElectric(); }
+			/// A setting of the family @p family shows when the family does,
+			/// or when it is not at its default (@p at_default false): a
+			/// setting which acts is never hidden, to be read and undone
+		static bool showsSetting(Family family, bool at_default)
+		{ return showsFamily(family) || !at_default; }
+
+			/// The commands of the family @p family: ids of ShortcutManager
+			/// ("diagrameditor.terminal_numbering"), object names of an action,
+			/// a menu or a toolbar ("part_import_menu", "connections"), or
+			/// ids of the toolbar widgets ("widget:conductor_color")
+		static QStringList commandsOf(Family family);
+			/// The commands of every family: those the P&ID profile hides
 		static QStringList hiddenCommands();
-			/// False when the profile hides the command @p name
+			/// False when the profile hides the family of the command @p name;
+			/// a command of no family always shows
 		static bool shows(const QString &name);
+
+			/// The checks of the family @p family: ids of ProjectCheck::id()
+			/// ("PotentialTypes"), or the end of the key of a check option of
+			/// CheckSettings::key() ("duplicates_by_designation")
+		static QStringList checksOf(Family family);
+			/// False when the profile hides the family of the check or check
+			/// option @p id (a ProjectCheck::id() or a CheckSettings::key())
+		static bool showsCheck(const QString &id);
 
 			/// The information of an element which only an electrical
 			/// diagram fills: the P&ID profile hides their rows while empty
 		static QStringList electricInfoKeys();
+			/// The family of the information @p key of electricInfoKeys()
+		static Family familyOfInfo(const QString &key);
 			/// False when the row of the information @p key holding @p value
 			/// is hidden by the profile: an electrical one, empty, in the P&ID
 			/// profile. A row which holds a value always shows, to be read
 			/// and cleared
 		static bool showsInfo(const QString &key, const QString &value);
 
+			/// The words of the profile: those of QElectroTech in the Electric
+			/// profile, pipes and lines in the P&ID one, lines and conductors
+			/// in the All one
+		static Vocabulary vocabulary();
 			/// The text of a label which stands for the wires: @p electric
-			/// (that of QElectroTech) in the Electric profile, @p pid in the
-			/// P&ID one, @p all in the All one
+			/// (that of QElectroTech), @p pid or @p all, after vocabulary()
 		static QString text(const QString &electric, const QString &pid, const QString &all);
 
 			/// Whether a new project keeps the texts of its turned symbols

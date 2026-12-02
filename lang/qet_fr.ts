@@ -14052,6 +14052,26 @@ Toutes valeurs autre que ‘Pas d’arrondi’ peut causer des erreurs de rendu 
         <source>How long the mouse rests on a field, a button or an item of the folio before its tool tip shows. Longer, the tool tips no longer hide the drawing while the mouse goes by; they still show when it waits.</source>
         <translation>Le temps que la souris reste sur un champ, un bouton ou un objet du folio avant que son infobulle s&apos;affiche. Plus long, les infobulles ne masquent plus le dessin pendant que la souris passe ; elles s&apos;affichent toujours quand elle s&apos;arrête.</translation>
     </message>
+    <message>
+        <source>Connections</source>
+        <comment>group box title, P&amp;ID interface profile</comment>
+        <translation>Raccordements</translation>
+    </message>
+    <message>
+        <source>Terminal strips, conductors and connections</source>
+        <comment>group box title, interface profile showing everything</comment>
+        <translation>Borniers, conducteurs et raccordements</translation>
+    </message>
+    <message>
+        <source>Show the properties of a selected pipe or line in the Selection properties panel</source>
+        <comment>checkbox label, P&amp;ID interface profile</comment>
+        <translation>Afficher les propriétés d&apos;une tuyauterie ou d&apos;une ligne sélectionnée dans le panneau Propriétés de la sélection</translation>
+    </message>
+    <message>
+        <source>Show the properties of a selected line or conductor in the Selection properties panel</source>
+        <comment>checkbox label, interface profile showing everything</comment>
+        <translation>Afficher les propriétés d&apos;une ligne ou d&apos;un conducteur sélectionné dans le panneau Propriétés de la sélection</translation>
+    </message>
 </context>
 <context>
     <name>GenericDevice</name>
@@ -22842,6 +22862,36 @@ Donnez-leur une autre numérotation d&apos;abord.</numerusform>
         <source>%1 h %2 min</source>
         <comment>hours and minutes of time spent on a project</comment>
         <translation>%1 h %2 min</translation>
+    </message>
+    <message>
+        <source>Line crossings:</source>
+        <comment>label when configuring, P&amp;ID interface profile</comment>
+        <translation>Croisements de lignes :</translation>
+    </message>
+    <message>
+        <source>Line and conductor crossings:</source>
+        <comment>label when configuring, interface profile showing everything</comment>
+        <translation>Croisements de lignes et de conducteurs :</translation>
+    </message>
+    <message>
+        <source>Connections</source>
+        <comment>group box title, P&amp;ID interface profile</comment>
+        <translation>Raccordements</translation>
+    </message>
+    <message>
+        <source>Conductors per terminal and connections</source>
+        <comment>group box title, interface profile showing everything</comment>
+        <translation>Conducteurs par borne et raccordements</translation>
+    </message>
+    <message>
+        <source>Bridges join the circuit</source>
+        <comment>checkbox label</comment>
+        <translation>Les ponts relient le circuit</translation>
+    </message>
+    <message>
+        <source>Terminals joined by a bridge share one potential: one wire number, and potential-wide edits cross the bridge. Off: a bridge is documentation only.</source>
+        <comment>tooltip</comment>
+        <translation>Les bornes reliées par un pont partagent un même potentiel : un seul numéro de fil, et les modifications de tout le potentiel traversent le pont. Décoché : un pont ne sert qu&apos;à la documentation.</translation>
     </message>
 </context>
 <context>

@@ -511,7 +511,44 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 				.arg(CableTypeList::defaultPath()));
 	}
 
-	fillLang();	
+		//What the interface profile hides of the electrical families,
+		//hidden only: their settings are applied as they are (step 9b-1 of
+		//the P&ID fork). The profile chosen on this page applies once the
+		//page is applied, so these follow the profile in use
+	{
+		using Profile = PidInterfaceProfile;
+		const bool strips = Profile::showsFamily(Profile::TerminalStrips);
+		const bool cables = Profile::showsFamily(Profile::Cables);
+		const bool wires = Profile::showsFamily(Profile::Wires);
+		ui->m_strip_wires->setVisible(strips);
+		ui->m_strip_sort_by_label->setVisible(strips);
+		ui->m_strip_cable_core_targets->setVisible(cables);
+		ui->m_cable_type_list_label->setVisible(cables);
+		ui->m_cable_type_list_path_le->setVisible(cables);
+		ui->m_cable_type_list_browse_pb->setVisible(cables);
+		ui->m_cable_type_list_create_pb->setVisible(cables);
+		ui->groupBox_cable_textes->setVisible(cables);
+		ui->m_ask_parts_after_head_cb->setVisible(Profile::showsFamily(Profile::Devices));
+		ui->m_outline_light_wires_cb->setVisible(wires);
+		ui->m_junction_replaces_cb->setVisible(wires);
+		ui->m_drag_places_auto_conductor_cb->setVisible(wires);
+		ui->m_wiring_max_wires_label->setVisible(wires);
+		ui->m_wiring_max_wires_sb->setVisible(wires);
+		ui->m_wiring_one_wire_per_report_cb->setVisible(wires);
+		ui->m_terminals_gb->setTitle(Profile::text(
+				ui->m_terminals_gb->title(),
+				tr("Connections", "group box title, P&ID interface profile"),
+				tr("Terminal strips, conductors and connections",
+				   "group box title, interface profile showing everything")));
+		ui->m_conductor_properties_panel->setText(Profile::text(
+				ui->m_conductor_properties_panel->text(),
+				tr("Show the properties of a selected pipe or line in the Selection properties panel",
+				   "checkbox label, P&ID interface profile"),
+				tr("Show the properties of a selected line or conductor in the Selection properties panel",
+				   "checkbox label, interface profile showing everything")));
+	}
+
+	fillLang();
 }
 
 GeneralConfigurationPage::~GeneralConfigurationPage()

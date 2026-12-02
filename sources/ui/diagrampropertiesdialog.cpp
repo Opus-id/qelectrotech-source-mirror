@@ -26,6 +26,7 @@
 #include "borderpropertieswidget.h"
 #include "conductorpropertieswidget.h"
 #include "projectpropertiesdialog.h"
+#include "../pidinterfaceprofile.h"
 #include "titleblockpropertieswidget.h"
 
 /**
@@ -99,6 +100,10 @@ DiagramPropertiesDialog::DiagramPropertiesDialog(Diagram *diagram, QWidget *pare
 	glayout->addWidget(border_infos,0,0);
 	glayout->addWidget(titleblock_infos, 1, 0);
 	glayout->addWidget(m_cpw, 0, 1, 0, 1);
+		//The defaults of the wires of the sheet: hidden, not removed, by the
+		//P&ID interface profile, a pipe takes nothing of them (step 9b-1 of
+		//the P&ID fork). Unchanged, they are applied as they were
+	m_cpw -> setVisible(PidInterfaceProfile::showsFamily(PidInterfaceProfile::Wires));
 
 	QVBoxLayout vlayout(this);
 	vlayout.addLayout(glayout);

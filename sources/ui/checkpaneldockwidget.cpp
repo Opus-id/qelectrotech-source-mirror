@@ -21,6 +21,7 @@
 #include "../diagramcontent.h"
 #include "../diagramview.h"
 #include "../duplicatelabels.h"
+#include "../pidinterfaceprofile.h"
 #include "../qetdiagrameditor.h"
 #include "../qetgraphicsitem/conductor.h"
 #include "../qetgraphicsitem/element.h"
@@ -212,7 +213,10 @@ void CheckPanelDockWidget::run()
 	QApplication::setOverrideCursor(Qt::WaitCursor);
 	const auto restore = qScopeGuard([]() { QApplication::restoreOverrideCursor(); });
 	for (ProjectCheck::Kind kind : ProjectCheck::kinds())
-		fillCheck(new QTreeWidgetItem(m_tree), kind);
+			//The checks of the electrical families are left out by the
+			//P&ID interface profile (step 9b-1 of the P&ID fork)
+		if (PidInterfaceProfile::showsCheck(ProjectCheck::id(kind)))
+			fillCheck(new QTreeWidgetItem(m_tree), kind);
 	updateSummary();
 }
 

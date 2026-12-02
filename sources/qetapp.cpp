@@ -28,6 +28,7 @@
 #include "projectview.h"
 #include "qetdiagrameditor.h"
 #include "qeticons.h"
+#include "pidinterfaceprofile.h"
 #include "qetpalette.h"
 #include "qetstyle.h"
 #include "utils/qetutils.h"
@@ -2989,8 +2990,12 @@ void QETApp::importConfiguration()
 	}
 
 	if (!restart) {
-		QSettings live_settings;
-		ConfigProfile::importFrom(file_settings, live_settings);
+		{
+			QSettings live_settings;
+			ConfigProfile::importFrom(file_settings, live_settings);
+		}
+			//The interface profile loaded applies at once (P&ID fork, 9b-1)
+		PidInterfaceProfile::reload();
 		QET::QetMessageBox::information(
 					parent_widget,
 					tr("Load settings", "message box title"),

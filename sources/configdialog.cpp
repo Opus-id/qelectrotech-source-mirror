@@ -171,3 +171,18 @@ void ConfigDialog::addPage(ConfigPage *page) {
 void ConfigDialog::setCurrentPage(const int index) {
 	pages_list->setCurrentRow(index);
 }
+
+/**
+	@brief ConfigDialog::setPageHidden
+	Hide or show the entry of @p page in the list on the left. The page
+	keeps its place: the index of every page stays what it was, and a
+	hidden page is still applied with the others (step 9b-1 of the P&ID
+	fork: a page the interface profile hides)
+*/
+void ConfigDialog::setPageHidden(ConfigPage *page, bool hidden)
+{
+	const int index = pages.indexOf(page);
+	if (index < 0) return;
+	if (QListWidgetItem *item = pages_list->item(index))
+		item->setHidden(hidden);
+}

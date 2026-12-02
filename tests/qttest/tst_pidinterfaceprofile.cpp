@@ -2,7 +2,11 @@
 #include "qetapptest.h"
 
 #include "pidinterfaceprofile.h"
+#include "projectcheck.h"
+#include "projectcheck/checksettings.h"
 #include "qetdiagrameditor.h"
+#include "ui/configpage/configpages.h"
+#include "ui/configpage/projectconfigpages.h"
 #include "qetinformation.h"
 #include "qetproject.h"
 #include "shortcutbarsettings.h"
@@ -13,7 +17,9 @@
 #include "utils/configprofile.h"
 
 #include <QAction>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QTabWidget>
 #include <QMenu>
 #include <QMenuBar>
 #include <QScopeGuard>
@@ -131,6 +137,120 @@ class tst_pidinterfaceprofile : public QObject
 					QVERIFY2(found, qPrintable(name));
 					QVERIFY2(shown == !hidden, qPrintable(name));
 				}
+			}
+		}
+
+			// Each command and each check is in one family only; every check
+			// named is one QElectroTech knows
+		void everyCommandIsInOneFamily()
+		{
+			QStringList commands = PidInterfaceProfile::hiddenCommands();
+			QVERIFY(!commands.isEmpty());
+			QCOMPARE(commands.removeDuplicates(), 0);
+
+			QStringList checks;
+			for (PidInterfaceProfile::Family family : PidInterfaceProfile::families())
+				checks << PidInterfaceProfile::checksOf(family);
+			QCOMPARE(checks.removeDuplicates(), 0);
+			QStringList known;
+			for (ProjectCheck::Kind kind : ProjectCheck::kinds())
+				known << ProjectCheck::id(kind);
+			for (CheckSettings::Option option : CheckSettings::options())
+				known << CheckSettings::key(option);
+			for (const QString &check : std::as_const(checks)) {
+				bool found = false;
+				for (const QString &id : std::as_const(known))
+					if (id == check || id.endsWith(check)) found = true;
+				QVERIFY2(found, qPrintable(check));
+			}
+		}
+
+			// The checks of the electrical families are hidden in the P&ID
+			// profile only; the others always show
+		void theChecksOfTheElectricalFamiliesAreHidden()
+		{
+			const QString potential = ProjectCheck::id(ProjectCheck::Kind::PotentialTypes);
+			const QString duplicates = ProjectCheck::id(ProjectCheck::Kind::DuplicateLabels);
+			const QString by_designation = CheckSettings::key(CheckSettings::Option::DuplicatesByDesignation);
+			const QString case_sensitive = CheckSettings::key(CheckSettings::Option::DuplicatesCaseSensitive);
+			for (const PidInterfaceProfile::Profile profile :
+				 {PidInterfaceProfile::Pid, PidInterfaceProfile::All, PidInterfaceProfile::Electric}) {
+				PidInterfaceProfile::setCurrent(profile);
+				const bool hidden = profile == PidInterfaceProfile::Pid;
+				QCOMPARE(PidInterfaceProfile::showsCheck(potential), !hidden);
+				QCOMPARE(PidInterfaceProfile::showsCheck(by_designation), !hidden);
+				QVERIFY(PidInterfaceProfile::showsCheck(duplicates));
+				QVERIFY(PidInterfaceProfile::showsCheck(case_sensitive));
+			}
+		}
+
+			// A setting of a hidden family which is not at its default shows,
+			// to be read and undone; the words follow the profile
+		void aSettingWhichActsStaysShown()
+		{
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Pid);
+			QVERIFY(!PidInterfaceProfile::showsSetting(PidInterfaceProfile::Wires, true));
+			QVERIFY(PidInterfaceProfile::showsSetting(PidInterfaceProfile::Wires, false));
+			QCOMPARE(PidInterfaceProfile::vocabulary(), PidInterfaceProfile::PidWords);
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::All);
+			QVERIFY(PidInterfaceProfile::showsSetting(PidInterfaceProfile::Wires, true));
+			QCOMPARE(PidInterfaceProfile::vocabulary(), PidInterfaceProfile::BothWords);
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Electric);
+			QCOMPARE(PidInterfaceProfile::vocabulary(), PidInterfaceProfile::ElectricWords);
+		}
+
+			// The General page of the project properties: in the P&ID profile,
+			// following device types is hidden while off, shown once on; the
+			// electrical checks are hidden; nothing hidden in the others
+		void theProjectPageHidesTheElectricalSettings()
+		{
+			QETProject project;
+			for (const PidInterfaceProfile::Profile profile :
+				 {PidInterfaceProfile::Pid, PidInterfaceProfile::Electric}) {
+				PidInterfaceProfile::setCurrent(profile);
+				const bool hidden = profile == PidInterfaceProfile::Pid;
+				project.setFollowDeviceTypes(false);
+				{
+					ProjectMainConfigPage page(&project);
+					auto *follow = page.findChild<QCheckBox *>(QStringLiteral("followDeviceTypes"));
+					auto *potential = page.findChild<QCheckBox *>(QStringLiteral("checkRule")
+							+ ProjectCheck::id(ProjectCheck::Kind::PotentialTypes));
+					auto *duplicates = page.findChild<QCheckBox *>(QStringLiteral("checkRule")
+							+ ProjectCheck::id(ProjectCheck::Kind::DuplicateLabels));
+					QVERIFY(follow && potential && duplicates);
+					QCOMPARE(follow->isHidden(), hidden);
+					QCOMPARE(potential->isHidden(), hidden);
+					QVERIFY(!duplicates->isHidden());
+				}
+				project.setFollowDeviceTypes(true);
+				ProjectMainConfigPage page(&project);
+				auto *follow = page.findChild<QCheckBox *>(QStringLiteral("followDeviceTypes"));
+				QVERIFY(follow);
+				QVERIFY(!follow->isHidden());
+			}
+		}
+
+			// The New sheet page: the conductor, cross-reference and potential
+			// type tabs are hidden in the P&ID profile, and keep their index
+		void theNewSheetPageHidesTheWireTabs()
+		{
+			QETProject project;
+			for (const PidInterfaceProfile::Profile profile :
+				 {PidInterfaceProfile::Pid, PidInterfaceProfile::Electric}) {
+				PidInterfaceProfile::setCurrent(profile);
+				const bool hidden = profile == PidInterfaceProfile::Pid;
+				NewDiagramPage page(&project);
+				QTabWidget *tabs = nullptr;
+				for (auto *widget : page.findChildren<QTabWidget *>())
+					if (widget->count() >= 6) tabs = widget;
+				QVERIFY(tabs);
+				QCOMPARE(tabs->count(), 6);
+				QVERIFY(tabs->isTabVisible(0));
+				QCOMPARE(tabs->isTabVisible(1), !hidden);
+				QVERIFY(tabs->isTabVisible(2));
+				QCOMPARE(tabs->isTabVisible(3), !hidden);
+				QVERIFY(tabs->isTabVisible(4));
+				QCOMPARE(tabs->isTabVisible(5), !hidden);
 			}
 		}
 

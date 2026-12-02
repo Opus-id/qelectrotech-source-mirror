@@ -19,6 +19,7 @@
 #include "configpages.h"
 
 #include <NameList/nameslist.h>
+#include <pidinterfaceprofile.h>
 #include <bordertitleblock.h>
 #include <exportpropertieswidget.h>
 #include <properties/potentialtypes.h>
@@ -245,11 +246,17 @@ NewDiagramPage::NewDiagramPage(QETProject *project,
 		//Each tab scrolls on its own instead (scrollTabs(), below)
 
 	tab_widget -> addTab (diagram_widget, tr("Sheet"));
-	tab_widget -> addTab (m_cpw,            tr("Conductor"));
+	const int conductor_tab = tab_widget -> addTab (m_cpw, tr("Conductor"));
 	tab_widget -> addTab (rpw,            tr("Sheet references"));
-	tab_widget -> addTab (xrefpw,         tr("Cross-references"));
+	const int xref_tab = tab_widget -> addTab (xrefpw, tr("Cross-references"));
 	tab_widget -> addTab (m_gpw,          tr("Guides"));
-	tab_widget -> addTab (m_ptw,          tr("Potential types"));
+	const int potential_tab = tab_widget -> addTab (m_ptw, tr("Potential types"));
+		//Hidden, not removed, by the P&ID interface profile: a pipe takes
+		//nothing of the defaults of the wires, a P&ID has no relay
+		//(step 9b-1 of the P&ID fork). The tabs keep their index
+	tab_widget -> setTabVisible(conductor_tab, PidInterfaceProfile::showsFamily(PidInterfaceProfile::Wires));
+	tab_widget -> setTabVisible(xref_tab, PidInterfaceProfile::showsFamily(PidInterfaceProfile::Relays));
+	tab_widget -> setTabVisible(potential_tab, PidInterfaceProfile::showsFamily(PidInterfaceProfile::Wires));
 
 	// add auto-numbering tab only for global settings (not per project)
 	if (!m_project) {
@@ -257,10 +264,14 @@ NewDiagramPage::NewDiagramPage(QETProject *project,
 		QVBoxLayout *autonum_layout = new QVBoxLayout(autonum_widget);
 		autonum_layout->addWidget(new QLabel(tr("Set the default automatic numbering rules for new projects:")));
 		QTabWidget *autonum_inner_tab = new QTabWidget();
-		autonum_inner_tab->addTab(m_autonum_conductor.widget, tr("Conductors"));
+		const int autonum_conductor_tab = autonum_inner_tab->addTab(m_autonum_conductor.widget, tr("Conductors"));
 		autonum_inner_tab->addTab(m_autonum_element.widget, tr("Elements"));
 		autonum_inner_tab->addTab(m_autonum_folio.widget, tr("Sheets"));
-		autonum_inner_tab->addTab(m_autonum_cable.widget, tr("Cables"));
+		const int autonum_cable_tab = autonum_inner_tab->addTab(m_autonum_cable.widget, tr("Cables"));
+		autonum_inner_tab->setTabVisible(autonum_conductor_tab,
+				PidInterfaceProfile::shows(QStringLiteral("autonum_conductor")));
+		autonum_inner_tab->setTabVisible(autonum_cable_tab,
+				PidInterfaceProfile::showsFamily(PidInterfaceProfile::Cables));
 		autonum_layout->addWidget(autonum_inner_tab);
 		tab_widget -> addTab (autonum_widget, tr("Auto Numbering"));
 	}

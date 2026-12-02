@@ -59,12 +59,15 @@ class ConfigPage : public QWidget {
 			QWidget *tab = tabs->widget(i);
 			const QString title = tabs->tabText(i);
 			const QIcon icon = tabs->tabIcon(i);
+				//A tab hidden before (the interface profile) stays hidden
+			const bool visible = tabs->isTabVisible(i);
 			auto *scroll = new QScrollArea();
 			scroll->setFrameShape(QFrame::NoFrame);
 			scroll->setWidgetResizable(true);
 			tabs->removeTab(i);
 			scroll->setWidget(tab);
 			tabs->insertTab(i, scroll, icon, title);
+			tabs->setTabVisible(i, visible);
 		}
 		tabs->setCurrentIndex(current);
 	}

@@ -376,7 +376,10 @@ void ProjectMainConfigPage::initWidgets()
 	connect(usage_reset_pb_, &QPushButton::clicked, this, &ProjectMainConfigPage::resetUsageTracker);
 
 		//Hops where two conductors cross without being connected (issue #436)
-	wire_hops_label_ = new QLabel(tr("Conductor crossings:", "label when configuring"));
+	wire_hops_label_ = new QLabel(PidInterfaceProfile::text(
+			tr("Conductor crossings:", "label when configuring"),
+			tr("Line crossings:", "label when configuring, P&ID interface profile"),
+			tr("Line and conductor crossings:", "label when configuring, interface profile showing everything")));
 	wire_hops_cb_ = new QComboBox();
 	wire_hops_cb_ -> addItem(tr("No hop", "wire crossings"),
 							 WireHops::toString(WireHops::Mode::None));
@@ -568,7 +571,10 @@ void ProjectMainConfigPage::initWidgets()
 	terminal_label_help_ -> setWordWrap(true);
 
 		//How many wires a terminal may take (discussion #1158)
-	wiring_rules_gb_ = new QGroupBox(tr("Conductors per terminal", "group box title"));
+	wiring_rules_gb_ = new QGroupBox(PidInterfaceProfile::text(
+			tr("Conductors per terminal", "group box title"),
+			tr("Connections", "group box title, P&ID interface profile"),
+			tr("Conductors per terminal and connections", "group box title, interface profile showing everything")));
 	use_application_rules_cb_ = new QCheckBox(tr("Use the application settings", "checkbox label"));
 	use_application_rules_cb_ -> setToolTip(tr("The settings in Configure QElectroTech > General apply. Untick to give this "
 											   "project its own settings, saved in the project.",
@@ -1026,6 +1032,43 @@ void ProjectMainConfigPage::readValuesFromProject()
 	for (auto it = m_check_rule_cbs.cbegin() ; it != m_check_rule_cbs.cend() ; ++it)
 		it.value() -> setChecked(CheckSettings::ruleEnabled(m_project, it.key()));
 	m_check_rules_touched.clear();
+	applyInterfaceProfile();
+}
+
+/**
+	@brief ProjectMainConfigPage::applyInterfaceProfile
+	Hide what the interface profile hides (step 9b-1 of the P&ID fork): a
+	setting of an electrical family stays shown while it is not at its
+	default, to be read and undone; the checks of those families are hidden.
+	Hidden only: what is applied does not change.
+*/
+void ProjectMainConfigPage::applyInterfaceProfile()
+{
+	using Profile = PidInterfaceProfile;
+	const bool designation = Profile::showsSetting(Profile::Designation,
+			m_designation_display_cb -> currentData().toInt()
+			== static_cast<int>(QETProject::DesignationDisplay::Label));
+	m_designation_display_label -> setVisible(designation);
+	m_designation_display_cb -> setVisible(designation);
+	const bool standard = Profile::showsSetting(Profile::Designation,
+			m_drawing_standard_cb -> currentIndex() == 0);
+	m_drawing_standard_label -> setVisible(standard);
+	m_drawing_standard_cb -> setVisible(standard);
+	m_follow_device_types_cb -> setVisible(Profile::showsSetting(Profile::Devices,
+			!m_follow_device_types_cb -> isChecked()));
+	m_bridges_join_cb -> setVisible(Profile::showsSetting(Profile::TerminalStrips,
+			!m_bridges_join_cb -> isChecked()));
+	terminal_label_gb_ -> setVisible(Profile::showsSetting(Profile::TerminalStrips,
+			!terminal_label_split_rb_ -> isChecked()));
+	const bool max_wires = Profile::showsSetting(Profile::Wires, max_wires_sb_ -> value() == 0);
+	max_wires_label_ -> setVisible(max_wires);
+	max_wires_sb_ -> setVisible(max_wires);
+	one_wire_per_report_cb_ -> setVisible(Profile::showsSetting(Profile::Wires,
+			!one_wire_per_report_cb_ -> isChecked()));
+	for (auto it = m_check_option_cbs.cbegin() ; it != m_check_option_cbs.cend() ; ++it)
+		it.value() -> setVisible(Profile::showsCheck(CheckSettings::key(it.key())));
+	for (auto it = m_check_rule_cbs.cbegin() ; it != m_check_rule_cbs.cend() ; ++it)
+		it.value() -> setVisible(Profile::showsCheck(ProjectCheck::id(it.key())));
 }
 
 /**
@@ -1259,7 +1302,8 @@ void ProjectAutoNumConfigPage::initWidgets()
 		//numberings stays hidden and there is nothing to choose between.
 	m_saw_cable = new SelectAutonumW(3);
 	m_saw_cable->setSingleRuleMode(true);
-	tab_widget->addTab(m_saw_cable, tr("Cables"));
+	const int cable_tab = tab_widget->addTab(m_saw_cable, tr("Cables"));
+	tab_widget->setTabVisible(cable_tab, PidInterfaceProfile::showsFamily(PidInterfaceProfile::Cables));
 	
 		//AutoNumbering Tab
 	m_faw = new FolioAutonumberingW(project());

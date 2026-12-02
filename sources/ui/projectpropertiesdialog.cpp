@@ -24,6 +24,7 @@
 #include <TerminalStrip/ui/ConfigPage/terminalstripprojectconfigpage.h>
 
 #include "configpage/revisionsconfigpage.h"
+#include "../pidinterfaceprofile.h"
 
 #include <QObject>
 
@@ -46,7 +47,12 @@ ProjectPropertiesDialog::ProjectPropertiesDialog(QETProject *project, QWidget *p
 	ProjectAutoNumConfigPage *projectAutoNumConfigPage = new ProjectAutoNumConfigPage (project);
 	m_properties_dialog -> addPage(projectAutoNumConfigPage);
 
-	m_properties_dialog->addPage(new TerminalStripProjectConfigPage { project, parent });
+	auto *terminal_strip_page = new TerminalStripProjectConfigPage { project, parent };
+	m_properties_dialog->addPage(terminal_strip_page);
+		//Hidden, not removed, by the P&ID interface profile: the pages
+		//after it keep their index (step 9b-1 of the P&ID fork)
+	m_properties_dialog->setPageHidden(terminal_strip_page,
+			!PidInterfaceProfile::showsFamily(PidInterfaceProfile::TerminalStrips));
 	m_properties_dialog->addPage(new RevisionsConfigPage(project));
 	m_properties_dialog->addPage(new PidConfigPage(project));
 
