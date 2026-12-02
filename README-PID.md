@@ -619,7 +619,11 @@ line.*
   (`U01 PC 105`); `\n`
   starts a new line. The label
   follows a change of model or of type, and a label held twice in the
-  project is told. Without a model, the label is typed by hand as before.
+  project is told (the same fields and the same text: two families whose
+  models write them differently never clash). Equipments and instruments
+  are counted apart (a pump `PC`, a controller `PC`): a new order skips
+  one whose tag another family already writes. Without a model, the label
+  is typed by hand as before.
   The functional unit is the plant of QElectroTech (the `=` of IEC 81346,
   the *Plant* field of the *Informations* tab), the one the symbol holds
   itself: a symbol placed has none, it is given afterwards, to one symbol
