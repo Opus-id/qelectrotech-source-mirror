@@ -105,6 +105,18 @@ m_project_properties_handler{this}
 		//profile, where the text of a turned arrow stays in its frame
 		//(PidInterfaceProfile::newProjectUprightTexts(), step 9b-1)
 	m_upright_symbol_texts = PidInterfaceProfile::newProjectUprightTexts();
+		//The other defaults of a new project in the P&ID interface profile
+		//(decision of 02/12/2026): the thinner line gives way at a crossing,
+		//with a gap; a text moved more than 5 mm from its line is tied to it
+		//by an arrow; no time tracking. A project read keeps what its file
+		//says (readWireHopsXml(), readTextLeadersXml(), the <usage> element)
+	if (PidInterfaceProfile::newProjectProcessDefaults()) {
+		m_wire_hops = WireHops::Mode::Thinner;
+		m_wire_hops_shape = WireHops::Shape::Gap;
+		m_text_leader_distance = 5;
+		m_text_leader_end = LeaderLine::End::Arrow;
+		m_project_properties_handler.usageTracker().setEnabled(false);
+	}
 
 	QSettings settings;
 

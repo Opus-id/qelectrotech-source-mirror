@@ -143,6 +143,12 @@ class PidInterfaceProfile : public QObject
 			/// off-page connector turned on a vertical frame keeps its text in
 			/// the frame (decision of 24/11/2026); yes otherwise, as before
 		static bool newProjectUprightTexts() { return current() != Pid; }
+			/// Whether a new project takes the defaults of a process diagram:
+			/// in the P&ID profile, the thinner line gives way at a crossing
+			/// with a gap, a text moved away from its line has a leader with
+			/// an arrow from 5 mm, and the time spent is not tracked (decision
+			/// of 02/12/2026); otherwise as before
+		static bool newProjectProcessDefaults() { return current() == Pid; }
 
 	signals:
 			/// The profile has changed: the windows show and name their

@@ -254,6 +254,29 @@ class tst_pidinterfaceprofile : public QObject
 			}
 		}
 
+			// A new project of the P&ID profile: the thinner line gives way
+			// with a gap, a leader with an arrow from 5 mm, no time tracking;
+			// of the Electric profile, as before
+		void aNewProjectTakesTheProcessDefaults()
+		{
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Pid);
+			{
+				QETProject project;
+				QVERIFY(project.wireHops() == WireHops::Mode::Thinner);
+				QVERIFY(project.wireHopsShape() == WireHops::Shape::Gap);
+				QCOMPARE(project.textLeaderDistance(), qreal(5));
+				QVERIFY(project.textLeaderEnd() == LeaderLine::End::Arrow);
+				QVERIFY(!project.projectPropertiesHandler().usageTracker().isEnabled());
+			}
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Electric);
+			QETProject project;
+			QVERIFY(project.wireHops() == WireHops::Mode::None);
+			QVERIFY(project.wireHopsShape() == WireHops::Shape::Arc);
+			QCOMPARE(project.textLeaderDistance(), qreal(0));
+			QVERIFY(project.textLeaderEnd() == LeaderLine::End::None);
+			QVERIFY(project.projectPropertiesHandler().usageTracker().isEnabled());
+		}
+
 			// A hidden command is out of the command search and its key does
 			// nothing: Qt disables an action it hides
 		void aHiddenCommandIsDisabled()
