@@ -333,8 +333,8 @@ line.*
   (FL-01, CV-02)*. Pipes only.
 - **Disagreement**: when two sources of a line do not go the same way (an
   arrow against a check valve, a tee where everything comes in), each
-  symbol in cause gets an orange disc of 4 mm at its centre, on the screen
-  only, and its tool tip names the sources against it.
+  symbol in cause gets an orange disc of 4 mm at its centre (on paper: see
+  *What is reported*), and its tool tip names the sources against it.
 - **Reverse the direction of the line** (context menu of a pipe or of a
   flow arrow): the flow arrows of the line are mirrored at once, each on
   the axis of its pipes, in one undo step; check valves, pumps and the
@@ -368,7 +368,7 @@ line.*
   material, piping class, nominal pressure, fluid, line number, kind of
   line, insulation, flow, status of works; filled on one side and empty on
   the other counts), or when the connector has no twin, an orange veil
-  covers its cartouche, on the screen only, and its tool tip says why. The
+  covers its cartouche, and its tool tip says why. The
   pipe of the twin is read from the project database when its folio is not
   built: nothing is built to compare. A battery limit is never marked.
 - **Copy from the other side** (context menu of an off-page connector in
@@ -474,7 +474,7 @@ line.*
   when there are several (its answer can be kept as the default). When the
   material changes, the DN is kept and the outside diameter found again. A
   size out of the list of its material is marked by an orange band under
-  the pipe, on screen only.
+  the pipe.
 - **Inline symbols have no size of their own**: the nozzles of a valve
   (`pid_inline`, its two nozzles) or of a tee (`pid_run="N1 N2 N3"`)
   follow their pipe; their size field is greyed, in
@@ -503,7 +503,7 @@ line.*
   size of its line, up to a reducer, an equipment or a sized pipe, in one
   undo step.
 - A difference is marked without being blocked: an orange diamond in front
-  of the pipe, on screen only, and a tooltip (a reducer with the same size
+  of the pipe, and a tooltip (a reducer with the same size
   on both sides too). No reducer is ever inserted unasked.
 - **Correct a size** (context menu of the pipe or of the symbol, *Correct*,
   one undo step each): on a nozzle with a size of its own, *Give DN 80 to
@@ -552,6 +552,16 @@ line.*
   `.elmt`, changed on a placed symbol in the *Nozzles* section of its
   *P&ID* tab, in the same undo step as its size). The list is fixed in the
   code.
+- A nozzle may also say that its connection is **not specified**
+  (`unspecified`, first in the lists): that of a symbol which is no piece
+  of its own (a tee, a reducer, a mark on the line, the arrow at the end
+  of a line, an off-page connector), or of a piece whose connection is not
+  known yet. It is never drawn, whatever the project draws and whatever
+  its placed symbol asks; the pipe brings nothing there; it takes any
+  size; it has no box in the *Connections* tab. The flange stays the
+  default. To draw flanges on a placed tee, give its nozzles *Flange* in
+  its *Nozzles* section. A project made before keeps its copy of the
+  symbols until *Project* > *Update elements from the collections*.
 - In that section the nozzles are listed by name (N10 after N9), and a
   chain button above each column (connection, size, drawing of the
   connection) keeps the nozzles of the symbol alike: the first one gives
@@ -559,7 +569,8 @@ line.*
   undone (`same_connection`, `same_size`, `same_mark` = `false` on
   `<pid_nozzles>`).
 - The connection limits the kind of size: a flange or a quick coupling
-  takes a DN, a pipe thread inches, the others a DN or an outside diameter.
+  takes a DN, a pipe thread inches, the others a DN or an outside diameter
+  (not specified: any of the three).
   When the connection changes, a size it allows is kept, else it is
   converted when there is one answer, else it is removed and said.
 - A pipe thread is sized in inches (`pid_thread="1 1/2"`), shown `G 1"1/2`,
@@ -666,6 +677,28 @@ line.*
   `tag_model;equipment;...`) or are typed in the *Models* section of the
   *Texts* tab of the *P&ID* page, where *Insert a field* lists the fields
   of each family and an example shows what the model makes.
+- **Tags of a selection**: when several symbols are selected, those whose
+  family has a model get a *P&ID tag* frame above the panel of
+  QElectroTech, in the properties panel and in *Edit the selected item*:
+  the functional unit (their plant), the train, and *Number*, which gives
+  the symbols without a number the next numbers of the project, folio by
+  folio, then from left to right and from top to bottom. *Number again the
+  symbols which already have a number* frees theirs first; the instruments
+  of one loop keep a number in common. Giving the unit numbers nothing;
+  each change is one undo step. In a mixed selection the frame says how
+  many symbols it reaches. *Apply the identifiers* is there too (above).
+- **Tags held twice** are reported, never refused: a tag is held once in
+  the whole project, the folios not built included (read from the project
+  database, not built for it). Two tags are the same when their unit,
+  identifier, train and order are (`05` is 5) and their text is; the
+  instruments of one loop share their number (`PT 105`, `PIC 105`), a
+  symbol without a number is never compared, nor an off-page connector,
+  and a label typed by hand is compared by its text. Each symbol in cause
+  gets an orange veil behind the text of its tag (on its drawing when it
+  shows none), and its tool tip says where the others are. *Correct* >
+  *Give the next number (U01 PC 106)* puts it right, in one undo step.
+  *Project* > *Find duplicate signals and components...* lists them too,
+  over the whole project.
 - **Letters of an instrument**: an instrument bubble may be any instrument,
   so its *Tag* section asks its letters of identification (`PT`, `LIC`),
   typed in capitals, instead of the identifier of its symbol; they take the
@@ -818,8 +851,12 @@ line.*
 - **Symbols with options**: a symbol may declare options (an `<options>`
   block, each option with named values and a default) and draw some parts
   only for some values (`show_if` attribute). Example: one pump symbol
-  with a *motor* option (none, fixed speed, variable speed) instead of
-  three symbols. Conditions separated by ";" must all hold; lists of them
+  with a *speed* option (fixed, variable, two speeds) instead of three
+  symbols; with it, the driven machines of the library the fork is tried
+  with (pumps, compressors, blowers, conveyors) have a `motor` option
+  (electric, combustion engine), a `gear` option (none, gearbox, variable
+  gearbox) and a `reversible` one, their drawings inspired by ISO 10628-2
+  and ISO 14617. Conditions separated by ";" must all hold; lists of them
   separated by "|" are alternatives (`show_if="command=motor|limit_switches=true"`:
   the signal terminal of a valve, shown with an automatic actuator or with
   limit switches). The element editor shows such a symbol case by case: its
@@ -834,7 +871,7 @@ line.*
   moves, in the same undo step (an oval bubble takes the lines of the
   round one), never when a file is opened. A hidden terminal a line still
   holds is marked, not blocked: an orange stem with an orange disc of
-  3 mm, on the screen only, and a line in its tool tip. *Correct*, on the
+  3 mm, and a line in its tool tip. *Correct*, on the
   symbol or on that line, offers *Set Actuator to Motor* (one entry per
   value of a single option which shows the terminal again without hiding
   another one that holds a line) and *Delete the line of the hidden
@@ -863,6 +900,18 @@ line.*
   nozzles (none set: the size of the symbol) and of the line designations, and whether those of the
   nozzles are printed and exported.
 
+**What is reported**
+- The fork reports and never refuses: a size which differs, a line drawn
+  over a symbol, directions of flow which disagree, a tag held twice, a
+  line on a hidden terminal, an off-page connector whose pipes differ.
+  Each is an orange mark with a tool tip which says why, and most have an
+  entry under *Correct* in the context menu.
+- These marks are always drawn on the screen. On paper, in a PDF and in an
+  image they are drawn only when *Draw what is reported* is ticked in the
+  print or the export window (unticked by default, remembered); never in
+  a DXF, from the command line nor by the script server. The rings of the
+  free nozzles go with *Draw terminals*, as before.
+
 **Windows of settings** (not P&ID only)
 - In *Project properties* and *Configure QElectroTech*, each page scrolls
   by itself, the list on the left staying still: a short page no longer
@@ -874,6 +923,14 @@ line.*
   QElectroTech*, *General*, *Projects* tab, ticked by default): the
   question asked at each opening can be turned off, there or by its box
   *Do not ask again*. The progress window no longer stays behind it.
+- Seven pages of these windows have a new icon, drawn in the style of the
+  keyboard page (general settings, printing, shortcut bar, mouse gestures,
+  toolbars and their contents, 3D mouse).
+- *Delay before a tool tip shows* (*Configure QElectroTech*, *General*,
+  *Appearance*: short, 0.7 s as before; long, 1.5 s; very long, 3 s), a
+  setting of the computer: read at once by a beginner, the tool tips no
+  longer hide the drawing from someone who goes by quickly. The tool tips
+  the fork writes are cut into lines of 70 characters at most.
 
 **Revision clouds and review notes** (not P&ID only)
 - Two tools of the *Add* bar draw a cloud of arcs around what changed: a
@@ -919,6 +976,10 @@ QElectroTech are saved byte for byte as by master.
 - A signal line ending in an empty place, or taken from a pipe where it
   has no symbol (an instrument tap, a junction, is placed on the pipe for
   now); equipment data tables.
+- In the lists: the rank of the symbols of a line from upstream to
+  downstream (each end says its side, no more); numbering the lines; data
+  read back from a spreadsheet by QElectroTech itself (the lists go out,
+  nothing comes in); a machine with several motors, each with its data.
 - Piping classes beyond material, pressure and range of DN (wall
   thickness, connection, gasket, allowed valves), the pressure rating (PN)
   of the nozzles.
@@ -959,7 +1020,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, `<terminal>` | `show_if` | as for a part | always shown, takes lines | the terminal belongs to some values |
 | `.elmt`, `<terminal>` | `replaces` | name of another terminal of the symbol (`S3`) | none: a line stays on its terminal | an option shows this terminal and hides that one, or the reverse: the lines move to the terminal shown |
 | `.elmt`, `<terminal>` | `pid_dn`, `pid_od`, `pid_thread` | DN; outside diameter to the tenth; inches (`1 1/2`) | the size of its pipe | a nozzle with a size of its own |
-| `.elmt`, `<terminal>` | `pid_connection` | `plain_end`, `socket`, `thread`, `butt_weld`, `grooved`, `quick_coupling` | `flange` | not a flange |
+| `.elmt`, `<terminal>` | `pid_connection` | `plain_end`, `socket`, `thread`, `butt_weld`, `grooved`, `quick_coupling`, `unspecified` (never drawn) | `flange` | not a flange |
 | `.elmt`, `<terminal>` | `pid_flow_role` | `in`, `out`, `both` | none: the flow goes through the nozzle either way | the fluid comes in or goes out there (check valve, pump, flow arrow), or goes both ways in turn (`both`, the arrow of both ways); the direction of flow of the pipes is found from it, never written |
 | `.elmt`, `<terminal>` | `pid_chamber` | a name (`1`, `2`) | none | the nozzle belongs to that chamber of its equipment (a side of a heat exchanger); the direction of flow goes through a chamber of two nozzles, never through one of three or more (a vessel) |
 | `.qet`, `<element>` | `<options>` block | `<option name="…" value="…"/>`, among them `pid_status` (`existing`, `demolished`) | the default of each option; to be built | a value is chosen |
