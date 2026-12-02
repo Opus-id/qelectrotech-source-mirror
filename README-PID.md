@@ -1042,15 +1042,40 @@ changes the size, the flow as typed) and the symbols where it ends;
 where two of its ends meet or more (a valve, the run of a tee, a reducer),
 `end` where one does (equipment, the branch of a tee, a page reference);
 *P&ID pipes*, one row per pipe drawn, its two ends as drawn, then one
-column per other datum. The ends are those of the drawing, not the
-direction of flow, which is worked out on the folio only. Signal lines are
-in none of them. A valve or an instrument gets in the equipment list what
-the pipes on its nozzles say of it: its size (that of a nozzle given one,
-else the pipe's), its PN, class, material and line number.
+column per other datum. Signal lines are in none of them. A valve or an
+instrument gets in the equipment list what the pipes on its nozzles say of
+it: its size (that of a nozzle given one, else the pipe's), its PN, class,
+material and line number.
 
-Eight objects, made when a query names one and never saved in a file (a
+The three lists end with the direction of flow, "from ... to ...". It is
+never written in the file: it is worked out on the folios each time a list
+is read. The line list says where each line comes from and where it goes
+(`flow_from`, `flow_to`): an end is written by its tag; a tee or a cross
+without one, by the number of the other line which ends on it (`102`,
+`110 / 112`); else by the name of its symbol (a tank not tagged yet is
+never written by another line). Two off-page connectors linked to each
+other, with the same line number on both sides, are no end: the line goes
+on. When the drawing does not give a direction, the list gives none:
+`flow_from` and `flow_to` stay empty and `flow_state` says why (`unknown`,
+`both` for a line used both ways in turn, `conflict`; a line known in part
+keeps the ends which are known, with `unknown`). The elements by line say
+on which side each end is (`flow_side`: `from`, `to`), the pipes their
+`direction` (`forward`: from the first end drawn to the last, `backward`,
+`both`, `conflict`, `unknown`) and their two ends along the flow
+(`flow_from_...`, `flow_to_...`, swapped for a pipe drawn against it). The
+columns the lists had stay as they were: `from_...`, `to_...` and `ends`
+are those of the drawing.
+
+Twelve objects, made when a query names one and never saved in a file (a
 `.qetdb` holding a view another QElectroTech does not know would be
-refused by it); a column is only ever added, at the end:
+refused by it); a column is only ever added, at the end. The first eight
+are read from the project database without building a folio. The last
+four hold the direction of flow, which only the built folios know: a query
+that names one has every folio built first, as a read of the drawing
+tables has, and `--query` opens a `.qetdb` as a project instead of reading
+it itself. Each of the three views has the columns of the view it is made
+of, then its own; a script chooses the plain view (fast) or the one with
+the direction:
 
 | Name | One row per | Columns |
 |---|---|---|
@@ -1062,6 +1087,10 @@ refused by it); a column is only ever added, at the end:
 | `qet_pid_pipe_ends` | end of a pipe | `pipe_uuid`, `line_number`, `element_uuid`, `nozzle`, `dn` |
 | `qet_pid_line_elements` | numbered line and symbol it touches | `line_number`, `uuid`, `label`, `type`, `family`, `place` (`on_line`, `end`), `dn`, `folio_number`, `folio`, `position` |
 | `qet_pid_lines` | line number (`''` for none) | `line_number`, the data of `qet_pid_pipes` from `dn` to `insulation`, `ends` (label, else type), `end_uuids`, `pipes`, `folios` |
+| `qet_pid_flow_directions` | pipe whose direction is known | `pipe_uuid`, `direction` (`forward`, `backward`, `both`, `conflict`) |
+| `qet_pid_pipe_flow` | pipe | those of `qet_pid_pipes`, then `direction` (`unknown` too), then for each end along the flow (`flow_from_`, `flow_to_`) `uuid`, `label`, `type`, `nozzle` |
+| `qet_pid_line_element_flow` | numbered line and symbol it touches | those of `qet_pid_line_elements`, then `flow_side` (`from`, `to`, empty) |
+| `qet_pid_line_flow` | line number (`''` for none) | those of `qet_pid_lines`, then `flow_from`, `flow_to`, `flow_state` (empty, or `unknown`, `both`, `conflict` joined by " / "), `flow_from_uuids`, `flow_to_uuids` |
 
 The electrical lists leave the P&ID out. Pipes and signal lines are in no
 list of wires: the wiring list (window, `--export-wiring`), the list of
