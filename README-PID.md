@@ -912,6 +912,32 @@ line.*
   a DXF, from the command line nor by the script server. The rings of the
   free nozzles go with *Draw terminals*, as before.
 
+**Interface profile**
+- *Configure QElectroTech*, *General*, at the top: *Interface profile*,
+  a setting of the computer, applied when the window is closed with OK,
+  without a restart, and carried by *Save the configuration as...* (part
+  *Other settings*). *Electrical* (the default) shows QElectroTech as it
+  has always been; *P&ID* hides what serves electrical diagrams only;
+  *Show everything* hides nothing.
+- What is hidden is never removed: menus, toolbars (also those the user
+  made), *Search a command*, keyboard shortcuts, project checks, pages and
+  tabs of the windows of settings (terminal strip page, cable numbering,
+  *Conductor*, *Cross references* and *Potential types* of *New sheet*,
+  the conductor frame of a folio...), electrical fields of a symbol. These
+  are sorted in families (terminal strips, cables, devices, wires, relays,
+  designation, cabinet layout, electrical imports, electrical lists); a
+  test fails when a command of the program is in no family, so that a new
+  command of QElectroTech is sorted when it comes.
+- A setting or a field which acts stays shown, to be read or set back: an
+  IEC 81346 designation, a drawing standard, a rated voltage typed in.
+- Words follow the profile: *P&ID* says pipes and lines (*Line crossings*,
+  the *Terminals* tab of a symbol titled *Connections*), *Electrical* keeps
+  the words of QElectroTech, *Show everything* names both.
+- A project created under the *P&ID* profile starts from process
+  settings: texts of rotated symbols turn with them, a line crossing is a
+  gap in the thinner line, a leader line starts at 5 mm and ends in an
+  arrow, time spent is not tracked. A project already saved keeps its own.
+
 **Windows of settings** (not P&ID only)
 - In *Project properties* and *Configure QElectroTech*, each page scrolls
   by itself, the list on the left staying still: a short page no longer
@@ -988,6 +1014,9 @@ QElectroTech are saved byte for byte as by master.
   should never be given again.
 - Declaring options and conditions in the element editor (they are written
   by hand or by script for now, and kept by the editor).
+- A page to choose, per profile, the families and commands shown, and
+  profiles of a company read from a shared folder; a command hidden by
+  the profile can still be run by a mouse gesture the user set.
 - A library of P&ID symbols (symbols are drawn *inspired by* ISO 10628-2,
   never copied from it; none is published here).
 
