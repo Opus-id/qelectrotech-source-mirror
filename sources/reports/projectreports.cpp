@@ -393,13 +393,15 @@ namespace ProjectReports
 		}
 		{
 				//The lines of a P&ID, one row per line number, those without
-				//one last, together; same exchange columns as above
+				//one last, together; same exchange columns as above. With
+				//the direction of flow (where each line comes from and
+				//goes): the window has every folio built already.
 			Report r;
 			r.id = QStringLiteral("pid_lines");
 			r.title = Text::tr("P&ID line list");
-			r.source = PidLists::linesView();
+			r.source = PidLists::lineFlowView();
 			r.order = QStringLiteral("line_number = '', line_number");
-			for (const QString &column : PidLists::lineColumns())
+			for (const QString &column : PidLists::lineFlowColumns())
 				r.columns << Column{column == QLatin1String("line_number")
 									? QStringLiteral("CASE WHEN line_number = '' THEN %1 ELSE line_number END")
 										  .arg(quoted(Text::tr("(no number)")))
@@ -407,25 +409,28 @@ namespace ProjectReports
 			list << r;
 		}
 		{
-				//What each numbered line runs through, then where it ends
+				//What each numbered line runs through, then where it ends,
+				//and on which side of the flow
 			Report r;
 			r.id = QStringLiteral("pid_line_elements");
 			r.title = Text::tr("P&ID elements by line");
-			r.source = PidLists::lineElementsView();
+			r.source = PidLists::lineElementFlowView();
 			r.order = QStringLiteral("line_number, place = 'end', folio_number, position, uuid");
-			for (const QString &column : PidLists::lineElementColumns())
+			for (const QString &column : PidLists::lineElementFlowColumns())
 				r.columns << Column{column, column};
 			list << r;
 		}
 		{
-				//The pipes one by one, then one column per other datum
+				//The pipes one by one, their direction of flow, then one
+				//column per other datum. The source stays the name of a
+				//view: pivoted() reads its uuid by that name.
 			Report r;
 			r.id = QStringLiteral("pid_pipes");
 			r.title = Text::tr("P&ID pipes");
-			r.source = PidLists::pipesView();
+			r.source = PidLists::pipeFlowView();
 			r.pivot = PidLists::pipeDataView();
 			r.order = QStringLiteral("line_number = '', line_number, folio_number, uuid");
-			for (const QString &column : PidLists::pipeColumns())
+			for (const QString &column : PidLists::pipeFlowColumns())
 				if (column != QLatin1String("folio_uuid"))
 					r.columns << Column{column, column};
 			list << r;

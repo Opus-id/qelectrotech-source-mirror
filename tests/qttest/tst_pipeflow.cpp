@@ -128,6 +128,12 @@ class tst_pipeflow : public QObject
 					QStringLiteral("pid_family=\"equipment\""), chamber("1"), chamber("1"),
 					south().replace(QLatin1String("medium=\"pipe\""),
 									QLatin1String("medium=\"pipe\" pid_chamber=\"1\"")))},
+				//An electrical device and a symbol of a signal line: no pipe
+			{QStringLiteral("device.elmt"), symbol(QStringLiteral("7f11111b-1111-1111-1111-111111111111"),
+					QString()).remove(QLatin1String("medium=\"pipe\""))},
+			{QStringLiteral("signal.elmt"), symbol(QStringLiteral("7f11111c-1111-1111-1111-111111111111"),
+					QStringLiteral("pid_family=\"instrument\""))
+					.replace(QLatin1String("medium=\"pipe\""), QLatin1String("medium=\"signal\""))},
 		};
 	}
 
@@ -724,6 +730,73 @@ class tst_pipeflow : public QObject
 			QCOMPARE(PidFlow::direction(pipe), PidFlow::Direction::Forward);
 			QCOMPARE(PidFlow::direction(nullptr), PidFlow::Direction::Unknown);
 			QVERIFY(PidFlow::text(nullptr).isEmpty());
+		}
+
+			// ---- a whole folio at once (step 9f-ter) ----
+			// What the lists of a project read: every pipe of a folio in one
+			// build, each with what direction() says of it alone
+		void theDirectionsOfAFolioAtOnce()
+		{
+			Scene scene;
+				// one way, a pipe drawn against the flow among them; nothing
+				// beyond equipment
+			Element *tank = scene.add("tank.elmt");
+			Element *valve = scene.add("valve.elmt");
+			Element *check = scene.add("check.elmt");
+			Element *other = scene.add("tank.elmt");
+			Element *last = scene.add("valve.elmt");
+			QVERIFY(scene.pipe(tank, "N2", valve, "N1"));
+			QVERIFY(scene.pipe(check, "N1", valve, "N2"));
+			QVERIFY(scene.pipe(check, "N2", other, "N1"));
+			QVERIFY(scene.pipe(other, "N2", last, "N1"));
+				// a tee: two come in, its branch goes out by its rule
+			Element *left = scene.add("pump.elmt", 600);
+			Element *tee = scene.add("tee.elmt", 600);
+			Element *right = scene.add("pump.elmt", 600);
+			Element *below = scene.place_below(tee);
+			QVERIFY(scene.pipe(left, "N2", tee, "N1"));
+			QVERIFY(scene.pipe(right, "N2", tee, "N2"));
+			QVERIFY(scene.pipe(tee, "N3", below, "N1"));
+				// both ways
+			Element *both = scene.add("both.elmt", 1000);
+			Element *filter = scene.add("tank.elmt", 1000);
+			QVERIFY(scene.pipe(both, "N2", filter, "N1"));
+				// two arrows facing each other
+			Element *first = scene.add("arrow.elmt", 1400);
+			Element *between = scene.add("valve.elmt", 1400);
+			Element *second = scene.add("arrow.elmt", 1400);
+			QVERIFY(scene.pipe(first, "N2", between, "N1"));
+			QVERIFY(scene.pipe(between, "N2", second, "N2"));
+				// a wire and a signal line
+			Element *device = scene.add("device.elmt", 1800);
+			Element *relay = scene.add("device.elmt", 1800);
+			Element *bubble = scene.add("signal.elmt", 1800);
+			Element *positioner = scene.add("signal.elmt", 1800);
+			Conductor *wire = scene.pipe(device, "N2", relay, "N1");
+			Conductor *signal = scene.pipe(bubble, "N2", positioner, "N1");
+			QVERIFY(wire && signal);
+			QVERIFY(wire->medium() != TerminalData::Pipe);
+			QVERIFY(signal->medium() != TerminalData::Pipe);
+
+			const QHash<const Conductor *, PidFlow::Direction> found = PidFlow::directions(scene.folio);
+			QVERIFY(!found.contains(wire));
+			QVERIFY(!found.contains(signal));
+			int pipes = 0;
+			QList<PidFlow::Direction> met;
+			for (const Conductor *conductor : scene.folio->conductors()) {
+				if (conductor->medium() != TerminalData::Pipe) continue;
+				++pipes;
+				QVERIFY(found.contains(conductor));
+				QCOMPARE(found.value(conductor), PidFlow::direction(conductor));
+				if (!met.contains(found.value(conductor))) met << found.value(conductor);
+			}
+			QCOMPARE(pipes, 10);
+			QCOMPARE(found.size(), pipes);
+				// every answer was among them
+			QCOMPARE(met.size(), 5);
+
+				// no folio, nothing
+			QVERIFY(PidFlow::directions(nullptr).isEmpty());
 		}
 
 			// ---- shown ----

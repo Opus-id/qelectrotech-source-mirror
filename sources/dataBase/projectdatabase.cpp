@@ -3023,7 +3023,11 @@ QSqlQuery projectDataBase::newQuery(const QString &query, QString *error) {
 	static const QRegularExpression drawing_tables(
 			QStringLiteral("\\b(independent_text|image|drawing_item_view)\\b|(?<!')\\bshape\\b(?!')"),
 			QRegularExpression::CaseInsensitiveOption);
-	if (m_project && m_project->unloadedFolioCount() && drawing_tables.match(query).hasMatch()) {
+		//So does the direction of flow of the pipes of a P&ID, never
+		//written, worked out on the built folios (PidLists::flowNamedIn())
+	const bool pid_flow = m_project && PidLists::flowNamedIn(query);
+	if (m_project && m_project->unloadedFolioCount()
+		&& (pid_flow || drawing_tables.match(query).hasMatch())) {
 		m_project->loadFolios();
 	}
 		//Checking each update against a full rebuild (refresh()): each
@@ -3053,6 +3057,11 @@ QSqlQuery projectDataBase::newQuery(const QString &query, QString *error) {
 		//The lists of a P&ID are TEMP too, and made in the same way
 	if (PidLists::namedIn(query)) {
 		PidLists::refresh(m_data_base);
+			//The directions as the folios stand now, at each read: never
+			//out of date
+		if (pid_flow) {
+			PidLists::refreshFlow(m_data_base, m_project);
+		}
 	}
 
 	// First gate: which kind of statement is acceptable here at all. A

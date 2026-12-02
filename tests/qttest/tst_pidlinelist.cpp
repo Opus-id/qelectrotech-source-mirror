@@ -324,10 +324,13 @@ private slots:
 		QCOMPARE(project.state(), QETProject::Ok);
 
 		const ProjectReports::Report lines = ProjectReports::report(QStringLiteral("pid_lines"));
-		QCOMPARE(lines.source, PidLists::linesView());
+			//with the direction of flow since the step 9f-ter (tst_pidlineflow):
+			//the same columns first
+		QCOMPARE(lines.source, PidLists::lineFlowView());
 		const ProjectReports::Table line_table = ProjectReports::read(&project, lines);
 		QVERIFY2(line_table.error.isEmpty(), qPrintable(line_table.error));
-		QCOMPARE(line_table.headers, PidLists::lineColumns());
+		QCOMPARE(line_table.headers, PidLists::lineFlowColumns());
+		QCOMPARE(line_table.headers.mid(0, PidLists::lineColumns().size()), PidLists::lineColumns());
 		QCOMPARE(line_table.rows.size(), 4);
 		QCOMPARE(line_table.rows.at(0).at(0), QStringLiteral("101"));
 		QCOMPARE(line_table.rows.at(3).at(0), QStringLiteral("(no number)"));

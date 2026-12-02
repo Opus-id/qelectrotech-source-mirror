@@ -326,6 +326,35 @@ namespace {
 		solver.solve();
 		return ids;
 	}
+
+		/// The nozzles of @p folio: the seeds of a build() of all of it
+	QList<const Terminal *> nozzlesOf(const Diagram *folio)
+	{
+		QList<const Terminal *> seeds;
+		for (const Element *element : folio->elements()) {
+			for (const Terminal *terminal : element->terminals()) {
+				if (terminal->medium() == TerminalData::Pipe) {
+					seeds << terminal;
+				}
+			}
+		}
+		return seeds;
+	}
+
+		/// The direction of a pipe whose last terminal is in @p state: the
+		/// fluid comes into the symbol of its last terminal when it goes from
+		/// the first to the last
+	Direction alongPipe(Solver::State state)
+	{
+		switch (state) {
+			case Solver::State::In:       return Direction::Forward;
+			case Solver::State::Out:      return Direction::Backward;
+			case Solver::State::Both:     return Direction::Both;
+			case Solver::State::Conflict: return Direction::Conflict;
+			case Solver::State::Unknown:  break;
+		}
+		return Direction::Unknown;
+	}
 }
 
 Direction direction(const Conductor *pipe)
@@ -338,16 +367,39 @@ Direction direction(const Conductor *pipe)
 	QList<const Element *> junctions;
 	const QHash<const Terminal *, int> ids = build({pipe->terminal1, pipe->terminal2}, solver,
 												   nozzles, junctions);
-		//The fluid comes into the symbol of its last terminal: it goes from
-		//the first to the last
-	switch (solver.state(ids.value(pipe->terminal2))) {
-		case Solver::State::In:       return Direction::Forward;
-		case Solver::State::Out:      return Direction::Backward;
-		case Solver::State::Both:     return Direction::Both;
-		case Solver::State::Conflict: return Direction::Conflict;
-		case Solver::State::Unknown:  break;
+	return alongPipe(solver.state(ids.value(pipe->terminal2)));
+}
+
+QHash<const Conductor *, Direction> directions(const Diagram *folio)
+{
+	QHash<const Conductor *, Direction> found;
+	if (!folio) {
+		return found;
 	}
-	return Direction::Unknown;
+	QList<const Conductor *> pipes;
+	for (const Conductor *conductor : folio->conductors()) {
+		if (conductor->medium() == TerminalData::Pipe && conductor->terminal1 && conductor->terminal2) {
+			pipes << conductor;
+		}
+	}
+	if (pipes.isEmpty()) {
+		return found;
+	}
+		//The nozzles of the folio, then the ends of the pipes drawn on a
+		//terminal which is no nozzle (mediums joined by hand): direction()
+		//starts from both ends of its pipe
+	QList<const Terminal *> seeds = nozzlesOf(folio);
+	for (const Conductor *pipe : std::as_const(pipes)) {
+		seeds << pipe->terminal1 << pipe->terminal2;
+	}
+	Solver solver;
+	QList<const Terminal *> nozzles;
+	QList<const Element *> junctions;
+	const QHash<const Terminal *, int> ids = build(seeds, solver, nozzles, junctions);
+	for (const Conductor *pipe : std::as_const(pipes)) {
+		found.insert(pipe, alongPipe(solver.state(ids.value(pipe->terminal2))));
+	}
+	return found;
 }
 
 QString symbolName(const Element *symbol)
@@ -432,14 +484,7 @@ namespace {
 	QHash<const Element *, QStringList> compute(const Diagram *folio)
 	{
 		QHash<const Element *, QStringList> notes;
-		QList<const Terminal *> seeds;
-		for (const Element *element : folio->elements()) {
-			for (const Terminal *terminal : element->terminals()) {
-				if (terminal->medium() == TerminalData::Pipe) {
-					seeds << terminal;
-				}
-			}
-		}
+		const QList<const Terminal *> seeds = nozzlesOf(folio);
 		if (seeds.isEmpty()) {
 			return notes;
 		}

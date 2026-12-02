@@ -1123,6 +1123,14 @@ qet_add_app_test(tst_pidlinelist tst_pidlinelist.cpp)
 add_dependencies(tst_pidlinelist qelectrotech)
 target_compile_definitions(tst_pidlinelist PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+# The same lists with the direction of flow (step 9f-ter): where each line
+# comes from and goes, the two ends of a pipe along the flow, the side of each
+# end; worked out on the built folios when a query names it, never written;
+# the same from .qet, .qetz and .qetdb; a table on a folio which asks for it.
+qet_add_app_test(tst_pidlineflow tst_pidlineflow.cpp)
+add_dependencies(tst_pidlineflow qelectrotech)
+target_compile_definitions(tst_pidlineflow PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 # "Correct" on a size reported (8r-3 a): a diamond of two sizes offers its size
 # to the line or the size of the line to the nozzle; an inline item between two
 # sizes, either for the whole line; a band, the sizes of the series around it.

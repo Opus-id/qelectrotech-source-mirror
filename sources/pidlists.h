@@ -79,7 +79,38 @@
 	request: a query that names one (namedIn()) has them made first
 	(refresh()). Every row comes from a table filled when the project is
 	opened, so a folio not built gives the same rows.
+
+	The same lists with the direction of flow (step 9f-ter). The direction
+	is never written: it is worked out on the built folios (PidFlow), so a
+	query that names one of what follows (flowNamedIn()) has every folio
+	built first, as a read of the drawing tables has
+	(projectDataBase::newQuery()), then the table filled (refreshFlow()).
+	The views above stay as they are and build nothing: a script chooses.
+	- flowDirectionsTable(): (pipe_uuid, direction), one row per pipe whose
+	  direction is known: "forward" (from its first end to its last one, as
+	  drawn), "backward", "both" (both ways in turn) or "conflict".
+	- pipeFlowView(): pipesView(), then direction ("unknown" for the pipes
+	  the table leaves out) and its two ends in the direction of flow,
+	  flow_from_... and flow_to_... (uuid, label, type, nozzle): from_...
+	  and to_... as they are when forward, swapped when backward, empty
+	  otherwise.
+	- lineElementFlowView(): lineElementsView(), then flow_side: "from" for
+	  an end the line leaves, "to" for an end it reaches, empty on the line
+	  and for an end whose pipe has no direction of one way.
+	- lineFlowView(): linesView(), then flow_from and flow_to, the ends of
+	  each side joined by ", " in the order of ends, flow_state, and the
+	  uuids of the same symbols (flow_from_uuids, flow_to_uuids). An end is
+	  written by its label; without one, by the other line numbers which
+	  end on it joined by " / " (the branch of a tee: "102"), but equipment
+	  (a tank not tagged yet is no line); else by its type. Two off-page
+	  connectors linked to each other, both ends of the line, are no end of
+	  it: the line goes on. flow_state is empty when every pipe of the line
+	  goes one way, else what was found among "both", "conflict" and
+	  "unknown", joined by " / ": the list never says a direction the
+	  drawing does not give. All empty for the pipes without a line number.
 */
+class QETProject;
+
 namespace PidLists
 {
 	QString equipmentView();
@@ -90,6 +121,10 @@ namespace PidLists
 	QString pipeEndsView();
 	QString lineElementsView();
 	QString linesView();
+	QString flowDirectionsTable();
+	QString pipeFlowView();
+	QString lineElementFlowView();
+	QString lineFlowView();
 
 		/// The columns of each view, in order
 	QStringList equipmentColumns();
@@ -98,16 +133,29 @@ namespace PidLists
 	QStringList pipeEndColumns();
 	QStringList lineElementColumns();
 	QStringList lineColumns();
+		/// Those of the views with the direction of flow: the columns of
+		/// the view each one is made of, then its own
+	QStringList pipeFlowColumns();
+	QStringList lineElementFlowColumns();
+	QStringList lineFlowColumns();
 
 		/// @p sql names one of them: refresh() is to run before it
 	bool namedIn(const QString &sql);
+		/// @p sql names one of those which hold the direction of flow: the
+		/// folios are to be built, then refreshFlow() run after refresh()
+	bool flowNamedIn(const QString &sql);
 
-		/// Make the table and the views on @p db, a project database
+		/// Make the tables and the views on @p db, a project database
 		/// (that of an open project, or a .qetdb read itself), and fill the
-		/// table from the codification @p db holds. Made again each time,
-		/// so an old definition never outlives a change.
+		/// table of codes from the codification @p db holds. Made again each
+		/// time, so an old definition never outlives a change.
 		/// @return false if one of them could not be made
 	bool refresh(QSqlDatabase db);
+		/// Fill flowDirectionsTable() on @p db, which refresh() made, with
+		/// the direction of each pipe of the built folios of @p project,
+		/// those not known left out; emptied first, so never out of date.
+		/// @return false if a row could not be written
+	bool refreshFlow(QSqlDatabase db, const QETProject *project);
 }
 
 #endif

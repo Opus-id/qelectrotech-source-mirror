@@ -1336,7 +1336,8 @@ int queryDatabaseFile(const QString &file, const QString &sql, Print print, QStr
 /// turn, as qet.query() runs it (read-only, one SELECT), and print every
 /// row with the file it came from first: CSV, or a JSON array of objects
 /// with @p json. A .qetdb is read itself, without opening the project
-/// (QET_QUERY_OPEN_PROJECT=1 opens it as the others). A file that cannot
+/// (QET_QUERY_OPEN_PROJECT=1 opens it as the others, and so does a query
+/// which names the direction of flow of a P&ID). A file that cannot
 /// be opened or queried is reported on stderr and the others still run;
 /// the exit code says whether any failed.
 int queryProjects(const QString &sql, const QStringList &files, bool json)
@@ -1398,7 +1399,9 @@ int queryProjects(const QString &sql, const QStringList &files, bool json)
 			continue;
 		}
 		QString error;
-		if (QetDbFile::isDatabasePath(file) && !open_every_project) {
+			//The direction of flow of a P&ID is worked out on the built
+			//folios, which a .qetdb read itself has none of: opened
+		if (QetDbFile::isDatabasePath(file) && !open_every_project && !PidLists::flowNamedIn(sql)) {
 			const int result = queryDatabaseFile(file, sql, print, &error);
 			if (result == 1) err << file << ": " << error << "\n";
 			if (result != 0) failed = true;

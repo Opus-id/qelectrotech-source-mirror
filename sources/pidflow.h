@@ -180,6 +180,11 @@ namespace PidFlow
 		/// The direction of flow along @p pipe; Unknown for a signal line
 		/// or a wire
 	Direction direction(const Conductor *pipe);
+		/// The direction of every pipe of @p folio, worked out once for all of
+		/// them: what direction() says of each, without a build per pipe (the
+		/// lists of a project, step 9f-ter). A pipe whose direction is not
+		/// known is there too; a signal line and a wire are not.
+	QHash<const Conductor *, Direction> directions(const Diagram *folio);
 		/// The direction of @p pipe as the user reads it: "from PC-01 (N2)
 		/// to VC-03 (N1)", "both ways", "unknown" or "disagreement (FL-01,
 		/// CV-02)", the symbols in cause; nothing for a signal line or a wire

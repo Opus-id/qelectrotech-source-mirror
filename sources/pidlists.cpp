@@ -18,9 +18,14 @@
 #include "pidlists.h"
 
 #include "dataBase/projectdatabase.h"
+#include "diagram.h"
 #include "pidcodification.h"
+#include "pidflow.h"
 #include "pidtag.h"
+#include "properties/elementdata.h"
 #include "properties/terminaldata.h"
+#include "qetgraphicsitem/conductor.h"
+#include "qetproject.h"
 
 #include <QDebug>
 #include <QDomDocument>
@@ -141,6 +146,10 @@ QString PidLists::pipeDataView()      { return QStringLiteral("qet_pid_pipe_data
 QString PidLists::pipeEndsView()      { return QStringLiteral("qet_pid_pipe_ends"); }
 QString PidLists::lineElementsView()  { return QStringLiteral("qet_pid_line_elements"); }
 QString PidLists::linesView()         { return QStringLiteral("qet_pid_lines"); }
+QString PidLists::flowDirectionsTable() { return QStringLiteral("qet_pid_flow_directions"); }
+QString PidLists::pipeFlowView()        { return QStringLiteral("qet_pid_pipe_flow"); }
+QString PidLists::lineElementFlowView() { return QStringLiteral("qet_pid_line_element_flow"); }
+QString PidLists::lineFlowView()        { return QStringLiteral("qet_pid_line_flow"); }
 
 QStringList PidLists::equipmentColumns()
 {
@@ -198,11 +207,43 @@ QStringList PidLists::lineColumns()
 				   << QStringLiteral("pipes") << QStringLiteral("folios");
 }
 
+QStringList PidLists::pipeFlowColumns()
+{
+	QStringList columns = pipeColumns() << QStringLiteral("direction");
+	for (const QString &end : {QStringLiteral("flow_from"), QStringLiteral("flow_to")})
+		for (const QString &part : {QStringLiteral("uuid"), QStringLiteral("label"),
+									QStringLiteral("type"), QStringLiteral("nozzle")})
+			columns << end + QLatin1Char('_') + part;
+	return columns;
+}
+
+QStringList PidLists::lineElementFlowColumns()
+{
+	return lineElementColumns() << QStringLiteral("flow_side");
+}
+
+QStringList PidLists::lineFlowColumns()
+{
+	return lineColumns() << QStringLiteral("flow_from") << QStringLiteral("flow_to")
+						 << QStringLiteral("flow_state") << QStringLiteral("flow_from_uuids")
+						 << QStringLiteral("flow_to_uuids");
+}
+
 bool PidLists::namedIn(const QString &sql)
 {
 	static const QRegularExpression objects(
 			QStringLiteral("\\bqet_pid_(equipment|equipment_data|codes|pipes|pipe_data|pipe_ends"
 						   "|line_elements|lines)\\b"),
+			QRegularExpression::CaseInsensitiveOption);
+	return objects.match(sql).hasMatch() || flowNamedIn(sql);
+}
+
+bool PidLists::flowNamedIn(const QString &sql)
+{
+		//Whole names: qet_pid_pipes is not in qet_pid_pipe_flow, nor
+		//qet_pid_line_flow in qet_pid_lines
+	static const QRegularExpression objects(
+			QStringLiteral("\\bqet_pid_(flow_directions|pipe_flow|line_element_flow|line_flow)\\b"),
 			QRegularExpression::CaseInsensitiveOption);
 	return objects.match(sql).hasMatch();
 }
@@ -335,6 +376,91 @@ bool PidLists::refresh(QSqlDatabase db)
 		+ QStringLiteral(" FROM (SELECT line_number, COUNT(*) AS pipes FROM temp.%1 GROUP BY line_number) l")
 			.arg(pipesView()));
 
+		//The same lists with the direction of flow (step 9f-ter). The
+		//directions are those of the built folios, written by refreshFlow():
+		//a pipe which has no row there has no known direction.
+	run(QStringLiteral("CREATE TEMP TABLE IF NOT EXISTS %1 ("
+					   "pipe_uuid TEXT PRIMARY KEY NOT NULL, direction TEXT NOT NULL)").arg(flowDirectionsTable()));
+
+		//The pipes: their two ends in the direction of flow, those drawn
+		//swapped for a pipe drawn against it
+	QStringList pipe_flow_columns;
+	for (const QString &column : pipeColumns())
+		pipe_flow_columns << QStringLiteral("p.%1 AS %1").arg(column);
+	pipe_flow_columns << QStringLiteral("COALESCE(f.direction, 'unknown') AS direction");
+	const QList<QPair<QString, QString>> flow_ends{{QStringLiteral("from"), QStringLiteral("to")},
+												   {QStringLiteral("to"), QStringLiteral("from")}};
+	for (const auto &end : flow_ends)
+		for (const QString &part : {QStringLiteral("uuid"), QStringLiteral("label"),
+									QStringLiteral("type"), QStringLiteral("nozzle")})
+			pipe_flow_columns << QStringLiteral("CASE f.direction WHEN 'forward' THEN COALESCE(p.%1_%3, '') "
+												"WHEN 'backward' THEN COALESCE(p.%2_%3, '') ELSE '' END AS flow_%1_%3")
+								 .arg(end.first, end.second, part);
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(pipeFlowView()));
+	run(QStringLiteral("CREATE TEMP VIEW %1 AS SELECT ").arg(pipeFlowView())
+		+ pipe_flow_columns.join(QStringLiteral(", "))
+		+ QStringLiteral(" FROM temp.%1 p LEFT JOIN temp.%2 f ON f.pipe_uuid = p.uuid")
+			.arg(pipesView(), flowDirectionsTable()));
+
+		//The symbols of a line: the side of each of its ends, which receives
+		//one pipe of the line only
+	QStringList element_flow_columns;
+	for (const QString &column : lineElementColumns())
+		element_flow_columns << QStringLiteral("x.%1 AS %1").arg(column);
+	const QString pipe_of_end = QStringLiteral(
+			"EXISTS (SELECT 1 FROM temp.%1 pf WHERE pf.line_number = x.line_number AND pf.flow_%2_uuid = x.uuid)");
+	element_flow_columns << QStringLiteral("CASE WHEN x.place <> 'end' THEN '' WHEN %1 THEN 'from' "
+										   "WHEN %2 THEN 'to' ELSE '' END AS flow_side")
+							.arg(pipe_of_end.arg(pipeFlowView(), QStringLiteral("from")),
+								 pipe_of_end.arg(pipeFlowView(), QStringLiteral("to")));
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(lineElementFlowView()));
+	run(QStringLiteral("CREATE TEMP VIEW %1 AS SELECT ").arg(lineElementFlowView())
+		+ element_flow_columns.join(QStringLiteral(", "))
+		+ QStringLiteral(" FROM temp.%1 x").arg(lineElementsView()));
+
+		//The lines: where each one comes from and where it goes. An end is
+		//written by its label; without one, by the other lines which end on
+		//it (the branch of a tee), but equipment; else by its type. Two
+		//off-page connectors linked to each other, both ends of the line, are
+		//no end of it: a link is one row or two, read both ways.
+	const QString other_lines = joined(
+			QStringLiteral("y.line_number"), QStringLiteral("temp.%1 y").arg(pipeEndsView()),
+			QStringLiteral("y.element_uuid = z.uuid AND y.line_number <> z.line_number"), false);
+	const QString written = QStringLiteral("CASE WHEN z.label <> '' THEN z.label WHEN z.family <> 'equipment' AND ")
+			+ other_lines + QStringLiteral(" <> '' THEN ") + other_lines + QStringLiteral(" ELSE z.type END");
+	const QString linked_pair = QStringLiteral(
+			"(COALESCE(ze.type, '') IN ('%1', '%2') AND EXISTS (SELECT 1 FROM main.link k JOIN temp.%3 w "
+			"ON w.uuid = CASE WHEN k.element_uuid = z.uuid THEN k.linked_uuid ELSE k.element_uuid END "
+			"WHERE (k.element_uuid = z.uuid OR k.linked_uuid = z.uuid) "
+			"AND w.line_number = z.line_number AND w.place = 'end'))")
+			.arg(ElementData::typeToString(ElementData::NextReport),
+				 ElementData::typeToString(ElementData::PreviousReport), lineElementsView());
+	const auto side_of = [&](const QString &value, const QString &side, const QString &column) {
+		return QStringLiteral("CASE WHEN l.line_number = '' THEN '' ELSE COALESCE((SELECT GROUP_CONCAT(n, ', ') FROM (SELECT ")
+				+ value
+				+ QStringLiteral(" AS n FROM temp.%1 z LEFT JOIN main.element ze ON ze.uuid = z.uuid "
+								 "WHERE z.line_number = l.line_number AND z.flow_side = '%2' AND NOT ")
+					.arg(lineElementFlowView(), side)
+				+ linked_pair
+				+ QStringLiteral(" ORDER BY z.folio_number, z.position, z.uuid)), '') END AS ") + column;
+	};
+	QStringList line_flow_columns;
+	for (const QString &column : lineColumns())
+		line_flow_columns << QStringLiteral("l.%1 AS %1").arg(column);
+	line_flow_columns << side_of(written, QStringLiteral("from"), QStringLiteral("flow_from"))
+					  << side_of(written, QStringLiteral("to"), QStringLiteral("flow_to"))
+					  << QStringLiteral("CASE WHEN l.line_number = '' THEN '' ELSE ")
+						 + joined(QStringLiteral("pf.direction"), QStringLiteral("temp.%1 pf").arg(pipeFlowView()),
+								  QStringLiteral("pf.line_number = l.line_number "
+												 "AND pf.direction NOT IN ('forward', 'backward')"), false)
+						 + QStringLiteral(" END AS flow_state")
+					  << side_of(QStringLiteral("z.uuid"), QStringLiteral("from"), QStringLiteral("flow_from_uuids"))
+					  << side_of(QStringLiteral("z.uuid"), QStringLiteral("to"), QStringLiteral("flow_to_uuids"));
+	run(QStringLiteral("DROP VIEW IF EXISTS temp.%1").arg(lineFlowView()));
+	run(QStringLiteral("CREATE TEMP VIEW %1 AS SELECT ").arg(lineFlowView())
+		+ line_flow_columns.join(QStringLiteral(", "))
+		+ QStringLiteral(" FROM temp.%1 l").arg(linesView()));
+
 		//One row per placed symbol of a family that has a tag, once it has
 		//one. The inner SELECT reads the fields, the outer one names the
 		//unit and chooses the identifier (PidTag::identifier()); last, for
@@ -432,6 +558,50 @@ bool PidLists::refresh(QSqlDatabase db)
 	}
 	if (own_transaction && !db.commit()) {
 		qDebug() << "PidLists::refresh commit" << db.lastError();
+		ok = false;
+	}
+	return ok;
+}
+
+bool PidLists::refreshFlow(QSqlDatabase db, const QETProject *project)
+{
+	QSqlQuery query(db);
+	bool ok = true;
+	const bool own_transaction = db.transaction();
+	if (!query.exec(QStringLiteral("DELETE FROM temp.%1").arg(flowDirectionsTable()))) {
+		qDebug() << "PidLists::refreshFlow" << query.lastError();
+		ok = false;
+	}
+	if (project) {
+		query.prepare(QStringLiteral("INSERT OR REPLACE INTO temp.%1 (pipe_uuid, direction) "
+									 "VALUES (:pipe_uuid, :direction)").arg(flowDirectionsTable()));
+			//One build per folio (PidFlow::directions()), never one per pipe;
+			//a folio is built by the caller, never here
+		for (const Diagram *folio : project->folios()) {
+			if (!folio->isLoaded()) continue;
+			const QHash<const Conductor *, PidFlow::Direction> directions = PidFlow::directions(folio);
+			for (auto it = directions.cbegin() ; it != directions.cend() ; ++it) {
+				QString direction;
+				switch (it.value()) {
+					case PidFlow::Direction::Forward:  direction = QStringLiteral("forward"); break;
+					case PidFlow::Direction::Backward: direction = QStringLiteral("backward"); break;
+					case PidFlow::Direction::Both:     direction = QStringLiteral("both"); break;
+					case PidFlow::Direction::Conflict: direction = QStringLiteral("conflict"); break;
+					case PidFlow::Direction::Unknown:  break;
+				}
+				if (direction.isEmpty()) continue;
+					//As the project database writes conductor.uuid
+				query.bindValue(QStringLiteral(":pipe_uuid"), it.key()->uuid().toString());
+				query.bindValue(QStringLiteral(":direction"), direction);
+				if (!query.exec()) {
+					qDebug() << "PidLists::refreshFlow insert" << query.lastError();
+					ok = false;
+				}
+			}
+		}
+	}
+	if (own_transaction && !db.commit()) {
+		qDebug() << "PidLists::refreshFlow commit" << db.lastError();
 		ok = false;
 	}
 	return ok;
