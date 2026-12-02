@@ -29,7 +29,8 @@
 
 // P&ID tags held twice (9h). A tag names one device in the whole project:
 // two symbols with the same unit, identifier, train and order clash, whatever
-// their folio, plant or location; a loop of instruments does not; a symbol
+// their folio, plant or location, when their tags are written alike (9g-bis:
+// two families whose models differ do not); a loop of instruments does not; a symbol
 // without an order never does; a label typed by hand clashes with any label
 // it equals. Folios not built count and stay so. On the screen, an orange
 // veil behind the tag and a tool tip; "Give the next number" in "Correct";
@@ -390,6 +391,35 @@ class tst_pidduplicatetags : public QObject
 			read.fromSettings(settings, QStringLiteral("print/default"));
 			QVERIFY(read.draw_warnings);
 			settings.clear();
+		}
+
+			// Two families count apart (step 9g-bis): a pump AA and an
+			// instrument AA with the same fields clash when their models
+			// write them alike, not when written otherwise; "Give the next
+			// number" skips an order whose tag the other family holds
+		void anotherFamilyClashesByItsText()
+		{
+			Element *pump = tag(place(m_folio, m_a, 0), "U01", "1");
+			Element *bubble = tag(place(m_folio, m_i, 100), "U01", "1", "AA");
+			tag(place(m_folio, m_i, 200), "U01", "2", "AA");
+			QCOMPARE(label(bubble), QStringLiteral("U01 AA 101"));
+			QCOMPARE(othersOf(pump), QList<QUuid>{bubble->uuid()});
+			QCOMPARE(othersOf(bubble), QList<QUuid>{pump->uuid()});
+				// The pump alone in its counter: 1 is its own, 2 the
+				// bubble U01 AA 102
+			const auto proposal = PidDuplicateTags::proposal(pump);
+			QVERIFY(proposal);
+			QCOMPARE(proposal->text, QStringLiteral("Give the next number (U01 AA 103)"));
+
+			PidCodification written_otherwise = codification();
+			written_otherwise.tag_models.insert(QStringLiteral("instrument"),
+												QStringLiteral("{unit}-{id}-{train}{order:2}"));
+			m_project->setPidCodification(written_otherwise);
+			tag(bubble, "U01", "1", "AA");
+			QCOMPARE(label(bubble), QStringLiteral("U01-AA-101"));
+			QVERIFY(othersOf(pump).isEmpty());
+			QVERIFY(othersOf(bubble).isEmpty());
+			QVERIFY(PidDuplicateTags::groups(m_project).isEmpty());
 		}
 
 			// "Give the next number": this symbol alone, the next order of

@@ -123,6 +123,10 @@ namespace PidTag
 			counted by unit and train whatever their letters (in series), or
 			by unit, train and measured variable, the first letter, when the
 			project says so (PidCodification::parallel_numbering).
+			An order whose tag another element holds, counted apart (another
+			family: a pump PC and a controller PC whose models write them
+			alike), is skipped (sameTagKey()): numbering never makes a
+			duplicate.
 		*/
 	int nextOrder(QETProject *project,
 				  const QString &unit,
@@ -170,6 +174,8 @@ namespace PidTag
 			order the other elements of @p project hold in its unit, identifier
 			and train (its loop, for an instrument). With All, instruments
 			which had the same order still share one (a loop stays a loop).
+			An order is taken when another element holds the same tag
+			(sameTagKey()), whatever its family: a new order skips it.
 			Clashing and Fresh take the elements which have a model of tag
 			and a field (numberPasted()); Unnumbered and All those with a
 			model of tag, a field or not: "Number" of a selection.
@@ -204,8 +210,10 @@ namespace PidTag
 
 		/// What two tags made by the model share when they are the same:
 		/// unit, identifier, train (none is 0) and order, a number as its
-		/// value ("05" is 5); empty for a label typed by hand or a tag
-		/// without an order, which no other tag is the same as
+		/// value ("05" is 5), and the text written: two families whose
+		/// models write the same fields differently never clash. Empty for a
+		/// label typed by hand or a tag without an order, which no other tag
+		/// is the same as
 	QString sameTagKey(const Tagged &tag);
 
 		/**

@@ -43,8 +43,10 @@ class QUndoCommand;
 	here rather than by the place of DuplicateLabels.
 
 	Two tags made by the model are the same when unit, identifier, train and
-	order are (PidTag::sameTagKey()): PT 105 and PIC 105 of one loop are
-	not, two PT 105 are; a symbol without an order never is. A label typed
+	order are, and their text (PidTag::sameTagKey()): PT 105 and PIC 105 of
+	one loop are not, two PT 105 are; a pump PC and a controller PC with
+	the same fields are when their models write them alike (step 9g-bis);
+	a symbol without an order never is. A label typed
 	by hand on such a symbol is the same as any other label of these
 	symbols it equals. The folio reports and the symbols excluded from the
 	parts list (a device drawn twice on purpose) are left out.

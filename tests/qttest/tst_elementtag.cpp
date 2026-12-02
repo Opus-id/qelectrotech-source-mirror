@@ -1239,6 +1239,51 @@ class tst_elementtag : public QObject
 			QCOMPARE(labels, QStringList({"U01 LIC 108", "U01 PT 108"}));
 		}
 
+			// A pump AA and an instrument AA (its letters) count apart; an
+			// order whose tag the other family holds, written alike, is
+			// skipped by the next order, "Number" and a paste (step
+			// 9g-bis); written otherwise, it is free
+		void anOrderHeldByAnotherFamilyIsSkipped()
+		{
+			m_project->setPidCodification(instruments());
+			const QString equipment = QStringLiteral("equipment");
+			const QString family = PidTag::instrumentFamily();
+			Element *pump = tag(place(m_folio, m_a), "U01", "1", "1");
+			Element *aa2 = instrument(place(m_folio, m_i), "AA", "U01", "1", "2");
+			aa2->setPos(100, 0);
+			tag(place(m_folio, m_a), "U01", "1", "3")->setPos(200, 0);
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "AA", "1", nullptr, equipment), 4);
+				// the loops: 3 is the pump U01 AA 103, not the PT 103
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "AA", "1", nullptr, family), 4);
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "PT", "1", nullptr, family), 3);
+			Element *aa4 = instrument(place(m_folio, m_i), "AA", "U01", "1", "4");
+			aa4->setPos(300, 0);
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "AA", "1", nullptr, equipment), 5);
+				// without a family, no model: the counter alone
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "AA", "1"), 4);
+
+				// "Number" a pump without an order, nothing written
+			Element *unnumbered = tag(place(m_folio, m_a), "U01", "1", "");
+			unnumbered->setPos(400, 0);
+			const QHash<Element *, QString> orders =
+					PidTag::newOrders(m_project, {unnumbered}, PidTag::Numbering::Unnumbered);
+			QCOMPARE(orders.value(unnumbered), QStringLiteral("5"));
+				// a copy of the pump 1 takes the next order, past 4
+			const QList<Element *> copied = paste({pump}, QPointF(0, 500));
+			QCOMPARE(copied.size(), 1);
+			QCOMPARE(shownLabel(copied.first()), QStringLiteral("U01 AA 105"));
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "AA", "1", nullptr, family), 6);
+
+				// the instruments written otherwise: 5 is free for them
+			PidCodification written_otherwise = instruments();
+			written_otherwise.tag_models.insert(family, QStringLiteral("{unit}-{id}-{train}{order:2}"));
+			m_project->setPidCodification(written_otherwise);
+			instrument(aa2, "AA", "U01", "1", "2");
+			instrument(aa4, "AA", "U01", "1", "4");
+			QCOMPARE(shownLabel(aa4), QStringLiteral("U01-AA-104"));
+			QCOMPARE(PidTag::nextOrder(m_project, "U01", "AA", "1", nullptr, family), 5);
+		}
+
 			// The loops count the folios not built yet, the family of their
 			// symbols read from the collection of the project
 		void theLoopsCountTheFoliosNotBuilt()

@@ -50,6 +50,7 @@ struct Held
 	QString train;
 	QString order;
 	QString family;
+	QString label;   ///< as written, trimmed
 };
 
 	/// A number as its value ("05" is "5"), any other text trimmed
@@ -85,6 +86,23 @@ QString counterOf(const QETProject *project, const QString &unit, const QString 
 		loop += id.trimmed().left(1).toUpper();
 	}
 	return keyOf(unit, loop, train);
+}
+
+	/// What two tags share when they are the same (PidTag::sameTagKey()):
+	/// their fields (keyOf() and the order as its value) and their text, so
+	/// that two families whose models write them differently never clash
+QString sameTag(const QString &unit, const QString &id, const QString &train,
+				const QString &order, const QString &label)
+{
+	return keyOf(unit, id, train) + QChar(0x1f) + normalized(order)
+			+ QChar(0x1f) + label.trimmed();
+}
+
+	/// The train a numbered tag of @p model is written with: 0 for none
+	/// when the model shows the train (ElementTagWidget::edited())
+QString trainWritten(const QString &model, const QString &train)
+{
+	return train.trimmed().isEmpty() && PidTag::showsTrain(model) ? QStringLiteral("0") : train;
 }
 
 	/// A P&ID symbol of a project (symbolsOf()); element is null on a
@@ -179,9 +197,23 @@ QList<Held> heldTags(QETProject *project)
 					 PidTag::identifier(information, symbol.prefix),
 					 information.value(PidTag::trainKey()).toString(),
 					 information.value(PidTag::orderKey()).toString(),
-					 symbol.family};
+					 symbol.family,
+					 information.value(QETInformation::ELMT_LABEL).toString().trimmed()};
 	}
 	return list;
+}
+
+	/// What the numbered tags of @p held are, but @p besides (sameTag()):
+	/// an order whose tag is one of them is taken, whatever its counter
+QSet<QString> takenTags(const QList<Held> &held, const QSet<const Element *> &besides)
+{
+	QSet<QString> taken;
+	for (const Held &tag : held) {
+		if (tag.element && besides.contains(tag.element)) continue;
+		if (tag.order.trimmed().isEmpty()) continue;
+		taken.insert(sameTag(tag.unit, tag.id, tag.train, tag.order, tag.label));
+	}
+	return taken;
 }
 
 	/// A field of a tag, or a label: what a symbol may be tagged with
@@ -309,8 +341,9 @@ int PidTag::nextOrder(QETProject *project,
 					  const QString &family)
 {
 	const QString key = counterOf(project, unit, id, train, family);
+	const QList<Held> held_tags = heldTags(project);
 	int highest = 0;
-	for (const Held &held : heldTags(project))
+	for (const Held &held : held_tags)
 	{
 		if (besides && held.element == besides) continue;
 		if (counterOf(project, held.unit, held.id, held.train, held.family) != key) continue;
@@ -318,7 +351,27 @@ int PidTag::nextOrder(QETProject *project,
 		const int order = held.order.trimmed().toInt(&number);
 		if (number && order > highest) highest = order;
 	}
-	return highest + 1;
+	int next = highest + 1;
+
+		//An order whose tag another family holds, counted apart (a pump PC
+		//and a controller PC whose models write them alike), is skipped
+	const QString model = project ? project->pidCodification().tag_models.value(family) : QString();
+	if (model.isEmpty()) {
+		return next;
+	}
+	const QSet<QString> taken = takenTags(held_tags, {besides});
+	const QString written_train = trainWritten(model, train);
+		//Written with its train, and with 0 for none when the model shows it
+		//(ElementTagWidget::fillOrder() gives it)
+	auto takenOrder = [&](int order) {
+		const QString text = QString::number(order);
+		return taken.contains(sameTag(unit, id, train, text, label(model, unit, id, written_train, text)))
+				|| taken.contains(sameTag(unit, id, train, text, label(model, unit, id, train, text)));
+	};
+	while (takenOrder(next)) {
+		++next;
+	}
+	return next;
 }
 
 namespace {
@@ -355,23 +408,22 @@ QHash<Element *, QString> ordersOf(QETProject *project, const QList<Element *> &
 	using PidTag::Numbering;
 	const bool fresh = how == Numbering::Fresh;
 
-		//A tag is held by its unit, identifier and train (keyOf()); its order
-		//is counted with others for an instrument numbered by loop
-		//(counterOf()): PT 105 and PIC 105 do not clash, yet the next is 106
-	QHash<QString, QSet<QString>> held;   //orders held, by key
+		//A tag is held by its fields and its text (sameTag()), whatever its
+		//family; its order is counted with others for an instrument numbered
+		//by loop (counterOf()): PT 105 and PIC 105 do not clash, yet the next
+		//is 106
+	const QSet<const Element *> numbered_set(numbered.cbegin(), numbered.cend());
+	const QList<Held> held_tags = heldTags(project);
+	QSet<QString> held = takenTags(held_tags, numbered_set);
 	QHash<QString, int> highest;          //highest numeric order, by counter
-	auto hold = [&held, &highest](const QString &key, const QString &counter, const QString &order) {
-		held[key].insert(normalized(order));
+	auto count = [&highest](const QString &counter, const QString &order) {
 		bool number = false;
 		const int value = order.trimmed().toInt(&number);
 		if (number && value > highest.value(counter)) highest.insert(counter, value);
 	};
-	const QSet<const Element *> numbered_set(numbered.cbegin(), numbered.cend());
-	for (const Held &tag : heldTags(project)) {
+	for (const Held &tag : held_tags) {
 		if (tag.element && numbered_set.contains(tag.element)) continue;
-		if (tag.order.trimmed().isEmpty()) continue;
-		hold(keyOf(tag.unit, tag.id, tag.train),
-			 counterOf(project, tag.unit, tag.id, tag.train, tag.family), tag.order);
+		count(counterOf(project, tag.unit, tag.id, tag.train, tag.family), tag.order);
 	}
 	auto keysOf = [project](const Element *element, QString *counter) {
 		const DiagramContext &information = element->elementInformations();
@@ -380,6 +432,33 @@ QHash<Element *, QString> ordersOf(QETProject *project, const QList<Element *> &
 		const QString train = information.value(PidTag::trainKey()).toString();
 		*counter = counterOf(project, unit, id, train, element->pidFamily());
 		return keyOf(unit, id, train);
+	};
+		//The tags @p element has with @p order, its label as the model writes
+		//it then (the one it holds may have been erased on copy): with its
+		//train, and with 0 for none when the model shows it, as "Number" and
+		//"Give the next number" write it (no train is train 0, keyOf())
+	auto tagsOf = [](const Element *element, const QString &order) {
+		DiagramContext information = element->elementInformations();
+		information.addValue(PidTag::orderKey(), order);
+		const QString unit = information.value(PidTag::unitKey()).toString();
+		const QString id = PidTag::identifier(element);
+		const QString train = information.value(PidTag::trainKey()).toString();
+		QSet<QString> tags{sameTag(unit, id, train, order,
+								   element->withPidLabel(information).value(QETInformation::ELMT_LABEL).toString())};
+		const QString written = trainWritten(element->pidTagModel(), train);
+		if (written != train) {
+			information.addValue(PidTag::trainKey(), written);
+			tags.insert(sameTag(unit, id, train, order,
+								element->withPidLabel(information).value(QETInformation::ELMT_LABEL).toString()));
+		}
+		return tags;
+	};
+	auto taken = [&held, &tagsOf](const Element *element, const QString &order) {
+		return held.intersects(tagsOf(element, order));
+	};
+	auto hold = [&held, &count, &tagsOf](const Element *element, const QString &counter, const QString &order) {
+		held.unite(tagsOf(element, order));
+		count(counter, order);
 	};
 
 		//The elements that keep their order come first, so that a new
@@ -399,11 +478,11 @@ QHash<Element *, QString> ordersOf(QETProject *project, const QList<Element *> &
 			continue;
 		}
 		QString counter;
-		const QString key = keysOf(element, &counter);
-		if (how == Numbering::Clashing && held.value(key).contains(normalized(order))) {
+		keysOf(element, &counter);
+		if (how == Numbering::Clashing && taken(element, order)) {
 			clashing << element;
 		} else {
-			hold(key, counter, order);
+			hold(element, counter, order);
 		}
 	}
 
@@ -419,10 +498,16 @@ QHash<Element *, QString> ordersOf(QETProject *project, const QList<Element *> &
 		const bool by_loop = counter != key && !fresh && !old_order.trimmed().isEmpty();
 		const QString loop = counter + QChar(0x1f) + normalized(old_order);
 		QString order = by_loop ? loops.value(loop) : QString();
-		if (order.isEmpty() || held.value(key).contains(order)) {
-			order = QString::number(highest.value(counter) + 1);
+		if (order.isEmpty() || taken(element, order)) {
+				//The next of its counter, past an order whose tag another
+				//family holds (a pump PC and a controller PC)
+			int next = highest.value(counter) + 1;
+			while (taken(element, QString::number(next))) {
+				++next;
+			}
+			order = QString::number(next);
 		}
-		hold(key, counter, order);
+		hold(element, counter, order);
 		if (by_loop) {
 			loops.insert(loop, order);
 		}
@@ -525,7 +610,7 @@ QString PidTag::sameTagKey(const Tagged &tag)
 	if (!tag.fields || order.isEmpty()) {
 		return QString();
 	}
-	return keyOf(tag.unit, tag.id, tag.train) + QChar(0x1f) + order;
+	return sameTag(tag.unit, tag.id, tag.train, order, tag.label);
 }
 
 namespace {
