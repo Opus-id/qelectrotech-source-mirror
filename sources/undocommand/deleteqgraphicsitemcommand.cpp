@@ -387,12 +387,34 @@ namespace {
 	}
 
 	/**
+		@return true, and the point in @a corner, when the line goes
+		through a symbol from @a first to @a second, two nozzles at a
+		right angle (an angle valve): where the axis of the one meets the
+		axis of the other, so that the line joined again turns there
+		instead of cutting across (D8, 10-d-2)
+	*/
+	bool cornerBetween(const Terminal *first, const Terminal *second, QPointF *corner)
+	{
+		const bool first_across_x = first->orientation() == Qet::East
+				|| first->orientation() == Qet::West;
+		const bool second_across_x = second->orientation() == Qet::East
+				|| second->orientation() == Qet::West;
+		if (first_across_x == second_across_x) {
+			return false;
+		}
+		const QPointF a = first->dockConductor(), b = second->dockConductor();
+		*corner = first_across_x ? QPointF(b.x(), a.y()) : QPointF(a.x(), b.y());
+		return true;
+	}
+
+	/**
 		@return the route of the pipe which joins @a one and @a two, the
 		ends of the line on either side of a removed symbol, through its
 		nozzles @a first and @a second (7c): the routes of the two pipes it
-		replaces, through where the symbol stood, from @a one when
-		@a one_first. Empty when a side goes through other removed symbols:
-		the pipe then takes the route of a new one.
+		replaces, through where the symbol stood, turning at the corner of
+		an angle valve (cornerBetween()), from @a one when @a one_first.
+		Empty when a side goes through other removed symbols: the pipe then
+		takes the route of a new one.
 	*/
 	QList<QPointF> rejoinedRoute(const RunEnd &one, const Terminal *first,
 								 const RunEnd &two, const Terminal *second, bool one_first)
@@ -403,6 +425,10 @@ namespace {
 			return {};
 		}
 		std::reverse(from_two.begin(), from_two.end());
+		QPointF corner;
+		if (cornerBetween(first, second, &corner)) {
+			from_one << corner;
+		}
 		QList<QPointF> points = from_one + from_two;
 		if (!one_first) {
 			std::reverse(points.begin(), points.end());
@@ -481,9 +507,10 @@ namespace {
 
 	/**
 		@return the nozzle of the run of its symbol (joinedRun()) facing
-		@a nozzle, the way a line goes on through it: N2 for N1; none for
-		the branch of a tee, a symbol without a run, or when two could be
-		chosen
+		@a nozzle, the way a line goes on through it: N2 for N1; the other
+		one of a run of two nozzles at a right angle (an angle valve); none
+		for the branch of a tee, a symbol without a run, or when two could
+		be chosen
 	*/
 	Terminal *opposedRunNozzle(const Terminal *nozzle)
 	{
@@ -496,17 +523,29 @@ namespace {
 			return nullptr;
 		}
 		Terminal *found = nullptr;
+		Terminal *other = nullptr;
+		int others = 0;
 		for (Terminal *t : element->terminals())
 		{
 			if (t == nozzle || t->medium() != TerminalData::Pipe
-				|| !run.contains(t->baseName())
-				|| !Qet::isOpposed(t->orientation(), nozzle->orientation())) {
+				|| !run.contains(t->baseName())) {
+				continue;
+			}
+			other = t;
+			++others;
+			if (!Qet::isOpposed(t->orientation(), nozzle->orientation())) {
 				continue;
 			}
 			if (found) {
 				return nullptr;
 			}
 			found = t;
+		}
+			//A run of two nozzles which do not face each other, an angle
+			//valve: the line turns through it, from one to the other (D8,
+			//10-d-2), as it went in (autoBreakConductors(), angleExit())
+		if (!found && others == 1) {
+			found = other;
 		}
 		return found;
 	}
@@ -665,7 +704,8 @@ namespace {
 	side are joined, with the data of the pipe on the N1 side. A pipe has
 	no potential, so setPotentialsOfRemovedElements() never does this.
 	- through two opposed nozzles of the run only: the branch of a tee
-	  goes with the tee, as before;
+	  goes with the tee, as before; through the two nozzles of an angle
+	  valve, turning at its corner (10-d-2);
 	- one side touching another symbol with no pipe: the pipe left goes
 	  to the nozzle it touched; both sides touching: nothing, there is no
 	  line data to take;

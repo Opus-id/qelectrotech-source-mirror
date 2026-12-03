@@ -76,6 +76,17 @@ bool isFreeEndOf(const Terminal *nozzle, const Conductor *pipe)
 	return pipe && PidFreeEnd::pipeOf(nozzle) == pipe;
 }
 
+	/// @p element stands on @p nozzle (P&ID, 10-d-2): its nozzle lies
+	/// within the symbol, or as far from it as a pipe may lie from a
+	/// symbol placed on it (liesOnConductor())
+bool standsOn(const Element *element, const Terminal *nozzle)
+{
+	const qreal tolerance = qMax(5.0, qMax(Diagram::xGrid, Diagram::yGrid) / 2.0) + 0.01;
+	return element->sceneBoundingRect()
+			.adjusted(-tolerance, -tolerance, tolerance, tolerance)
+			.contains(nozzle->dockConductor());
+}
+
 	/// The free end of a line on @p nozzle of @p element, facing the same
 	/// way: the symbol takes the line on there (P&ID, 5l-1c)
 Terminal *freeEndOn(Diagram *diagram, const Element *element, Terminal *nozzle,
@@ -111,19 +122,20 @@ Terminal *freeEndOn(Diagram *diagram, const Element *element, Terminal *nozzle,
 	/// the nozzle (a line brought off the grid by the magnet) is moved onto
 	/// it, unless it is the first one. Empty when no stretch fits: the new
 	/// piece then takes the route of a new conductor, as before.
-QList<QPointF> keptRoute(const Conductor *line, const Terminal *from, const Terminal *nozzle)
+	/// See keptRoute() below: for a nozzle at @p dock, facing @p way
+QList<QPointF> keptRouteTo(const Conductor *line, const Terminal *from, const QPointF &dock,
+			   Qet::Orientation way)
 {
-	if (!line || !from || !nozzle || (line->terminal1 != from && line->terminal2 != from)) {
+	if (!line || !from || (line->terminal1 != from && line->terminal2 != from)) {
 		return {};
 	}
 	const Terminal *far = line->terminal1 == from ? line->terminal2 : line->terminal1;
 	QList<QPointF> points = PidFreeEnd::cleaned(PidFreeEnd::pathTo(line, far));
-	const QPointF dock = nozzle->dockConductor();
 	const qreal off = qMax(5.0, qMax(Diagram::xGrid, Diagram::yGrid) / 2.0) + 0.01;
-	const bool across_x = nozzle->orientation() == Qet::East || nozzle->orientation() == Qet::West;
+	const bool across_x = way == Qet::East || way == Qet::West;
 		//Outwards from the symbol: the line runs the other way into it
 	QPointF out;
-	switch (nozzle->orientation()) {
+	switch (way) {
 		case Qet::North: out = QPointF(0, -1); break;
 		case Qet::South: out = QPointF(0, 1);  break;
 		case Qet::East:  out = QPointF(1, 0);  break;
@@ -158,6 +170,12 @@ QList<QPointF> keptRoute(const Conductor *line, const Terminal *from, const Term
 		return PidFreeEnd::cleaned(kept);
 	}
 	return {};
+}
+
+QList<QPointF> keptRoute(const Conductor *line, const Terminal *from, const Terminal *nozzle)
+{
+	return nozzle ? keptRouteTo(line, from, nozzle->dockConductor(), nozzle->orientation())
+		      : QList<QPointF>();
 }
 
 	/// The length of @p route
@@ -417,6 +435,16 @@ QList<QPointF> keptPipeRoute(const Conductor *line, const Terminal *from, const 
 }
 
 /**
+	@brief keptPipeRoute
+	See the declaration
+*/
+QList<QPointF> keptPipeRoute(const Conductor *line, const Terminal *from, const QPointF &dock,
+			     Qet::Orientation way)
+{
+	return keptRouteTo(line, from, dock, way);
+}
+
+/**
 	@brief autoBreakConductors
 	For each terminal of @a element, check if its dock point lies on an
 	existing conductor.  If so, break the conductor and reconnect through
@@ -653,11 +681,15 @@ QSet<Terminal *> autoBreakConductors(
 			} else if (other_terminal && ahead < -PidNozzleMagnet::kSamePoint) {
 				join_far = false;
 			}
-				//Never the whole line lost: a symbol against one end of it
-				//(a closure facing away from the line, dropped on its free
-				//end) with no nozzle to carry it on, while its far end stays,
-				//is only placed there; the line is left whole (6b-3c2)
-			if (against_near && !other_terminal && !isFreeEndOf(best_other, line)) {
+				//Never a piece of the line lost: a symbol with no nozzle to
+				//carry the line on (a closure facing away from it, dropped
+				//on its free end, 6b-3c2; the branch of a tee or a symbol
+				//with a single nozzle dropped in the middle of it, 10-d-2)
+				//is only placed there; the line is left whole. But for a
+				//free end beyond it which the symbol stands on: the symbol
+				//ends the line there, and takes it
+			if (!other_terminal
+				&& !(isFreeEndOf(best_other, line) && standsOn(element, best_other))) {
 				used_terminals.remove(t);
 				continue;
 			}

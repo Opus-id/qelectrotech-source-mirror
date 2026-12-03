@@ -94,9 +94,25 @@ class tst_conductormedium : public QObject
 		return doc.documentElement();
 	}
 
+		// A symbol with a single nozzle N1 (west), as a vent or an arrow
+	static QDomElement endDefinition(QDomDocument &doc)
+	{
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{76666666-6666-6666-6666-666666666666}\"/>"
+			"<names><name lang=\"en\">End</name></names><description>"
+			"<line x1=\"-10\" y1=\"0\" x2=\"0\" y2=\"0\" end1=\"none\" end2=\"none\" "
+			"length1=\"1.5\" length2=\"1.5\" style=\"line-style:normal;line-weight:normal;"
+			"filling:none;color:black\" antialias=\"false\"/>"
+			"<terminal name=\"N1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+			"</description></definition>"));
+		return doc.documentElement();
+	}
+
 	QETProject m_project;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_electrical, m_pipe, m_tee, m_signal, m_angle;
+	ElementsLocation m_electrical, m_pipe, m_tee, m_signal, m_angle, m_end;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -158,7 +174,7 @@ class tst_conductormedium : public QObject
 		{
 			m_project.embeddedElementCollection()->createDir(
 						QStringLiteral("import"), QStringLiteral("cmedium"), NamesList());
-			QDomDocument a, b, c, d, e;
+			QDomDocument a, b, c, d, e, f;
 			m_electrical = add("electrical.elmt",
 					   definition(a, "71111111-1111-1111-1111-111111111111", ""));
 			m_pipe = add("pipe.elmt",
@@ -167,8 +183,9 @@ class tst_conductormedium : public QObject
 			m_signal = add("signal.elmt",
 				       definition(d, "74444444-4444-4444-4444-444444444444", "signal"));
 			m_angle = add("angle.elmt", angleDefinition(e));
+			m_end = add("end.elmt", endDefinition(f));
 			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_tee.exist() && m_signal.exist()
-				&& m_angle.exist());
+				&& m_angle.exist() && m_end.exist());
 			m_folio = m_project.addNewDiagram();
 		}
 
@@ -1047,6 +1064,45 @@ class tst_conductormedium : public QObject
 			}
 			QVERIFY(n1 && n2);
 			QVERIFY(n1->conductors().isEmpty() && n2->conductors().isEmpty());
+				// nor does its branch take a piece of it: no nozzle carries the
+				// line on, so it is left whole, never lost beyond the tee (D7,
+				// 10-d-2: the piece from a was deleted)
+			Terminal *n3 = facing(tee, Qet::South);
+			QVERIFY(n3);
+			QVERIFY(n3->conductors().isEmpty());
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(to->conductors().size(), 1);
+			QCOMPARE(from->conductors().first(), to->conductors().first());
+		}
+
+			// A symbol with a single nozzle dropped in the middle of a pipe,
+			// its nozzle on the line: nothing carries the line on from it, so
+			// the line is left whole with its data, the symbol only placed
+			// (D7, 10-d-2: the piece beyond the symbol was deleted)
+		void aSymbolWithOneNozzleLeavesTheLineWhole()
+		{
+			m_next_y += 300;
+			const qreal y = m_next_y;
+			Element *a = place(m_pipe, QPointF(0, y));
+			Element *b = place(m_pipe, QPointF(300, y));
+			Element *end = place(m_end, QPointF(160, y));
+			QVERIFY(a && b && end);
+			Terminal *from = a->terminals().at(1);
+			Terminal *to = b->terminals().at(0);
+			Conductor *line = draw(from, to);
+			ConductorProperties data = line->properties();
+			data.m_pipe.line_number = QStringLiteral("L7");
+			line->setProperties(data);
+			Terminal *nozzle = end->terminals().first();
+			QVERIFY(liesOnConductor(line, nozzle->dockConductor()));
+			breakUnder(end, false);
+
+			QVERIFY(nozzle->conductors().isEmpty());
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(to->conductors().size(), 1);
+			QCOMPARE(from->conductors().first(), line);
+			QCOMPARE(to->conductors().first(), line);
+			QCOMPARE(line->properties().m_pipe.line_number, QStringLiteral("L7"));
 		}
 
 			// A valve dropped on a pipe with a nozzle on the nozzle the pipe

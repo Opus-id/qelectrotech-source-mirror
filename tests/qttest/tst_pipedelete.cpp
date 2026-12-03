@@ -60,7 +60,7 @@ class tst_pipedelete : public QObject
 		// m_equipment: two nozzles face to face, no run (a pump); m_tank:
 		// three nozzles, no run
 	ElementsLocation m_valve, m_tee, m_equipment, m_electrical, m_reducer, m_free_end, m_strainer,
-			m_tank;
+			m_tank, m_angle;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -193,6 +193,18 @@ class tst_pipedelete : public QObject
 			m_tank = add("tank.elmt", definition(t, "88888888-8888-8888-8888-888888888888",
 												 "pipe", QString(), true));
 			QVERIFY(m_tank.exist());
+				// an angle valve: N1 (west) and N2 (south), its run
+			QDomDocument g;
+			g.setContent(QStringLiteral(
+				"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_inline=\"true\" "
+				"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+				"<uuid uuid=\"{89999999-9999-9999-9999-999999999999}\"/><names><name lang=\"en\">A</name></names>"
+				"<description>"
+				"<terminal name=\"N1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+				"<terminal name=\"N2\" x=\"0\" y=\"10\" orientation=\"s\" type=\"Generic\" medium=\"pipe\"/>"
+				"</description></definition>"));
+			m_angle = add("angle.elmt", g.documentElement());
+			QVERIFY(m_angle.exist());
 			m_folio = m_project.addNewDiagram();
 		}
 
@@ -294,6 +306,48 @@ class tst_pipedelete : public QObject
 			m_folio->undoStack().undo();
 			m_folio->undoStack().redo();
 			QCOMPARE(routeFromA(), expected);
+		}
+
+			// An angle valve (N1 west, N2 south, on its run) taken away: its
+			// two pipes are joined, with the data of the N1 side, and the
+			// line turns where the valve stood, never across (D8, 10-d-2:
+			// nothing was joined, the run of two nozzles not face to face)
+		void anAngleValveTakenAwayLeavesOnePipeTurningAtItsCorner()
+		{
+			m_next_y += 600;
+			const qreal y = m_next_y;
+			Element *a = place(m_equipment, QPointF(0, y));
+			Element *valve = place(m_angle, QPointF(200, y));
+			Element *b = place(m_equipment, QPointF(200, y + 200));
+			QVERIFY(a && valve && b);
+			b->setRotation(90);
+			Terminal *from = nozzle(a, "N2");
+			Terminal *to = nullptr;
+			for (Terminal *t : b->terminals()) {
+				if (t->orientation() == Qet::North) to = t;
+			}
+			QVERIFY(to);
+			Conductor *p1 = draw(from, nozzle(valve, "N1"), QStringLiteral("W01"), 100);
+			draw(nozzle(valve, "N2"), to, QStringLiteral("W02"), 80);
+			const PipeProperties data = p1->properties().m_pipe;
+
+			remove({valve});
+			Conductor *joined = pipeOn(from);
+			QVERIFY(joins(joined, from, to));
+			QVERIFY(joined->properties().m_pipe == data);
+			QList<QPointF> points;
+			const QPainterPath path = joined->path();
+			for (int i = 0 ; i < path.elementCount() ; ++i) {
+				const QPainterPath::Element &e = path.elementAt(i);
+				points << joined->mapToScene(QPointF(e.x, e.y));
+			}
+			if (joined->terminal1 != from) std::reverse(points.begin(), points.end());
+			const QPointF f = from->dockConductor(), t = to->dockConductor();
+			QCOMPARE(PidFreeEnd::cleaned(points), (QList<QPointF>{f, QPointF(t.x(), f.y()), t}));
+
+			m_folio->undoStack().undo();
+			QCOMPARE(pipeOn(from), p1);
+			QVERIFY(!joined->scene());
 		}
 
 			// P1 drawn from the valve out to a: the pipe left runs from b to a
