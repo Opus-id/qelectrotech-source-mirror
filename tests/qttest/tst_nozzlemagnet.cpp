@@ -477,8 +477,9 @@ class tst_nozzlemagnet : public QObject
 		}
 
 			// (b) A symbol dropped on the pipe of a nozzle already taken, near
-			// it: nozzle against nozzle, the pipe goes on from the other nozzle
-			// of the symbol, with its data; one undo
+			// it: nozzle against nozzle, joined by a pipe of no length which
+			// keeps the data of the line (10-b-bis); the pipe goes on from the
+			// other nozzle of the symbol, with its data; one undo
 		void aSymbolDroppedOnThePipeOfATakenNozzleComesAgainstIt()
 		{
 			const qreal y = nextRow();
@@ -491,7 +492,12 @@ class tst_nozzlemagnet : public QObject
 			Element *v = placeWithMouse(m_pipe, QPointF(31, y + 2));
 			QVERIFY(v);
 			QCOMPARE(v->pos(), QPointF(20, y));
-			QVERIFY(east(a)->conductors().isEmpty());
+			QCOMPARE(east(a)->conductors().size(), 1);
+			QVERIFY(east(a)->isLinkedTo(west(v)));
+			QVERIFY(east(a)->conductors().first()->endsTouch());
+			QCOMPARE(east(a)->conductors().first()->properties().m_pipe.line_number,
+				 QStringLiteral("L2"));
+			QCOMPARE(east(a)->contactNozzle(), west(v));
 			QVERIFY(west(v)->touchesNozzle());
 			QVERIFY(east(v)->isLinkedTo(west(b)));
 			QCOMPARE(east(v)->conductors().first()->properties().m_pipe.line_number,
@@ -535,7 +541,9 @@ class tst_nozzlemagnet : public QObject
 			const int steps = m_folio->undoStack().count();
 			drag(v, QPointF(-69, -98));
 			QCOMPARE(v->pos(), QPointF(20, y));
-			QVERIFY(east(a)->conductors().isEmpty());
+			QCOMPARE(east(a)->conductors().size(), 1);
+			QVERIFY(east(a)->isLinkedTo(west(v)));
+			QVERIFY(east(a)->conductors().first()->endsTouch());
 			QVERIFY(east(v)->isLinkedTo(west(b)));
 			QCOMPARE(m_folio->undoStack().count(), steps + 1);
 			m_folio->undoStack().undo();

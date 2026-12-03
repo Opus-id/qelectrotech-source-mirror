@@ -77,9 +77,26 @@ class tst_conductormedium : public QObject
 		return doc.documentElement();
 	}
 
+		// An angle valve: nozzles N1 (south) and N2 (west), none facing the other
+	static QDomElement angleDefinition(QDomDocument &doc)
+	{
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{75555555-5555-5555-5555-555555555555}\"/>"
+			"<names><name lang=\"en\">Angle</name></names><description>"
+			"<line x1=\"-10\" y1=\"0\" x2=\"0\" y2=\"10\" end1=\"none\" end2=\"none\" "
+			"length1=\"1.5\" length2=\"1.5\" style=\"line-style:normal;line-weight:normal;"
+			"filling:none;color:black\" antialias=\"false\"/>"
+			"<terminal name=\"N1\" x=\"0\" y=\"10\" orientation=\"s\" type=\"Generic\" medium=\"pipe\"/>"
+			"<terminal name=\"N2\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+			"</description></definition>"));
+		return doc.documentElement();
+	}
+
 	QETProject m_project;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_electrical, m_pipe, m_tee, m_signal;
+	ElementsLocation m_electrical, m_pipe, m_tee, m_signal, m_angle;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -141,7 +158,7 @@ class tst_conductormedium : public QObject
 		{
 			m_project.embeddedElementCollection()->createDir(
 						QStringLiteral("import"), QStringLiteral("cmedium"), NamesList());
-			QDomDocument a, b, c, d;
+			QDomDocument a, b, c, d, e;
 			m_electrical = add("electrical.elmt",
 					   definition(a, "71111111-1111-1111-1111-111111111111", ""));
 			m_pipe = add("pipe.elmt",
@@ -149,7 +166,9 @@ class tst_conductormedium : public QObject
 			m_tee = add("tee.elmt", teeDefinition(c));
 			m_signal = add("signal.elmt",
 				       definition(d, "74444444-4444-4444-4444-444444444444", "signal"));
-			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_tee.exist() && m_signal.exist());
+			m_angle = add("angle.elmt", angleDefinition(e));
+			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_tee.exist() && m_signal.exist()
+				&& m_angle.exist());
 			m_folio = m_project.addNewDiagram();
 		}
 
@@ -756,6 +775,330 @@ class tst_conductormedium : public QObject
 			n2 = middle->terminals().at(1);
 			QCOMPARE(n2->conductors().size(), 1);
 			QVERIFY(!routeOf(n2->conductors().first()).contains(QPointF(150, a->pos().y())));
+		}
+
+			// ---- a symbol dropped on a line which goes round (10-b-bis) ----
+			// The nozzle of @p element which faces @p way on the folio
+		static Terminal *facing(Element *element, Qet::Orientation way)
+		{
+			for (Terminal *t : element->terminals()) {
+				if (t->orientation() == way) return t;
+			}
+			return nullptr;
+		}
+
+			// A pipe L1 in a U over what stands between its ends, as the
+			// line from a heat exchanger to the top of a tank: from a's
+			// east nozzle along to x = 100, up 300, along to x = 300, down
+			// into the nozzle on top of b, which faces up. Both ends lie
+			// below most of the line, and b beside it
+		Conductor *lineInAU(Element **a, Element **b)
+		{
+			m_next_y += 900;
+			const qreal y = m_next_y;
+			*a = place(m_pipe, QPointF(0, y));
+			*b = place(m_pipe, QPointF(300, y - 100));
+			if (!*a || !*b) return nullptr;
+			(*b)->setRotation(90);
+			Terminal *top = facing(*b, Qet::North);
+			if (!top) return nullptr;
+			Conductor *line = draw((*a)->terminals().at(1), top);
+			ConductorProperties data = line->properties();
+			data.m_pipe.line_number = QStringLiteral("L1");
+			line->setProperties(data);
+			const QPointF from = (*a)->terminals().at(1)->dockConductor();
+			if (!line->setPathPoints({from, QPointF(100, y), QPointF(100, y - 300),
+						  QPointF(300, y - 300), top->dockConductor()})) {
+				return nullptr;
+			}
+			return line;
+		}
+
+		void aSymbolOnALineWhichGoesRoundKeepsEachPiece_data()
+		{
+			QTest::addColumn<qreal>("dx");
+			QTest::addColumn<qreal>("dy");
+			QTest::addColumn<bool>("upright");
+			QTest::addColumn<int>("stretch");
+			QTest::newRow("first stretch, out of the nozzle") << 50.0  << 0.0    << false << 0;
+			QTest::newRow("riser")                            << 100.0 << -150.0 << true  << 1;
+			QTest::newRow("top")                              << 200.0 << -300.0 << false << 2;
+			QTest::newRow("last stretch, into the nozzle")    << 300.0 << -200.0 << true  << 3;
+		}
+
+			// A valve dropped on any stretch of the U: the nozzle on the
+			// side the line comes from takes the piece of that end, the
+			// other one the piece of the other end, each with its route;
+			// where the ends lie on the folio does not matter (cases a and
+			// b of the C01 trial: on the last stretch the pieces were
+			// crossed and took a new route, through the tank)
+		void aSymbolOnALineWhichGoesRoundKeepsEachPiece()
+		{
+			QFETCH(qreal, dx);
+			QFETCH(qreal, dy);
+			QFETCH(bool, upright);
+			QFETCH(int, stretch);
+			Element *a = nullptr, *b = nullptr;
+			Conductor *line = lineInAU(&a, &b);
+			QVERIFY(line);
+			const qreal y = a->pos().y();
+			const QList<QPointF> whole = routeOf(line);
+			QCOMPARE(whole.size(), 5);
+			Terminal *from = a->terminals().at(1);
+			Terminal *top = facing(b, Qet::North);
+
+			Element *valve = place(m_pipe, QPointF(dx, y + dy));
+			QVERIFY(valve);
+			if (upright) valve->setRotation(90);
+			Terminal *first = valve->terminals().at(0), *second = valve->terminals().at(1);
+			const QPointF before = whole.at(stretch);
+			Terminal *to_a = QLineF(first->dockConductor(), before).length()
+					< QLineF(second->dockConductor(), before).length() ? first : second;
+			Terminal *to_b = to_a == first ? second : first;
+			breakUnder(valve, false);
+
+			QCOMPARE(to_a->conductors().size(), 1);
+			QCOMPARE(to_b->conductors().size(), 1);
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(top->conductors().size(), 1);
+			QCOMPARE(from->conductors().first(), to_a->conductors().first());
+			QCOMPARE(top->conductors().first(), to_b->conductors().first());
+			QList<QPointF> a_route = whole.mid(0, stretch + 1);
+			a_route << to_a->dockConductor();
+			QList<QPointF> b_route;
+			for (int i = whole.size() - 1 ; i > stretch ; --i) b_route << whole.at(i);
+			b_route << to_b->dockConductor();
+			QCOMPARE(routeOf(to_a->conductors().first()), a_route);
+			QCOMPARE(routeOf(to_b->conductors().first()), b_route);
+			QCOMPARE(to_a->conductors().first()->properties().m_pipe.line_number, QStringLiteral("L1"));
+			QCOMPARE(to_b->conductors().first()->properties().m_pipe.line_number, QStringLiteral("L1"));
+
+				// undone, the line is back whole on its route; done again,
+				// the two pieces on theirs
+			m_folio->undoStack().undo();
+			QVERIFY(to_a->conductors().isEmpty() && to_b->conductors().isEmpty());
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(routeOf(from->conductors().first()), whole);
+			m_folio->undoStack().redo();
+			QCOMPARE(routeOf(to_a->conductors().first()), a_route);
+			QCOMPARE(routeOf(to_b->conductors().first()), b_route);
+		}
+
+			// A second valve dropped on the same line: the piece between
+			// the two stays, on its route (case b: it was deleted, its far
+			// end lying behind the nozzle as the crow flies)
+		void aSecondSymbolKeepsThePieceBetweenTheTwo()
+		{
+			Element *a = nullptr, *b = nullptr;
+			QVERIFY(lineInAU(&a, &b));
+			const qreal y = a->pos().y();
+			Element *on_riser = place(m_pipe, QPointF(100, y - 150));
+			Element *on_last = place(m_pipe, QPointF(300, y - 200));
+			QVERIFY(on_riser && on_last);
+			on_riser->setRotation(90);
+			on_last->setRotation(90);
+			breakUnder(on_riser, false);
+			breakUnder(on_last, false);
+
+			for (Element *valve : {on_riser, on_last}) {
+				for (Terminal *nozzle : valve->terminals()) {
+					QCOMPARE(nozzle->conductors().size(), 1);
+				}
+			}
+			Terminal *out_of_riser = facing(on_riser, Qet::North);
+			Terminal *into_last = facing(on_last, Qet::North);
+			QCOMPARE(out_of_riser->conductors().first(), into_last->conductors().first());
+			QCOMPARE(routeOf(out_of_riser->conductors().first()),
+				 (QList<QPointF>{out_of_riser->dockConductor(), QPointF(100, y - 300),
+						 QPointF(300, y - 300), into_last->dockConductor()}));
+			QCOMPARE(facing(on_riser, Qet::South)->conductors().first(),
+				 a->terminals().at(1)->conductors().first());
+			QCOMPARE(facing(on_last, Qet::South)->conductors().first(),
+				 facing(b, Qet::North)->conductors().first());
+		}
+
+			// The same on a line nobody moved: two nozzles facing up, which
+			// a new pipe joins by a U of its own, no route saved
+		void aSymbolOnAnAutomaticUKeepsBothPieces()
+		{
+			m_next_y += 900;
+			const qreal y = m_next_y;
+			Element *a = place(m_pipe, QPointF(100, y));
+			Element *b = place(m_pipe, QPointF(300, y + 50));
+			QVERIFY(a && b);
+			a->setRotation(90);
+			b->setRotation(90);
+			Terminal *from = facing(a, Qet::North);
+			Terminal *top = facing(b, Qet::North);
+			QVERIFY(from && top);
+			Conductor *line = draw(from, top);
+			const QList<QPointF> whole = routeOf(line);
+			QCOMPARE(whole.size(), 4);
+			QCOMPARE(whole.at(2).x(), 300.0);
+			QVERIFY(whole.at(2).y() < from->dockConductor().y());
+
+				// on the stretch which comes down into the nozzle of b
+			const qreal middle = qRound((whole.at(2).y() + whole.at(3).y()) / 20.0) * 10.0;
+			Element *valve = place(m_pipe, QPointF(300, middle));
+			QVERIFY(valve);
+			valve->setRotation(90);
+			Terminal *up = facing(valve, Qet::North);
+			Terminal *down = facing(valve, Qet::South);
+			breakUnder(valve, false);
+
+			QCOMPARE(up->conductors().size(), 1);
+			QCOMPARE(down->conductors().size(), 1);
+			QCOMPARE(up->conductors().first(), from->conductors().first());
+			QCOMPARE(down->conductors().first(), top->conductors().first());
+			QCOMPARE(routeOf(up->conductors().first()),
+				 (QList<QPointF>{whole.at(0), whole.at(1), whole.at(2), up->dockConductor()}));
+			QCOMPARE(routeOf(down->conductors().first()),
+				 (QList<QPointF>{top->dockConductor(), down->dockConductor()}));
+		}
+
+		void anAngleValveOnABendTakesAPieceOnEachNozzle_data()
+		{
+			QTest::addColumn<int>("rotation");
+			QTest::addColumn<bool>("fits");
+			QTest::newRow("each nozzle towards its stretch") << 0   << true;
+			QTest::newRow("a nozzle turned away")            << 270 << false;
+		}
+
+			// An angle valve (two nozzles, none facing the other) dropped on
+			// the bend of a pipe: the pipe goes on from its other nozzle, a
+			// piece for each (case c: the second piece was deleted). Each
+			// piece keeps its route when the nozzle looks towards it; a
+			// nozzle turned away is joined all the same, by a new route
+		void anAngleValveOnABendTakesAPieceOnEachNozzle()
+		{
+			QFETCH(int, rotation);
+			QFETCH(bool, fits);
+			m_next_y += 900;
+			const qreal y = m_next_y;
+			Element *a = place(m_pipe, QPointF(0, y));
+			Element *b = place(m_pipe, QPointF(200, y + 200));
+			QVERIFY(a && b);
+			b->setRotation(90);
+			Terminal *from = a->terminals().at(1);
+			Terminal *top = facing(b, Qet::North);
+			QVERIFY(top);
+			Conductor *line = draw(from, top);
+			ConductorProperties data = line->properties();
+			data.m_pipe.line_number = QStringLiteral("L1");
+			line->setProperties(data);
+			const QList<QPointF> whole{from->dockConductor(), QPointF(200, y), top->dockConductor()};
+			QVERIFY(line->setPathPoints(whole));
+
+			Element *angle = place(m_angle, QPointF(200, y));
+			QVERIFY(angle);
+			angle->setRotation(rotation);
+			Terminal *down = facing(angle, Qet::South);
+			QVERIFY(down);
+			Terminal *side = angle->terminals().at(0) == down ? angle->terminals().at(1)
+									   : angle->terminals().at(0);
+			QCOMPARE(side->orientation(), fits ? Qet::West : Qet::East);
+			breakUnder(angle, false);
+
+			QCOMPARE(down->conductors().size(), 1);
+			QCOMPARE(side->conductors().size(), 1);
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(top->conductors().size(), 1);
+			QCOMPARE(down->conductors().first(), top->conductors().first());
+			QCOMPARE(side->conductors().first(), from->conductors().first());
+			QCOMPARE(routeOf(down->conductors().first()),
+				 (QList<QPointF>{top->dockConductor(), down->dockConductor()}));
+			if (fits) {
+				QCOMPARE(routeOf(side->conductors().first()),
+					 (QList<QPointF>{from->dockConductor(), side->dockConductor()}));
+			}
+			for (Terminal *nozzle : {down, side}) {
+				QCOMPARE(nozzle->conductors().first()->properties().m_pipe.line_number,
+					 QStringLiteral("L1"));
+			}
+
+			m_folio->undoStack().undo();
+			QVERIFY(down->conductors().isEmpty() && side->conductors().isEmpty());
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(routeOf(from->conductors().first()), whole);
+		}
+
+			// The other nozzle is for a symbol with two of them only: a tee
+			// keeps its rule, its branch dropped on a pipe never sends the
+			// pipe on through a nozzle of its run
+		void theBranchOfATeeStillCarriesNoPipeOn()
+		{
+			m_next_y += 900;
+			const qreal y = m_next_y;
+			Element *a = place(m_pipe, QPointF(0, y));
+			Element *b = place(m_pipe, QPointF(0, y + 200));
+			QVERIFY(a && b);
+			a->setRotation(90);
+			b->setRotation(90);
+			Terminal *from = facing(a, Qet::South);
+			Terminal *to = facing(b, Qet::North);
+			draw(from, to);
+			Element *tee = place(m_tee, QPointF(0, y + 80));
+			QVERIFY(tee);
+			breakUnder(tee, false);
+			Terminal *n1 = nullptr, *n2 = nullptr;
+			for (Terminal *t : tee->terminals()) {
+				if (t->name() == QLatin1String("N1")) n1 = t;
+				if (t->name() == QLatin1String("N2")) n2 = t;
+			}
+			QVERIFY(n1 && n2);
+			QVERIFY(n1->conductors().isEmpty() && n2->conductors().isEmpty());
+		}
+
+			// A valve dropped on a pipe with a nozzle on the nozzle the pipe
+			// ends on: the two touch and a pipe of no length joins them,
+			// which is not drawn, keeps the data of the line and never
+			// writes its designation (case d: nothing joined them, the file
+			// and the lists lost the end of the line). Either end of the line
+		void aSymbolAgainstANozzleOfTheLineIsJoinedByAPipeOfNoLength()
+		{
+			for (const bool at_the_far_end : {false, true}) {
+				m_next_y += 300;
+				const qreal y = m_next_y;
+				Element *a = place(m_pipe, QPointF(0, y));
+				Element *b = place(m_pipe, QPointF(200, y));
+				QVERIFY(a && b);
+				Terminal *from = a->terminals().at(1);
+				Terminal *to = b->terminals().at(0);
+				Conductor *line = draw(from, to);
+				ConductorProperties data = line->properties();
+				data.m_pipe.line_number = QStringLiteral("L1");
+				data.m_show_text = true;
+				line->setProperties(data);
+
+				Element *valve = place(m_pipe, QPointF(at_the_far_end ? 180 : 20, y));
+				QVERIFY(valve);
+				Terminal *against = valve->terminals().at(at_the_far_end ? 1 : 0);
+				Terminal *open = valve->terminals().at(at_the_far_end ? 0 : 1);
+				Terminal *touched = at_the_far_end ? to : from;
+				Terminal *far = at_the_far_end ? from : to;
+				QCOMPARE(against->dockConductor(), touched->dockConductor());
+				breakUnder(valve, false);
+
+				QCOMPARE(against->conductors().size(), 1);
+				QCOMPARE(open->conductors().size(), 1);
+				Conductor *hidden = against->conductors().first();
+				Conductor *drawn = open->conductors().first();
+				QCOMPARE(touched->conductors().size(), 1);
+				QCOMPARE(touched->conductors().first(), hidden);
+				QCOMPARE(far->conductors().first(), drawn);
+				QVERIFY(hidden->endsTouch());
+				QVERIFY(!drawn->endsTouch());
+				QCOMPARE(touched->contactNozzle(), against);
+				QCOMPARE(hidden->properties().m_pipe.line_number, QStringLiteral("L1"));
+				QCOMPARE(drawn->properties().m_pipe.line_number, QStringLiteral("L1"));
+				QVERIFY(!hidden->properties().m_show_text);
+				QVERIFY(drawn->properties().m_show_text);
+
+				m_folio->undoStack().undo();
+				QVERIFY(against->conductors().isEmpty() && open->conductors().isEmpty());
+				QCOMPARE(from->conductors().size(), 1);
+				QCOMPARE(from->conductors().first(), to->conductors().first());
+			}
 		}
 
 			// ---- crossings and branches (7c) ----

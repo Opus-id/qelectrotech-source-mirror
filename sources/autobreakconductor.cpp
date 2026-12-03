@@ -160,6 +160,54 @@ QList<QPointF> keptRoute(const Conductor *line, const Terminal *from, const Term
 	return {};
 }
 
+	/// The length of @p route
+qreal lengthOf(const QList<QPointF> &route)
+{
+	qreal length = 0;
+	for (int i = 0 ; i + 1 < route.size() ; ++i) {
+		length += QLineF(route.at(i), route.at(i + 1)).length();
+	}
+	return length;
+}
+
+	/// The data of the pipe @p line for @p piece, one of the pieces a symbol
+	/// cuts it into: all of them, but a piece of no length (two nozzles
+	/// which touch), which nobody sees, never writes the designation
+ConductorProperties dataFor(Conductor *line, Conductor *piece)
+{
+	ConductorProperties data = line->properties();
+	if (piece->endsTouch()) {
+		data.m_show_text = false;
+	}
+	return data;
+}
+
+	/// The nozzle a pipe which came in by @p in goes on from when none of
+	/// @p element faces it: the other nozzle of a symbol with two pipe
+	/// nozzles, as an angle valve (P&ID, 10-b-bis), free and not taken
+	/// yet, for the piece which ends on @p far. None for a symbol with more
+	/// nozzles: a pipe never goes on through a branch.
+Terminal *angleExit(Element *element, const Terminal *in, const Terminal *far,
+		    const QSet<Terminal *> &used_terminals)
+{
+	Terminal *exit = nullptr;
+	for (Terminal *nozzle : element->terminals())
+	{
+		if (nozzle == in || nozzle->medium() != TerminalData::Pipe) {
+			continue;
+		}
+		if (exit) {
+			return nullptr;
+		}
+		exit = nozzle;
+	}
+	if (!exit || used_terminals.contains(exit) || !exit->hasRoomForWire()
+		|| !far->sameMediumAs(exit)) {
+		return nullptr;
+	}
+	return exit;
+}
+
 	/// An end of a line (a symbol of the pipe family with a single nozzle,
 	/// free: a free end, an arrow, a vent, a closure...) dropped with its
 	/// nozzle on another nozzle turns the way it must (P&ID, 6b-3c2): on a
@@ -362,6 +410,19 @@ QSet<Terminal *> autoBreakConductors(
 				else { connect_to = c2; other = c1; }
 			}
 
+				//A pipe or a signal line comes to the terminal by its route,
+				//wherever its ends lie: the end from which it runs into the
+				//terminal the way it faces. A line which goes round (a U
+				//over a tank) has both ends on one side (10-b-bis)
+			if (c->medium() != TerminalData::Electrical) {
+				const bool from_c1 = !keptRoute(c, c1, t).isEmpty();
+				const bool from_c2 = !keptRoute(c, c2, t).isEmpty();
+				if (from_c1 != from_c2) {
+					connect_to = from_c1 ? c1 : c2;
+					other = from_c1 ? c2 : c1;
+				}
+			}
+
 				//A wire of another medium is left whole: an automatic
 				//wire never joins two media
 			if (!t->sameMediumAs(connect_to))
@@ -431,10 +492,19 @@ QSet<Terminal *> autoBreakConductors(
 			}
 		}
 
-			//P&ID (5l-1c): against a nozzle of the line, the symbol needs no
-			//pipe there, they touch; a free end it stands on or passes over
+			//P&ID (10-b-bis): no nozzle faces the one the pipe came in by, on
+			//a symbol with two nozzles (an angle valve on a bend): the pipe
+			//goes on from the other one, a piece for each nozzle
+		const bool straight_on = other_terminal != nullptr;
+		if (t->medium() == TerminalData::Pipe && !other_terminal) {
+			other_terminal = angleExit(element, t, best_other, used_terminals);
+		}
+
+			//P&ID (5l-1c): a free end the symbol stands on or passes over
 			//goes, the symbol ending the line; never a pipe going back from
-			//the far end to the symbol
+			//the far end to the symbol. Against a nozzle of the line the two
+			//touch: a pipe of no length joins them, which nobody sees and
+			//which keeps the data of the line (10-b-bis)
 		bool join_near = true;
 		bool join_far = other_terminal != nullptr;
 		QList<Element *> free_ends_taken;
@@ -442,16 +512,28 @@ QSet<Terminal *> autoBreakConductors(
 		{
 			const Conductor *line = matches.first().conductor;
 			Terminal *near = matches.first().connect_to;
-			if (inContact(near, t)) {
+			const bool against_near = inContact(near, t);
+			if (against_near && isFreeEndOf(near, line)) {
 				join_near = false;
-				if (isFreeEndOf(near, line)) {
-					free_ends_taken << near->parentElement();
+				free_ends_taken << near->parentElement();
+			}
+				//How far the line goes on from the other nozzle: along its
+				//route when it runs into that nozzle (a line which goes
+				//round ends behind the nozzle and yet goes on from it);
+				//else as the crow flies, ahead of a nozzle facing the one it
+				//came in by, whatever the way from the nozzle of an angle
+			qreal ahead = 0;
+			if (other_terminal) {
+				const QList<QPointF> route = keptRoute(line, best_other, other_terminal);
+				if (route.size() > 1) {
+					ahead = lengthOf(route);
+				} else if (straight_on) {
+					ahead = PidNozzleMagnet::ahead(other_terminal->orientation(),
+								       other_terminal->dockConductor(), other_dock);
+				} else {
+					ahead = QLineF(other_terminal->dockConductor(), other_dock).length();
 				}
 			}
-			const qreal ahead = other_terminal
-					? PidNozzleMagnet::ahead(other_terminal->orientation(),
-								 other_terminal->dockConductor(), other_dock)
-					: 0;
 			if (isFreeEndOf(best_other, line)) {
 				if (!other_terminal || ahead < PidNozzleMagnet::kSamePoint) {
 					join_far = false;
@@ -459,15 +541,14 @@ QSet<Terminal *> autoBreakConductors(
 						free_ends_taken << best_other->parentElement();
 					}
 				}
-			} else if (other_terminal && (ahead < -PidNozzleMagnet::kSamePoint
-						      || inContact(best_other, other_terminal))) {
+			} else if (other_terminal && ahead < -PidNozzleMagnet::kSamePoint) {
 				join_far = false;
 			}
 				//Never the whole line lost: a symbol against one end of it
 				//(a closure facing away from the line, dropped on its free
 				//end) with no nozzle to carry it on, while its far end stays,
 				//is only placed there; the line is left whole (6b-3c2)
-			if (!join_near && !other_terminal && !isFreeEndOf(best_other, line)) {
+			if (against_near && !other_terminal && !isFreeEndOf(best_other, line)) {
 				used_terminals.remove(t);
 				continue;
 			}
@@ -491,7 +572,7 @@ QSet<Terminal *> autoBreakConductors(
 				//The two halves of a pipe are the same line: they keep its
 				//data, which no potential brings back as for a wire
 			if (m.conductor->medium() == TerminalData::Pipe) {
-				new_c->setProperties(m.conductor->properties());
+				new_c->setProperties(dataFor(m.conductor, new_c));
 				new_c->takeNozzleDiameter();
 			}
 				//A pipe or a signal line keeps its route up to the symbol
@@ -518,10 +599,17 @@ QSet<Terminal *> autoBreakConductors(
 				new_c2->setPathPoints(keptRoute(matches.first().conductor, best_other, other_terminal));
 			}
 			if (matches.first().conductor->medium() == TerminalData::Pipe) {
-				new_c2->setProperties(matches.first().conductor->properties());
+				new_c2->setProperties(dataFor(matches.first().conductor, new_c2));
 				new_c2->takeNozzleDiameter();
-					//Its designation written once (step 7b)
-				Conductor::keepOneDesignation({first_half, new_c2}, matches.first().conductor);
+					//Its designation written once (step 7b), on a piece which
+					//is drawn: never on one of no length
+				QList<Conductor *> drawn;
+				for (Conductor *piece : {first_half, new_c2}) {
+					if (piece && !piece->endsTouch()) {
+						drawn << piece;
+					}
+				}
+				Conductor::keepOneDesignation(drawn, matches.first().conductor);
 			}
 			new AddGraphicsObjectCommand(new_c2, diagram, QPointF(), parent);
 			new_c2->applySeparatedNodePropertiesIfEmpty();
