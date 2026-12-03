@@ -1152,11 +1152,21 @@ class tst_connectionmark : public QObject
 				// the pipe stops at its counter-flange: its square end does
 				// not show beyond it, from x 291 to 292 (defect of the l4)
 			QVERIFY2(qGray(drawn.pixel(41, 40)) >= 192, "the pipe shows beyond its counter-flange");
-				// the valve says never, or the project draws no flange: nothing
+				// the valve says never, or the project draws no flange: no
+				// part, and the line goes on through the mark up to the valve
+				// (10-b-bis: a spec break against the branch of a tee left a
+				// hole in the line), within what the pipe says it draws
 			valve->setNozzleMarks({{QStringLiteral("N1"), PipeConnection::MarkChoice::Never}});
 			QVERIFY(!pipe->drawsPipePart(m1));
+			const QLineF through = pipe->lineIntoSpecBreak(m1);
+			QCOMPARE(through.length(), 20.0);
+			QCOMPARE(pipe->mapToScene(through.p2()), v1->dockConductor());
+			QVERIFY(pipe->boundingRect().contains(through.p2()));
+			QVERIFY(dark(render(folio, QPointF(300, 200)), 35, 40));
+			QVERIFY(dark(render(folio, QPointF(300, 200)), 45, 40));
 			valve->setNozzleMarks({});
 			QVERIFY(pipe->drawsPipePart(m1));
+			QVERIFY(pipe->lineIntoSpecBreak(m1).isNull());
 			project.setPidCodification(PidCodification());
 			QVERIFY(!pipe->drawsPipePart(m1));
 				// an equipment against the mark keeps its flange

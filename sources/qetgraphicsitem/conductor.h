@@ -152,7 +152,10 @@ class Conductor : public QGraphicsObject
 			/// The piece of line this pipe draws into the spec break it
 			/// arrives on at @p terminal, to the middle of its two nozzles, in
 			/// its own frame: when a pipe arrives on its other nozzle too, so
-			/// that the mark touches no symbol; a null line otherwise
+			/// that the mark touches no symbol. With a symbol against that
+			/// other nozzle which draws no connection there (the branch of a
+			/// tee), the whole way to it: the line is not cut by the mark.
+			/// A null line otherwise
 		QLineF lineIntoSpecBreak(const Terminal *terminal) const;
 			/// The points of the path a conductor takes by itself from the
 			/// terminal at @p p1 facing @p o1 to the terminal at @p p2 facing

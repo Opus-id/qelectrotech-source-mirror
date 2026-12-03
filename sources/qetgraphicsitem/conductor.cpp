@@ -1718,6 +1718,15 @@ QLineF Conductor::lineIntoSpecBreak(const Terminal *terminal) const
 		piped = piped || (pipe->medium() == TerminalData::Pipe && !pipe->endsTouch());
 	}
 	if (!piped) {
+			//The mark against a symbol which draws no connection there (the
+			//branch of a tee): the line goes on through the mark up to that
+			//symbol, or nothing would join the two (10-b-bis). A connection
+			//drawn there is met on the nozzle of the mark (metConnection())
+		const Terminal *across = terminal->acrossSpecBreak();
+		if (across && !across->drawsConnectionMark()) {
+			return QLineF(mapFromScene(terminal->dockConductor()),
+						  mapFromScene(other->dockConductor()));
+		}
 		return QLineF();
 	}
 	return QLineF(mapFromScene(terminal->dockConductor()),
@@ -3144,9 +3153,22 @@ QRectF Conductor::boundingRect() const
 	QRectF br = shape().boundingRect();
 		//A pipe holds its counter-flanges, as long as the side of a valve
 		//and the band of an insulation around a jacket (step 8r-1)
-	const qreal margin = m_properties.m_medium != TerminalData::Pipe ? 10
+	qreal margin = m_properties.m_medium != TerminalData::Pipe ? 10
 			: m_properties.m_pipe.jacketed() ? qMax(PipeConnection::markHalfHeight, PidInsulation::jacketed_half_width) + 2
 											 : PipeConnection::markHalfHeight + 2;
+		//And the line it may draw through a line mark it ends on, as far as
+		//the other nozzle of the mark (lineIntoSpecBreak())
+	if (m_properties.m_medium == TerminalData::Pipe) {
+		for (const Terminal *end : {terminal1, terminal2}) {
+			const Element *mark = end ? end->parentElement() : nullptr;
+			if (!mark || !mark->isLineMark()) {
+				continue;
+			}
+			for (const Terminal *nozzle : mark->terminals()) {
+				margin = qMax(margin, QLineF(end->dockConductor(), nozzle->dockConductor()).length() + 2);
+			}
+		}
+	}
 	br.adjust(-margin, -margin, margin, margin);
 		//And the text of its mark of insulation (step 7d); the bands of
 		//the stubs are within the margin. Found on the whole path, on both
