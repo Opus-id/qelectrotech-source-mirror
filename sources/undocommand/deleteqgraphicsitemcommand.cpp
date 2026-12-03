@@ -453,7 +453,8 @@ namespace {
 		@a element goes: its run (Element::pipeRun()), else, for a reducer,
 		which has no run since a change of DN stops there, its nozzles; for
 		a symbol with two nozzles only, face to face (a pump, a blower), which
-		has no run either, those two (5l-1h)
+		has no run either, those two (5l-1h); never for a valve without a run,
+		whose nozzles are two lines (isTwoLines())
 	*/
 	QStringList joinedRun(const Element *element)
 	{
@@ -464,7 +465,7 @@ namespace {
 					run << t->baseName();
 				}
 			}
-		} else if (run.isEmpty()) {
+		} else if (run.isEmpty() && element->pidFamily() != QLatin1String("valve")) {
 			const QList<const Terminal *> nozzles = shownNozzles(element);
 			if (nozzles.size() == 2
 				&& Qet::isOpposed(nozzles[0]->orientation(), nozzles[1]->orientation())) {
@@ -497,12 +498,26 @@ namespace {
 				&& !element->isClosure() && shownNozzles(element).size() == 1;
 	}
 
+		/// Whether @p element is a valve whose nozzles are two lines: one of
+		/// the valve family, with no run (neither pid_inline nor pid_run) and
+		/// two nozzles or more; a safety valve, whose inlet and outlet are two
+		/// lines (10-d-2). Removed, it leaves its pipes on free ends, as an
+		/// equipment does: they are never joined
+	bool isTwoLines(const Element *element)
+	{
+		return element->pidFamily() == QLatin1String("valve") && !element->goesWithItsPipe()
+				&& !element->isClosure() && joinedRun(element).isEmpty()
+				&& shownNozzles(element).size() >= 2;
+	}
+
 		/// Whether @p element, removed alone, leaves its pipes open on free
 		/// ends (reopenPipesOfRemovedClosures()): a closure, an equipment
-		/// (isEquipment()) or the end of a line (isLineEnd())
+		/// (isEquipment()), the end of a line (isLineEnd()) or a valve whose
+		/// nozzles are two lines (isTwoLines())
 	bool leavesItsPipesOpen(const Element *element)
 	{
-		return element->isClosure() || isEquipment(element) || isLineEnd(element);
+		return element->isClosure() || isEquipment(element) || isLineEnd(element)
+				|| isTwoLines(element);
 	}
 
 	/**

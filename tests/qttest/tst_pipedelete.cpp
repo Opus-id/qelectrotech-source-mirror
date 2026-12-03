@@ -60,7 +60,7 @@ class tst_pipedelete : public QObject
 		// m_equipment: two nozzles face to face, no run (a pump); m_tank:
 		// three nozzles, no run
 	ElementsLocation m_valve, m_tee, m_equipment, m_electrical, m_reducer, m_free_end, m_strainer,
-			m_tank, m_angle;
+			m_tank, m_angle, m_safety;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -205,6 +205,11 @@ class tst_pipedelete : public QObject
 				"</description></definition>"));
 			m_angle = add("angle.elmt", g.documentElement());
 			QVERIFY(m_angle.exist());
+				// a safety valve: a valve with two nozzles face to face, no run
+			QDomDocument v;
+			m_safety = add("safety.elmt", definition(v, "8aaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+								 "pipe", "pid_family=\"valve\" "));
+			QVERIFY(m_safety.exist());
 			m_folio = m_project.addNewDiagram();
 		}
 
@@ -533,6 +538,42 @@ class tst_pipedelete : public QObject
 			QVERIFY(a->conductors().isEmpty());
 			QVERIFY(freeEndAt(dock_out) && !freeEndAt(dock_in));
 			m_folio->undoStack().undo();
+
+			codification.tool_symbols.remove(PidCodification::freeEndRole());
+			m_project.setPidCodification(codification);
+		}
+
+			// A safety valve (a valve without a run): its inlet and its outlet
+			// are two lines, never joined; taken away, it leaves each pipe on
+			// a free end, its data kept, as an equipment does (10-d-2)
+		void aSafetyValveLeavesItsTwoLinesOnFreeEnds()
+		{
+			PidCodification codification = m_project.pidCodification();
+			codification.tool_symbols.insert(PidCodification::freeEndRole(),
+							 QStringLiteral("embed://import/pdelete/freeend.elmt"));
+			m_project.setPidCodification(codification);
+
+			const auto e = row({m_equipment, m_safety, m_equipment});
+			Terminal *a = nozzle(e[0], "N2"), *b = nozzle(e[2], "N1");
+			Conductor *in = draw(a, nozzle(e[1], "N1"), QStringLiteral("W01"), 100);
+			Conductor *out = draw(nozzle(e[1], "N2"), b, QStringLiteral("W02"), 150);
+			const int steps = m_folio->undoStack().index();
+
+			remove({e[1]});
+			QVERIFY(!e[1]->scene() && !in->scene() && !out->scene());
+			Conductor *left = pipeOn(a), *right = pipeOn(b);
+			QVERIFY(left && right && left != right);
+			const Terminal *end_in = left->terminal1 == a ? left->terminal2 : left->terminal1;
+			const Terminal *end_out = right->terminal1 == b ? right->terminal2 : right->terminal1;
+			QVERIFY(end_in->parentElement()->isFreeEnd());
+			QVERIFY(end_out->parentElement()->isFreeEnd());
+			QCOMPARE(left->properties().m_pipe.fluid, QStringLiteral("W01"));
+			QCOMPARE(right->properties().m_pipe.fluid, QStringLiteral("W02"));
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+
+			m_folio->undoStack().undo();
+			QCOMPARE(pipeOn(a), in);
+			QCOMPARE(pipeOn(b), out);
 
 			codification.tool_symbols.remove(PidCodification::freeEndRole());
 			m_project.setPidCodification(codification);
