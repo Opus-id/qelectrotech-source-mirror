@@ -5882,9 +5882,9 @@ Continuer ?</translation>
     </message>
     <message>
         <location filename="../sources/diagramevent/diagrameventaddpipe.cpp" line="1478"/>
-        <source>Click or release near another signal terminal: end the signal line; T: type of signal (%1); right click or Esc: cancel</source>
+        <source>Click or release near another signal terminal: end the signal line; near a free nozzle or a free end: a process connection; T: type of signal (%1); right click or Esc: cancel</source>
         <comment>pipe drawing tool</comment>
-        <translation>Cliquez ou relâchez près d&apos;une autre borne de signal : finir la ligne de signal ; T : type de signal (%1) ; clic droit ou Échap : annuler</translation>
+        <translation>Cliquez ou relâchez près d&apos;une autre borne de signal : finir la ligne de signal ; près d&apos;un piquage libre ou d&apos;une extrémité libre : liaison au procédé ; T : type de signal (%1) ; clic droit ou Échap : annuler</translation>
     </message>
     <message>
         <location filename="../sources/diagramevent/diagrameventaddpipe.cpp" line="1530"/>
@@ -5903,12 +5903,6 @@ Continuer ?</translation>
         <source>near a signal terminal: process connection</source>
         <comment>pipe drawing tool</comment>
         <translation>près d&apos;une borne de signal : liaison au procédé</translation>
-    </message>
-    <message>
-        <location filename="../sources/diagramevent/diagrameventaddpipe.cpp" line="490"/>
-        <source>The signal terminal of a closure takes a process connection only: T, type of signal &quot;%1&quot;.</source>
-        <comment>pipe drawing tool</comment>
-        <translation>La borne de signal d&apos;une fermeture ne prend qu&apos;une liaison au procédé : T, type de signal « %1 ».</translation>
     </message>
     <message>
         <location filename="../sources/diagramevent/diagrameventaddpipe.cpp" line="828"/>

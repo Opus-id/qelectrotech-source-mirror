@@ -1108,8 +1108,8 @@ class tst_pipetool : public QObject
 			QCOMPARE(m_tool->startNozzle(), nullptr);
 		}
 
-			// Neither at a nozzle, nor in an empty place, nor on a pipe; and
-			// a pipe never ends at a signal terminal
+			// Neither in an empty place nor on a pipe; at a free nozzle it is
+			// a process connection; and a pipe never ends at a signal terminal
 		void aSignalLineEndsAtASignalTerminalOnly()
 		{
 				// a pipe near a signal terminal: never a pipe; since step
@@ -1127,15 +1127,22 @@ class tst_pipetool : public QObject
 					 int(SignalProperties::ProcessConnection));
 			QCOMPARE(m_tool->startNozzle(), nullptr);
 
-				// a signal line near a nozzle: not caught, it waits
+				// a signal line near a free nozzle: a process connection too,
+				// whatever the type of signal of the tool (step 10-d-1)
 			const auto mixed = row(m_signal, m_pipe);
 			QVERIFY(mixed.first && mixed.second);
 			Terminal *from = mixed.first->terminals().at(1);
 			Terminal *nozzle = mixed.second->terminals().at(0);
 			click(nearBelow(from));
 			click(nearBelow(nozzle));
+			QCOMPARE(from->conductors().size(), 1);
+			QCOMPARE(nozzle->conductors().size(), 1);
+			QCOMPARE(int(nozzle->conductors().first()->properties().m_signal.signal_type),
+					 int(SignalProperties::ProcessConnection));
+			QCOMPARE(m_tool->startNozzle(), nullptr);
+			m_folio->undoStack().undo();
 			QCOMPARE(from->conductors().size(), 0);
-			QCOMPARE(nozzle->conductors().size(), 0);
+			click(nearBelow(from));
 			QCOMPARE(m_tool->startNozzle(), from);
 
 				// in an empty place, even when the project has a symbol of

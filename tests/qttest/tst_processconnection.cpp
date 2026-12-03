@@ -430,8 +430,10 @@ class tst_processconnection : public QObject
 			QVERIFY(DiagramEventAddPipe::isFreeNozzle(nozzle));
 		}
 
-			// Another type of signal ends on a signal terminal only, as before
-		void anotherTypeEndsOnASignalTerminalOnly()
+			// Whatever the type of signal of the tool, the line from the bubble
+			// to a free nozzle is a process connection, as a drag between
+			// them (step 10-d-1); the tool keeps its type for the next lines
+		void fromTheBubbleWhateverTheTypeOfTheTool()
 		{
 			m_next_y += 200;
 			Element *bubble = place(m_signal, QPointF(0, m_next_y));
@@ -439,15 +441,34 @@ class tst_processconnection : public QObject
 			QVERIFY(bubble && symbol);
 			Terminal *signal = bubble->terminals().at(1);
 			Terminal *nozzle = symbol->terminals().at(0);
+			const int steps = m_folio->undoStack().index();
 
 			m_tool->setSignalType(SignalProperties::Pneumatic);
 			click(nearBelow(signal));
-			click(nearBelow(nozzle));
-			QCOMPARE(nozzle->conductors().size(), 0);
-			QCOMPARE(signal->conductors().size(), 0);
-				// still waiting for its end
 			QVERIFY(m_tool->drawsSignalLine());
-			key(Qt::Key_Escape);
+				// the nozzle catches the line
+			move(nearBelow(nozzle));
+			QCOMPARE(m_tool->signalPreviewRoute().constLast(), nozzle->dockConductor());
+			click(nearBelow(nozzle));
+			QCOMPARE(nozzle->conductors().size(), 1);
+			QVERIFY(signal->isLinkedTo(nozzle));
+			QVERIFY(isProcessConnection(nozzle->conductors().first()));
+			QVERIFY(!nozzle->joinsAnotherMedium());
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+			QCOMPARE(int(m_tool->signalType()), int(SignalProperties::Pneumatic));
+
+				// and to a free end, closed by the blind flange
+			const Line line = lineWithAFreeEnd();
+			QVERIFY(line.pipe);
+			const QPointF dock = line.nozzle()->dockConductor();
+			m_tool->setSignalType(SignalProperties::Undefined);
+			click(nearBelow(line.signal()));
+			click(dock + QPointF(0, 10));
+			Element *flange = toolFlangeAt(dock);
+			QVERIFY(flange);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
+			QCOMPARE(s1->conductors().size(), 1);
+			QVERIFY(isProcessConnection(s1->conductors().first()));
 		}
 
 			// Rule 2 the other way: from a free nozzle, a signal terminal ends
@@ -676,7 +697,8 @@ class tst_processconnection : public QObject
 		}
 
 			// The signal terminal of a closure takes one line, a process
-			// connection: another type is refused there, said in the status bar
+			// connection, whatever the type of signal of the tool (step
+			// 10-d-1), which keeps its type
 		void theSignalTerminalOfAClosureTakesOneProcessConnection()
 		{
 			const Line line = lineWithAFlange();
@@ -686,15 +708,9 @@ class tst_processconnection : public QObject
 			m_tool->setSignalType(SignalProperties::Pneumatic);
 			click(nearBelow(line.signal()));
 			click(nearBelow(s1));
-			QCOMPARE(s1->conductors().size(), 0);
-			QVERIFY(m_tool->drawsSignalLine());
-			key(Qt::Key_Escape);
-
-			m_tool->setSignalType(SignalProperties::ProcessConnection);
-			click(nearBelow(line.signal()));
-			click(nearBelow(s1));
 			QCOMPARE(s1->conductors().size(), 1);
 			QVERIFY(isProcessConnection(s1->conductors().first()));
+			QCOMPARE(int(m_tool->signalType()), int(SignalProperties::Pneumatic));
 				// full: no second line
 			QVERIFY(!DiagramEventAddPipe::isFreeSignalTerminal(s1));
 			QVERIFY(!line.bubble->terminals().at(0)->canBeLinkedTo(s1));

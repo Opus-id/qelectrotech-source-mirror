@@ -360,9 +360,11 @@ void DiagramEventAddPipe::showSignalPreview(Terminal *target, const QPointF &sce
 	}
 	m_signal_route = route;
 
-		//To or from a closure, a process connection whatever the type
+		//To or from a closure, a free nozzle or a free end: a process
+		//connection whatever the type
 	const bool process = !drawsSignalLine() || PidProcessConnection::isClosureSignal(start)
-			|| PidProcessConnection::isClosureSignal(target);
+			|| PidProcessConnection::isClosureSignal(target)
+			|| PidProcessConnection::mayJoin(start, target);
 	const SignalProperties::SignalType type = process ? SignalProperties::ProcessConnection
 													  : m_signal_type;
 	const QETProject *project = m_diagram->project();
@@ -404,16 +406,6 @@ void DiagramEventAddPipe::showSignalPreview(Terminal *target, const QPointF &sce
 	}
 	m_signal_preview->setPen(pen);
 	m_signal_preview->setPath(path);
-}
-
-/**
-	@brief DiagramEventAddPipe::takesTheType
-	See the declaration
-*/
-bool DiagramEventAddPipe::takesTheType(const Terminal *terminal) const
-{
-	return m_signal_type == SignalProperties::ProcessConnection
-			|| !PidProcessConnection::isClosureSignal(terminal);
 }
 
 /**
@@ -511,15 +503,11 @@ void DiagramEventAddPipe::mousePressEvent(QGraphicsSceneMouseEvent *event)
 
 	if (drawsSignalLine())
 	{
-			//A signal line ends at a signal terminal of another symbol only
-			//(a free end for it, or a tap on a pipe: later)
-		Terminal *closure = freeSignalTerminalNear(m_diagram, pos, radius);
+			//A signal line ends at a signal terminal of another symbol, or, as
+			//a process connection, at a free nozzle or a free end (a tap on a
+			//pipe: later)
 		if (Terminal *signal_target = targetNear(pos, radius)) {
 			finishAt(signal_target, snap);
-		} else if (closure && closure != m_start && !takesTheType(closure)) {
-			refuse(event, tr("The signal terminal of a closure takes a process connection only: "
-							 "T, type of signal \"%1\".", "pipe drawing tool")
-						   .arg(SignalProperties::typeName(SignalProperties::ProcessConnection)));
 		} else if (PidTee::conductorAt(m_diagram, pos)) {
 			refuse(event, tr("A signal line ends at a signal terminal: not on a pipe, a wire "
 							 "nor another line.", "pipe drawing tool"));
@@ -1275,11 +1263,9 @@ Terminal *DiagramEventAddPipe::targetNear(const QPointF &scene_pos, qreal radius
 {
 	Terminal *nozzle = nullptr;
 	if (m_start) {
+			//The signal terminal of a closure too: the line drawn to it is a
+			//process connection whatever the type (Terminal::connectTo())
 		nozzle = m_start->magnetTarget(scene_pos, radius);
-			//The signal terminal of a closure takes a process connection only
-		if (drawsSignalLine() && !takesTheType(nozzle)) {
-			nozzle = nullptr;
-		}
 	} else {
 		nozzle = freeNozzleNear(m_diagram, scene_pos, radius);
 		if (nozzle && m_start_end && !PidFreeEnd::mayJoin(m_start_end, nozzle)) {
@@ -1288,11 +1274,11 @@ Terminal *DiagramEventAddPipe::targetNear(const QPointF &scene_pos, qreal radius
 	}
 	Terminal *from = m_start ? m_start.data() : m_start_end.data();
 	Terminal *free_end = PidFreeEnd::nozzleNear(m_diagram, scene_pos, radius, from);
-		//A process connection (6b-3c2): from a signal terminal, when the tool
-		//draws one, to a free nozzle or a free end; from a nozzle or a free
-		//end, to a signal terminal, whatever the type the tool draws
+		//A process connection (6b-3c2): from a signal terminal to a free
+		//nozzle or a free end, or the other way, whatever the type of signal
+		//the tool draws (step 10-d-1: as a drag between them does)
 	Terminal *process = nullptr;
-	if (from && (!drawsSignalLine() || m_signal_type == SignalProperties::ProcessConnection)) {
+	if (from) {
 		process = PidProcessConnection::endNear(m_diagram, scene_pos, radius, from);
 	}
 		//The nearest; a nozzle before a free end as near, both before the
@@ -1489,10 +1475,9 @@ void DiagramEventAddPipe::finishAt(Terminal *target, bool snap)
 	const QPointF start_point = startPointFor(target, snap);
 	const bool start_tee = m_start_tee && m_start_spot.pipe;
 	const PidTee::Spot start_spot = start_tee ? m_start_spot : PidTee::Spot();
-		//A process connection: from a signal terminal when the tool draws
-		//one, else from a nozzle or a free end to a signal terminal
-	const bool process = start && target && PidProcessConnection::mayJoin(start, target)
-			&& (!drawsSignalLine() || m_signal_type == SignalProperties::ProcessConnection);
+		//A process connection: between a signal terminal and a free nozzle or
+		//a free end, either way, whatever the type of signal of the tool
+	const bool process = start && target && PidProcessConnection::mayJoin(start, target);
 	reset();
 	if (process) {
 		QString message;
@@ -1672,8 +1657,9 @@ void DiagramEventAddPipe::showHint(const QString &message) const
 				.arg(SignalProperties::typeName(m_signal_type)));
 	} else if (drawsSignalLine()) {
 		text = (tr(
-			"Click or release near another signal terminal: end the signal line; T: type of "
-			"signal (%1); right click or Esc: cancel", "pipe drawing tool")
+			"Click or release near another signal terminal: end the signal line; near a free "
+			"nozzle or a free end: a process connection; T: type of signal (%1); right click or "
+			"Esc: cancel", "pipe drawing tool")
 				.arg(SignalProperties::typeName(m_signal_type)));
 		//A free end holding a line may start or end the pipe in any case
 		//(PidFreeEnd): its line goes on
