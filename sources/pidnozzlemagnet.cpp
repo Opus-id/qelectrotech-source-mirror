@@ -170,6 +170,7 @@ PidNozzleMagnet::Snap PidNozzleMagnet::find(const QList<Element *> &moved, qreal
 					nearest.own = own;
 					nearest.target = other;
 					nearest.step = other->dockConductor() - dock;
+					nearest.turn = 90.0 * lineEndTurns(own, other);
 					nearest_distance = distance;
 				}
 			}
@@ -208,6 +209,21 @@ Terminal *PidNozzleMagnet::lineEndNozzle(const Element *element)
 		nozzle = terminal;
 	}
 	return nozzle;
+}
+
+/**
+	@brief PidNozzleMagnet::lineEndTurns
+	See the declaration
+*/
+int PidNozzleMagnet::lineEndTurns(const Terminal *own, const Terminal *target)
+{
+	if (!own || !target || lineEndNozzle(own->parentElement()) != own) {
+		return 0;
+	}
+	const Qet::Orientation wanted = PidFreeEnd::pipeOf(target)
+			? target->orientation()
+			: Qet::Orientation((int(target->orientation()) + 2) % 4);
+	return (int(wanted) - int(own->orientation()) + 4) % 4;
 }
 
 /**

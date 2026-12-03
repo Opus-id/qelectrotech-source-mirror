@@ -226,7 +226,6 @@ void turnLineEnd(Diagram *diagram, Element *element, QUndoCommand *parent)
 	const qreal near = PidNozzleMagnet::kSamePoint;
 	const QRectF area(dock.x() - near, dock.y() - near, 2 * near, 2 * near);
 	Terminal *target = nullptr;
-	bool on_free_end = false;
 	for (QGraphicsItem *item : diagram->items(area))
 	{
 		Terminal *other = qgraphicsitem_cast<Terminal *>(item);
@@ -237,7 +236,6 @@ void turnLineEnd(Diagram *diagram, Element *element, QUndoCommand *parent)
 		}
 		if (PidFreeEnd::pipeOf(other)) {
 			target = other;
-			on_free_end = true;
 			break;
 		}
 		if (!target && other->hasRoomForWire() && other->conductors().isEmpty()) {
@@ -250,13 +248,11 @@ void turnLineEnd(Diagram *diagram, Element *element, QUndoCommand *parent)
 	if (!target) {
 		return;
 	}
-	const Qet::Orientation wanted = on_free_end
-			? target->orientation()
-			: Qet::Orientation((int(target->orientation()) + 2) % 4);
-	if (nozzle->orientation() == wanted) {
+		//Already done when the magnet of the nozzles brought it there
+	const int turns = PidNozzleMagnet::lineEndTurns(nozzle, target);
+	if (turns == 0) {
 		return;
 	}
-	const int turns = (int(wanted) - int(nozzle->orientation()) + 4) % 4;
 	const qreal old_rotation = element->rotation();
 	const QPointF old_pos = element->pos();
 	element->setRotation(old_rotation + 90.0 * turns);

@@ -360,6 +360,17 @@ void ElementsMover::magnetize(qreal radius)
 		PidLineMagnet::clearMark();
 		PidNozzleMagnet::mark(snap.target);
 		take_step(snap.step);
+			//An end of a line moved alone stands as it will once dropped,
+			//turned about its nozzle (step 10-d-1); the turn is part of the
+			//movement, as the quarter turn of the magnet of the lines
+		Element *end = snap.own->parentElement();
+		if (snap.turn != 0 && end && m_moved_content.m_elements.size() == 1) {
+			const QPointF dock = snap.own->dockConductor();
+			end->setRotation(end->rotation() + snap.turn);
+			m_line_element = end;
+			m_line_turn = snap.turn;
+			take_step(dock - snap.own->dockConductor());
+		}
 		return;
 	}
 	PidNozzleMagnet::clearMark();

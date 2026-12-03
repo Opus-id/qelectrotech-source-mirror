@@ -50,10 +50,15 @@ class Terminal;
 class PidNozzleMagnet
 {
 	public:
-		/// What the magnet does: the step that brings @a own on @a target
+		/// What the magnet does: the step that brings @a own on @a target,
+		/// and, for an end of a line, the turn about its nozzle (degrees,
+		/// quarter turns) which stands it as it will be once dropped
+		/// (lineEndTurns()): whoever follows the mouse gives it and takes
+		/// it back
 		struct Snap
 		{
 			QPointF step;
+			qreal turn = 0;
 			Terminal *own = nullptr;
 			Terminal *target = nullptr;
 			bool isNull() const { return !own || !target; }
@@ -73,6 +78,11 @@ class PidNozzleMagnet
 			/// whichever way it faces (step 10-d-1); nullptr for any other
 			/// symbol
 		static Terminal *lineEndNozzle(const Element *element);
+			/// How many quarter turns @p own, the nozzle of an end of a line
+			/// (lineEndNozzle()), takes on @p target: the same way as the
+			/// free end of a line, to take the line on; facing the nozzle of
+			/// another symbol. 0 for any other nozzle
+		static int lineEndTurns(const Terminal *own, const Terminal *target);
 			/// The process connection which alone holds @p nozzle (a signal
 			/// line of that type on a pipe nozzle): a closure dropped against
 			/// that nozzle takes it over (step 10-d-1); nullptr for anything else

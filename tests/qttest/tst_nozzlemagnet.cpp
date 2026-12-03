@@ -62,9 +62,27 @@ class tst_nozzlemagnet : public QObject
 		return doc.documentElement();
 	}
 
+		// An end of a line (a vent): of the pipe family, one nozzle N1
+		// (west, x -10), 10 away from its point of insertion
+	static QDomElement lineEndDefinition(QDomDocument &doc)
+	{
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"pid_family=\"pipe\" "
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{86444444-4444-4444-4444-444444444444}\"/>"
+			"<names><name lang=\"en\">Vent</name></names>"
+			"<description>"
+			"<rect x=\"-10\" y=\"-10\" width=\"20\" height=\"20\" antialias=\"false\" "
+			"style=\"line-style:normal;line-weight:normal;filling:white;color:black\"/>"
+			"<terminal name=\"N1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+			"</description></definition>"));
+		return doc.documentElement();
+	}
+
 	QETProject *m_project = nullptr;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_electrical, m_pipe, m_free_end;
+	ElementsLocation m_electrical, m_pipe, m_free_end, m_vent;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -211,7 +229,9 @@ class tst_nozzlemagnet : public QObject
 			m_pipe = add("pipe.elmt",
 				     definition(b, "84222222-2222-2222-2222-222222222222", "pipe"));
 			m_free_end = add("free_end.elmt", freeEndDefinition(c));
-			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_free_end.exist());
+			QDomDocument d;
+			m_vent = add("vent.elmt", lineEndDefinition(d));
+			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_free_end.exist() && m_vent.exist());
 			m_folio = m_project->addNewDiagram();
 		}
 
@@ -395,6 +415,104 @@ class tst_nozzlemagnet : public QObject
 			drag(b, QPointF(-69, 2), Qt::ControlModifier);
 			QCOMPARE(b->pos(), QPointF(30, y));
 			QVERIFY(!west(b)->touchesNozzle());
+		}
+
+			// An end of a line (step 10-d-1) is caught whichever way it faces,
+			// and turns about its nozzle to face the nozzle which catches it
+			// while the mouse still holds it; away from it, its own turn back
+		void anEndOfALineTurnsWhileItIsPlaced()
+		{
+			const qreal y = nextRow();
+				// N2 of a at x 13, facing east
+			Element *a = place(m_pipe, QPointF(3, y));
+			Element *vent = place(m_vent, QPointF(300, y));
+			QVERIFY(a && vent);
+			Terminal *n1 = vent->terminals().first();
+				// facing it already: no turn; a symbol which is no end of a
+				// line never turns
+			vent->QGraphicsItem::setPos(QPointF(30, y));
+			QCOMPARE(PidNozzleMagnet::find({vent}, 20).turn, 0.0);
+			QCOMPARE(PidNozzleMagnet::lineEndTurns(west(a), n1), 0);
+				// turned end for end, its nozzle at x 20: half a turn
+			vent->setRotation(180);
+			vent->QGraphicsItem::setPos(QPointF(10, y));
+			QCOMPARE(n1->orientation(), Qet::East);
+			const PidNozzleMagnet::Snap snap = PidNozzleMagnet::find({vent}, 20);
+			QCOMPARE(snap.own, n1);
+			QCOMPARE(snap.target, east(a));
+			QCOMPARE(snap.step, QPointF(-7, 0));
+			QCOMPARE(snap.turn, 180.0);
+			m_folio->removeItem(vent);
+			delete vent;
+
+				// placed with the mouse, turned end for end by Space twice
+			DiagramEventAddElement event(m_vent, m_folio, QPointF(200, y));
+			Element *pending = event.pendingElement();
+			QVERIFY(pending);
+			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+			event.keyPressEvent(&space);
+			event.keyPressEvent(&space);
+			Terminal *held = pending->terminals().first();
+			QCOMPARE(held->orientation(), Qet::East);
+			auto moveTo = [&event](const QPointF &at) {
+				QGraphicsSceneMouseEvent move(QEvent::GraphicsSceneMouseMove);
+				move.setScenePos(at);
+				event.mouseMoveEvent(&move);
+			};
+				// near the nozzle: against it, facing it
+			moveTo(QPointF(11, y + 2));
+			QCOMPARE(held->orientation(), Qet::West);
+			QCOMPARE(held->dockConductor(), east(a)->dockConductor());
+			QCOMPARE(pending->pos(), QPointF(23, y));
+				// away: as it was
+			moveTo(QPointF(200, y + 2));
+			QCOMPARE(held->orientation(), Qet::East);
+			QCOMPARE(pending->pos(), QPointF(200, y));
+				// near again, and released: placed as it was shown, joined
+			moveTo(QPointF(11, y + 2));
+			const QList<Element *> before = elements();
+			QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
+			release.setScenePos(QPointF(11, y + 2));
+			release.setButton(Qt::LeftButton);
+			event.mouseReleaseEvent(&release);
+			Element *placed = nullptr;
+			for (Element *e : elements()) {
+				if (!before.contains(e) && e != event.pendingElement()) placed = e;
+			}
+			QVERIFY(placed);
+			QCOMPARE(placed->pos(), QPointF(23, y));
+			QCOMPARE(placed->terminals().first()->orientation(), Qet::West);
+			QVERIFY(east(a)->isLinkedTo(placed->terminals().first()));
+			QVERIFY(east(a)->conductors().first()->endsTouch());
+		}
+
+			// The same when it is dragged: the turn is part of the movement,
+			// one undo puts it back as it was
+		void anEndOfALineTurnsWhileItIsDragged()
+		{
+			const qreal y = nextRow();
+			Element *a = place(m_pipe, QPointF(3, y));
+			Element *vent = place(m_vent, QPointF(100, y));
+			QVERIFY(a && vent);
+			vent->setRotation(180);
+			Terminal *n1 = vent->terminals().first();
+			QCOMPARE(n1->orientation(), Qet::East);
+			const int steps = m_folio->undoStack().count();
+				// dragged by 89, 2: on the grid at 10, its nozzle at x 20
+			drag(vent, QPointF(-89, 2));
+			QCOMPARE(n1->orientation(), Qet::West);
+			QCOMPARE(n1->dockConductor(), east(a)->dockConductor());
+			QCOMPARE(vent->pos(), QPointF(23, y));
+			QVERIFY(east(a)->isLinkedTo(n1));
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+			m_folio->undoStack().undo();
+			QCOMPARE(vent->pos(), QPointF(100, y));
+			QCOMPARE(n1->orientation(), Qet::East);
+			QVERIFY(!east(a)->isLinkedTo(n1));
+				// Ctrl held: on the grid, not turned
+			drag(vent, QPointF(-89, 2), Qt::ControlModifier);
+			QCOMPARE(vent->pos(), QPointF(10, y));
+			QCOMPARE(n1->orientation(), Qet::East);
 		}
 
 			// A symbol dropped across a pipe breaks it (5l-1y) when its nozzles

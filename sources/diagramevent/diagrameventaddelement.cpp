@@ -162,6 +162,15 @@ void DiagramEventAddElement::follow(const QPointF &scene_pos, qreal radius)
 	if (!snap.isNull()) {
 		PidLineMagnet::clearMark();
 		m_element->QGraphicsItem::setPos(m_element->pos() + snap.step);
+			//An end of a line stands as it will once dropped, turned about
+			//its nozzle (step 10-d-1); taken back as the quarter turn of the
+			//magnet of the lines
+		if (snap.turn != 0) {
+			const QPointF dock = snap.own->dockConductor();
+			m_element->setRotation(m_element->rotation() + snap.turn);
+			m_element->QGraphicsItem::setPos(m_element->pos() + dock - snap.own->dockConductor());
+			m_line_turn = snap.turn;
+		}
 		PidNozzleMagnet::mark(snap.target);
 		showPlacingHint();
 		return;
