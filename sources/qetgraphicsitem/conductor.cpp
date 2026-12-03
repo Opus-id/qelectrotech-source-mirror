@@ -266,6 +266,8 @@ Conductor::Conductor(Terminal *p1, Terminal* p2) :
 		//size is the one of its material
 	takeLineSpec();
 	takeNozzleDiameter();
+		//Between two media: its terminals say so (P&ID, 10-d-1)
+	refreshMediumMix();
 }
 
 /**
@@ -579,6 +581,7 @@ bool Conductor::moveEnd(Terminal *from, Terminal *to)
 		m_terminal2_alive = to;
 	}
 	to->addConductor(this);
+	refreshMediumMix();
 	updatePath();
 	updateFittings();
 	if (folio) {
@@ -3271,6 +3274,19 @@ bool Conductor::endsTouch() const
 }
 
 /**
+	@brief Conductor::refreshMediumMix
+	See the declaration
+*/
+void Conductor::refreshMediumMix()
+{
+	for (Terminal *end : {terminal1, terminal2}) {
+		if (end && (end->joinsAnotherMedium() || end->medium() != m_properties.m_medium)) {
+			end->refreshMediumMix();
+		}
+	}
+}
+
+/**
 	@brief Conductor::nearShape
 	@return : An area in which it is considered a point is near this conductor.
 */
@@ -3403,6 +3419,7 @@ bool Conductor::fromXml(QDomElement &dom_element)
 		//file changes nothing, a wire saved between two nozzles stays a wire
 	m_properties.m_medium = pr.m_medium;
 	setProperties(pr);
+	refreshMediumMix();
 	storeLayout();
 	storePath();
 	storeSequence();
@@ -4470,6 +4487,7 @@ void Conductor::setProperties(const ConductorProperties &properties)
 	storeProperties();
 		//After the store: what is at its ends reads the new properties there
 	updateFittings();
+	refreshMediumMix();
 	if (m_properties.m_function != function) {
 		emit functionChanged(this);
 	}
@@ -4520,6 +4538,7 @@ void Conductor::setMedium(TerminalData::Medium medium)
 	}
 	update();
 	storeProperties();
+	refreshMediumMix();
 	emit propertiesChange();
 }
 

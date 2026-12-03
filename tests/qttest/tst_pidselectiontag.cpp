@@ -81,6 +81,11 @@ class tst_pidselectiontag : public QObject
 		return element->elementInformations().value(PidTag::orderKey()).toString();
 	}
 
+	static QString unitOf(const Element *element)
+	{
+		return element->elementInformations().value(PidTag::unitKey()).toString();
+	}
+
 		// Give @p element a tag, its label made by the model of its project
 	static Element *tag(Element *element, const QString &unit, const QString &train,
 						const QString &order, const QString &letters = QString())
@@ -151,8 +156,10 @@ class tst_pidselectiontag : public QObject
 			panel.setUnitText(QStringLiteral("U02"));
 			panel.apply();
 			QCOMPARE(stack().index(), before + 1);
-				// Giving a unit numbers nothing
-			QCOMPARE(label(left), QStringLiteral("U02 AA"));
+				// Giving a unit numbers nothing, and no tag is written
+				// without an order (step 10-d-1)
+			QCOMPARE(unitOf(left), QStringLiteral("U02"));
+			QCOMPARE(label(left), QString());
 			QCOMPARE(order(left), QString());
 
 			QCOMPARE(panel.number(), 3);
@@ -163,7 +170,8 @@ class tst_pidselectiontag : public QObject
 			QCOMPARE(left->elementInformations().value(PidTag::trainKey()).toString(), QStringLiteral("0"));
 
 			stack().undo();
-			QCOMPARE(label(middle), QStringLiteral("U02 AA"));
+			QCOMPARE(unitOf(middle), QStringLiteral("U02"));
+			QCOMPARE(label(middle), QString());
 			stack().undo();
 			QVERIFY(!middle->elementInformations().contains(PidTag::unitKey()));
 			stack().redo();
@@ -305,7 +313,7 @@ class tst_pidselectiontag : public QObject
 			panel.apply();
 			QCOMPARE(stack().index(), before + 1);
 			QCOMPARE(a->elementInformations().value(QETInformation::ELMT_MANUFACTURER).toString(), QStringLiteral("ACME"));
-			QCOMPARE(label(b), QStringLiteral("U02 AA"));
+			QCOMPARE(unitOf(b), QStringLiteral("U02"));
 			stack().undo();
 			QVERIFY(!a->elementInformations().contains(QETInformation::ELMT_MANUFACTURER));
 			QVERIFY(!b->elementInformations().contains(PidTag::unitKey()));
@@ -325,13 +333,13 @@ class tst_pidselectiontag : public QObject
 			const int before = stack().index();
 			emit unit->lineEdit()->editingFinished();
 			QCOMPARE(stack().index(), before + 1);
-			QCOMPARE(label(a), QStringLiteral("U01 AA"));
+			QCOMPARE(unitOf(a), QStringLiteral("U01"));
 				// Left again without a change: nothing more
 			emit unit->lineEdit()->editingFinished();
 			QCOMPARE(stack().index(), before + 1);
 
 			panel.informationWidget()->setFieldText(QETInformation::ELMT_PLANT, QStringLiteral("U07"));
-			QCOMPARE(label(b), QStringLiteral("U07 AA"));
+			QCOMPARE(unitOf(b), QStringLiteral("U07"));
 			QCoreApplication::processEvents();
 			QCOMPARE(panel.unitText(), QStringLiteral("U07"));
 		}

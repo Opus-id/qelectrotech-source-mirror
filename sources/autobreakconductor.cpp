@@ -212,19 +212,13 @@ Terminal *angleExit(Element *element, const Terminal *in, const Terminal *far,
 	/// free: a free end, an arrow, a vent, a closure...) dropped with its
 	/// nozzle on another nozzle turns the way it must (P&ID, 6b-3c2): on a
 	/// free end, the same way, to take its line on (freeEndOn()); on a free
-	/// nozzle of another symbol, facing it, the two touching. Turned about
-	/// its nozzle, in the undo step of @p parent.
+	/// nozzle of another symbol, facing it, the two touching; a closure, on
+	/// a nozzle which holds a process connection too, which it takes over
+	/// (joinNozzlesInContact(), 10-d-1). Turned about its nozzle, in the undo
+	/// step of @p parent.
 void turnLineEnd(Diagram *diagram, Element *element, QUndoCommand *parent)
 {
-	if (element->pidFamily() != QLatin1String("pipe")) {
-		return;
-	}
-	Terminal *nozzle = nullptr;
-	for (Terminal *t : element->terminals()) {
-		if (t->medium() != TerminalData::Pipe) continue;
-		if (nozzle) return;
-		nozzle = t;
-	}
+	Terminal *nozzle = PidNozzleMagnet::lineEndNozzle(element);
 	if (!nozzle || !nozzle->hasRoomForWire()) {
 		return;
 	}
@@ -249,6 +243,9 @@ void turnLineEnd(Diagram *diagram, Element *element, QUndoCommand *parent)
 		if (!target && other->hasRoomForWire() && other->conductors().isEmpty()) {
 			target = other;
 		}
+		if (!target && element->isClosure() && PidNozzleMagnet::processConnectionOn(other)) {
+			target = other;
+		}
 	}
 	if (!target) {
 		return;
@@ -266,6 +263,122 @@ void turnLineEnd(Diagram *diagram, Element *element, QUndoCommand *parent)
 	element->setPos(old_pos + dock - nozzle->dockConductor());
 	new QPropertyUndoCommand(element, "rotation", old_rotation, element->rotation(), parent);
 	new QPropertyUndoCommand(element, "pos", old_pos, element->pos(), parent);
+}
+
+	/// A new pipe of no length between @p a and @p b, two nozzles which
+	/// touch: nobody sees it, it writes no designation, and it takes the
+	/// data of the line it goes on (Conductor::takeLineSpec()). In the undo
+	/// step of @p parent.
+void addContactPipe(Diagram *diagram, Terminal *a, Terminal *b, QUndoCommand *parent)
+{
+	auto *pipe = new Conductor(a, b);
+	ConductorProperties data = pipe->properties();
+	data.m_show_text = false;
+	pipe->setProperties(data);
+	new AddGraphicsObjectCommand(pipe, diagram, QPointF(), parent);
+	ConductorAutoNumerotation numbering(pipe, diagram, parent);
+	numbering.numerate();
+	if (diagram->freezeNewConductors() || diagram->project()->isFreezeNewConductors()) {
+		pipe->setFreezeLabel(true);
+	}
+}
+
+	/// The signal terminal of @p closure nearest to its nozzle @p nozzle,
+	/// with room for a line: at the same place on a blind flange
+Terminal *closureSignal(const Element *closure, const Terminal *nozzle)
+{
+	Terminal *signal = nullptr;
+	qreal nearest = 0;
+	for (Terminal *t : closure->terminals())
+	{
+		if (t->medium() != TerminalData::Signal || !t->hasRoomForWire()) {
+			continue;
+		}
+		const qreal distance = QLineF(t->dockConductor(), nozzle->dockConductor()).length();
+		if (!signal || distance < nearest) {
+			signal = t;
+			nearest = distance;
+		}
+	}
+	return signal;
+}
+
+	/// P&ID (10-d-1): a free nozzle of @p element against a nozzle of
+	/// another symbol, the two facing, is joined to it by a pipe of no
+	/// length (addContactPipe()), whether the project connects by itself
+	/// or not: two symbols placed against each other are connected, and
+	/// the lists see it. The other nozzle is free too; or, for a closure,
+	/// it holds a process connection, which goes over to the signal
+	/// terminal of the closure with its route and its data: the measure is
+	/// taken on the closure. Never the free end of a line, which the symbol
+	/// takes on (freeEndOn()). In the undo step of @p parent.
+void joinNozzlesInContact(Diagram *diagram, Element *element, QUndoCommand *parent,
+			  QSet<Terminal *> &used_terminals)
+{
+	for (Terminal *own : element->terminals())
+	{
+		if (own->medium() != TerminalData::Pipe || used_terminals.contains(own)
+			|| !own->conductors().isEmpty() || !own->hasRoomForWire()) {
+			continue;
+		}
+		const QPointF dock = own->dockConductor();
+		const qreal near = PidNozzleMagnet::kSamePoint;
+		const QRectF area(dock.x() - near, dock.y() - near, 2 * near, 2 * near);
+		Terminal *against = nullptr;
+		Conductor *process = nullptr;
+		for (QGraphicsItem *item : diagram->items(area))
+		{
+			Terminal *other = qgraphicsitem_cast<Terminal *>(item);
+			if (!other || !other->parentElement() || other->parentElement() == element
+				|| other->medium() != TerminalData::Pipe || other->isHiddenByOptions()
+				|| PidFreeEnd::pipeOf(other) || !inContact(own, other)) {
+				continue;
+			}
+			if (other->conductors().isEmpty() && other->hasRoomForWire()) {
+				against = other;
+				process = nullptr;
+				break;
+			}
+			if (!against && element->isClosure()) {
+				process = PidNozzleMagnet::processConnectionOn(other);
+				if (process) {
+					against = other;
+				}
+			}
+		}
+		if (!against) {
+			continue;
+		}
+
+		if (process)
+		{
+			Terminal *signal = closureSignal(element, own);
+			Terminal *instrument = process->terminal1 == against ? process->terminal2
+									     : process->terminal1;
+			if (!signal || !instrument || instrument->parentElement() == element) {
+				continue;
+			}
+				//The same line from its instrument, ending on the closure:
+				//its route kept, which ends where the nozzle is
+			QList<QPointF> route = PidFreeEnd::pathTo(process, against);
+			if (!route.isEmpty()) {
+				route.last() = signal->dockConductor();
+			}
+			auto *line = new Conductor(instrument, signal);
+			if (!line->isValid()) {
+				delete line;
+				continue;
+			}
+			line->setProperties(process->properties());
+			line->setPathPoints(PidFreeEnd::cleaned(route));
+			DiagramContent content;
+			content.m_other_conductors << process;
+			new DeleteQGraphicsItemCommand(diagram, content, parent);
+			new AddGraphicsObjectCommand(line, diagram, QPointF(), parent);
+		}
+		addContactPipe(diagram, against, own, parent);
+		used_terminals.insert(own);
+	}
 }
 
 } // anonymous namespace
@@ -622,6 +735,9 @@ QSet<Terminal *> autoBreakConductors(
 			used_terminals.insert(other_terminal);
 		}
 	}
+
+		//P&ID: what stands against a nozzle of another symbol is joined to it
+	joinNozzlesInContact(diagram, element, parent, used_terminals);
 
 	return broken_endpoints;
 }

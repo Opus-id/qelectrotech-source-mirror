@@ -286,6 +286,12 @@ QString PidTag::label(const QString &model,
 {
 	static const QRegularExpression field(QStringLiteral("\\{(unit|id|train|order)(?::(\\d{1,2}))?\\}"));
 	static const QRegularExpression spaces(QStringLiteral(" {2,}"));
+	static const QRegularExpression order_field(QStringLiteral("\\{order(?::\\d{1,2})?\\}"));
+
+		//Not numbered yet: no tag, rather than a part of one
+	if (order.trimmed().isEmpty() && model.contains(order_field)) {
+		return QString();
+	}
 
 	QString result;
 	int from = 0;

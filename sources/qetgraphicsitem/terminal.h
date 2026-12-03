@@ -356,6 +356,19 @@ class Terminal : public QGraphicsObject
 		QString showIf() const { return d->m_show_if; }
 		bool isHiddenByOptions() const;
 		bool isKeptByWire() const;
+			/// A line of another medium ends on this terminal (step 10-d-1):
+			/// a pipe on a signal or an electrical terminal, a signal line
+			/// or a wire on a nozzle... It is allowed, seldom meant, and
+			/// nothing else shows it once drawn: the terminal is marked
+			/// with an orange disc on the screen (on paper when the options
+			/// of rendering ask for it), and its tool tip says it. Never a
+			/// process connection on a nozzle (SignalProperties::ProcessConnection):
+			/// that is what it is. Never in a project of wires only.
+		bool joinsAnotherMedium() const { return m_mixed_media; }
+			/// Work joinsAnotherMedium() out again: called by a conductor
+			/// when it comes to this terminal, leaves it, or changes its
+			/// medium or its type of signal
+		void refreshMediumMix();
 		QString replaces() const { return d->m_replaces; }
 		Terminal *replacement() const;
 		bool sameMediumAs(const Terminal *other) const;
@@ -492,8 +505,11 @@ class Terminal : public QGraphicsObject
 			/// The tool tip of the terminal, plain text, before the warning
 			/// of isKeptByWire() is added (showToolTip())
 		QString m_own_tool_tip;
+			/// See joinsAnotherMedium(); kept up to date by refreshMediumMix()
+		bool m_mixed_media = false;
 
 	private:
+		bool isOfAnotherMedium(const Conductor *line) const;
 		void init();
 		void setOwnToolTip(const QString &text);
 		void showToolTip();

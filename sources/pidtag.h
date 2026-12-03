@@ -88,6 +88,9 @@ namespace PidTag
 			then n, as written in a file) starts a new line. In each line,
 			spaces in a row are made one and those at the ends go, so that a
 			missing field leaves no gap. An unknown {word} stays as it is.
+			Nothing while a model which shows the order has none: a tag
+			without its number is no tag yet, and what the model writes
+			between its fields would stand alone ("47.").
 		*/
 	QString label(const QString &model,
 				  const QString &unit,

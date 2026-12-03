@@ -35,6 +35,7 @@
 #include <pidtooltip.h>
 #include <pidtee.h>
 #include <pidfreeend.h>
+#include <pidprocessconnection.h>
 #include <pipeconnection.h>
 #include <properties/elementoptions.h>
 #include <signalproperties.h>
@@ -310,7 +311,47 @@ void Terminal::removeConductor(Conductor *conductor)
 	m_conductors_list.removeAt(index);
 		//A hidden terminal goes with its last wire (isKeptByWire())
 	if (takesConductorColor() || d->m_medium == TerminalData::Pipe || isHiddenByOptions()) update();
+		//and the mark of a line of another medium with that line
+	if (m_mixed_media) refreshMediumMix();
 	emit conductorWasRemoved(conductor);
+}
+
+/**
+	@brief Terminal::isOfAnotherMedium
+	@return true when @p line, which ends on this terminal, carries another
+	medium than the one this terminal connects; never for a process
+	connection on a nozzle (see joinsAnotherMedium())
+*/
+bool Terminal::isOfAnotherMedium(const Conductor *line) const
+{
+	const TerminalData::Medium carried = line->medium();
+	if (carried == d->m_medium) {
+		return false;
+	}
+	return !(d->m_medium == TerminalData::Pipe && carried == TerminalData::Signal
+			 && line->properties().m_signal.signal_type == SignalProperties::ProcessConnection);
+}
+
+/**
+	@brief Terminal::refreshMediumMix
+	See the declaration
+*/
+void Terminal::refreshMediumMix()
+{
+	bool mixed = false;
+	for (const Conductor *line : std::as_const(m_conductors_list)) {
+		if (isOfAnotherMedium(line)) {
+			mixed = true;
+			break;
+		}
+	}
+	if (mixed == m_mixed_media) {
+		return;
+	}
+		//Room for the mark (boundingRect())
+	prepareGeometryChange();
+	m_mixed_media = mixed;
+	update();
 }
 
 /**
@@ -398,6 +439,22 @@ void Terminal::paint(
 				painter -> drawEllipse(QRectF(c.x() - 2.5, c.y() - 2.5, 5.0, 5.0));
 			} else painter -> drawPoint(c);
 		}
+	}
+
+		//A line of another medium ends here (joinsAnotherMedium()): the same
+		//orange disc, the stem as it is; a mark, terminals drawn or not
+	if (m_mixed_media && !low_zoom && !kept && (!diagram() || diagram()->drawWarnings())) {
+		QColor disc = QET::Palette::signalColor();
+		QPen ring(disc);
+		ring.setWidthF(1.0);
+		ring.setCosmetic(t.isCosmetic());
+		disc.setAlpha(110);
+		painter -> setPen(ring);
+		painter -> setBrush(disc);
+		painter -> setRenderHint(QPainter::Antialiasing, true);
+		painter -> drawEllipse(c, keptMarkRadius, keptMarkRadius);
+		painter -> setRenderHint(QPainter::Antialiasing, false);
+		painter -> setBrush(Qt::NoBrush);
 	}
 
 		//The mark of the connection of a nozzle: part of the drawing, at any
@@ -668,8 +725,9 @@ QRectF Terminal::boundingRect() const
 {
 	QRectF own = ownRect();
 		//Room for the disc of isKeptByWire(), on any terminal the options
-		//may hide (none is electrical: their room is as before)
-	if (!d->m_show_if.isEmpty()) {
+		//may hide (none is electrical: their room is as before), and for
+		//the same disc on a terminal a line of another medium ends on
+	if (!d->m_show_if.isEmpty() || m_mixed_media) {
 		const qreal r = keptMarkRadius + 1;
 		own = own.united(QRectF(d->m_pos - QPointF(r, r), QSizeF(2 * r, 2 * r)));
 	}
@@ -898,17 +956,48 @@ namespace {
 		@return the topmost terminal at @p pos of @p diagram, or nullptr.
 		A wire ending on a terminal is drawn over it, so the topmost item
 		there is often that wire, not the terminal.
+		A line of a P&ID drawn from @p from, where several terminals share
+		the point (the nozzle and the signal terminal of a blind flange, back
+		to back, against the nozzle of a valve): the one @p from may be
+		linked to, of its medium first (a pipe to the nozzle, a signal line
+		to the signal terminal), then the one a process connection may end
+		on; none of them, the first as before (step 10-d-1). A wire always
+		takes the first: nothing changes for it.
 	*/
-	Terminal *terminalUnder(Diagram *diagram, const QPointF &pos)
+	Terminal *terminalUnder(Diagram *diagram, const QPointF &pos, Terminal *from = nullptr)
 	{
 		const QList<QGraphicsItem *> items = diagram->items(pos);
+		Terminal *first = nullptr, *process = nullptr;
 		for (QGraphicsItem *item : items) {
 			auto *terminal = qgraphicsitem_cast<Terminal *>(item);
 				//A free terminal the options of its symbol hide is not there
-			if (terminal && !(terminal->conductors().isEmpty() && terminal->isHiddenByOptions()))
+			if (!terminal || (terminal->conductors().isEmpty() && terminal->isHiddenByOptions()))
+				continue;
+			if (!from || from->medium() == TerminalData::Electrical)
 				return terminal;
+			if (terminal != from && from->sameMediumAs(terminal) && from->canBeLinkedTo(terminal))
+				return terminal;
+			if (!process && PidProcessConnection::mayJoin(from, terminal))
+				process = terminal;
+			if (!first)
+				first = terminal;
 		}
-		return nullptr;
+		return process ? process : first;
+	}
+
+	/**
+		@return the terminal a process connection drawn from @p from would
+		end on near @p scene_pos, as with the tool "Draw a pipe"
+		(PidProcessConnection::endNear()): a free nozzle or a free end from
+		a signal terminal, a signal terminal from a nozzle; nullptr for none,
+		and for a wire
+	*/
+	Terminal *processEndNear(Terminal *from, const QPointF &scene_pos, qreal radius)
+	{
+		if (from->medium() == TerminalData::Electrical || !from->diagram()) {
+			return nullptr;
+		}
+		return PidProcessConnection::endNear(from->diagram(), scene_pos, radius, from);
 	}
 
 		//The tee of a drag from a nozzle, fitted on the pipe under the
@@ -1016,7 +1105,7 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 
 		//The first terminal under the pointer, even under the end of a
 		//wire already on it: the wire is drawn over the terminal
-	Terminal *other_terminal = qgis.size() > 1 ? terminalUnder(diag, e->scenePos())
+	Terminal *other_terminal = qgis.size() > 1 ? terminalUnder(diag, e->scenePos(), this)
 											   : nullptr;
 	if (!other_terminal)
 	{
@@ -1025,6 +1114,10 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 		other_terminal = magnetTarget(e->scenePos(), magnetSceneRadius(e));
 		if (!other_terminal && medium() == TerminalData::Pipe && !PidFreeEnd::pipeOf(this)) {
 			other_terminal = PidFreeEnd::nozzleNear(diag, e->scenePos(), magnetSceneRadius(e), this);
+		}
+			//or by the end of a process connection (10-d-1)
+		if (!other_terminal) {
+			other_terminal = processEndNear(this, e->scenePos(), magnetSceneRadius(e));
 		}
 		if (!other_terminal) {
 			concealForDrag(nullptr);
@@ -1053,6 +1146,21 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 		return;
 	}
 	concealForDrag(nullptr);
+
+		//A signal terminal and the process: a process connection, as the
+		//tool "Draw a pipe" draws it (10-d-1); allowed, a thin line which
+		//leaves a free end past it, out of the blind flange which closes it
+	if (PidProcessConnection::mayJoin(this, other_terminal) && !wiredAutomatically(other_terminal)) {
+		other_terminal->m_hovered_color = allowedColor;
+		other_terminal->m_hovered = true;
+		other_terminal->update();
+		diag->setConductorRoute(Conductor::defaultRoute(dockConductor(),
+														PidProcessConnection::wayOut(this),
+														other_terminal->dockConductor(),
+														PidProcessConnection::wayOut(other_terminal),
+														0));
+		return;
+	}
 
 	// s'il s'agit d'une borne, on lui applique l'effet hover approprie
 	if (!canBeLinkedTo(other_terminal) || wiredAutomatically(other_terminal)) {
@@ -1101,7 +1209,7 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 
 		//The terminal under the cursor, even when the end of a wire
 		//already on it is drawn over it
-	Terminal *other_terminal = terminalUnder(diagram(), e->scenePos());
+	Terminal *other_terminal = terminalUnder(diagram(), e->scenePos(), this);
 		//else a pipe is caught by a free nozzle nearby (magnetTarget()),
 		//or by a free end it takes up
 	if (!other_terminal) {
@@ -1109,6 +1217,10 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 	}
 	if (!other_terminal && medium() == TerminalData::Pipe && !PidFreeEnd::pipeOf(this)) {
 		other_terminal = PidFreeEnd::nozzleNear(diagram(), e->scenePos(), magnetSceneRadius(e), this);
+	}
+		//or by the end of a process connection (10-d-1)
+	if (!other_terminal) {
+		other_terminal = processEndNear(this, e->scenePos(), magnetSceneRadius(e));
 	}
 		//The line taken up at its free end: one pipe, its route and data kept
 	if (takesUp(this, other_terminal)) {
@@ -1134,6 +1246,20 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 
 	if (wiredAutomatically(other_terminal))
 		return;
+
+		//A signal terminal and the process, whichever end the drag started
+		//from: a process connection, as the tool "Draw a pipe" draws it,
+		//never a pipe between a bubble and a nozzle (P&ID, 10-d-1)
+	if (PidProcessConnection::mayJoin(this, other_terminal))
+	{
+		other_terminal->update();
+		QString message;
+		PidProcessConnection::draw(this, other_terminal, &message);
+		if (!message.isEmpty()) {
+			QToolTip::showText(e->screenPos(), PidToolTip::wrapped(message));
+		}
+		return;
+	}
 
 	//We stop her if we can't link this terminal with other terminal
 	if (!canBeLinkedTo(other_terminal))
@@ -1499,6 +1625,15 @@ void Terminal::showToolTip()
 	if (isKeptByWire()) {
 		tip += QLatin1Char('\n') + tr("Hidden by the options of its symbol: the line stays "
 									  "connected, but the symbol no longer shows this terminal.");
+	}
+	if (m_mixed_media) {
+		for (const Conductor *line : std::as_const(m_conductors_list)) {
+			if (!isOfAnotherMedium(line)) continue;
+			tip += QLatin1Char('\n') + tr("Different media: this terminal (%1) holds a line of "
+										  "another medium (%2).",
+										  "mark of a terminal joined to a line of another medium")
+					.arg(mediumName(d->m_medium), mediumName(line->medium()));
+		}
 	}
 	setToolTip(PidToolTip::wrapped(tip));
 }

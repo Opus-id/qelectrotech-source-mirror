@@ -183,7 +183,7 @@ class tst_pidduplicatetags : public QObject
 			Element *e = tag(place(m_folio, m_a, 300), "U01", "");
 			Element *f = tag(place(second, m_a, 300), "U01", "");
 			QCOMPARE(label(a), QStringLiteral("U01 AA 101"));
-			QCOMPARE(label(e), QStringLiteral("U01 AA 1"));   // the train, no order
+			QCOMPARE(label(e), QString());   // no order: no tag (step 10-d-1)
 			QCOMPARE(othersOf(a), QList<QUuid>{b->uuid()});
 			QCOMPARE(othersOf(b), QList<QUuid>{a->uuid()});
 			QVERIFY(othersOf(c).isEmpty());
@@ -228,7 +228,9 @@ class tst_pidduplicatetags : public QObject
 			QCOMPARE(othersOf(x), QList<QUuid>{y->uuid()});
 
 			Element *unnumbered = tag(place(m_folio, m_a, 400), "U02", "");
-			QCOMPARE(label(unnumbered), QStringLiteral("U02 AA 1"));
+				// without an order no tag is written (step 10-d-1): what was
+				// its text before, typed by hand, clashes with nothing
+			QCOMPARE(label(unnumbered), QString());
 			Element *same_text = withInfo(place(m_folio, m_a, 500), QStringLiteral("label"), QStringLiteral("U02 AA 1"));
 			QVERIFY(othersOf(unnumbered).isEmpty());
 			QVERIFY(othersOf(same_text).isEmpty());

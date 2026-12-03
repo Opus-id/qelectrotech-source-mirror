@@ -38248,6 +38248,12 @@ Les autres champs ne sont pas utilisés.</translation>
         <translation>Masquée par les options de son symbole : la ligne reste raccordée, mais le symbole ne montre plus cette borne.</translation>
     </message>
     <message>
+        <location filename="../sources/qetgraphicsitem/terminal.cpp" line="1632"/>
+        <source>Different media: this terminal (%1) holds a line of another medium (%2).</source>
+        <comment>mark of a terminal joined to a line of another medium</comment>
+        <translation>Médiums différents : cette borne (%1) porte une ligne d&apos;un autre médium (%2).</translation>
+    </message>
+    <message>
         <location filename="../sources/qetgraphicsitem/terminal.cpp" line="731"/>
         <source>This nozzle is already connected: a nozzle takes one pipe. Draw a branch on the pipe instead.</source>
         <comment>pipe refused by a nozzle already connected</comment>

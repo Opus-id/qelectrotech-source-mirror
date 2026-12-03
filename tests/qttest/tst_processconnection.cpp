@@ -273,6 +273,22 @@ class tst_processconnection : public QObject
 		mouse(QEvent::GraphicsSceneMouseMove, at, Qt::NoButton, Qt::NoButton);
 	}
 
+		// A line drawn the way wires are, without the tool: the mouse
+		// pressed on @p from, released at @p to
+	void drag(Terminal *from, const QPointF &to)
+	{
+		QGraphicsSceneMouseEvent press(QEvent::GraphicsSceneMousePress);
+		press.setButton(Qt::LeftButton);
+		press.setButtons(Qt::LeftButton);
+		press.setScenePos(from->dockConductor());
+		m_folio->sendEvent(from, &press);
+
+		QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
+		release.setButton(Qt::LeftButton);
+		release.setScenePos(to);
+		m_folio->sendEvent(from, &release);
+	}
+
 	void key(int k)
 	{
 		QKeyEvent event(QEvent::KeyPress, k, Qt::NoModifier);
@@ -777,21 +793,240 @@ class tst_processconnection : public QObject
 		}
 
 			// A flange dropped on a free nozzle of a symbol, facing away:
-			// it turns to face it, the two touching, no pipe
+			// it turns to face it, the two touching, and is joined to it by
+			// its nozzle, with a pipe of no length (step 10-d-1)
 		void aFlangeTurnsToFaceAFreeNozzle()
 		{
 			m_next_y += 200;
 			Element *symbol = place(m_pipe, QPointF(0, m_next_y));
 			QVERIFY(symbol);
 			Terminal *n2 = symbol->terminals().at(1);
+			const int steps = m_folio->undoStack().index();
 				// N2 faces east: a flange facing east there, turned to west
 			Element *flange = dropFlange(n2, 2);
 			QVERIFY(flange);
 			Terminal *n1 = terminalOf(flange, TerminalData::Pipe);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
 			QCOMPARE(n1->orientation(), Qet::West);
 			QVERIFY(QLineF(n1->dockConductor(), n2->dockConductor()).length() < 0.01);
-			QCOMPARE(n1->conductors().size(), 0);
+			QCOMPARE(n1->conductors().size(), 1);
+			QVERIFY(n2->isLinkedTo(n1));
+			Conductor *pipe = n1->conductors().first();
+			QCOMPARE(pipe->medium(), TerminalData::Pipe);
+			QVERIFY(pipe->endsTouch());
+			QVERIFY(!pipe->properties().m_show_text);
+				// by its nozzle, never by its signal terminal at the same place
+			QCOMPARE(s1->conductors().size(), 0);
+			QVERIFY(!s1->joinsAnotherMedium());
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+			m_folio->undoStack().undo();
 			QCOMPARE(n2->conductors().size(), 0);
+		}
+
+			// Two symbols placed against each other, away from any line: joined
+			// by a pipe of no length, whether the project connects by itself
+			// or not (step 10-d-1)
+		void twoSymbolsAgainstEachOtherAreJoined()
+		{
+			m_next_y += 200;
+			Element *left = place(m_pipe, QPointF(0, m_next_y));
+			QVERIFY(left);
+			QVERIFY(!m_project->liveAutoConnect());
+			Terminal *left_n2 = left->terminals().at(1);
+				// its N1, facing west, against the N2 of the first one
+			Element *right = dropFlange(left_n2, 2, m_pipe);
+			QVERIFY(right);
+			Terminal *right_n1 = right->terminals().at(0);
+			QVERIFY(QLineF(right_n1->dockConductor(), left_n2->dockConductor()).length() < 0.01);
+			QVERIFY(left_n2->isLinkedTo(right_n1));
+			QCOMPARE(left_n2->conductors().size(), 1);
+			QVERIFY(left_n2->conductors().first()->endsTouch());
+				// the far nozzles stay free
+			QCOMPARE(left->terminals().at(0)->conductors().size(), 0);
+			QCOMPARE(right->terminals().at(1)->conductors().size(), 0);
+				// moved away, they stay connected: the pipe is seen
+			right->setPos(right->pos() + QPointF(60, 0));
+			QVERIFY(left_n2->isLinkedTo(right_n1));
+			QVERIFY(!left_n2->conductors().first()->endsTouch());
+		}
+
+			// A drag from a terminal to another, as wires are drawn, between a
+			// bubble and a free nozzle: a process connection, as with the tool,
+			// from either end; never a pipe between them (step 10-d-1)
+		void aDragBetweenABubbleAndANozzleIsAProcessConnection()
+		{
+			m_next_y += 200;
+			Element *bubble = place(m_signal, QPointF(0, m_next_y));
+			Element *symbol = place(m_pipe, QPointF(200, m_next_y));
+			QVERIFY(bubble && symbol);
+			Terminal *signal = bubble->terminals().at(1);
+			Terminal *nozzle = symbol->terminals().at(0);
+			const int steps = m_folio->undoStack().index();
+
+			drag(signal, nozzle->dockConductor());
+			QCOMPARE(nozzle->conductors().size(), 1);
+			QVERIFY(signal->isLinkedTo(nozzle));
+			QVERIFY(isProcessConnection(nozzle->conductors().first()));
+			QVERIFY(!nozzle->joinsAnotherMedium());
+			QVERIFY(!signal->joinsAnotherMedium());
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+			m_folio->undoStack().undo();
+			QCOMPARE(nozzle->conductors().size(), 0);
+
+				// the other way: still a signal line, from the bubble
+			drag(nozzle, signal->dockConductor());
+			QCOMPARE(signal->conductors().size(), 1);
+			Conductor *line = signal->conductors().first();
+			QVERIFY(isProcessConnection(line));
+			QCOMPARE(line->terminal1, signal);
+			QVERIFY(!signal->joinsAnotherMedium());
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+		}
+
+			// The same drag to a free end: the blind flange of the project
+			// closes the line, the process connection leaves from it
+		void aDragFromTheBubbleToAFreeEndClosesIt()
+		{
+			const Line line = lineWithAFreeEnd();
+			QVERIFY(line.pipe);
+			const QPointF dock = line.nozzle()->dockConductor();
+			Terminal *signal = line.signal();
+			const int steps = m_folio->undoStack().index();
+			drag(signal, dock);
+			Element *flange = toolFlangeAt(dock);
+			QVERIFY(flange);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
+			QVERIFY(signal->isLinkedTo(s1));
+			QVERIFY(isProcessConnection(s1->conductors().first()));
+			QVERIFY(line.symbol->terminals().at(1)->isLinkedTo(terminalOf(flange, TerminalData::Pipe)));
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+		}
+
+			// Where the nozzle and the signal terminal of a blind flange share
+			// their point, a line drawn there ends on the terminal of its
+			// medium: a pipe on the nozzle, a signal line on the signal
+			// terminal (the flange of C01 joined the wrong way round)
+		void aLineDrawnToAFlangeTakesTheTerminalOfItsMedium()
+		{
+			m_next_y += 200;
+			Element *symbol = place(m_pipe, QPointF(0, m_next_y));
+			Element *flange = place(m_flange, QPointF(110, m_next_y));
+			Element *bubble = place(m_signal, QPointF(150, m_next_y - 80));
+			QVERIFY(symbol && flange && bubble);
+			Terminal *n1 = terminalOf(flange, TerminalData::Pipe);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
+			QCOMPARE(n1->dockConductor(), s1->dockConductor());
+
+			drag(symbol->terminals().at(1), n1->dockConductor());
+			QCOMPARE(n1->conductors().size(), 1);
+			QCOMPARE(n1->conductors().first()->medium(), TerminalData::Pipe);
+			QCOMPARE(s1->conductors().size(), 0);
+
+			drag(bubble->terminals().at(1), s1->dockConductor());
+			QCOMPARE(s1->conductors().size(), 1);
+			QVERIFY(isProcessConnection(s1->conductors().first()));
+			QCOMPARE(n1->conductors().size(), 1);
+			QVERIFY(!n1->joinsAnotherMedium());
+			QVERIFY(!s1->joinsAnotherMedium());
+		}
+
+			// A flange dropped against a nozzle which holds the process
+			// connection of a bubble: it turns to face the nozzle, is joined
+			// to it, and the process connection goes over to its signal
+			// terminal, its route and its type kept; one undo step
+		void aFlangeAgainstANozzleTakesItsProcessConnectionOver()
+		{
+			m_next_y += 200;
+			Element *symbol = place(m_pipe, QPointF(0, m_next_y));
+			Element *bubble = place(m_signal, QPointF(150, m_next_y - 80));
+			QVERIFY(symbol && bubble);
+			Terminal *n2 = symbol->terminals().at(1);
+			Terminal *signal = bubble->terminals().at(0);
+			Conductor *before = PidProcessConnection::draw(signal, n2);
+			QVERIFY(isProcessConnection(before));
+			const QPainterPath route = before->path();
+			const int steps = m_folio->undoStack().index();
+
+			Element *flange = dropFlange(n2, 2);
+			QVERIFY(flange);
+			Terminal *n1 = terminalOf(flange, TerminalData::Pipe);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
+			QCOMPARE(n1->orientation(), Qet::West);
+			QVERIFY(n2->isLinkedTo(n1));
+			QCOMPARE(n2->conductors().size(), 1);
+			QVERIFY(n2->conductors().first()->endsTouch());
+			QVERIFY(!signal->isLinkedTo(n2));
+			QVERIFY(signal->isLinkedTo(s1));
+			QCOMPARE(s1->conductors().size(), 1);
+			Conductor *after = s1->conductors().first();
+			QVERIFY(isProcessConnection(after));
+				// the same way (points on a straight part are dropped)
+			QCOMPARE(after->path().boundingRect(), route.boundingRect());
+			QVERIFY(after->path().elementCount() <= route.elementCount());
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+
+			m_folio->undoStack().undo();
+			QVERIFY(signal->isLinkedTo(n2));
+			QVERIFY(isProcessConnection(n2->conductors().first()));
+			QCOMPARE(n2->conductors().size(), 1);
+		}
+
+			// A line of another medium on a terminal is marked, as long as it
+			// is there: a pipe on a signal terminal, a signal line on a nozzle
+			// unless it is a process connection (step 10-d-1)
+		void aLineOfAnotherMediumIsMarked()
+		{
+			m_next_y += 200;
+			Element *symbol = place(m_pipe, QPointF(0, m_next_y));
+			Element *bubble = place(m_signal, QPointF(200, m_next_y));
+			QVERIFY(symbol && bubble);
+			Terminal *n1 = symbol->terminals().at(0);
+			Terminal *n2 = symbol->terminals().at(1);
+			Terminal *signal = bubble->terminals().at(0);
+			QVERIFY(!n2->joinsAnotherMedium() && !signal->joinsAnotherMedium());
+
+				// a pipe, from the nozzle, ending on the signal terminal
+			Conductor *pipe = new Conductor(n2, signal);
+			m_folio->addItem(pipe);
+			QCOMPARE(pipe->medium(), TerminalData::Pipe);
+			QVERIFY(signal->joinsAnotherMedium());
+			QVERIFY(!n2->joinsAnotherMedium());
+			QVERIFY(signal->boundingRect().contains(
+						signal->mapFromScene(signal->dockConductor()) + QPointF(Terminal::keptMarkRadius, 0)));
+			m_folio->removeItem(pipe);
+			delete pipe;
+			QVERIFY(!signal->joinsAnotherMedium());
+
+				// a process connection on a nozzle is no mixture; another type is
+			Conductor *line = PidProcessConnection::draw(bubble->terminals().at(1), n1);
+			QVERIFY(isProcessConnection(line));
+			QVERIFY(!n1->joinsAnotherMedium());
+			ConductorProperties properties = line->properties();
+			properties.m_signal.signal_type = SignalProperties::Pneumatic;
+			line->setProperties(properties);
+			QVERIFY(n1->joinsAnotherMedium());
+			properties.m_signal.signal_type = SignalProperties::ProcessConnection;
+			line->setProperties(properties);
+			QVERIFY(!n1->joinsAnotherMedium());
+		}
+
+			// A safety valve is no symbol a line runs through (neither
+			// pid_inline nor pid_run): the piping class of its inlet never
+			// goes on to its outlet, straight valve or angle valve (C10)
+		void aSymbolWhichIsNotInlineStopsTheSpec()
+		{
+			m_next_y += 200;
+			Element *left = place(m_pipe, QPointF(0, m_next_y));
+			Element *valve = place(m_pipe, QPointF(200, m_next_y));
+			Element *right = place(m_pipe, QPointF(400, m_next_y));
+			QVERIFY(left && valve && right);
+			QVERIFY(!valve->isPipeInline());
+			QVERIFY(valve->pipeRun().isEmpty());
+			Conductor *inlet = left->terminals().at(1)->connectTo(valve->terminals().at(0));
+			Conductor *outlet = valve->terminals().at(1)->connectTo(right->terminals().at(0));
+			QVERIFY(inlet && outlet);
+			QCOMPARE(inlet->inlineRun(Conductor::LineReach::Spec), QList<Conductor *>{inlet});
+			QCOMPARE(inlet->inlineRun(Conductor::LineReach::Fluid), QList<Conductor *>{inlet});
 		}
 
 			// A symbol of another family with one nozzle, facing away from the

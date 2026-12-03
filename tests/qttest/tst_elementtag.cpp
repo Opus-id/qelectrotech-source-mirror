@@ -238,6 +238,12 @@ class tst_elementtag : public QObject
 											  << "U01" << "P" << "" << "7" << "P-U01-007";
 			QTest::newRow("unknown word kept") << QStringLiteral("{unit} {line}")
 											   << "U01" << "" << "" << "" << "U01 {line}";
+				// not numbered yet: no tag, rather than "47." (step 10-d-1)
+			QTest::newRow("no order, nothing written") << QStringLiteral("{id} {unit}{train}.{order:2}")
+													   << "47" << "" << "" << "" << "";
+			QTest::newRow("no order, the other fields filled") << usual << "U01" << "PC" << "1" << " " << "";
+			QTest::newRow("a model without the order") << QStringLiteral("{id} {unit}")
+													   << "47" << "PC" << "" << "" << "PC 47";
 		}
 
 		void aModelMakesTheLabel()
@@ -1134,7 +1140,11 @@ class tst_elementtag : public QObject
 			QCOMPARE(typed->text(), QStringLiteral("PT"));
 			emit typed->editingFinished();
 			QCOMPARE(i->elementInformations().value(PidTag::lettersKey()).toString(), QStringLiteral("PT"));
-			QCOMPARE(shownLabel(i), QStringLiteral("PT"));
+				// no order yet: no tag is written (step 10-d-1), a bubble
+				// shows the letters alone
+			QCOMPARE(shownLabel(i), QString());
+			QCOMPARE(i->pidTagPart(QETInformation::PID_TAG_ID), QStringLiteral("PT"));
+			QCOMPARE(i->pidTagPart(QETInformation::PID_TAG_REST), QString());
 
 				// the unit numbers it
 			tab.unitField()->setCurrentIndex(1);             // U01
@@ -1320,6 +1330,8 @@ class tst_elementtag : public QObject
 			QTest::newRow("separators") << "{id}-{unit}-{order:3}" << "U01" << "" << "7" << "U01-007";
 			QTest::newRow("three lines") << "{unit}\\n{id}\\n{train}{order:2}" << "REL" << "1" << "5" << "REL 105";
 			QTest::newRow("nothing but the identifier") << "{id}" << "REL" << "1" << "5" << "";
+				// not numbered yet: nothing under the letters (step 10-d-1)
+			QTest::newRow("no order") << "{unit} {id} {train}.{order:2}" << "47" << "" << "" << "";
 		}
 
 		void theTagWithoutItsIdentifier()

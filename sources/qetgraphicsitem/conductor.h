@@ -118,6 +118,11 @@ class Conductor : public QGraphicsObject
 		virtual QPainterPath nearShape() const;
 			/// Its two ends on the same point: see endsTouch()
 		bool endsTouch() const;
+			/// Tell its two terminals to look again whether a line of
+			/// another medium ends on them (Terminal::refreshMediumMix()):
+			/// only those it may change the answer of, none between two
+			/// terminals of its own medium
+		void refreshMediumMix();
 			/// This pipe draws the part it brings at its end on @p terminal
 			/// (PipeConnection::pipePartShapes()): the connection of the
 			/// nozzle is drawn and takes one (a flange, a plain end, a grooved

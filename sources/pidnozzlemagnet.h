@@ -24,6 +24,7 @@
 #include <QPointF>
 #include <QPointer>
 
+class Conductor;
 class Element;
 class QGraphicsEllipseItem;
 class QGraphicsScene;
@@ -65,6 +66,17 @@ class PidNozzleMagnet
 
 		static Snap find(const QList<Element *> &moved, qreal radius);
 		static bool faces(const Terminal *a, const Terminal *b);
+			/// The nozzle of an end of a line: the only pipe nozzle of a
+			/// symbol of the pipe family (a free end, an arrow, a vent, a
+			/// closure...), which turns to face the nozzle it is dropped on
+			/// (autoBreakConductors()), so that the magnet brings it there
+			/// whichever way it faces (step 10-d-1); nullptr for any other
+			/// symbol
+		static Terminal *lineEndNozzle(const Element *element);
+			/// The process connection which alone holds @p nozzle (a signal
+			/// line of that type on a pipe nozzle): a closure dropped against
+			/// that nozzle takes it over (step 10-d-1); nullptr for anything else
+		static Conductor *processConnectionOn(const Terminal *nozzle);
 			/// How far @p to lies ahead of @p from, along @p way (negative:
 			/// behind)
 		static qreal ahead(Qet::Orientation way, const QPointF &from, const QPointF &to);

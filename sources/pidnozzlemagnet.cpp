@@ -24,6 +24,7 @@
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
+#include "signalproperties.h"
 
 #include <QBrush>
 #include <QGraphicsEllipseItem>
@@ -96,7 +97,11 @@ bool catches(const Terminal *own, const Terminal *other, const QList<Element *> 
 				&& (own->orientation() == other->orientation()
 				    || PidNozzleMagnet::faces(own, other));
 	}
-	if (!PidNozzleMagnet::faces(own, other)) {
+		//An end of a line turns to face the nozzle it is dropped on: caught
+		//whichever way it faces (10-d-1)
+	const Element *symbol = own->parentElement();
+	const bool turns = PidNozzleMagnet::lineEndNozzle(symbol) == own;
+	if (!PidNozzleMagnet::faces(own, other) && !turns) {
 		return false;
 	}
 	if (other->hasRoomForWire()) {
@@ -104,6 +109,11 @@ bool catches(const Terminal *own, const Terminal *other, const QList<Element *> 
 			//two symbols against each other are joined, with no pipe
 		const Terminal *contact = other->contactNozzle();
 		return !contact || moved.contains(contact->parentElement());
+	}
+		//A closure against a nozzle which holds a process connection: the
+		//measure is taken on the closure from now on (10-d-1)
+	if (turns && symbol->isClosure() && PidNozzleMagnet::processConnectionOn(other)) {
+		return true;
 	}
 		//With its pipe, the symbol dropped on it
 	const QList<Conductor *> pipes = other->conductors();
@@ -176,6 +186,47 @@ PidNozzleMagnet::Snap PidNozzleMagnet::find(const QList<Element *> &moved, qreal
 bool PidNozzleMagnet::faces(const Terminal *a, const Terminal *b)
 {
 	return a && b && (a->orientation() + 2) % 4 == b->orientation();
+}
+
+/**
+	@brief PidNozzleMagnet::lineEndNozzle
+	See the declaration
+*/
+Terminal *PidNozzleMagnet::lineEndNozzle(const Element *element)
+{
+	if (!element || element->pidFamily() != QLatin1String("pipe")) {
+		return nullptr;
+	}
+	Terminal *nozzle = nullptr;
+	for (Terminal *terminal : element->terminals()) {
+		if (terminal->medium() != TerminalData::Pipe) {
+			continue;
+		}
+		if (nozzle) {
+			return nullptr;
+		}
+		nozzle = terminal;
+	}
+	return nozzle;
+}
+
+/**
+	@brief PidNozzleMagnet::processConnectionOn
+	See the declaration
+*/
+Conductor *PidNozzleMagnet::processConnectionOn(const Terminal *nozzle)
+{
+	if (!nozzle || nozzle->medium() != TerminalData::Pipe) {
+		return nullptr;
+	}
+	const QList<Conductor *> lines = nozzle->conductors();
+	if (lines.size() != 1) {
+		return nullptr;
+	}
+	Conductor *line = lines.constFirst();
+	return line->medium() == TerminalData::Signal
+			&& line->properties().m_signal.signal_type == SignalProperties::ProcessConnection
+			? line : nullptr;
 }
 
 /**
