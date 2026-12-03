@@ -38,7 +38,8 @@ class Terminal;
 	no connection between them. Free pipe nozzles (one pipe each, none yet)
 	that face each other catch; a wire or a terminal of another medium never
 	does. Two more catch a free nozzle of the symbol moved:
-	- the free end of a line (PidFreeEnd), facing the same way or facing it:
+	- the free end of a line (PidFreeEnd), facing the same way or facing it,
+	  or whichever way for an end of a line, which turns (lineEndTurns()):
 	  dropped, the symbol takes the end (autoBreakConductors());
 	- a nozzle with its pipe, facing it, when the nozzle of the symbol lies
 	  on that pipe: dropped, the pipe goes on from the other nozzle of the

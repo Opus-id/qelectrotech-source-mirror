@@ -90,17 +90,17 @@ bool catches(const Terminal *own, const Terminal *other, const QList<Element *> 
 	if (!shownNozzle(other) || !own->sameMediumAs(other)) {
 		return false;
 	}
+		//An end of a line turns the way it must on what it is dropped on:
+		//caught whichever way it faces (10-d-1)
+	const Element *symbol = own->parentElement();
+	const bool turns = PidNozzleMagnet::lineEndNozzle(symbol) == own;
 		//The free end of a line: the symbol takes the end
 	if (const Conductor *held = PidFreeEnd::pipeOf(other)) {
 		const Terminal *far = farEnd(held, other);
 		return far && !moved.contains(far->parentElement())
-				&& (own->orientation() == other->orientation()
+				&& (turns || own->orientation() == other->orientation()
 				    || PidNozzleMagnet::faces(own, other));
 	}
-		//An end of a line turns to face the nozzle it is dropped on: caught
-		//whichever way it faces (10-d-1)
-	const Element *symbol = own->parentElement();
-	const bool turns = PidNozzleMagnet::lineEndNozzle(symbol) == own;
 	if (!PidNozzleMagnet::faces(own, other) && !turns) {
 		return false;
 	}

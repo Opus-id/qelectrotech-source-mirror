@@ -515,6 +515,76 @@ class tst_nozzlemagnet : public QObject
 			QCOMPARE(n1->orientation(), Qet::East);
 		}
 
+			// On the free end of a line too, whichever way it faces: an end of
+			// a line held a quarter turn off is caught, turned the way the
+			// line ends, and takes the line once dropped; placed, then dragged
+		void anEndOfALineTurnsOnTheFreeEndOfALine()
+		{
+			const qreal y = nextRow();
+			Element *a = nullptr;
+			Element *free_end = lineIntoTheVoid(y, 200, &a);
+			QVERIFY(free_end);
+			const int steps = m_folio->undoStack().count();
+				// placed with the mouse, a quarter turn by Space: its nozzle
+				// faces north, 10 above its point of insertion
+			DiagramEventAddElement event(m_vent, m_folio, QPointF(400, y));
+			Element *pending = event.pendingElement();
+			QVERIFY(pending);
+			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+			event.keyPressEvent(&space);
+			Terminal *held = pending->terminals().first();
+			QCOMPARE(held->orientation(), Qet::North);
+				// the mouse at 211, y + 12: on the grid, its nozzle at 210, y,
+				// 10 from the end: caught, turned as the end, its body beyond
+			QGraphicsSceneMouseEvent move(QEvent::GraphicsSceneMouseMove);
+			move.setScenePos(QPointF(211, y + 12));
+			event.mouseMoveEvent(&move);
+			QCOMPARE(held->orientation(), Qet::West);
+			QCOMPARE(held->dockConductor(), QPointF(200, y));
+			QCOMPARE(pending->pos(), QPointF(210, y));
+			const QList<Element *> before = elements();
+			QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
+			release.setScenePos(QPointF(211, y + 12));
+			release.setButton(Qt::LeftButton);
+			event.mouseReleaseEvent(&release);
+			Element *placed = nullptr;
+			for (Element *e : elements()) {
+				if (!before.contains(e) && e != event.pendingElement()) placed = e;
+			}
+			QVERIFY(placed);
+			QCOMPARE(placed->pos(), QPointF(210, y));
+			Terminal *n1 = placed->terminals().first();
+			QCOMPARE(n1->orientation(), Qet::West);
+			QVERIFY(!onFolio(free_end));
+			QVERIFY(east(a)->isLinkedTo(n1));
+			QCOMPARE(n1->conductors().first()->properties().m_pipe.line_number,
+				 QStringLiteral("L1"));
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+
+				// dragged: the same, the turn in the one undo step of the move
+			const qreal y2 = nextRow();
+			Element *c = nullptr;
+			Element *free_end2 = lineIntoTheVoid(y2, 200, &c);
+			Element *vent = place(m_vent, QPointF(300, y2 + 10));
+			QVERIFY(free_end2 && vent);
+			vent->setRotation(90);
+			Terminal *n = vent->terminals().first();
+			QCOMPARE(n->orientation(), Qet::North);
+			QCOMPARE(n->dockConductor(), QPointF(300, y2));
+			const int steps2 = m_folio->undoStack().count();
+			drag(vent, QPointF(-89, 2));
+			QCOMPARE(n->orientation(), Qet::West);
+			QCOMPARE(vent->pos(), QPointF(210, y2));
+			QVERIFY(!onFolio(free_end2));
+			QVERIFY(east(c)->isLinkedTo(n));
+			QCOMPARE(m_folio->undoStack().count(), steps2 + 1);
+			m_folio->undoStack().undo();
+			QCOMPARE(vent->pos(), QPointF(300, y2 + 10));
+			QCOMPARE(n->orientation(), Qet::North);
+			QVERIFY(onFolio(free_end2));
+			QVERIFY(east(c)->isLinkedTo(free_end2->terminals().at(0)));
+		}
+
 			// A symbol dropped across a pipe breaks it (5l-1y) when its nozzles
 			// are near the pipe, not exactly on it: placed with the mouse, on
 			// the grid, they may be up to half a grid away from a pipe drawn
