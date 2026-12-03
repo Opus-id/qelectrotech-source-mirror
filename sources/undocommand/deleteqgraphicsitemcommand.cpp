@@ -780,6 +780,15 @@ void DeleteQGraphicsItemCommand::rejoinPipesOfRemovedElements()
 				continue;
 			}
 			pipe->setProperties(data.pipe->properties());
+				//The mark of insulation, written once on a line (D1,
+				//10-d-2): kept wherever it was, on either side
+			if (one.pipe && two.pipe && !pipe->properties().m_pipe.insulation_mark
+				&& (one.pipe->properties().m_pipe.insulation_mark
+					|| two.pipe->properties().m_pipe.insulation_mark)) {
+				ConductorProperties marked = pipe->properties();
+				marked.m_pipe.insulation_mark = true;
+				pipe->setProperties(marked);
+			}
 				//An insulation limit taken away: the insulation no longer
 				//stops there (7d-bis)
 			if (element->isInsulationLimit() && one.pipe && two.pipe) {
@@ -821,11 +830,13 @@ void DeleteQGraphicsItemCommand::rejoinPipesOfRemovedElements()
 	pipes on its N1 and N2 sides, which @p joined replaces: the insulation
 	no longer stops there, so the line joined has one (choice of the user
 	of 22/11, step 7d-bis). An insulated side gives its insulation (kind,
-	text, mark) to @p joined and to the whole line of the other side, up to
-	the next limit or equipment (Conductor::LineReach::Insulation), each in
+	text) to @p joined and to the whole line of the other side, up to the
+	next limit or equipment (Conductor::LineReach::Insulation), each in
 	this step; whichever way the limit was drawn. Two insulations which
 	differ: that of the N1 side, as for the other data of the line, and
-	note() says so. Neither insulated, or alike: nothing.
+	note() says so. Neither insulated: nothing. The mark in the middle is
+	written once on the line joined (D1, 10-d-2): that of the side which
+	gives its insulation, else that of the other side.
 */
 void DeleteQGraphicsItemCommand::spreadInsulationOverRemovedLimit(
 		Conductor *joined, Conductor *n1_side, Conductor *n2_side, const QList<Conductor *> &gone)
@@ -834,9 +845,8 @@ void DeleteQGraphicsItemCommand::spreadInsulationOverRemovedLimit(
 	const PipeProperties b = n2_side->properties().m_pipe;
 	const bool a_on = a.insulation_kind != PipeProperties::NoInsulation;
 	const bool b_on = b.insulation_kind != PipeProperties::NoInsulation;
-	const bool alike = a.insulation_kind == b.insulation_kind && a.insulation == b.insulation
-			&& a.insulation_mark == b.insulation_mark;
-	if ((!a_on && !b_on) || alike) {
+	const bool alike = a.insulation_kind == b.insulation_kind && a.insulation == b.insulation;
+	if (!a_on && !b_on) {
 		return;
 	}
 		//The N1 side, unless it has none
@@ -844,24 +854,41 @@ void DeleteQGraphicsItemCommand::spreadInsulationOverRemovedLimit(
 	Conductor *winner = from_n1 ? n1_side : n2_side;
 	Conductor *loser = from_n1 ? n2_side : n1_side;
 	const PipeProperties given = winner->properties().m_pipe;
-	auto take = [&given](ConductorProperties &properties) {
-		properties.m_pipe.insulation_kind = given.insulation_kind;
-		properties.m_pipe.insulation = given.insulation;
-		properties.m_pipe.insulation_mark = given.insulation_mark;
+
+		//The mark, written once on the line joined (D1, 10-d-2): that of
+		//the side which gives its insulation, else that of the other one.
+		//The line of each side, the limit still there, stops at it
+	const QList<Conductor *> loser_line = loser->inlineRun(Conductor::LineReach::Insulation);
+	bool winner_marked = given.insulation_mark;
+	for (const Conductor *pipe : winner->inlineRun(Conductor::LineReach::Insulation)) {
+		winner_marked = winner_marked
+				|| (!gone.contains(pipe) && pipe->properties().m_pipe.insulation_mark);
+	}
+	const bool joined_marked = given.insulation_mark
+			|| (!winner_marked && loser->properties().m_pipe.insulation_mark);
+
+	auto take = [&given, alike](ConductorProperties &properties) {
+		if (!alike) {
+			properties.m_pipe.insulation_kind = given.insulation_kind;
+			properties.m_pipe.insulation = given.insulation;
+		}
 	};
 
 	ConductorProperties joined_data = joined->properties();
 	take(joined_data);
+	joined_data.m_pipe.insulation_mark = joined_marked;
 	joined->setProperties(joined_data);
 
-		//The line of the other side, the limit still there: it stops at it
-	for (Conductor *pipe : loser->inlineRun(Conductor::LineReach::Insulation))
+	for (Conductor *pipe : loser_line)
 	{
 		if (gone.contains(pipe)) {
 			continue;
 		}
 		ConductorProperties data = pipe->properties();
 		take(data);
+		if (winner_marked) {
+			data.m_pipe.insulation_mark = false;
+		}
 		if (data == pipe->properties()) {
 			continue;
 		}
@@ -871,7 +898,7 @@ void DeleteQGraphicsItemCommand::spreadInsulationOverRemovedLimit(
 		new QPropertyUndoCommand(pipe, "properties", old_value, new_value, this);
 	}
 
-	if (a_on && b_on)
+	if (a_on && b_on && !alike)
 	{
 		auto said = [](const PipeProperties &p) {
 			QString name;

@@ -323,8 +323,7 @@ void PipePropertiesWidget::buildUi()
 	m_insulation_mark->setObjectName(QStringLiteral("insulation_mark"));
 	layout->addRow(QString(), m_insulation_mark);
 	connect(m_insulation_mark, &QCheckBox::clicked, this, [this]() {
-		const bool marked = m_insulation_mark->checkState() != Qt::Unchecked;
-		applyChange([marked](PipeProperties &p) { p.insulation_mark = marked; }, Reach::Insulation);
+		markInsulation(m_insulation_mark->checkState() != Qt::Unchecked);
 	});
 
 		//Its jacket, for a double containment pipe: a material and a size,
@@ -1457,6 +1456,42 @@ void PipePropertiesWidget::applyChange(const std::function<void(PipeProperties &
 void PipePropertiesWidget::applyPropertiesChange(const std::function<void(ConductorProperties &)> &change,
 												 Reach reach, QUndoCommand *parent)
 {
+	applyEachChange([&change](Conductor *, ConductorProperties &properties) { change(properties); },
+					reach, parent);
+}
+
+/**
+	@brief PipePropertiesWidget::markInsulation
+	See the declaration
+*/
+void PipePropertiesWidget::markInsulation(bool marked)
+{
+	QSet<const Conductor *> keep;
+	if (marked) {
+		QSet<const Conductor *> lined;
+		for (Conductor *pipe : pipes()) {
+			if (lined.contains(pipe)) {
+				continue;
+			}
+			keep << pipe;
+			for (const Conductor *next : pipe->inlineRun(Conductor::LineReach::Insulation)) {
+				lined << next;
+			}
+		}
+	}
+	applyEachChange([&keep](Conductor *pipe, ConductorProperties &properties) {
+		properties.m_pipe.insulation_mark = keep.contains(pipe);
+	}, Reach::Insulation);
+}
+
+/**
+	@brief PipePropertiesWidget::applyEachChange
+	See the declaration
+*/
+void PipePropertiesWidget::applyEachChange(
+		const std::function<void(Conductor *, ConductorProperties &)> &change,
+		Reach reach, QUndoCommand *parent)
+{
 	const QList<Conductor *> changed = changedPipes(reach);
 	auto *undo = parent ? parent : new QUndoCommand(tr("Change the properties of a pipe line"));
 	Diagram *diagram = nullptr;
@@ -1486,7 +1521,7 @@ void PipePropertiesWidget::applyPropertiesChange(const std::function<void(Conduc
 	for (Conductor *pipe : changed)
 	{
 		ConductorProperties properties = pipe->properties();
-		change(properties);
+		change(pipe, properties);
 		if (properties == pipe->properties()) {
 			continue;
 		}

@@ -190,12 +190,14 @@ qreal lengthOf(const QList<QPointF> &route)
 
 	/// The data of the pipe @p line for @p piece, one of the pieces a symbol
 	/// cuts it into: all of them, but a piece of no length (two nozzles
-	/// which touch), which nobody sees, never writes the designation
+	/// which touch), which nobody sees, never writes the designation nor
+	/// the mark of insulation (written once, D1, 10-d-2)
 ConductorProperties dataFor(Conductor *line, Conductor *piece)
 {
 	ConductorProperties data = line->properties();
 	if (piece->endsTouch()) {
 		data.m_show_text = false;
+		data.m_pipe.insulation_mark = false;
 	}
 	return data;
 }

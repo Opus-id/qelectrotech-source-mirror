@@ -2,6 +2,7 @@
 #include "qetapptest.h"
 
 #include "ElementsCollection/xmlelementcollection.h"
+#include "autobreakconductor.h"
 #include "conductorproperties.h"
 #include "diagram.h"
 #include "factory/elementfactory.h"
@@ -382,9 +383,25 @@ class tst_insulation : public QObject
 				const PipeProperties p = pipe->properties().m_pipe;
 				QCOMPARE(p.insulation_kind, PipeProperties::InsulationAndTracing);
 				QCOMPARE(p.insulation, QStringLiteral("Q 80"));
-				QVERIFY(p.insulation_mark);
+					// its mark written once, on the pipe clicked (D1, 10-d-2)
+				QCOMPARE(p.insulation_mark, pipe == p2);
 			}
 			QCOMPARE(p4->properties().m_pipe, PipeProperties());
+				// checked on another pipe of the line: the mark goes there, in
+				// one step; unchecked, the line has none
+			page.setPipes({p1});
+			QCOMPARE(mark->checkState(), Qt::Unchecked);
+			mark->click();
+			QCOMPARE(stack.count(), steps + 4);
+			QVERIFY(p1->properties().m_pipe.insulation_mark);
+			QVERIFY(!p2->properties().m_pipe.insulation_mark && !p3->properties().m_pipe.insulation_mark);
+			mark->click();
+			for (Conductor *pipe : {p1, p2, p3}) {
+				QVERIFY(!pipe->properties().m_pipe.insulation_mark);
+			}
+			stack.undo();
+			QVERIFY(p1->properties().m_pipe.insulation_mark);
+			page.setPipes({p2});
 				// stubs at the equipment and the limit only
 			QVERIFY(p1->insulationEndsAt(nozzle(e[0], "N2")));
 			QVERIFY(!p1->insulationEndsAt(nozzle(e[1], "N1")));
@@ -472,6 +489,66 @@ class tst_insulation : public QObject
 			QCOMPARE(q3->properties().m_pipe.insulation_kind, PipeProperties::Insulation);
 		}
 
+			// The mark in the middle is written once on a line (D1, 10-d-2:
+			// three marks were drawn on a line cut twice). A valve dropped on
+			// a marked pipe: the piece where the mark was keeps it, the other
+			// one has none; the valve taken away: the pipe joined has it,
+			// though it was on the N2 side. An insulation limit taken away
+			// between two marked lines: one mark is left, on the side which
+			// gives its insulation; one undo brings both back
+		void theMarkIsWrittenOnceOnALine()
+		{
+			m_next_y += 200;
+			const qreal y = m_next_y;
+			Element *a = place(m_equipment, QPointF(0, y));
+			Element *b = place(m_equipment, QPointF(400, y));
+			QVERIFY(a && b);
+			Conductor *pipe = draw(nozzle(a, "N2"), nozzle(b, "N1"));
+			insulate(pipe, PipeProperties::Insulation, true, QStringLiteral("Q 80"));
+			QCOMPARE(pipe->insulationMark().size(), 2);
+			Element *valve = place(m_valve, QPointF(100, y));
+			QVERIFY(valve);
+			QList<Conductor *> handled;
+			QSet<Terminal *> used;
+			auto *undo = new QUndoCommand();
+			autoBreakConductors(m_folio, valve, undo, handled, used);
+			m_folio->undoStack().push(undo);
+			Terminal *n1 = nozzle(valve, "N1"), *n2 = nozzle(valve, "N2");
+			QCOMPARE(n1->conductors().size(), 1);
+			QCOMPARE(n2->conductors().size(), 1);
+			QVERIFY(!n1->conductors().first()->properties().m_pipe.insulation_mark);
+			QVERIFY(n2->conductors().first()->properties().m_pipe.insulation_mark);
+
+			m_folio->clearSelection();
+			valve->setSelected(true);
+			m_folio->undoStack().push(new DeleteQGraphicsItemCommand(m_folio, DiagramContent(m_folio, true)));
+			QCOMPARE(nozzle(a, "N2")->conductors().size(), 1);
+			Conductor *joined = nozzle(a, "N2")->conductors().first();
+			QVERIFY(joined != pipe);
+			QVERIFY(joined->properties().m_pipe.insulation_mark);
+
+				// equipment ─q1─ valve ─q2─ limit ─q3─ valve ─q4─ equipment,
+				// insulated alike, q1 and q4 marked
+			const auto e = row({m_equipment, m_valve, m_limit, m_valve, m_equipment});
+			Conductor *q1 = draw(nozzle(e[0], "N2"), nozzle(e[1], "N1"));
+			Conductor *q2 = draw(nozzle(e[1], "N2"), nozzle(e[2], "N1"));
+			Conductor *q3 = draw(nozzle(e[2], "N2"), nozzle(e[3], "N1"));
+			Conductor *q4 = draw(nozzle(e[3], "N2"), nozzle(e[4], "N1"));
+			for (Conductor *q : {q1, q2, q3, q4}) {
+				insulate(q, PipeProperties::Insulation, q == q1 || q == q4, QStringLiteral("Q 80"));
+			}
+			m_folio->clearSelection();
+			e[2]->setSelected(true);
+			m_folio->undoStack().push(new DeleteQGraphicsItemCommand(m_folio, DiagramContent(m_folio, true)));
+			Conductor *through = nozzle(e[1], "N2")->conductors().first();
+			QVERIFY(through != q2 && through != q3);
+			QVERIFY(q1->properties().m_pipe.insulation_mark);
+			QVERIFY(!through->properties().m_pipe.insulation_mark);
+			QVERIFY(!q4->properties().m_pipe.insulation_mark);
+			m_folio->undoStack().undo();
+			QVERIFY(q4->properties().m_pipe.insulation_mark);
+		}
+
 			// A new pipe takes the insulation of its line, as its fluid: a
 			// branch drawn from a tee of an insulated line, the pipe drawn
 			// on beyond a valve; none from beyond an insulation limit, nor
@@ -497,8 +574,10 @@ class tst_insulation : public QObject
 				const PipeProperties p = pipe->properties().m_pipe;
 				QCOMPARE(p.insulation_kind, PipeProperties::InsulationAndTracing);
 				QCOMPARE(p.insulation, QStringLiteral("Q 80"));
-				QVERIFY(p.insulation_mark);
+					// never its mark, written once on the line (D1, 10-d-2)
+				QVERIFY(!p.insulation_mark);
 			}
+			QVERIFY(left->properties().m_pipe.insulation_mark);
 				// beyond the limit: bare
 			Conductor *beyond = connect(nozzle(t[3], "N2"), nozzle(t[4], "N1"));
 			QCOMPARE(beyond->properties().m_pipe.insulation_kind, PipeProperties::NoInsulation);

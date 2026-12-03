@@ -347,10 +347,11 @@ void Conductor::takeLineSpec()
 			}
 		}
 	}
-		//Its insulation (kind, text, mark), that of the nearest pipe of its
-		//line when insulated, as far as an insulation goes: through tees,
-		//the branch of a tee included, up to an insulation limit or
-		//equipment (step 7d-bis, choice of the user of 22/11)
+		//Its insulation (kind, text), that of the nearest pipe of its line
+		//when insulated, as far as an insulation goes: through tees, the
+		//branch of a tee included, up to an insulation limit or equipment
+		//(step 7d-bis, choice of the user of 22/11); never its mark, which
+		//is written once on a line (D1, 10-d-2)
 	if (data.insulation_kind == PipeProperties::NoInsulation)
 	{
 		for (Terminal *end : {terminal1, terminal2})
@@ -366,7 +367,6 @@ void Conductor::takeLineSpec()
 				if (theirs.insulation_kind != PipeProperties::NoInsulation) {
 					data.insulation_kind = theirs.insulation_kind;
 					data.insulation = theirs.insulation;
-					data.insulation_mark = theirs.insulation_mark;
 				}
 					//The nearest only: a bare one says the line is bare
 				break;
@@ -3936,8 +3936,30 @@ QPainterPath Conductor::leaderPath() const
 	When the designation was moved by hand, the piece takes it where it
 	was (and as it was turned); otherwise it is placed again on that piece.
 */
+/**
+	@brief Conductor::distanceToPiece
+	See the declaration
+*/
+qreal Conductor::distanceToPiece(const Conductor *piece, const QPointF &point)
+{
+	const QList<QPointF> points = piece->segmentsToPoints();
+	qreal best = std::numeric_limits<qreal>::max();
+	for (int i = 0 ; i + 1 < points.size() ; ++i) {
+		const QPointF a = piece->mapToScene(points.at(i));
+		const QPointF b = piece->mapToScene(points.at(i + 1));
+		const QPointF along = b - a;
+		const qreal length2 = QPointF::dotProduct(along, along);
+		const qreal t = length2 > 0
+				? qBound(0.0, QPointF::dotProduct(point - a, along) / length2, 1.0)
+				: 0.0;
+		best = qMin(best, QLineF(point, a + t * along).length());
+	}
+	return best;
+}
+
 void Conductor::keepOneDesignation(const QList<Conductor *> &pieces, const Conductor *whole)
 {
+	keepOneInsulationMark(pieces, whole);
 	const bool known = whole && whole->m_text_item;
 	const bool moved = known && whole->m_text_item->wasMovedByUser();
 	const QPointF text_centre = known
@@ -3945,19 +3967,7 @@ void Conductor::keepOneDesignation(const QList<Conductor *> &pieces, const Condu
 			: QPointF();
 		//The distance from the designation where it was to a piece
 	auto distance = [&text_centre](const Conductor *piece) {
-		const QList<QPointF> points = piece->segmentsToPoints();
-		qreal best = std::numeric_limits<qreal>::max();
-		for (int i = 0 ; i + 1 < points.size() ; ++i) {
-			const QPointF a = piece->mapToScene(points.at(i));
-			const QPointF b = piece->mapToScene(points.at(i + 1));
-			const QPointF along = b - a;
-			const qreal length2 = QPointF::dotProduct(along, along);
-			const qreal t = length2 > 0
-					? qBound(0.0, QPointF::dotProduct(text_centre - a, along) / length2, 1.0)
-					: 0.0;
-			best = qMin(best, QLineF(text_centre, a + t * along).length());
-		}
-		return best;
+		return distanceToPiece(piece, text_centre);
 	};
 
 	Conductor *kept = nullptr;
@@ -3983,6 +3993,40 @@ void Conductor::keepOneDesignation(const QList<Conductor *> &pieces, const Condu
 			&& piece->m_properties.m_show_text) {
 			ConductorProperties properties = piece->m_properties;
 			properties.m_show_text = false;
+			piece->setProperties(properties);
+		}
+	}
+}
+
+/**
+	@brief Conductor::keepOneInsulationMark
+	See the declaration
+*/
+void Conductor::keepOneInsulationMark(const QList<Conductor *> &pieces, const Conductor *whole)
+{
+	auto marked = [](const Conductor *piece) {
+		return piece && piece->m_properties.m_medium == TerminalData::Pipe
+				&& piece->m_properties.m_pipe.insulation_mark;
+	};
+		//Where the mark of the whole pipe was drawn, if it was
+	QList<QPointF> axis = whole ? whole->insulationMark() : QList<QPointF>();
+	const bool known = axis.size() == 2;
+	const QPointF centre = known
+			? whole->mapToScene((axis.first() + axis.last()) / 2)
+			: QPointF();
+
+	Conductor *kept = nullptr;
+	for (Conductor *piece : pieces) {
+		if (marked(piece)
+			&& (!kept || (known ? distanceToPiece(piece, centre) < distanceToPiece(kept, centre)
+								: piece->length() > kept->length()))) {
+			kept = piece;
+		}
+	}
+	for (Conductor *piece : pieces) {
+		if (piece != kept && marked(piece)) {
+			ConductorProperties properties = piece->m_properties;
+			properties.m_pipe.insulation_mark = false;
 			piece->setProperties(properties);
 		}
 	}

@@ -106,6 +106,15 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// shown, its designation)
 		void applyPropertiesChange(const std::function<void(ConductorProperties &)> &change,
 								   Reach reach = Reach::Selection, QUndoCommand *parent = nullptr);
+			/// applyPropertiesChange() for a change which depends on the pipe
+			/// it is done to
+		void applyEachChange(const std::function<void(Conductor *, ConductorProperties &)> &change,
+							 Reach reach = Reach::Selection, QUndoCommand *parent = nullptr);
+			/// The mark of insulation in the middle given to the pipes edited,
+			/// with @p marked, or taken away: written once on a line (D1,
+			/// 10-d-2), on the first pipe edited of each line, taken away
+			/// from the rest of the line (Conductor::LineReach::Insulation)
+		void markInsulation(bool marked);
 			/// The pipes edited, and those @p reach adds to them
 		QList<Conductor *> changedPipes(Reach reach) const;
 			/// What is said when a change of the spec, or of the fluid, the

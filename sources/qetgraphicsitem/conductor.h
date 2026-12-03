@@ -240,9 +240,18 @@ class Conductor : public QGraphicsObject
 			/// its data: only one keeps showing its designation, so that a cut
 			/// never writes it twice. The one nearest to the designation of
 			/// @a whole, where it was when moved by hand; the longest one
-			/// without @a whole
+			/// without @a whole. Its mark of insulation the same way
+			/// (keepOneInsulationMark())
 		static void keepOneDesignation(const QList<Conductor *> &pieces,
 									   const Conductor *whole = nullptr);
+			/// The pieces of the pipe @a whole cut by a symbol, which all took
+			/// its data: only one keeps its mark of insulation
+			/// (PipeProperties::insulation_mark), which is written once on a
+			/// line (D1, 10-d-2). The one nearest to where the mark of
+			/// @a whole was drawn; the longest one when it was not drawn, or
+			/// without @a whole
+		static void keepOneInsulationMark(const QList<Conductor *> &pieces,
+										  const Conductor *whole = nullptr);
 			/// Draw again the leader line which ties the text of this
 			/// conductor, moved away from it by hand, to it, as the project
 			/// says (QETProject::textLeaderDistance()); none else
@@ -456,6 +465,9 @@ class Conductor : public QGraphicsObject
 	private:
 		void setUpConnectionForFormula(
 				QString old_formula, QString new_formula);
+			/// The distance from @p point, on the folio, to the path of
+			/// @p piece (keepOneDesignation(), keepOneInsulationMark())
+		static qreal distanceToPiece(const Conductor *piece, const QPointF &point);
 			/// See insulationMark(): the mark of the part of this pipe drawn
 			/// from @p from to @p to along it; with @p both_sides,
 			/// @p text_rect holds every place its text may take along its
