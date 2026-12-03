@@ -256,6 +256,12 @@ class Conductor : public QGraphicsObject
 			/// conductor, moved away from it by hand, to it, as the project
 			/// says (QETProject::textLeaderDistance()); none else
 		void updateLeader();
+			/// What the leader line of a pipe or a signal line keeps clear
+			/// of where it ends (LeaderLine::anchor(), D2, 10-d-2), in the
+			/// frame of this conductor: in @p spots, where the other lines
+			/// of its folio cross it, end or bend on it; in @p areas, the
+			/// symbols around it, 1 mm wider
+		void leaderObstacles(QList<QPointF> *spots, QList<QRectF> *areas) const;
 			/// The leader line drawn, empty when there is none
 		QPainterPath leaderPath() const;
 		virtual Highlight highlight() const;
@@ -422,8 +428,9 @@ class Conductor : public QGraphicsObject
 			/// (PipeProperties::insulation_mark). The length of a stub is
 			/// that of the project (PidCodification::insulation_stub), less
 			/// on a short pipe; nothing within the parts brought at the
-			/// nozzles (pipeStartAt()).
-		void insulationPaths(QPainterPath *hatches, QPainterPath *dashes) const;
+			/// nozzles (pipeStartAt()). Without @p with_mark, the stubs only.
+		void insulationPaths(QPainterPath *hatches, QPainterPath *dashes,
+							 bool with_mark = true) const;
 			/// The axis of the mark in the middle of this pipe, on the middle
 			/// of its longest segment, and where its text goes in
 			/// @p text_rect (PipeProperties::insulation; null without one),
@@ -589,6 +596,9 @@ class Conductor : public QGraphicsObject
 		ConductorTextItem *m_text_item;
 			/// See updateLeader(): made when first needed
 		QGraphicsPathItem *m_leader = nullptr;
+			/// The geometry of the lines (geometryGeneration()) the leader
+			/// line was drawn for: where it ends depends on them
+		quint64 m_leader_generation = 0;
 		ConductorDefinitionMark *m_definition_mark = nullptr;
 			/// Segments composing the conductor
 		ConductorSegment *segments;

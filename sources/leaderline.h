@@ -62,6 +62,21 @@ namespace LeaderLine
 	QPainterPath path(const QRectF &text, const QList<QPointF> &points, const QPointF &anchor,
 					  qreal from, End end, qreal size, qreal clearance = 0);
 
+		/**
+			Where the leader line of the text of bounding rectangle @p text
+			ends on the conductor of points @p points (P&ID, D2, 10-d-2):
+			the point of the conductor nearest to the text which lies at
+			least @p margin from each end of a segment (a bend, an end of
+			the conductor: never there), from each of @p spots (where
+			other lines cross it or join it) and outside each of
+			@p areas (the symbols it runs into or over). Of two points as
+			near, the one nearest to the middle of the text, so that the
+			line is straight. @p fallback when no point is free.
+		*/
+	QPointF anchor(const QRectF &text, const QList<QPointF> &points,
+				   const QList<QPointF> &spots, const QList<QRectF> &areas,
+				   qreal margin, const QPointF &fallback);
+
 		/// Drawing units by millimetre (README-PID: 4)
 	constexpr qreal unitsByMillimetre = 4.0;
 }

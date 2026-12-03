@@ -18,8 +18,11 @@
 #include "leaderline.h"
 
 #include <QLineF>
+#include <QPair>
 #include <QtMath>
 
+#include <algorithm>
+#include <cmath>
 #include <limits>
 
 QString LeaderLine::toString(End end)
@@ -63,6 +66,97 @@ qreal LeaderLine::distanceToLine(const QPointF &point, const QList<QPointF> &poi
 	}
 	if (nearest) {
 		*nearest = best_point;
+	}
+	return best;
+}
+
+QPointF LeaderLine::anchor(const QRectF &text, const QList<QPointF> &points,
+						   const QList<QPointF> &spots, const QList<QRectF> &areas,
+						   qreal margin, const QPointF &fallback)
+{
+		//How far a point is from the text, and a little from its middle:
+		//both convex along a segment, so their sum too
+	const QPointF centre = text.center();
+	auto cost = [&text, &centre](const QPointF &p) {
+		const qreal dx = qMax(qMax(text.left() - p.x(), 0.0), p.x() - text.right());
+		const qreal dy = qMax(qMax(text.top() - p.y(), 0.0), p.y() - text.bottom());
+		return std::hypot(dx, dy) + 0.001 * QLineF(p, centre).length();
+	};
+
+	qreal best_cost = std::numeric_limits<qreal>::max();
+	QPointF best = fallback;
+	for (int i = 0 ; i + 1 < points.size() ; ++i)
+	{
+		const QPointF a = points.at(i);
+		const qreal length = QLineF(a, points.at(i + 1)).length();
+		if (length <= 2 * margin) {
+			continue;
+		}
+		const QPointF d = (points.at(i + 1) - a) / length;
+		auto at = [&a, &d](qreal t) { return a + d * t; };
+
+			//What is not free along the segment, from its start
+		QList<QPair<qreal, qreal>> taken{{0, margin}, {length - margin, length}};
+		for (const QPointF &spot : spots) {
+			const QPointF v = spot - a;
+			const qreal along = v.x() * d.x() + v.y() * d.y();
+			const qreal across = v.x() * d.y() - v.y() * d.x();
+			if (qAbs(across) <= margin && along > -margin && along < length + margin) {
+				taken << qMakePair(along - margin, along + margin);
+			}
+		}
+		for (const QRectF &area : areas) {
+				//The part of the segment within the area (Liang-Barsky)
+			qreal t0 = 0, t1 = length;
+			bool out = false;
+			auto clip = [&](qreal p, qreal q) {
+				if (qFuzzyIsNull(p)) {
+					out = out || q < 0;
+				} else if (p < 0) {
+					t0 = qMax(t0, q / p);
+				} else {
+					t1 = qMin(t1, q / p);
+				}
+			};
+			clip(-d.x(), a.x() - area.left());
+			clip(d.x(), area.right() - a.x());
+			clip(-d.y(), a.y() - area.top());
+			clip(d.y(), area.bottom() - a.y());
+			if (!out && t0 < t1) {
+				taken << qMakePair(t0, t1);
+			}
+		}
+		std::sort(taken.begin(), taken.end());
+
+			//The best point of the whole segment, then of each free part
+		qreal low = 0, high = length;
+		for (int step = 0 ; step < 100 && high - low > 0.001 ; ++step) {
+			const qreal m1 = low + (high - low) / 3;
+			const qreal m2 = high - (high - low) / 3;
+			if (cost(at(m1)) <= cost(at(m2))) {
+				high = m2;
+			} else {
+				low = m1;
+			}
+		}
+		const qreal ideal = (low + high) / 2;
+		qreal free_from = 0;
+		auto tryPart = [&](qreal from, qreal to) {
+			if (to - from < 0.001) {
+				return;
+			}
+			const QPointF p = at(qBound(from, ideal, to));
+			const qreal c = cost(p);
+			if (c < best_cost) {
+				best_cost = c;
+				best = p;
+			}
+		};
+		for (const auto &part : std::as_const(taken)) {
+			tryPart(free_from, part.first);
+			free_from = qMax(free_from, part.second);
+		}
+		tryPart(free_from, length);
 	}
 	return best;
 }

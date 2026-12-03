@@ -5,6 +5,9 @@
 #include "diagram.h"
 #include "factory/elementfactory.h"
 #include "leaderline.h"
+#include "pidcodification.h"
+#include "pidinsulation.h"
+#include "pidlinedesignation.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/conductortextitem.h"
 #include "qetgraphicsitem/element.h"
@@ -49,7 +52,7 @@ class tst_textleader : public QObject
 
 	QETProject m_project;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_electrical;
+	ElementsLocation m_electrical, m_pipe;
 	qreal m_next_y = 0;
 
 	Element *place(const ElementsLocation &location, const QPointF &pos)
@@ -79,6 +82,24 @@ class tst_textleader : public QObject
 		return conductor;
 	}
 
+		// A pipe from N2 of a symbol at @p from to N1 of a symbol at @p to,
+		// with a line number and a size, so that its designation says them
+	Conductor *pipeBetween(const QPointF &from, const QPointF &to)
+	{
+		Element *a = place(m_pipe, from);
+		Element *b = place(m_pipe, to);
+		if (!a || !b) return nullptr;
+		auto *conductor = new Conductor(a->terminals().at(1), b->terminals().at(0));
+		m_folio->addItem(conductor);
+		ConductorProperties p = conductor->properties();
+		p.m_pipe.line_number = QStringLiteral("L1");
+		p.m_pipe.fluid = QStringLiteral("W01");
+		p.m_pipe.nominal = PipeDiameter::nominal(80);
+		p.m_show_text = true;
+		conductor->setProperties(p);
+		return conductor;
+	}
+
 		// The text of @p conductor moved by hand @p down under its line
 	static void moveText(Conductor *conductor, qreal down)
 	{
@@ -99,6 +120,16 @@ class tst_textleader : public QObject
 						definition(a, "e1111111-1111-1111-1111-111111111111", ""));
 			m_electrical = ElementsLocation(QStringLiteral("embed://import/leader/electrical.elmt"), &m_project);
 			QVERIFY(m_electrical.exist());
+			QDomDocument b;
+			m_project.embeddedElementCollection()->addElementDefinition(
+						QStringLiteral("import/leader"), QStringLiteral("pipe.elmt"),
+						definition(b, "e2222222-2222-2222-2222-222222222222", "pipe"));
+			m_pipe = ElementsLocation(QStringLiteral("embed://import/leader/pipe.elmt"), &m_project);
+			QVERIFY(m_pipe.exist());
+				// the designation of a pipe: its line number
+			PidCodification codes = m_project.pidCodification();
+			codes.tag_models[PidLineDesignation::modelKey()] = QStringLiteral("{line_number}");
+			m_project.setPidCodification(codes);
 			m_folio = m_project.addNewDiagram();
 		}
 
@@ -152,6 +183,98 @@ class tst_textleader : public QObject
 			QVERIFY(LeaderLine::path(QRectF(80, -5, 40, 10), line, middle, 1, LeaderLine::End::None, 4).isEmpty());
 			QVERIFY(LeaderLine::fromString(LeaderLine::toString(LeaderLine::End::Dot)) == LeaderLine::End::Dot);
 			QVERIFY(LeaderLine::fromString(QStringLiteral("unknown")) == LeaderLine::End::None);
+		}
+
+			// D2, 10-d-2: the tip of the leader line of a pipe or a signal
+			// line, at the point nearest to the text, keeps 2 mm (8 units)
+			// clear of a crossing, a bend and the ends, and out of a symbol
+		void theTipKeepsClearOfWhatIsOnTheLine()
+		{
+			const qreal margin = 8;
+			const QPointF none(-1, -1);
+			const QList<QPointF> line{QPointF(0, 0), QPointF(200, 0)};
+			const QRectF text(90, -40, 20, 10);
+				// nothing on the line: straight under the text
+			QVERIFY(QLineF(LeaderLine::anchor(text, line, {}, {}, margin, none), QPointF(100, 0)).length()
+					< 0.01);
+				// a line crossing it there: beside the crossing
+			const QPointF beside = LeaderLine::anchor(text, line, {QPointF(100, 0)}, {}, margin, none);
+			QCOMPARE(beside.y(), 0.0);
+			QVERIFY(qAbs(beside.x() - 100) >= margin - 0.01);
+			QVERIFY(qAbs(beside.x() - 100) <= margin + 0.01);
+				// a symbol on it there: out of the symbol
+			const QPointF out = LeaderLine::anchor(text, line, {}, {QRectF(60, -10, 80, 20)}, margin, none);
+			QVERIFY(qAbs(out.x() - 60) < 0.01 || qAbs(out.x() - 140) < 0.01);
+				// a text by a bend: never on the bend
+			const QList<QPointF> bend{QPointF(0, 0), QPointF(100, 0), QPointF(100, 100)};
+			const QPointF by_bend = LeaderLine::anchor(QRectF(110, -30, 20, 10), bend, {}, {}, margin, none);
+			QVERIFY(QLineF(by_bend, QPointF(100, 0)).length() >= margin - 0.01);
+				// a text beyond an end: never on the end
+			const QPointF by_end = LeaderLine::anchor(QRectF(220, -30, 20, 10), line, {}, {}, margin, none);
+			QVERIFY(QLineF(by_end, QPointF(200 - margin, 0)).length() < 0.01);
+				// no room left: where it was
+			QCOMPARE(LeaderLine::anchor(text, {QPointF(0, 0), QPointF(10, 0)}, {}, {}, margin, none), none);
+		}
+
+			// On the folio: the leader line of a pipe moved over another pipe
+			// crossing it ends beside the crossing, not on it
+		void theLeaderOfAPipeEndsBesideACrossing()
+		{
+			m_project.setTextLeaders(5, LeaderLine::End::None);
+			m_next_y += 400;
+			const qreal y = m_next_y;
+			Conductor *pipe = pipeBetween(QPointF(0, y), QPointF(300, y));
+			QVERIFY(pipe);
+			Element *up = place(m_pipe, QPointF(150, y - 100));
+			Element *down = place(m_pipe, QPointF(150, y + 100));
+			QVERIFY(up && down);
+			up->setRotation(90);
+			down->setRotation(90);
+			Terminal *from = nullptr, *to = nullptr;
+			for (Terminal *t : up->terminals()) if (t->orientation() == Qet::South) from = t;
+			for (Terminal *t : down->terminals()) if (t->orientation() == Qet::North) to = t;
+			QVERIFY(from && to);
+			auto *crossing = new Conductor(from, to);
+			m_folio->addItem(crossing);
+
+			ConductorTextItem *text = pipe->textItem();
+			QVERIFY(!text->toPlainText().isEmpty());
+			const qreal width = text->boundingRect().width();
+			text->setPos(pipe->mapFromScene(QPointF(150 - width / 2, y + 60)));
+			text->forceMovedByUser(true);
+			pipe->updateLeader();
+			const QPainterPath leader = pipe->leaderPath();
+			QVERIFY(!leader.isEmpty());
+			const QPointF tip = pipe->mapToScene(leader.elementAt(leader.elementCount() - 1));
+			QVERIFY2(QLineF(tip, QPointF(150, y)).length() >= 7.9,
+					 qPrintable(QStringLiteral("tip at %1, %2").arg(tip.x()).arg(tip.y())));
+			QVERIFY(qAbs(tip.x() - 150) <= 8.1);
+		}
+
+			// D2, 10-d-2: the designation of a short insulated pipe, written
+			// by QET, stands clear of the stubs of its insulation
+		void theDesignationStandsClearOfTheStubs()
+		{
+			m_next_y += 400;
+			const qreal y = m_next_y;
+				// 40 long: its two stubs of 8 mm, 20 each, cover it
+			Conductor *pipe = pipeBetween(QPointF(0, y), QPointF(60, y));
+			QVERIFY(pipe);
+				// a subsidiary line, 0.5 mm: the line alone pushed its text
+				// less far than the band of its stubs reaches
+			ConductorProperties p = pipe->properties();
+			p.m_pipe.line_kind = PipeProperties::Secondary;
+			p.m_pipe.insulation_kind = PipeProperties::Insulation;
+			pipe->setProperties(p);
+			QPainterPath hatches, dashes;
+			pipe->insulationPaths(&hatches, &dashes);
+			QVERIFY(!hatches.isEmpty());
+			pipe->calculateTextItemPosition();
+			ConductorTextItem *text = pipe->textItem();
+			QVERIFY(!text->collidesWithPath(text->mapFromItem(pipe, hatches)));
+			const QRectF shape = text->mapRectToScene(text->shape().boundingRect());
+			QVERIFY2(shape.bottom() <= y - PidInsulation::half_width,
+					 qPrintable(QStringLiteral("bottom %1").arg(shape.bottom() - y)));
 		}
 
 			// Dragged away with the mouse, the text has its leader line as

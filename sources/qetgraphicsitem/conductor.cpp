@@ -1138,6 +1138,14 @@ void Conductor::paint(QPainter *painter, const QStyleOptionGraphicsItem *options
 		//path would be the two terminals' stubs, drawn over their symbols
 	if (endsTouch())
 		return;
+		//The lines around changed since the leader line of a pipe or a
+		//signal line was drawn (a folio opened, a line moved): drawn again
+		//once this is painted, as where it ends depends on them (D2, 10-d-2)
+	if (m_leader && m_leader->isVisible() && m_properties.m_medium != TerminalData::Electrical
+		&& m_leader_generation != s_conductor_geometry_generation) {
+		m_leader_generation = s_conductor_geometry_generation;
+		QMetaObject::invokeMethod(this, [this]() { updateLeader(); }, Qt::QueuedConnection);
+	}
 	painter -> save();
 	painter -> setRenderHint(QPainter::Antialiasing, false);
 
@@ -2106,7 +2114,7 @@ QList<QPointF> Conductor::insulationMarkBetween(qreal from, qreal to, QRectF *te
 	@brief Conductor::insulationPaths
 	See the declaration
 */
-void Conductor::insulationPaths(QPainterPath *hatches, QPainterPath *dashes) const
+void Conductor::insulationPaths(QPainterPath *hatches, QPainterPath *dashes, bool with_mark) const
 {
 	*hatches = QPainterPath();
 	*dashes = QPainterPath();
@@ -2155,7 +2163,7 @@ void Conductor::insulationPaths(QPainterPath *hatches, QPainterPath *dashes) con
 	if (at_second) {
 		parts << stub_at(terminal2, from, to);
 	}
-	const QList<QPointF> mark = insulationMark();
+	const QList<QPointF> mark = with_mark ? insulationMark() : QList<QPointF>();
 	if (!mark.isEmpty()) {
 		parts << mark;
 	}
@@ -3877,6 +3885,7 @@ void Conductor::updateDesignationLook()
 */
 void Conductor::updateLeader()
 {
+	m_leader_generation = s_conductor_geometry_generation;
 	const QETProject *project = diagram() ? diagram()->project() : nullptr;
 	QPainterPath leader;
 	if (project && project->textLeaderDistance() > 0 && m_text_item && segments
@@ -3885,9 +3894,19 @@ void Conductor::updateLeader()
 	{
 		const QRectF text = m_text_item->mapRectToParent(m_text_item->boundingRect());
 			//To where the text stands when nobody moved it: the middle of
-			//the longest segment, not the nearest point, which may be an end
+			//the longest segment, not the nearest point, which may be an end.
+			//A pipe or a signal line: the point nearest to the text, clear of
+			//its bends and ends, of the lines which cross or join it and of
+			//the symbols (D2, 10-d-2)
 		Qt::Orientations orientation;
-		const QPointF anchor = posForText(orientation);
+		QPointF anchor = posForText(orientation);
+		if (m_properties.m_medium != TerminalData::Electrical) {
+			QList<QPointF> spots;
+			QList<QRectF> areas;
+			leaderObstacles(&spots, &areas);
+			anchor = LeaderLine::anchor(text, segmentsToPoints(), spots, areas,
+										2 * LeaderLine::unitsByMillimetre, anchor);
+		}
 			//A plain end stops 0.5 mm short of the edge of the line
 		const qreal clearance = lineWidth() / 2 + LeaderLine::unitsByMillimetre / 2;
 		leader = LeaderLine::path(text, segmentsToPoints(), anchor,
@@ -3915,6 +3934,56 @@ void Conductor::updateLeader()
 	m_leader->setBrush(ink);
 	m_leader->setPath(leader);
 	m_leader->show();
+}
+
+/**
+	@brief Conductor::leaderObstacles
+	See the declaration
+*/
+void Conductor::leaderObstacles(QList<QPointF> *spots, QList<QRectF> *areas) const
+{
+	Diagram *folio = diagram();
+	if (!folio || !segments) {
+		return;
+	}
+	const QList<QPointF> points = segmentsToPoints();
+	QVector<QPointF> wire;
+	for (const QPointF &point : points) {
+		wire << mapToScene(point);
+	}
+	const qreal mm = LeaderLine::unitsByMillimetre;
+	const QRectF around = mapRectToScene(path().boundingRect()).adjusted(-1, -1, 1, 1);
+	QList<QVector<QPointF>> others;
+	for (QGraphicsItem *item : folio->items(around))
+	{
+		if (auto *other = qgraphicsitem_cast<Conductor *>(item))
+		{
+			if (other == this || !other->isVisible() || !other->segments || other->endsTouch()) {
+				continue;
+			}
+			QVector<QPointF> line;
+			for (const QPointF &point : other->segmentsToPoints()) {
+				line << other->mapToScene(point);
+			}
+			others << line;
+				//Where it ends or bends on this line: it joins it there
+			for (const QPointF &point : std::as_const(line)) {
+				const QPointF here = mapFromScene(point);
+				if (LeaderLine::distanceToLine(here, points) < 1) {
+					*spots << here;
+				}
+			}
+		}
+		else if (auto *element = qgraphicsitem_cast<Element *>(item))
+		{
+			if (element->isVisible()) {
+				*areas << mapRectFromScene(element->sceneBoundingRect()).adjusted(-mm, -mm, mm, mm);
+			}
+		}
+	}
+	for (const QPointF &crossing : WireHops::crossingPoints(wire, others)) {
+		*spots << mapFromScene(crossing);
+	}
 }
 
 /**
@@ -4164,14 +4233,25 @@ void Conductor::calculateTextItemPosition()
 
 			//Ensure text item does not collide with this conductor, nor
 			//with the lines of the jacket of a pipe drawn there (step 8r-1,
-			//hand test of 25/11: along the whole pipe, they went under it)
+			//hand test of 25/11: along the whole pipe, they went under it),
+			//nor with the stubs of its insulation (D2, 10-d-2: on a short
+			//segment by a nozzle, the designation lay over the hatches)
 		QPainterPath jacket_area;
+		jacket_area.setFillRule(Qt::WindingFill);
 		if (pipe) {
 			const QPainterPath jacket = jacketPath();
 			if (!jacket.isEmpty()) {
 				QPainterPathStroker stroker;
 				stroker.setWidth(lineWidth() / 2 + 2);
-				jacket_area = stroker.createStroke(jacket);
+				jacket_area.addPath(stroker.createStroke(jacket));
+			}
+			QPainterPath hatches, dashes;
+			insulationPaths(&hatches, &dashes, false);
+			hatches.addPath(dashes);
+			if (!hatches.isEmpty()) {
+				QPainterPathStroker stroker;
+				stroker.setWidth(2);
+				jacket_area.addPath(stroker.createStroke(hatches));
 			}
 		}
 		auto collides = [&]() {
