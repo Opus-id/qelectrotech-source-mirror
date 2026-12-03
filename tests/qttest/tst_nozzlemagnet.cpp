@@ -80,9 +80,26 @@ class tst_nozzlemagnet : public QObject
 		return doc.documentElement();
 	}
 
+		// An angle valve: N1 (west, x -10) and N2 (south, y 10), its run
+	static QDomElement angleDefinition(QDomDocument &doc)
+	{
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"pid_inline=\"true\" width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{87555555-5555-5555-5555-555555555555}\"/>"
+			"<names><name lang=\"en\">Angle</name></names>"
+			"<description>"
+			"<rect x=\"-10\" y=\"-10\" width=\"20\" height=\"20\" antialias=\"false\" "
+			"style=\"line-style:normal;line-weight:normal;filling:white;color:black\"/>"
+			"<terminal name=\"N1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+			"<terminal name=\"N2\" x=\"0\" y=\"10\" orientation=\"s\" type=\"Generic\" medium=\"pipe\"/>"
+			"</description></definition>"));
+		return doc.documentElement();
+	}
+
 	QETProject *m_project = nullptr;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_electrical, m_pipe, m_free_end, m_vent;
+	ElementsLocation m_electrical, m_pipe, m_free_end, m_vent, m_angle;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -231,7 +248,10 @@ class tst_nozzlemagnet : public QObject
 			m_free_end = add("free_end.elmt", freeEndDefinition(c));
 			QDomDocument d;
 			m_vent = add("vent.elmt", lineEndDefinition(d));
-			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_free_end.exist() && m_vent.exist());
+			QDomDocument g;
+			m_angle = add("angle.elmt", angleDefinition(g));
+			QVERIFY(m_electrical.exist() && m_pipe.exist() && m_free_end.exist() && m_vent.exist()
+				&& m_angle.exist());
 			m_folio = m_project->addNewDiagram();
 		}
 
@@ -765,6 +785,50 @@ class tst_nozzlemagnet : public QObject
 			PidNozzleMagnet::clearMark();
 			QCOMPARE(spotsOn(end->dockConductor()), 0);
 			QVERIFY(!PidNozzleMagnet::marked());
+		}
+
+			// (b) judged along the route of the pipe, as the pose does it
+			// (D9, 10-d-2): a line which turns back, its far end behind the
+			// symbol, and an angle valve on a bend are caught all the same;
+			// they were not, judged in a straight line
+		void aSymbolOnALineWhichTurnsBackOrAnAngleOnABendIsCaught()
+		{
+				// from N2 of a, east to 60, down 100, back west to b, whose
+				// nozzle lies behind the symbol
+			const qreal y = nextRow();
+			Element *a = place(m_pipe, QPointF(0, y));
+			Element *b = place(m_pipe, QPointF(-150, y + 100));
+			QVERIFY(a && b);
+			Conductor *back = pipe(east(a), east(b));
+			QVERIFY(back->setPathPoints({east(a)->dockConductor(), QPointF(60, y),
+						    QPointF(60, y + 100), east(b)->dockConductor()}));
+			Element *v = place(m_pipe, QPointF(31, y + 2));
+			QVERIFY(v);
+			PidNozzleMagnet::Snap snap = PidNozzleMagnet::find({v}, 20);
+			QCOMPARE(snap.own, west(v));
+			QCOMPARE(snap.target, east(a));
+			QCOMPARE(snap.step, QPointF(-11, -2));
+
+				// from N2 of c, east to 20, down to the nozzle of d facing up;
+				// an angle valve (N1 west, N2 south) near the bend
+			const qreal y2 = nextRow();
+			Element *c = place(m_pipe, QPointF(0, y2));
+			Element *d = place(m_pipe, QPointF(20, y2 + 160));
+			QVERIFY(c && d);
+			d->setRotation(90);
+			Terminal *up = nullptr;
+			for (Terminal *t : d->terminals()) {
+				if (t->orientation() == Qet::North) up = t;
+			}
+			QVERIFY(up);
+			Conductor *bend = pipe(east(c), up);
+			QVERIFY(bend->setPathPoints({east(c)->dockConductor(), QPointF(20, y2),
+						    up->dockConductor()}));
+			Element *angle = place(m_angle, QPointF(22, y2 + 3));
+			QVERIFY(angle);
+			snap = PidNozzleMagnet::find({angle}, 20);
+			QCOMPARE(snap.own, west(angle));
+			QCOMPARE(snap.target, east(c));
 		}
 
 			// Never a pipe backwards: a pipe shorter than the symbol dropped on

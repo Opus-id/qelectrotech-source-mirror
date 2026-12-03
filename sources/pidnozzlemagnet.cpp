@@ -61,7 +61,12 @@ const Terminal *farEnd(const Conductor *pipe, const Terminal *end)
 
 /// @p own, of a symbol moved, brought by @p step against @p other, which
 /// holds the pipe @p pipe, lies on it: the pipe goes on from the nozzle of
-/// the symbol facing back, ahead of it, never back to it
+/// the symbol facing back, never back to it; from the other nozzle of a
+/// symbol with two (an angle valve), as a symbol dropped on the pipe
+/// takes it on (autoBreakConductors(), 10-b-bis). The line goes on when
+/// its route from the far end runs into that nozzle, once moved, the way
+/// it faces (a line which goes round, D9, 10-d-2); else, for the nozzle
+/// facing back, when the far end lies ahead of it
 bool goesOnFromTheSymbol(const Terminal *own, const Terminal *other, const Conductor *pipe,
 			 const QList<Element *> &moved)
 {
@@ -71,12 +76,24 @@ bool goesOnFromTheSymbol(const Terminal *own, const Terminal *other, const Condu
 		return false;
 	}
 	const QPointF step = other->dockConductor() - own->dockConductor();
-	for (const Terminal *nozzle : own->parentElement()->terminals())
+	QList<const Terminal *> others;
+	for (const Terminal *nozzle : own->parentElement()->terminals()) {
+		if (nozzle != own && nozzle->medium() == TerminalData::Pipe) {
+			others << nozzle;
+		}
+	}
+	for (const Terminal *nozzle : std::as_const(others))
 	{
-		if (nozzle != own && freeNozzle(nozzle)
-			&& Qet::isOpposed(nozzle->orientation(), own->orientation())
-			&& PidNozzleMagnet::ahead(nozzle->orientation(), nozzle->dockConductor() + step,
-						  far->dockConductor()) >= -PidNozzleMagnet::kSamePoint) {
+		const bool opposed = Qet::isOpposed(nozzle->orientation(), own->orientation());
+		if (!freeNozzle(nozzle) || (!opposed && others.size() != 1)) {
+			continue;
+		}
+		const QPointF dock = nozzle->dockConductor() + step;
+		if (!keptPipeRoute(pipe, far, dock, nozzle->orientation()).isEmpty()) {
+			return true;
+		}
+		if (opposed && PidNozzleMagnet::ahead(nozzle->orientation(), dock, far->dockConductor())
+				   >= -PidNozzleMagnet::kSamePoint) {
 			return true;
 		}
 	}

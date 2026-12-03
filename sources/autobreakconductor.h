@@ -18,6 +18,8 @@
 #ifndef AUTOBREAKCONDUCTOR_H
 #define AUTOBREAKCONDUCTOR_H
 
+#include "qet.h"
+
 #include <QSet>
 #include <QList>
 #include <QPointF>
@@ -80,5 +82,14 @@ bool liesOnConductor(const Conductor *conductor, const QPointF &scene_point);
 	route of a new conductor.
 */
 QList<QPointF> keptPipeRoute(const Conductor *line, const Terminal *from, const Terminal *nozzle);
+
+/**
+	@brief keptPipeRoute
+	The same for a nozzle which is not there yet: at @a dock on the folio,
+	facing @a way (the magnet of the nozzles judges a symbol before it is
+	moved, D9, 10-d-2)
+*/
+QList<QPointF> keptPipeRoute(const Conductor *line, const Terminal *from, const QPointF &dock,
+			     Qet::Orientation way);
 
 #endif // AUTOBREAKCONDUCTOR_H
