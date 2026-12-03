@@ -961,28 +961,49 @@ namespace {
 		to back, against the nozzle of a valve): the one @p from may be
 		linked to, of its medium first (a pipe to the nozzle, a signal line
 		to the signal terminal), then the one a process connection may end
-		on; none of them, the first as before (step 10-d-1). A wire always
-		takes the first: nothing changes for it.
+		on; none of them, the first as before (step 10-d-1). A terminal is
+		drawn from its point inwards, so two of them back to back lie
+		either side of their point: those which share the point of one
+		under the pointer are looked at too. A wire always takes the first:
+		nothing changes for it.
 	*/
 	Terminal *terminalUnder(Diagram *diagram, const QPointF &pos, Terminal *from = nullptr)
 	{
-		const QList<QGraphicsItem *> items = diagram->items(pos);
-		Terminal *first = nullptr, *process = nullptr;
-		for (QGraphicsItem *item : items) {
+			//A free terminal the options of its symbol hide is not there
+		auto shown = [](const Terminal *terminal) {
+			return terminal && !(terminal->conductors().isEmpty() && terminal->isHiddenByOptions());
+		};
+		QList<Terminal *> found;
+		for (QGraphicsItem *item : diagram->items(pos)) {
 			auto *terminal = qgraphicsitem_cast<Terminal *>(item);
-				//A free terminal the options of its symbol hide is not there
-			if (!terminal || (terminal->conductors().isEmpty() && terminal->isHiddenByOptions()))
+			if (!shown(terminal))
 				continue;
 			if (!from || from->medium() == TerminalData::Electrical)
 				return terminal;
+			found << terminal;
+		}
+		const qreal same = 0.5;
+		const int under = found.size();
+		for (int i = 0 ; i < under ; ++i) {
+			const QPointF dock = found.at(i)->dockConductor();
+			const QRectF area(dock.x() - same, dock.y() - same, 2 * same, 2 * same);
+			for (QGraphicsItem *item : diagram->items(area)) {
+				auto *terminal = qgraphicsitem_cast<Terminal *>(item);
+				if (shown(terminal) && !found.contains(terminal)
+					&& QLineF(terminal->dockConductor(), dock).length() < same)
+					found << terminal;
+			}
+		}
+		Terminal *process = nullptr;
+		for (Terminal *terminal : std::as_const(found)) {
 			if (terminal != from && from->sameMediumAs(terminal) && from->canBeLinkedTo(terminal))
 				return terminal;
 			if (!process && PidProcessConnection::mayJoin(from, terminal))
 				process = terminal;
-			if (!first)
-				first = terminal;
 		}
-		return process ? process : first;
+		if (process)
+			return process;
+		return found.isEmpty() ? nullptr : found.first();
 	}
 
 	/**

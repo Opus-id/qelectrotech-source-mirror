@@ -69,7 +69,8 @@ class tst_processconnection : public QObject
 	}
 
 		// A blind flange: its nozzle N1 facing west and its signal terminal
-		// S1 at the same place, facing east (step 6b-3c1)
+		// S1 at the same place, facing east (step 6b-3c1); its flange on the
+		// nozzle and its plate 4 units behind (step 10-d-1)
 	static QDomElement blindFlangeDefinition(QDomDocument &doc)
 	{
 		doc.setContent(QStringLiteral(
@@ -79,6 +80,8 @@ class tst_processconnection : public QObject
 			"<names><name lang=\"en\">Blind flange</name></names>"
 			"<description>"
 			"<line x1=\"0\" y1=\"-5\" x2=\"0\" y2=\"5\" antialias=\"false\" "
+			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\"/>"
+			"<line x1=\"4\" y1=\"-5\" x2=\"4\" y2=\"5\" antialias=\"false\" "
 			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\"/>"
 			"<terminal name=\"N1\" x=\"0\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
 			"<terminal name=\"S1\" x=\"0\" y=\"0\" orientation=\"e\" type=\"Generic\" medium=\"signal\"/>"
@@ -944,6 +947,70 @@ class tst_processconnection : public QObject
 			QCOMPARE(n1->conductors().size(), 1);
 			QVERIFY(!n1->joinsAnotherMedium());
 			QVERIFY(!s1->joinsAnotherMedium());
+		}
+
+			// The nozzle and the signal terminal of a flange are drawn either
+			// side of their point: a drag released on the nozzle, beside the
+			// signal terminal, still takes the terminal of its medium
+		void aDragReleasedOnTheNozzleOfAFlangeTakesItsSignalTerminal()
+		{
+			m_next_y += 200;
+			Element *symbol = place(m_pipe, QPointF(0, m_next_y));
+			Element *bubble = place(m_signal, QPointF(150, m_next_y - 80));
+			QVERIFY(symbol && bubble);
+			Element *flange = dropFlange(symbol->terminals().at(1));
+			QVERIFY(flange);
+			Terminal *n1 = terminalOf(flange, TerminalData::Pipe);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
+				// a point on the nozzle which is not on the signal terminal
+				// (each takes the mouse 3 units around its line of 4 units)
+			QPointF on_nozzle;
+			bool found = false;
+			for (const qreal dx : {6.0, -6.0}) {
+				const QPointF point = n1->dockConductor() + QPointF(dx, 0);
+				const QList<QGraphicsItem *> there = m_folio->items(point);
+				if (there.contains(n1) && !there.contains(s1)) {
+					on_nozzle = point;
+					found = true;
+				}
+			}
+			QVERIFY(found);
+			drag(bubble->terminals().at(0), on_nozzle);
+			QCOMPARE(s1->conductors().size(), 1);
+			QVERIFY(isProcessConnection(s1->conductors().first()));
+			QCOMPARE(n1->conductors().size(), 1);
+			QVERIFY(n1->conductors().first()->endsTouch());
+		}
+
+			// The process connection of a closure leaves through the drawing
+			// of the closure (the plate of a blind flange, behind its signal
+			// terminal): that is no line running over a symbol; a line which
+			// ends elsewhere and runs over the flange is still said
+		void theLineOfAClosureMayCrossItsOwnDrawing()
+		{
+			m_next_y += 200;
+			Element *symbol = place(m_pipe, QPointF(0, m_next_y));
+			Element *bubble = place(m_signal, QPointF(150, m_next_y));
+			Element *other = place(m_signal, QPointF(-150, m_next_y));
+			QVERIFY(symbol && bubble && other);
+			Element *flange = dropFlange(symbol->terminals().at(1));
+			QVERIFY(flange);
+			Terminal *s1 = terminalOf(flange, TerminalData::Signal);
+			QCOMPARE(s1->orientation(), Qet::East);
+
+				// straight to the east, through the plate
+			drag(bubble->terminals().at(0), s1->dockConductor());
+			QCOMPARE(s1->conductors().size(), 1);
+			Conductor *line = s1->conductors().first();
+			QVERIFY(isProcessConnection(line));
+			QVERIFY(line->traversedSymbols().isEmpty());
+
+				// from one bubble to the other, over the symbol and the flange
+			Conductor *over = other->terminals().at(1)->connectTo(bubble->terminals().at(1));
+			QVERIFY(over);
+			over->setPathPoints({other->terminals().at(1)->dockConductor(),
+								 bubble->terminals().at(1)->dockConductor()});
+			QVERIFY(over->traversedSymbols().contains(flange));
 		}
 
 			// A flange dropped against a nozzle which holds the process

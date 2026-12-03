@@ -2561,6 +2561,17 @@ QList<Element *> Conductor::traversalsAlong(const QVector<QPointF> &line, QPaint
 				|| (terminal2 && terminal2->parentElement() == candidate.element))) {
 			continue;
 		}
+			//The line of the signal terminal of a closure leaves through the
+			//drawing of the closure: the plate of a blind flange, 1 mm behind
+			//its flange, a dished end (step 10-d-1). Its pipe, or any other
+			//line running over it, is still said
+		auto leavesClosure = [&candidate](const Terminal *end) {
+			return end && end->medium() == TerminalData::Signal
+					&& end->parentElement() == candidate.element;
+		};
+		if (candidate.element->isClosure() && (leavesClosure(terminal1) || leavesClosure(terminal2))) {
+			continue;
+		}
 		const QList<PidTraversal::Span> spans = PidTraversal::traversals(line, candidate.outline);
 		if (spans.isEmpty()) {
 			continue;
