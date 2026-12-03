@@ -142,8 +142,14 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/logging/qetlogger.h
   ${QET_DIR}/sources/logging/ui/diagnosticsreportdialog.cpp
   ${QET_DIR}/sources/logging/ui/diagnosticsreportdialog.h
+  ${QET_DIR}/sources/panel/panelassistant.cpp
+  ${QET_DIR}/sources/panel/panelassistant.h
   ${QET_DIR}/sources/panel/panelbuilder.cpp
   ${QET_DIR}/sources/panel/panelbuilder.h
+  ${QET_DIR}/sources/panel/panelcheck.cpp
+  ${QET_DIR}/sources/panel/panelcheck.h
+  ${QET_DIR}/sources/panel/panelclimate.cpp
+  ${QET_DIR}/sources/panel/panelclimate.h
   ${QET_DIR}/sources/panel/panelcommands.cpp
   ${QET_DIR}/sources/panel/panelcommands.h
   ${QET_DIR}/sources/panel/paneldata.cpp
@@ -156,6 +162,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/panel/panelmenu.h
   ${QET_DIR}/sources/panel/panelshapewidget.cpp
   ${QET_DIR}/sources/panel/panelshapewidget.h
+  ${QET_DIR}/sources/panel/panelwiring.cpp
+  ${QET_DIR}/sources/panel/panelwiring.h
   ${QET_DIR}/sources/pdf_links.cpp
   ${QET_DIR}/sources/pdf_links.h
   ${QET_DIR}/sources/import/edz/edzarchive.cpp
@@ -180,6 +188,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/import/importconsent.h
   ${QET_DIR}/sources/import/fluidsim/fluidsimimport.cpp
   ${QET_DIR}/sources/import/fluidsim/fluidsimimport.h
+  ${QET_DIR}/sources/import/aasx/aasxpackage.cpp
+  ${QET_DIR}/sources/import/aasx/aasxpackage.h
   ${QET_DIR}/sources/import/elementfingerprint.cpp
   ${QET_DIR}/sources/import/elementfingerprint.h
   ${QET_DIR}/sources/import/eplandxf/dwgreader.cpp
@@ -194,6 +204,12 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/import/eplandxf/eplanmacroreader.h
   ${QET_DIR}/sources/import/eplandxf/eplanpartimporter.cpp
   ${QET_DIR}/sources/import/eplandxf/eplanpartimporter.h
+  ${QET_DIR}/sources/import/macropackage/macropackage.cpp
+  ${QET_DIR}/sources/import/macropackage/macropackage.h
+  ${QET_DIR}/sources/import/macropackage/macropackagedialog.cpp
+  ${QET_DIR}/sources/import/macropackage/macropackagedialog.h
+  ${QET_DIR}/sources/import/macropackage/macropackagetree.cpp
+  ${QET_DIR}/sources/import/macropackage/macropackagetree.h
   ${QET_DIR}/sources/import/plcchannels.cpp
   ${QET_DIR}/sources/import/plcchannels.h
   ${QET_DIR}/sources/import/splan/splanimportdialog.cpp

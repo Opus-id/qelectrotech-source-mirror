@@ -4752,6 +4752,11 @@ QVariant Element::itemChange(GraphicsItemChange change, const QVariant &value)
 		for (Terminal *terminal : std::as_const(m_terminals)) {
 			terminal->refreshContact();
 		}
+			//Off a folio the label field shows the bare label: the project
+			//says whether it is a reference designation (-T1). A symbol
+			//put in place before it is added (a dropped symbol) has no
+			//move to refresh it once it is on the folio (issue #2078)
+		StructureBoxItem::refreshTextsOf(this);
 	}
 	return QetGraphicsItem::itemChange(change, value);
 }

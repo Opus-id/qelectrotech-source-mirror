@@ -343,6 +343,9 @@ class Terminal : public QGraphicsObject
 			/// it: before its element is turned or mirrored (orientation()
 			/// gives the way it faces on the folio)
 		Qet::Orientation symbolOrientation() const;
+			/// Orientation of this terminal in the symbol definition, before
+			/// the element's rotation and mirror are applied
+		Qet::Orientation definitionOrientation() const { return d->m_orientation; }
 		QPointF dockConductor() const;
 		void updateConductor();
 		void shiftInSymbol(const QPointF &offset);
