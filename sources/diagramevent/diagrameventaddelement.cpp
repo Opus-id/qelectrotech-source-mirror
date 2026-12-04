@@ -148,12 +148,15 @@ void DiagramEventAddElement::follow(const QPointF &scene_pos, qreal radius)
 {
 	m_last_pos = scene_pos;
 	m_last_radius = radius;
-		//The quarter turn of the magnet of the lines is its own: taken back
-		//before looking again
-	if (m_line_turn != 0) {
-		m_element->setRotation(m_element->rotation() - m_line_turn);
-		m_line_turn = 0;
-	}
+		//The quarter turn of the magnet of the lines is its own, and the
+		//mirrors it gave on a bend: taken back before looking again
+	PidLineMagnet::Snap given;
+	given.turn = m_line_turn;
+	given.flip_h = m_line_flip_h;
+	given.flip_v = m_line_flip_v;
+	PidLineMagnet::takeBack(m_element, given);
+	m_line_turn = 0;
+	m_line_flip_h = m_line_flip_v = false;
 	m_on_line = false;
 	m_element->setPos(Diagram::snapToGrid(scene_pos));
 		//Near a free nozzle of another symbol, a nozzle of this one comes
@@ -183,6 +186,8 @@ void DiagramEventAddElement::follow(const QPointF &scene_pos, qreal radius)
 		PidLineMagnet::clearMark();
 	} else {
 		m_line_turn = line.turn;
+		m_line_flip_h = line.flip_h;
+		m_line_flip_v = line.flip_v;
 		m_on_line = true;
 		m_element->QGraphicsItem::setPos(m_element->pos() + line.step);
 		PidLineMagnet::mark(line);

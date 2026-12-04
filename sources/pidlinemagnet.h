@@ -41,6 +41,11 @@ class Terminal;
 	nozzles of the run are free, and only a pipe of no symbol moved. The
 	segment caught is shown while the mouse moves. The magnet of the
 	nozzles comes first; Ctrl held places without either.
+	A symbol of two nozzles at a right angle (an angle valve, an angle
+	safety valve), free, comes the same way onto a bend of a pipe, one
+	nozzle on each of its two segments (10-d-2): turned and mirrored as
+	it must, its own top kept up when it can, else on a side, never on a
+	segment; the drop breaks the pipe there.
 */
 class PidLineMagnet
 {
@@ -50,11 +55,19 @@ class PidLineMagnet
 				/// What brings the run of the symbol onto the axis of the
 				/// segment, once turned by turn
 			QPointF step;
-				/// 90 when the symbol must turn a quarter first, else 0
+				/// 90 when the symbol must turn a quarter first, else 0;
+				/// on a bend, the turn it takes, from -90 to 180
 			qreal turn = 0;
+				/// On a bend: whether the symbol changes its horizontal
+				/// mirror, and its vertical one (Element::setMirror())
+			bool flip_h = false;
+			bool flip_v = false;
+				/// Caught on a bend: segment and segment2 are its two
+			bool bend = false;
 			QPointer<Conductor> pipe;
 				/// The segment caught, on the folio
 			QLineF segment;
+			QLineF segment2;
 			bool isNull() const { return pipe.isNull(); }
 		};
 
@@ -70,18 +83,25 @@ class PidLineMagnet
 			/// positive
 		static Snap find(Element *element, qreal radius, const QList<Element *> &moved);
 			/// find(), and the quarter turn it asks for given to @p element
-			/// (Element rotation, about its point of insertion): the step
-			/// then left to do. A symbol turned which then finds nothing is
-			/// turned back. Null when nothing is caught.
+			/// (Element rotation, about its point of insertion), with the
+			/// mirrors on a bend: the step then left to do. A symbol turned
+			/// which then finds nothing is turned back. Null when nothing is
+			/// caught.
 		static Snap catchOn(Element *element, qreal radius, const QList<Element *> &moved);
+			/// What catchOn() gave @p element by @p snap taken back: its
+			/// turn and its mirrors
+		static void takeBack(Element *element, const Snap &snap);
 
 		static void mark(const Snap &snap);
 		static void clearMark();
 			/// The segment shown as caught; null when none
 		static QLineF marked();
+			/// The second segment shown, on a bend; null when none
+		static QLineF markedSecond();
 
 	private:
 		static QGraphicsLineItem *s_line;
+		static QGraphicsLineItem *s_line2;
 		static QPointer<QGraphicsScene> s_line_folio;
 };
 

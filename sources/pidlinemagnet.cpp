@@ -32,6 +32,7 @@
 #include <QRectF>
 
 QGraphicsLineItem *PidLineMagnet::s_line = nullptr;
+QGraphicsLineItem *PidLineMagnet::s_line2 = nullptr;
 QPointer<QGraphicsScene> PidLineMagnet::s_line_folio;
 
 namespace {
@@ -67,6 +68,181 @@ QList<Terminal *> runNozzles(const Element *element)
 bool isFree(const Terminal *terminal)
 {
 	return terminal->isVisible() && terminal->hasRoomForWire() && terminal->conductors().isEmpty();
+}
+
+	/// The way @p orientation points, one unit long
+QPointF way(Qet::Orientation orientation)
+{
+	switch (orientation) {
+		case Qet::North: return QPointF(0, -1);
+		case Qet::East:  return QPointF(1, 0);
+		case Qet::South: return QPointF(0, 1);
+		case Qet::West:  return QPointF(-1, 0);
+	}
+	return QPointF();
+}
+
+	/// @p p, rounded to a whole number of units on each axis
+QPointF rounded(const QPointF &p)
+{
+	return QPointF(qRound(p.x()), qRound(p.y()));
+}
+
+	/// @p p of a symbol, mirrored left to right when @p mirror, then turned
+	/// by @p quarters quarters, clockwise on the folio: where the symbol
+	/// puts it, from its point of insertion (Element::setMirror())
+QPointF placed(const QPointF &p, int quarters, bool mirror)
+{
+	const QPointF m(mirror ? -p.x() : p.x(), p.y());
+	switch (((quarters % 4) + 4) % 4) {
+		case 1: return QPointF(-m.y(), m.x());
+		case 2: return QPointF(-m.x(), -m.y());
+		case 3: return QPointF(m.y(), -m.x());
+	}
+	return m;
+}
+
+	/// The two nozzles of an angle symbol: two pipe nozzles only, at a right
+	/// angle, both free; the symbol of a line (its run of two: an angle
+	/// valve) or of the valve family (an angle safety valve, which has no
+	/// run). @p across faces east or west, @p along north or south
+bool angleNozzles(const Element *element, Terminal **across, Terminal **along)
+{
+	QList<Terminal *> nozzles;
+	for (Terminal *terminal : element->terminals()) {
+		if (terminal->medium() == TerminalData::Pipe) {
+			nozzles << terminal;
+		}
+	}
+	if (nozzles.size() != 2 || !isFree(nozzles[0]) || !isFree(nozzles[1])
+		|| (element->pipeRun().size() != 2 && element->pidFamily() != QLatin1String("valve"))) {
+		return false;
+	}
+	const auto sideways = [](const Terminal *t) {
+		return t->orientation() == Qet::East || t->orientation() == Qet::West;
+	};
+	if (sideways(nozzles[0]) == sideways(nozzles[1])) {
+		return false;
+	}
+	*across = sideways(nozzles[0]) ? nozzles[0] : nozzles[1];
+	*along = sideways(nozzles[0]) ? nozzles[1] : nozzles[0];
+	return true;
+}
+
+	/**
+		The nearest bend of a pipe within @p radius of the corner of
+		@p element, an angle symbol (angleNozzles()), which it fits on: one
+		nozzle on each of its two segments, the symbol turned and mirrored
+		as it must, its own top up when it can, else on a side (never on a
+		segment, where a nozzle is); among those, the mirror it has, then the
+		least turn. Pipes of @p moved are never caught.
+	*/
+PidLineMagnet::Snap findBend(Element *element, qreal radius, const QList<Element *> &moved)
+{
+	PidLineMagnet::Snap nearest;
+	Diagram *folio = element->diagram();
+	Terminal *across = nullptr, *along = nullptr;
+	if (!folio || !angleNozzles(element, &across, &along)) {
+		return nearest;
+	}
+		//The symbol as it is drawn: its nozzles, their ways and its corner,
+		//where their axes cross, from its point of insertion
+	const QPointF at_a = element->mapFromScene(across->dockConductor());
+	const QPointF at_b = element->mapFromScene(along->dockConductor());
+	const QPointF way_a = rounded(element->mapFromScene(across->dockConductor() + way(across->orientation())) - at_a);
+	const QPointF way_b = rounded(element->mapFromScene(along->dockConductor() + way(along->orientation())) - at_b);
+	if (qAbs(way_a.x()) + qAbs(way_a.y()) != 1 || qAbs(way_b.x()) + qAbs(way_b.y()) != 1
+		|| QPointF::dotProduct(way_a, way_b) != 0) {
+		return nearest;
+	}
+	const QPointF corner = way_a.x() != 0 ? QPointF(at_b.x(), at_a.y()) : QPointF(at_a.x(), at_b.y());
+	const qreal reach_a = QLineF(corner, at_a).length();
+	const qreal reach_b = QLineF(corner, at_b).length();
+	const QPointF corner_now = element->mapToScene(corner);
+		//What it has now, as a mirror left to right and a turn
+	const bool mirror_now = element->hasHorizontalMirror() != element->hasVerticalMirror();
+	const int quarters_now = qRound(element->rotation() / 90)
+							 + (element->hasVerticalMirror() ? 2 : 0);
+
+	qreal nearest_distance = 0;
+	const QRectF area(corner_now.x() - radius, corner_now.y() - radius, 2 * radius, 2 * radius);
+	for (QGraphicsItem *item : folio->items(area))
+	{
+		Conductor *pipe = qgraphicsitem_cast<Conductor *>(item);
+		if (!pipe || !pipe->isVisible() || pipe->medium() != TerminalData::Pipe || pipe->endsTouch()
+			|| moved.contains(pipe->terminal1->parentElement())
+			|| moved.contains(pipe->terminal2->parentElement())) {
+			continue;
+		}
+		const QPainterPath path = pipe->path();
+		for (int i = 1 ; i + 1 < path.elementCount() ; ++i)
+		{
+			const QPointF before = pipe->mapToScene(QPointF(path.elementAt(i - 1).x, path.elementAt(i - 1).y));
+			const QPointF bend = pipe->mapToScene(QPointF(path.elementAt(i).x, path.elementAt(i).y));
+			const QPointF after = pipe->mapToScene(QPointF(path.elementAt(i + 1).x, path.elementAt(i + 1).y));
+			const qreal distance = QLineF(corner_now, bend).length();
+			if (distance > radius || (!nearest.isNull() && distance >= nearest_distance)) {
+				continue;
+			}
+			const QLineF one(bend, before), two(bend, after);
+			const QPointF u = rounded(QPointF(one.dx(), one.dy()) / qMax(one.length(), kSame));
+			const QPointF v = rounded(QPointF(two.dx(), two.dy()) / qMax(two.length(), kSame));
+				//Two segments at a right angle, along the axes
+			if (qAbs(u.x()) + qAbs(u.y()) != 1 || qAbs(v.x()) + qAbs(v.y()) != 1
+				|| QPointF::dotProduct(u, v) != 0
+				|| qAbs(one.dx() * one.dy()) > kSame || qAbs(two.dx() * two.dy()) > kSame) {
+				continue;
+			}
+			int best_score = -100;
+			int best_quarters = 0;
+			bool best_mirror = false;
+			for (const bool mirror : {false, true}) {
+				for (int quarters = 0 ; quarters < 4 ; ++quarters)
+				{
+					const QPointF a = placed(way_a, quarters, mirror);
+					const QPointF b = placed(way_b, quarters, mirror);
+					const bool a_on_one = a == u && b == v;
+					const bool a_on_two = a == v && b == u;
+					if (!a_on_one && !a_on_two) {
+						continue;
+					}
+						//Each nozzle on its segment
+					if (reach_a > (a_on_one ? one.length() : two.length()) + kSame
+						|| reach_b > (a_on_one ? two.length() : one.length()) + kSame) {
+						continue;
+					}
+						//Its top up first, then the mirror it has, then the
+						//least turn
+					const int up = qRound(-placed(QPointF(0, -1), quarters, mirror).y());
+					const int turn = ((quarters - quarters_now) % 4 + 4) % 4;
+					const int score = up * 100 + (mirror == mirror_now ? 10 : 0)
+									  - (turn == 0 ? 0 : (turn == 2 ? 2 : 1));
+					if (score > best_score) {
+						best_score = score;
+						best_quarters = quarters;
+						best_mirror = mirror;
+					}
+				}
+			}
+			if (best_score == -100) {
+				continue;
+			}
+			nearest = PidLineMagnet::Snap();
+			nearest.pipe = pipe;
+			nearest.bend = true;
+			nearest.segment = QLineF(bend, before);
+			nearest.segment2 = QLineF(bend, after);
+				//Given as a horizontal mirror and a turn: a vertical mirror
+				//it has goes, so the turn is from its rotation alone
+			const int turn = ((best_quarters - qRound(element->rotation() / 90)) % 4 + 4) % 4;
+			nearest.turn = turn == 3 ? -90 : turn * 90;
+			nearest.flip_v = element->hasVerticalMirror();
+			nearest.flip_h = element->hasHorizontalMirror() != best_mirror;
+			nearest.step = bend - placed(corner, best_quarters, best_mirror) - element->pos();
+			nearest_distance = distance;
+		}
+	}
+	return nearest;
 }
 }
 
@@ -125,7 +301,8 @@ PidLineMagnet::Snap PidLineMagnet::find(Element *element, qreal radius, const QL
 		}
 	}
 	if (runs.isEmpty()) {
-		return nearest;
+			//An angle symbol, onto a bend (10-d-2)
+		return findBend(element, radius, moved);
 	}
 	qreal nearest_distance = 0;
 	auto consider = [&](Conductor *pipe, const QPointF &p1, const QPointF &p2) {
@@ -192,6 +369,18 @@ PidLineMagnet::Snap PidLineMagnet::find(Element *element, qreal radius, const QL
 PidLineMagnet::Snap PidLineMagnet::catchOn(Element *element, qreal radius, const QList<Element *> &moved)
 {
 	Snap snap = find(element, radius, moved);
+	if (!snap.isNull() && snap.bend) {
+			//On a bend: turned and mirrored as find() says, the step found
+			//for it so
+		element->setRotation(element->rotation() + snap.turn);
+		if (snap.flip_h) {
+			element->setHorizontalMirror(!element->hasHorizontalMirror());
+		}
+		if (snap.flip_v) {
+			element->setVerticalMirror(!element->hasVerticalMirror());
+		}
+		return snap;
+	}
 	if (snap.isNull() || snap.turn == 0) {
 		return snap;
 	}
@@ -208,6 +397,26 @@ PidLineMagnet::Snap PidLineMagnet::catchOn(Element *element, qreal radius, const
 }
 
 /**
+	@brief PidLineMagnet::takeBack
+	See the declaration
+*/
+void PidLineMagnet::takeBack(Element *element, const Snap &snap)
+{
+	if (!element) {
+		return;
+	}
+	if (snap.flip_v) {
+		element->setVerticalMirror(!element->hasVerticalMirror());
+	}
+	if (snap.flip_h) {
+		element->setHorizontalMirror(!element->hasHorizontalMirror());
+	}
+	if (snap.turn != 0) {
+		element->setRotation(element->rotation() - snap.turn);
+	}
+}
+
+/**
 	@brief PidLineMagnet::mark
 	Show the segment of @p snap as the one caught, and no other: a broad
 	line over it, on top of everything, as the nozzle caught by the magnet
@@ -221,17 +430,26 @@ void PidLineMagnet::mark(const Snap &snap)
 	}
 	if (s_line && s_line_folio == snap.pipe->scene()) {
 		s_line->setLine(snap.segment);
+		s_line2->setLine(snap.segment2);
+		s_line2->setVisible(!snap.segment2.isNull());
 		return;
 	}
 	clearMark();
 	QColor ink = Terminal::allowedColor;
 	ink.setAlpha(110);
-	s_line = new QGraphicsLineItem(snap.segment);
-	s_line->setPen(QPen(ink, 6, Qt::SolidLine, Qt::RoundCap));
-	s_line->setAcceptedMouseButtons(Qt::NoButton);
-	s_line->setAcceptHoverEvents(false);
-	s_line->setZValue(1000000);
-	snap.pipe->scene()->addItem(s_line);
+	const auto shown = [&ink, &snap](const QLineF &segment) {
+		auto *line = new QGraphicsLineItem(segment);
+		line->setPen(QPen(ink, 6, Qt::SolidLine, Qt::RoundCap));
+		line->setAcceptedMouseButtons(Qt::NoButton);
+		line->setAcceptHoverEvents(false);
+		line->setZValue(1000000);
+		snap.pipe->scene()->addItem(line);
+		return line;
+	};
+	s_line = shown(snap.segment);
+		//The second segment of a bend
+	s_line2 = shown(snap.segment2);
+	s_line2->setVisible(!snap.segment2.isNull());
 	s_line_folio = snap.pipe->scene();
 }
 
@@ -245,8 +463,11 @@ void PidLineMagnet::clearMark()
 	if (s_line && s_line_folio) {
 		s_line_folio->removeItem(s_line);
 		delete s_line;
+		s_line_folio->removeItem(s_line2);
+		delete s_line2;
 	}
 	s_line = nullptr;
+	s_line2 = nullptr;
 	s_line_folio.clear();
 }
 
@@ -257,4 +478,13 @@ void PidLineMagnet::clearMark()
 QLineF PidLineMagnet::marked()
 {
 	return s_line && s_line_folio ? s_line->line() : QLineF();
+}
+
+/**
+	@brief PidLineMagnet::markedSecond
+	See the declaration
+*/
+QLineF PidLineMagnet::markedSecond()
+{
+	return s_line2 && s_line_folio && s_line2->isVisible() ? s_line2->line() : QLineF();
 }

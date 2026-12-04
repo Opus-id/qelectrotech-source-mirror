@@ -49,9 +49,29 @@ class tst_linemagnet : public QObject
 		return doc.documentElement();
 	}
 
+		// A symbol 40 x 40 with two nozzles at a right angle: @p first and
+		// @p second, each "name x y orientation"; @p extra on <definition>
+	static QDomElement angleDefinition(QDomDocument &doc, const QString &uuid, const QString &extra,
+					   const QStringList &first, const QStringList &second)
+	{
+		const auto terminal = [](const QStringList &t) {
+			return QStringLiteral("<terminal name=\"%1\" x=\"%2\" y=\"%3\" orientation=\"%4\" "
+					      "type=\"Generic\" medium=\"pipe\"/>").arg(t[0], t[1], t[2], t[3]);
+		};
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" %2"
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{%1}\"/><names><name lang=\"en\">A</name></names>"
+			"<description>"
+			"<rect x=\"-10\" y=\"-10\" width=\"20\" height=\"20\" antialias=\"false\" "
+			"style=\"line-style:normal;line-weight:normal;filling:white;color:black\"/>"
+			"%3%4</description></definition>").arg(uuid, extra, terminal(first), terminal(second)));
+		return doc.documentElement();
+	}
+
 	QETProject *m_project = nullptr;
 	Diagram *m_folio = nullptr;
-	ElementsLocation m_valve, m_tee, m_equipment;
+	ElementsLocation m_valve, m_tee, m_equipment, m_angle, m_safety_angle, m_pump_angle;
 	qreal m_next_y = 0;
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
@@ -156,11 +176,12 @@ class tst_linemagnet : public QObject
 
 		// The mouse pressed on the body of @p element, moved by @p by and
 		// released there, with @p modifiers held
-	void drag(Element *element, const QPointF &by, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+	void drag(Element *element, const QPointF &by, Qt::KeyboardModifiers modifiers = Qt::NoModifier,
+		  const QPointF &grip = QPointF(0, 5))
 	{
 			//Under the middle, away from the nozzles: a press near one
 			//draws a pipe from it
-		const QPointF start = element->scenePos() + QPointF(0, 5);
+		const QPointF start = element->scenePos() + grip;
 		const QPointF end = start + by;
 		m_folio->clearSelection();
 		QGraphicsSceneMouseEvent press(QEvent::GraphicsSceneMousePress);
@@ -185,6 +206,17 @@ class tst_linemagnet : public QObject
 		QCoreApplication::sendEvent(m_folio, &up);
 	}
 
+		// 10-d-2: a pipe from the east nozzle of a at (0, y) to x 200, then
+		// down to the nozzle of b facing up at (200, y + 190): its bend at
+		// (200, y), segments west and south
+	void bendWestSouth(qreal y, Element **a, Element **b)
+	{
+		*a = place(m_equipment, QPointF(0, y));
+		*b = place(m_equipment, QPointF(200, y + 200), 90);
+		pipe(nozzle(*a, "N2"), nozzle(*b, "N1"))->setPathPoints(
+			{QPointF(10, y), QPointF(200, y), QPointF(200, y + 190)});
+	}
+
 	private slots:
 		void cleanupTestCase()
 		{
@@ -206,6 +238,18 @@ class tst_linemagnet : public QObject
 			m_equipment = add("equipment.elmt", definition(c, "b3333333-3333-3333-3333-333333333333",
 														   "pid_family=\"equipment\" "));
 			QVERIFY(m_valve.exist() && m_tee.exist() && m_equipment.exist());
+				// an angle valve: N1 west, N2 south, its run; its top is up
+			QDomDocument d, e, f;
+			m_angle = add("angle.elmt", angleDefinition(d, "b4444444-4444-4444-4444-444444444444",
+				"pid_inline=\"true\" pid_family=\"valve\" ",
+				{"N1", "-10", "0", "w"}, {"N2", "0", "10", "s"}));
+				// an angle safety valve: N1 south, N2 east, no run
+			m_safety_angle = add("safety.elmt", angleDefinition(e, "b5555555-5555-5555-5555-555555555555",
+				"pid_family=\"valve\" ", {"N1", "0", "10", "s"}, {"N2", "10", "0", "e"}));
+				// a pump whose nozzles are at a right angle
+			m_pump_angle = add("pump.elmt", angleDefinition(f, "b6666666-6666-6666-6666-666666666666",
+				"pid_family=\"equipment\" ", {"N1", "-10", "0", "w"}, {"N2", "0", "-10", "n"}));
+			QVERIFY(m_angle.exist() && m_safety_angle.exist() && m_pump_angle.exist());
 			m_folio = m_project->addNewDiagram();
 		}
 
@@ -358,6 +402,131 @@ class tst_linemagnet : public QObject
 			QCOMPARE(v->pos(), QPointF(120, y + 150));
 			QCOMPARE(v->rotation(), 0.0);
 			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(b, "N1")));
+		}
+
+			// An angle valve near the bend of a pipe comes onto it, one
+			// nozzle on each segment, its top up: as it is on a bend west and
+			// south; mirrored on a bend east and south; the drop breaks the
+			// pipe there. Both segments shown meanwhile
+		void anAngleValveComesOntoABendItsTopUp()
+		{
+			const qreal y = nextRow();
+			Element *a = nullptr, *b = nullptr;
+			bendWestSouth(y, &a, &b);
+			DiagramEventAddElement event(m_angle, m_folio, QPointF(203, y + 6));
+			moveTo(event, QPointF(203, y + 6));
+			Element *pending = event.pendingElement();
+			QCOMPARE(pending->pos(), QPointF(200, y));
+			QCOMPARE(pending->rotation(), 0.0);
+			QVERIFY(!pending->isMirrored());
+			QVERIFY(PidLineMagnet::marked().length() > 0);
+			QVERIFY(PidLineMagnet::markedSecond().length() > 0);
+			Element *v = release(event, QPointF(203, y + 6));
+			QVERIFY(v);
+			QCOMPARE(v->pos(), QPointF(200, y));
+			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(v, "N1")));
+			QVERIFY(nozzle(v, "N2")->isLinkedTo(nozzle(b, "N1")));
+
+				// east and south: from c at (300, y2) west to x 100, down to d
+			const qreal y2 = nextRow();
+			Element *c = place(m_equipment, QPointF(300, y2));
+			Element *d = place(m_equipment, QPointF(100, y2 + 200), 90);
+			pipe(nozzle(c, "N1"), nozzle(d, "N1"))->setPathPoints(
+				{QPointF(290, y2), QPointF(100, y2), QPointF(100, y2 + 190)});
+			DiagramEventAddElement other(m_angle, m_folio, QPointF(103, y2 + 6));
+			moveTo(other, QPointF(103, y2 + 6));
+			pending = other.pendingElement();
+			QCOMPARE(pending->pos(), QPointF(100, y2));
+			QCOMPARE(pending->rotation(), 0.0);
+			QVERIFY(pending->hasHorizontalMirror());
+				// away from the bend: as it was
+			moveTo(other, QPointF(400, y2 + 150));
+			QVERIFY(!pending->isMirrored());
+			QVERIFY(!PidLineMagnet::markedSecond().length());
+			moveTo(other, QPointF(103, y2 + 6));
+			Element *w = release(other, QPointF(103, y2 + 6));
+			QVERIFY(w);
+			QVERIFY(w->hasHorizontalMirror());
+			QCOMPARE(w->rotation(), 0.0);
+			QVERIFY(nozzle(c, "N1")->isLinkedTo(nozzle(w, "N1")));
+			QVERIFY(nozzle(w, "N2")->isLinkedTo(nozzle(d, "N1")));
+		}
+
+			// On a bend west and north, its top cannot be up: turned a
+			// quarter, its top on the east side, on neither segment
+		void onABendUpItsTopGoesOnASide()
+		{
+			const qreal y = nextRow();
+			Element *a = place(m_equipment, QPointF(0, y + 200));
+			Element *b = place(m_equipment, QPointF(200, y), 90);
+			pipe(nozzle(a, "N2"), nozzle(b, "N2"))->setPathPoints(
+				{QPointF(10, y + 200), QPointF(200, y + 200), QPointF(200, y + 10)});
+			Element *v = placeWithMouse(m_angle, QPointF(203, y + 206));
+			QVERIFY(v);
+			QCOMPARE(v->pos(), QPointF(200, y + 200));
+			QCOMPARE(v->rotation(), 90.0);
+			QVERIFY(!v->isMirrored());
+			QVERIFY(nozzle(v, "N1")->isLinkedTo(nozzle(b, "N2")));
+			QVERIFY(nozzle(v, "N2")->isLinkedTo(nozzle(a, "N2")));
+		}
+
+			// An angle safety valve (no run) is caught as well; an equipment
+			// with two nozzles at a right angle, never; nor a bend whose
+			// segment is too short for its nozzle
+		void anAngleSafetyValveTooAPumpNever()
+		{
+			const qreal y = nextRow();
+			Element *a = nullptr, *b = nullptr;
+			bendWestSouth(y, &a, &b);
+			Element *s = placeWithMouse(m_safety_angle, QPointF(203, y + 6));
+			QVERIFY(s);
+			QCOMPARE(s->pos(), QPointF(200, y));
+			QVERIFY(s->hasHorizontalMirror());
+			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(s, "N2")));
+			QVERIFY(nozzle(s, "N1")->isLinkedTo(nozzle(b, "N1")));
+
+			const qreal y2 = nextRow();
+			bendWestSouth(y2, &a, &b);
+			Element *p = place(m_pump_angle, QPointF(200, y2 + 30));
+			QVERIFY(p);
+			QVERIFY(PidLineMagnet::find(p, 40, {p}).isNull());
+
+				// a segment of 5 down from the bend: the nozzle at 10 does not
+				// fit on it
+			const qreal y3 = nextRow();
+			Element *e = place(m_equipment, QPointF(0, y3));
+			Element *f = place(m_equipment, QPointF(200, y3 + 15), 90);
+			pipe(nozzle(e, "N2"), nozzle(f, "N1"))->setPathPoints(
+				{QPointF(10, y3), QPointF(200, y3), QPointF(200, y3 + 5)});
+			Element *v = place(m_angle, QPointF(200, y3 + 10));
+			QVERIFY(PidLineMagnet::find(v, 20, {v}).isNull());
+		}
+
+			// Dragged onto a bend, mirrored: one undo puts it back, its
+			// mirror too
+		void anAngleValveDraggedOntoABendAndOneUndo()
+		{
+			const qreal y = nextRow();
+			Element *c = place(m_equipment, QPointF(300, y));
+			Element *d = place(m_equipment, QPointF(100, y + 200), 90);
+			pipe(nozzle(c, "N1"), nozzle(d, "N1"))->setPathPoints(
+				{QPointF(290, y), QPointF(100, y), QPointF(100, y + 190)});
+			Element *v = place(m_angle, QPointF(300, y + 150));
+			QVERIFY(v);
+			const int steps = m_folio->undoStack().count();
+				// to (100, y + 10) on the grid; held by its body, away from
+				// its nozzles
+			drag(v, QPointF(-200, -140), Qt::NoModifier, QPointF(5, -5));
+			QCOMPARE(v->pos(), QPointF(100, y));
+			QVERIFY(v->hasHorizontalMirror());
+			QVERIFY(nozzle(c, "N1")->isLinkedTo(nozzle(v, "N1")));
+			QVERIFY(!PidLineMagnet::markedSecond().length());
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+			m_folio->undoStack().undo();
+			QCOMPARE(v->pos(), QPointF(300, y + 150));
+			QVERIFY(!v->isMirrored());
+			QCOMPARE(v->rotation(), 0.0);
+			QVERIFY(nozzle(c, "N1")->isLinkedTo(nozzle(d, "N1")));
 		}
 };
 

@@ -128,8 +128,11 @@ class DiagramEventAddElement : public DiagramEventInterface
 
 			/// The magnet of the lines (step 8r-4 a, b): the quarter turn it
 			/// gave the symbol (taken back at the next move), where the mouse
-			/// was and how near it caught
+			/// was and how near it caught; on a bend, the mirrors it changed
+			/// too (10-d-2)
 		qreal m_line_turn = 0;
+		bool m_line_flip_h = false;
+		bool m_line_flip_v = false;
 		bool m_on_line = false;
 		QPointF m_last_pos;
 		qreal m_last_radius = 0;

@@ -84,6 +84,7 @@ int ElementsMover::beginMovement(Diagram *diagram, QGraphicsItem *driver_item)
 	m_diagram = diagram;
 	m_line_element.clear();
 	m_line_turn = 0;
+	m_line_flip_h = m_line_flip_v = false;
 
 	if (!diagram->views().isEmpty()) {
 		const auto qde = QETApp::diagramEditorAncestorOf(diagram->views().at(0));
@@ -386,9 +387,11 @@ void ElementsMover::magnetize(qreal radius)
 		return;
 	}
 	PidLineMagnet::mark(line);
-	if (line.turn != 0) {
+	if (line.turn != 0 || line.flip_h || line.flip_v) {
 		m_line_element = element;
 		m_line_turn = line.turn;
+		m_line_flip_h = line.flip_h;
+		m_line_flip_v = line.flip_v;
 	}
 	take_step(line.step);
 }
@@ -399,11 +402,14 @@ void ElementsMover::magnetize(qreal radius)
 */
 void ElementsMover::takeLineTurnBack()
 {
-	if (m_line_element && m_line_turn != 0) {
-		m_line_element->setRotation(m_line_element->rotation() - m_line_turn);
-	}
+	PidLineMagnet::Snap given;
+	given.turn = m_line_turn;
+	given.flip_h = m_line_flip_h;
+	given.flip_v = m_line_flip_v;
+	PidLineMagnet::takeBack(m_line_element, given);
 	m_line_element.clear();
 	m_line_turn = 0;
+	m_line_flip_h = m_line_flip_v = false;
 }
 
 /**
@@ -460,8 +466,18 @@ void ElementsMover::endMovement()
 		if (undo_object->text().isEmpty())
 			undo_object->setText(QObject::tr("Rotate the selection", "undo caption"));
 	}
+		//The mirrors it took on a bend (10-d-2), in the same step
+	if (m_line_element && m_line_flip_h) {
+		const bool now = m_line_element->hasHorizontalMirror();
+		new QPropertyUndoCommand(m_line_element.data(), "horizontalMirror", !now, now, undo_object);
+	}
+	if (m_line_element && m_line_flip_v) {
+		const bool now = m_line_element->hasVerticalMirror();
+		new QPropertyUndoCommand(m_line_element.data(), "verticalMirror", !now, now, undo_object);
+	}
 	m_line_element.clear();
 	m_line_turn = 0;
+	m_line_flip_h = m_line_flip_v = false;
 
 		//What a bridge lands on follows the terminals he moved: one
 		//moved onto one of its lines joins the bridge, one moved off it

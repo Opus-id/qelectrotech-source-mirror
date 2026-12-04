@@ -114,6 +114,9 @@ class ElementsMover {
 			///mouse, kept with the move at the drop
 		QPointer<Element> m_line_element;
 		qreal m_line_turn{0};
+			///The mirrors it changed on a bend (10-d-2), the same way
+		bool m_line_flip_h{false};
+		bool m_line_flip_v{false};
 			///The quarter turn taken back, the symbol as the gesture left it
 		void takeLineTurnBack();
 
