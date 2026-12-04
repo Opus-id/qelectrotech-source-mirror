@@ -21,6 +21,7 @@
 #include "../../properties/revisionlist.h"
 #include "../../qeticons.h"
 #include "../../qetproject.h"
+#include "../../utils/editinginputguard.h"
 
 #include <QDate>
 #include <QHBoxLayout>
@@ -53,6 +54,8 @@ void RevisionsConfigPage::initWidgets()
 {
 	m_table = new QTableWidget(0, 5, this);
 	m_table->setObjectName(QStringLiteral("revisionTable"));
+		//See EditingInputGuard: a table edited under Wayland
+	EditingInputGuard::install(m_table);
 	m_table->setHorizontalHeaderLabels({tr("Revision"), tr("Date"), tr("Description"),
 										tr("Author"), tr("Approved by")});
 	m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
@@ -112,12 +115,8 @@ void RevisionsConfigPage::readValuesFromProject()
 void RevisionsConfigPage::adjustReadOnly()
 {
 	const bool read_only = m_project->isReadOnly();
-		//A double click or F2, as the tables of upstream: not any key,
-		//which under Wayland edits again at each event of the input method
-		//the editor makes when it takes the focus, until QET crashes
 	m_table->setEditTriggers(read_only ? QAbstractItemView::NoEditTriggers
-									   : QAbstractItemView::DoubleClicked
-										 | QAbstractItemView::EditKeyPressed);
+									   : QAbstractItemView::AllEditTriggers);
 	m_add->setEnabled(!read_only);
 	m_remove->setEnabled(!read_only);
 	updateMoveButtons();

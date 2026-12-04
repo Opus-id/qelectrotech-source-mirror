@@ -922,8 +922,24 @@ class tst_pipejunction : public QObject
 			QCOMPARE(table->rowCount(), 3);
 				// the code and name of a kind of ISO cannot be edited
 			QVERIFY(!(table->item(0, 0)->flags() & Qt::ItemIsEditable));
-				// its width can
+				// its width can; written at once as it is read (".7" is
+				// 0.7); a typo refused, the cell back to its last width; a
+				// number out of 0.1 to 5 mm brought to the nearest end (04/12)
+			table->item(1, 2)->setText(QStringLiteral(".7"));
+			const QString seven = table->item(1, 2)->text();
+			QVERIFY2(seven == QStringLiteral("0,7") || seven == QStringLiteral("0.7"),
+					 qPrintable(seven));
+			table->item(1, 2)->setText(QStringLiteral("0,7a"));
+			QCOMPARE(table->item(1, 2)->text(), seven);
+			QVERIFY(table->item(1, 2)->toolTip().isEmpty());
+			table->item(1, 2)->setText(QStringLiteral("7"));
+			QCOMPARE(table->item(1, 2)->text(), QStringLiteral("5"));
+			table->item(1, 2)->setText(QStringLiteral("0,05"));
+			QVERIFY2(table->item(1, 2)->text() == QStringLiteral("0,1")
+					 || table->item(1, 2)->text() == QStringLiteral("0.1"),
+					 qPrintable(table->item(1, 2)->text()));
 			table->item(1, 2)->setText(QStringLiteral("0,7"));
+			QCOMPARE(table->item(1, 2)->text(), seven);
 			QCOMPARE(page.findChild<QComboBox *>(QStringLiteral("line_pattern_2"))->currentData().toInt(),
 					 int(PidCodification::LinePattern::Dashes));
 				// a kind added

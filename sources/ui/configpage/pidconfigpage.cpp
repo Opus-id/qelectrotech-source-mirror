@@ -31,6 +31,7 @@
 #include "../../qetproject.h"
 #include "../../undocommand/changepidcodificationcommand.h"
 #include "../../utils/qetsettings.h"
+#include "../../utils/editinginputguard.h"
 #include "../../utils/textsizebox.h"
 
 #include <QApplication>
@@ -403,7 +404,8 @@ void PidConfigPage::initWidgets()
 		}
 		table->setSelectionBehavior(QAbstractItemView::SelectRows);
 		table->setSelectionMode(QAbstractItemView::ExtendedSelection);
-		table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
+		table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
+							   | QAbstractItemView::AnyKeyPressed);
 		table->verticalHeader()->hide();
 			//The name takes the width left, the other columns that of what
 			//they hold
@@ -1261,6 +1263,11 @@ void PidConfigPage::initLayout()
 	option_buttons->addStretch();
 	symbols_layout->addLayout(option_buttons);
 	tabs->addTab(symbols_tab, tr("Symbols"));
+		//A table with a list in a cell crashed under Wayland on a double
+		//click (04/12): every table of the page, see EditingInputGuard
+	for (QTableWidget *table : findChildren<QTableWidget *>()) {
+		EditingInputGuard::install(table);
+	}
 
 		//Under the tabs, what acts on the whole page: a file read or
 		//written, which may hold a part of any tab, and what the page says
@@ -1788,7 +1795,10 @@ void PidConfigPage::showLineKinds()
 		}
 		m_line_kind_table->setItem(row, 0, code);
 		m_line_kind_table->setItem(row, 1, name);
-		m_line_kind_table->setItem(row, 2, new QTableWidgetItem(m_codification.locale().toString(kind.width)));
+		auto *width = new QTableWidgetItem(m_codification.locale().toString(kind.width));
+			//the last width taken, for a width refused (readLineKindTable())
+		width->setData(Qt::UserRole, QString::number(kind.width));
+		m_line_kind_table->setItem(row, 2, width);
 		auto *pattern = new QComboBox(m_line_kind_table);
 		pattern->setObjectName(QStringLiteral("line_pattern_") + QString::number(row));
 		for (PidCodification::LinePattern known : PidCodification::linePatterns()) {
@@ -1825,6 +1835,26 @@ void PidConfigPage::readLineKindTable()
 		bool ok = false;
 		kind.width = m_line_kind_table->item(row, 2)->text().replace(QLatin1Char(','), QLatin1Char('.'))
 					 .trimmed().toDouble(&ok);
+			//The width as it is read, written at once (".7" becomes "0,7"
+			//in French): what QET took is seen. A number out of 0.1 to 5 mm
+			//becomes the nearest end (7 is 5, 0.05 is 0.1); what is no
+			//number is refused: the cell takes back the last width it had,
+			//as a spin box would (the user's choices of 04/12)
+		QTableWidgetItem *width = m_line_kind_table->item(row, 2);
+		if (ok) {
+			kind.width = qBound(0.1, kind.width, 5.0);
+		}
+		if (!ok || !PidCodification::isLineWidth(kind.width)) {
+			const QString last = width->data(Qt::UserRole).toString();
+			if (!last.isEmpty()) {
+				kind.width = last.toDouble(&ok);
+				width->setText(m_codification.locale().toString(kind.width));
+			}
+		}
+		else {
+			width->setText(m_codification.locale().toString(kind.width));
+			width->setData(Qt::UserRole, QString::number(kind.width));
+		}
 		if (auto *pattern = qobject_cast<QComboBox *>(m_line_kind_table->cellWidget(row, 3))) {
 			kind.pattern = PidCodification::LinePattern(pattern->currentData().toInt());
 		}
@@ -1864,7 +1894,9 @@ void PidConfigPage::addLineKind()
 		m_line_kind_table->insertRow(row);
 		m_line_kind_table->setItem(row, 0, new QTableWidgetItem());
 		m_line_kind_table->setItem(row, 1, new QTableWidgetItem());
-		m_line_kind_table->setItem(row, 2, new QTableWidgetItem(m_codification.locale().toString(0.5)));
+		auto *width = new QTableWidgetItem(m_codification.locale().toString(0.5));
+		width->setData(Qt::UserRole, QString::number(0.5));
+		m_line_kind_table->setItem(row, 2, width);
 		auto *pattern = new QComboBox(m_line_kind_table);
 		pattern->setObjectName(QStringLiteral("line_pattern_") + QString::number(row));
 		for (PidCodification::LinePattern known : PidCodification::linePatterns()) {
@@ -2038,14 +2070,14 @@ void PidConfigPage::setToolSymbol(const QString &role, const QString &location)
 void PidConfigPage::adjustReadOnly()
 {
 	const bool read_only = m_project->isReadOnly();
-		//A double click or F2, as the tables of upstream: not any key,
-		//which under Wayland edits again at each event of the input method
-		//the editor makes when it takes the focus, until QET crashes. The
-		//other tables of the page take these.
+		//A double click, F2 or any key typed on a cell (the user's choice of
+		//04/12; EditingInputGuard keeps it safe under Wayland). The other
+		//tables of the page take these.
 	for (QTableWidget *table : std::as_const(m_code_tables)) {
 		table->setEditTriggers(read_only ? QAbstractItemView::NoEditTriggers
 										 : QAbstractItemView::DoubleClicked
-										   | QAbstractItemView::EditKeyPressed);
+										   | QAbstractItemView::EditKeyPressed
+										   | QAbstractItemView::AnyKeyPressed);
 	}
 	m_add_entry->setEnabled(!read_only);
 	m_remove_entry->setEnabled(!read_only);

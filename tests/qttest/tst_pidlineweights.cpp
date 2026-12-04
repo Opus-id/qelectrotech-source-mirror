@@ -12,13 +12,19 @@
 #include "qetproject.h"
 #include "qetunits.h"
 #include "ui/configpage/pidconfigpage.h"
+#include "utils/editinginputguard.h"
 
+#include <QApplication>
+#include <QComboBox>
 #include <QDomDocument>
 #include <QDoubleSpinBox>
 #include <QGroupBox>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QLayout>
+#include <QLineEdit>
 #include <QTableWidget>
+#include <QTest>
 #include <QPainter>
 
 #include <memory>
@@ -346,15 +352,19 @@ class tst_pidlineweights : public QObject
 			QVERIFY(box);
 			QCOMPARE(box->title(), QStringLiteral("Line weights of the P&&ID symbols"));
 			QCOMPARE(box->parentWidget()->layout()->indexOf(box), 0);
-				// every table of the page is edited by a double click or F2,
-				// as those of upstream: any key loops under Wayland (input
-				// method event at each focus) until QET crashes (04/12)
+				// every table of the page has the guard of its typing under
+				// Wayland (see theGuardGivesTheTypingToTheOpenCell)
 			const auto tables = page.findChildren<QTableWidget *>();
 			QVERIFY(!tables.isEmpty());
 			for (const QTableWidget *table : tables) {
-				QVERIFY2(!table->editTriggers().testFlag(QAbstractItemView::AnyKeyPressed),
+				QVERIFY2(table->findChild<EditingInputGuard *>(QString(), Qt::FindDirectChildrenOnly),
 						 qPrintable(table->objectName()));
 			}
+				// a cell of a code is opened by any key typed on it, as before
+				// (the user's choice of 04/12)
+			const auto *sizes = page.findChild<QTableWidget *>(QStringLiteral("sizes"));
+			QVERIFY(sizes);
+			QVERIFY(sizes->editTriggers().testFlag(QAbstractItemView::AnyKeyPressed));
 			QCOMPARE(normal->value(), 0.25);
 			QCOMPARE(strong->value(), strong->minimum());
 			QVERIFY(!strong->specialValueText().isEmpty());
@@ -370,6 +380,36 @@ class tst_pidlineweights : public QObject
 			QCOMPARE(codes.lineWeight(PidCodification::strongWeight()), 0.5);
 			QCOMPARE(codes.lineWeight(PidCodification::signalWeight()), 0.1);
 			QVERIFY(!codes.line_weights.contains(PidCodification::normalWeight()));
+		}
+
+			// A table that has widgets in its cells (the tables of the page
+			// have combo boxes): while a cell is open, what is typed and comes
+			// to the table goes to the open cell. Without the guard the table
+			// gives the cell the focus again, and under Wayland each focus
+			// sends the typing back to the table, until QET crashes (04/12).
+			// Offscreen nothing comes back: the test sees that the text
+			// reaches the cell, which the table alone never does.
+		void theGuardGivesTheTypingToTheOpenCell()
+		{
+			QTableWidget table(1, 2);
+			table.setItem(0, 0, new QTableWidgetItem());
+			table.setCellWidget(0, 1, new QComboBox);
+			EditingInputGuard::install(&table);
+			table.show();
+			table.activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(&table));
+			table.setCurrentCell(0, 0);
+			table.editItem(table.item(0, 0));
+			auto *editor = qobject_cast<QLineEdit *>(QApplication::focusWidget());
+			QVERIFY(editor);
+			QCOMPARE(table.indexWidget(table.currentIndex()), editor);
+
+			QInputMethodEvent typed;
+			typed.setCommitString(QStringLiteral("DN50"));
+			QCoreApplication::sendEvent(&table, &typed);
+			QCOMPARE(editor->text(), QStringLiteral("DN50"));
+			QCOMPARE(QApplication::focusWidget(), editor);
+			QCOMPARE(table.indexWidget(table.currentIndex()), editor);
 		}
 };
 

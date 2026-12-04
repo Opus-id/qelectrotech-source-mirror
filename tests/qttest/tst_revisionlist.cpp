@@ -21,6 +21,7 @@
 #include "qetproject.h"
 #include "qetresult.h"
 #include "ui/configpage/revisionsconfigpage.h"
+#include "utils/editinginputguard.h"
 #include "factory/ui/revisionquerywidget.h"
 #include "qetgraphicsitem/ViewItem/projectdbmodel.h"
 
@@ -139,11 +140,11 @@ private slots:
 		auto *table = page.findChild<QTableWidget *>(QStringLiteral("revisionTable"));
 		QVERIFY(table);
 		QCOMPARE(table->rowCount(), 2);
-			//A cell is edited by a double click or F2, as in the tables of
-			//upstream: any key would loop under Wayland until QET crashes
+			//Any key typed on a cell edits it; EditingInputGuard keeps it
+			//safe under Wayland
 		QCOMPARE(table->editTriggers(),
-				 QAbstractItemView::EditTriggers(QAbstractItemView::DoubleClicked
-												 | QAbstractItemView::EditKeyPressed));
+				 QAbstractItemView::EditTriggers(QAbstractItemView::AllEditTriggers));
+		QVERIFY(table->findChild<EditingInputGuard *>(QString(), Qt::FindDirectChildrenOnly));
 			//The buttons come before the table, so a tall page keeps them
 			//in view
 		QPushButton *add = page.findChild<QPushButton *>(QStringLiteral("addRevision"));
