@@ -1185,6 +1185,9 @@ qet_add_app_test(tst_elementchangetype tst_elementchangetype.cpp)
 # The tag of a P&ID symbol: identifier given by the symbol, unit, train and
 # order of the placed element, label made by the model of the project.
 qet_add_app_test(tst_elementtag tst_elementtag.cpp)
+# The tag of a valve (10-f): a model for each kind (manual, controlled,
+# safety), the item code and the DN, a controlled valve following its bubble.
+qet_add_app_test(tst_pidvalvetag tst_pidvalvetag.cpp)
 # The tag of several P&ID symbols at once: unit and train of a selection,
 # "Number" (the unnumbered ones, or all again), one undo step each.
 qet_add_app_test(tst_pidselectiontag tst_pidselectiontag.cpp)

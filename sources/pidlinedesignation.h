@@ -67,6 +67,9 @@ namespace PidLineDesignation
 	QString text(const QString &model,
 				 const PipeProperties &pipe,
 				 const PidCodification &codification);
+		/// What {dn} writes of @p pipe: its DN alone, "100", "60/65"; "?"
+		/// when it has none
+	QString dnText(const PipeProperties &pipe, const PidCodification &codification);
 }
 
 #endif

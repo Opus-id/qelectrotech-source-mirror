@@ -42,6 +42,7 @@
 #include <wirehops.h>
 #include <pidtooltip.h>
 #include <pidtraversal.h>
+#include <pidvalvetag.h>
 #include <pidflow.h>
 #include <pidlinedesignation.h>
 #include <pidinsulation.h>
@@ -275,6 +276,13 @@ Conductor::Conductor(Terminal *p1, Terminal* p2) :
 	takeNozzleDiameter();
 		//Between two media: its terminals say so (P&ID, 10-d-1)
 	refreshMediumMix();
+		//A signal line: a controlled valve at one end takes the tag of the
+		//bubble at the other (step 10-f), its medium known only now
+		//(Terminal::addConductor() came first)
+	if (m_properties.m_medium == TerminalData::Signal) {
+		PidValveTag::refresh(terminal1->parentElement());
+		PidValveTag::refresh(terminal2->parentElement());
+	}
 }
 
 /**

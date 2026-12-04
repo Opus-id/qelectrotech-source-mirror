@@ -77,7 +77,8 @@ namespace {
 		/// the families of symbols which have a tag, then the lines
 	QStringList modelFamilies()
 	{
-		return {QStringLiteral("equipment"), QStringLiteral("valve"),
+		return {QStringLiteral("equipment"), QStringLiteral("valve"), PidTag::manualValveKey(),
+				PidTag::controlledValveKey(), PidTag::safetyValveKey(),
 				QStringLiteral("instrument"), PidLineDesignation::modelKey()};
 	}
 	constexpr int group_role = Qt::UserRole;
@@ -719,14 +720,22 @@ void PidConfigPage::initWidgets()
 		{QStringLiteral("{jacket}"), tr("Jacket: code of its material and size (M05 Ø 63)")},
 		{QStringLiteral("{jacket_name:in}"), tr("Jacket by the name of its material, after a word (in PVC Ø 63)")},
 		{QStringLiteral("\\n"), tr("New line")}};
+		//A valve writes two more fields (step 10-f)
+	QList<QPair<QString, QString>> valve_fields = tag_fields;
+	valve_fields.insert(valve_fields.size() - 1, {QStringLiteral("{component}"), tr("Item code of the valve (66KL21)")});
+	valve_fields.insert(valve_fields.size() - 1, {QStringLiteral("{dn}"), tr("DN of the pipes of the valve (80; 25/50)")});
 	for (const QString &family : modelFamilies())
 	{
 		const bool line = family == PidLineDesignation::modelKey();
-		const QList<QPair<QString, QString>> &fields = line ? line_fields : tag_fields;
+		const bool valve = family == PidTag::valveFamily() || family == PidTag::manualValveKey()
+				|| family == PidTag::controlledValveKey() || family == PidTag::safetyValveKey();
+		const bool kind = valve && family != PidTag::valveFamily();
+		const QList<QPair<QString, QString>> &fields = line ? line_fields : valve ? valve_fields : tag_fields;
 		auto *model = new QLineEdit(this);
 		model->setObjectName(QStringLiteral("tag_model_") + family);
 		model->setPlaceholderText(line ? tr("No model: no designation is written")
-									   : tr("No model: the labels are typed by hand"));
+								  : kind ? tr("No model: the one of the valves")
+										 : tr("No model: the labels are typed by hand"));
 		QStringList help;
 		for (const auto &field : fields) {
 			help << field.first + QStringLiteral(" : ") + field.second;
@@ -1033,6 +1042,7 @@ void PidConfigPage::initLayout()
 	models_layout->addWidget(models_help);
 	auto *models = new QFormLayout();
 	const QStringList model_names{tr("Tags of equipment:"), tr("Tags of valves:"),
+								  tr("Manual valves:"), tr("Controlled valves:"), tr("Safety valves:"),
 								  tr("Tags of instruments:"), tr("Designations of the lines:")};
 	const QStringList families = modelFamilies();
 	for (int i = 0 ; i < families.size() ; ++i) {
@@ -2329,10 +2339,16 @@ void PidConfigPage::showModelPreviews()
 		} else if (it.key() == PidLineDesignation::modelKey()) {
 			example = PidLineDesignation::text(model, pipe, codes);
 		} else {
-			const QString id = it.key() == QLatin1String("equipment")  ? QStringLiteral("P")
-							 : it.key() == QLatin1String("valve")      ? QStringLiteral("V")
+			const QString id = it.key() == QLatin1String("equipment")      ? QStringLiteral("P")
+							 : it.key() == PidTag::valveFamily()
+							   || it.key() == PidTag::manualValveKey()     ? QStringLiteral("V")
+							 : it.key() == PidTag::controlledValveKey()    ? QStringLiteral("PV")
+							 : it.key() == PidTag::safetyValveKey()        ? QStringLiteral("SV")
 							 : firstCode(codes.instrument_letters, QStringLiteral("FT"));
-			example = PidTag::label(model, unit, id, QStringLiteral("1"), QStringLiteral("5"));
+				//A valve: an item code and a DN (step 10-f)
+			const QHash<QString, QString> more{{QStringLiteral("component"), QStringLiteral("66KL21")},
+											   {QStringLiteral("dn"), QStringLiteral("80")}};
+			example = PidTag::label(model, unit, id, QStringLiteral("1"), QStringLiteral("5"), more);
 		}
 		it.value()->setText(example.isEmpty() ? QString() : tr("Example: %1").arg(example));
 		it.value()->setVisible(!example.isEmpty());

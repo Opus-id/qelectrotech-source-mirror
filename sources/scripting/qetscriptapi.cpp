@@ -738,13 +738,15 @@ const QStringList &conductorPropertyNames()
 bool makesPidLabel(QETProject *project, const QUuid &element, const QString &key)
 {
 	if (key != PidTag::unitKey() && key != PidTag::trainKey()
-			&& key != PidTag::orderKey() && key != PidTag::lettersKey()) {
+			&& key != PidTag::orderKey() && key != PidTag::lettersKey()
+			&& key != PidTag::componentKey()) {
 		return false;
 	}
 	const QList<projectDataBase::ProjectSetting> values = project->dataBase()->elementValueRows(element);
 	for (const projectDataBase::ProjectSetting &value : values) {
 		if (value.section == QLatin1String("pid_symbol") && value.name == QLatin1String("family")) {
-			return !project->pidCodification().tag_models.value(value.value).isEmpty();
+				//A valve: whatever its kind (step 10-f)
+			return PidTag::hasModel(project->pidCodification().tag_models, value.value);
 		}
 	}
 	return false;

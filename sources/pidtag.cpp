@@ -31,7 +31,9 @@
 #include "undocommand/changeelementinformationcommand.h"
 
 #include <QCoreApplication>
+#include <QDomElement>
 #include <QHash>
+#include <QPair>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSet>
@@ -116,6 +118,7 @@ struct Symbol
 	QString prefix;   ///< the identifier its symbol gives
 	QString family;
 	bool report = false;
+	QString pid_class;   ///< ElementData::m_pid_class
 };
 
 	/// The P&ID symbols (a family) of @p project, folios not built included,
@@ -145,7 +148,8 @@ QList<Symbol> symbolsOf(QETProject *project, bool (*wanted)(const DiagramContext
 			if (!wanted(information)) continue;
 			list << Symbol{element, element->uuid(), folio->uuid(), information,
 						   element->getPrefix(), element->pidFamily(),
-						   bool(element->linkType() & Element::AllReport)};
+						   bool(element->linkType() & Element::AllReport),
+						   element->elementData().m_pid_class};
 		}
 	}
 	if (unbuilt.isEmpty()) {
@@ -159,18 +163,20 @@ QList<Symbol> symbolsOf(QETProject *project, bool (*wanted)(const DiagramContext
 		return list;
 	}
 	const QList<projectDataBase::FolioSymbol> symbols = base->symbolsOnFolios(unbuilt);
-		//The family of a symbol, read once by definition
-	QHash<QString, QString> families;
+		//The family and the class of a symbol, read once by definition
+	QHash<QString, QPair<QString, QString>> families;
 	for (const projectDataBase::FolioSymbol &symbol : symbols)
 	{
 		const DiagramContext information = base->elementInformation(symbol.uuid);
 		if (!wanted(information)) continue;
-		auto family = families.constFind(symbol.location);
-		if (family == families.constEnd()) {
-			family = families.insert(symbol.location,
-									 ElementsLocation(symbol.location, project).xml()
-									 .attribute(QStringLiteral("pid_family")));
+		auto kind = families.constFind(symbol.location);
+		if (kind == families.constEnd()) {
+			const QDomElement definition = ElementsLocation(symbol.location, project).xml();
+			kind = families.insert(symbol.location,
+								   qMakePair(definition.attribute(QStringLiteral("pid_family")),
+											 definition.attribute(QStringLiteral("pid_class"))));
 		}
+		const QString *family = &kind->first;
 		if (family->isEmpty()) continue;
 		QString id;
 		const QList<projectDataBase::ProjectSetting> values = base->elementValueRows(symbol.uuid);
@@ -178,7 +184,8 @@ QList<Symbol> symbolsOf(QETProject *project, bool (*wanted)(const DiagramContext
 			if (value.name == QLatin1String("prefix")) id = value.value;
 		}
 		list << Symbol{nullptr, symbol.uuid, symbol.folio, information, id, *family,
-					   bool(ElementData::typeFromString(symbol.kind) & ElementData::AllReport)};
+					   bool(ElementData::typeFromString(symbol.kind) & ElementData::AllReport),
+					   kind->second};
 	}
 	return list;
 }
@@ -243,12 +250,63 @@ QString PidTag::unitKey()  { return QETInformation::ELMT_PLANT; }
 QString PidTag::trainKey() { return QStringLiteral("pid_train"); }
 QString PidTag::orderKey() { return QStringLiteral("pid_order"); }
 QString PidTag::lettersKey() { return QStringLiteral("pid_letters"); }
+QString PidTag::loopLettersKey() { return QStringLiteral("pid_loop_letters"); }
+QString PidTag::componentKey() { return QStringLiteral("pid_component"); }
 QString PidTag::instrumentFamily() { return QStringLiteral("instrument"); }
+QString PidTag::valveFamily() { return QStringLiteral("valve"); }
+QString PidTag::manualValveKey() { return QStringLiteral("manual_valve"); }
+QString PidTag::controlledValveKey() { return QStringLiteral("controlled_valve"); }
+QString PidTag::safetyValveKey() { return QStringLiteral("safety_valve"); }
+
+bool PidTag::isControlled(const QString &command)
+{
+	static const QStringList unpowered{QString(), QStringLiteral("none"), QStringLiteral("manual"),
+									   QStringLiteral("float"), QStringLiteral("counterweight")};
+	return !unpowered.contains(command.trimmed());
+}
+
+QString PidTag::modelKey(const QString &family, const QString &pid_class, const QString &command)
+{
+	if (family != valveFamily()) {
+		return family;
+	}
+	if (pid_class == QLatin1String("safety_valve")) {
+		return safetyValveKey();
+	}
+	return isControlled(command) ? controlledValveKey() : manualValveKey();
+}
+
+QString PidTag::modelOf(const QMap<QString, QString> &models, const QString &family,
+						const QString &pid_class, const QString &command)
+{
+	const QString own = models.value(modelKey(family, pid_class, command));
+	return own.trimmed().isEmpty() ? models.value(family) : own;
+}
+
+bool PidTag::hasModel(const QMap<QString, QString> &models, const QString &family)
+{
+	if (!models.value(family).trimmed().isEmpty()) {
+		return true;
+	}
+	if (family != valveFamily()) {
+		return false;
+	}
+	for (const QString &key : {manualValveKey(), controlledValveKey(), safetyValveKey()}) {
+		if (!models.value(key).trimmed().isEmpty()) {
+			return true;
+		}
+	}
+	return false;
+}
 
 QString PidTag::identifier(const DiagramContext &information, const QString &prefix)
 {
 	const QString letters = information.value(lettersKey()).toString().trimmed();
-	return letters.isEmpty() ? prefix : letters;
+	if (!letters.isEmpty()) {
+		return letters;
+	}
+	const QString loop = information.value(loopLettersKey()).toString().trimmed();
+	return loop.isEmpty() ? prefix : loop;
 }
 
 QString PidTag::identifier(const Element *element)
@@ -270,7 +328,7 @@ bool PidTag::showsUnit(const QString &model)
 
 bool PidTag::hasFields(const DiagramContext &information)
 {
-	for (const QString &key : {unitKey(), trainKey(), orderKey(), lettersKey()}) {
+	for (const QString &key : {unitKey(), trainKey(), orderKey(), lettersKey(), loopLettersKey(), componentKey()}) {
 		if (!information.value(key).toString().trimmed().isEmpty()) {
 			return true;
 		}
@@ -282,9 +340,11 @@ QString PidTag::label(const QString &model,
 					  const QString &unit,
 					  const QString &id,
 					  const QString &train,
-					  const QString &order)
+					  const QString &order,
+					  const QHash<QString, QString> &more)
 {
-	static const QRegularExpression field(QStringLiteral("\\{(unit|id|train|order)(?::(\\d{1,2}))?\\}"));
+	static const QRegularExpression field(
+			QStringLiteral("\\{(unit|id|train|order|component|dn)(?::(\\d{1,2}))?\\}"));
 	static const QRegularExpression spaces(QStringLiteral(" {2,}"));
 	static const QRegularExpression order_field(QStringLiteral("\\{order(?::\\d{1,2})?\\}"));
 
@@ -305,7 +365,8 @@ QString PidTag::label(const QString &model,
 		QString value = name == QLatin1String("unit")  ? unit.trimmed()
 					  : name == QLatin1String("id")    ? id.trimmed()
 					  : name == QLatin1String("train") ? train.trimmed()
-					  : order.trimmed();
+					  : name == QLatin1String("order") ? order.trimmed()
+					  : more.value(name).trimmed();
 		bool number = false;
 		value.toInt(&number);
 		if (number && !match.captured(2).isEmpty()) {
@@ -320,6 +381,18 @@ QString PidTag::label(const QString &model,
 		line = line.replace(spaces, QStringLiteral(" ")).trimmed();
 	}
 	return lines.join(QLatin1Char('\n'));
+}
+
+bool PidTag::showsValveFields(const QString &model)
+{
+	static const QRegularExpression fields(QStringLiteral("\\{(component|dn)(?::\\d{1,2})?\\}"));
+	return model.contains(fields);
+}
+
+bool PidTag::showsOrder(const QString &model)
+{
+	static const QRegularExpression order(QStringLiteral("\\{order(?::\\d{1,2})?\\}"));
+	return model.contains(order);
 }
 
 QString PidTag::labelWithoutIdentifier(const QString &model,
@@ -361,7 +434,11 @@ int PidTag::nextOrder(QETProject *project,
 
 		//An order whose tag another family holds, counted apart (a pump PC
 		//and a controller PC whose models write them alike), is skipped
-	const QString model = project ? project->pidCodification().tag_models.value(family) : QString();
+		//The model of the element numbered, which may be that of its kind
+		//of valve (step 10-f)
+	const QString model = besides && besides->pidFamily() == family && !besides->pidTagModel().isEmpty()
+			? besides->pidTagModel()
+			: project ? project->pidCodification().tag_models.value(family) : QString();
 	if (model.isEmpty()) {
 		return next;
 	}
@@ -590,7 +667,7 @@ QList<PidTag::Tagged> PidTag::tagged(QETProject *project)
 	for (const Symbol &symbol : symbolsOf(project, &tagOrLabel))
 	{
 		const DiagramContext &information = symbol.information;
-		if (symbol.report || models.value(symbol.family).isEmpty()
+		if (symbol.report || !hasModel(models, symbol.family)
 				|| QET::infoFlagIsTrue(information.value(QStringLiteral("exclude_from_bom")).toString())) {
 			continue;
 		}
@@ -605,6 +682,16 @@ QList<PidTag::Tagged> PidTag::tagged(QETProject *project)
 		tag.family = symbol.family;
 		tag.label = information.value(QETInformation::ELMT_LABEL).toString().trimmed();
 		tag.fields = hasFields(information);
+			//The model of its kind of valve (step 10-f): on a folio not built,
+			//a valve with letters, typed or taken from its bubble, is taken
+			//for a controlled one, its option not being read
+		const QString model = symbol.element
+				? symbol.element->pidTagModel()
+				: modelOf(models, symbol.family, symbol.pid_class,
+						  information.value(lettersKey()).toString().trimmed().isEmpty()
+						  && information.value(loopLettersKey()).toString().trimmed().isEmpty()
+						  ? QStringLiteral("manual") : QStringLiteral("motor"));
+		tag.numbered = showsOrder(model);
 		list << tag;
 	}
 	return list;
@@ -613,7 +700,7 @@ QList<PidTag::Tagged> PidTag::tagged(QETProject *project)
 QString PidTag::sameTagKey(const Tagged &tag)
 {
 	const QString order = normalized(tag.order);
-	if (!tag.fields || order.isEmpty()) {
+	if (!tag.fields || !tag.numbered || order.isEmpty()) {
 		return QString();
 	}
 	return sameTag(tag.unit, tag.id, tag.train, order, tag.label);

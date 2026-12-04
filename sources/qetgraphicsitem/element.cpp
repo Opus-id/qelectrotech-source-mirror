@@ -58,6 +58,7 @@
 #include <undocommand/setautonumcontextcommand.h>
 #include <pidstatus.h>
 #include <pidtag.h>
+#include <pidvalvetag.h>
 #include "crossrefitem.h"
 #include "terminalelement.h"
 #include "TerminalStrip/realterminal.h"
@@ -698,6 +699,9 @@ void Element::setOptionChoices(const ElementOptions::Choices &choices)
 	}
 		//and the text of a motor with two speeds (step 9a-quater)
 	refreshInformationText(QETInformation::PID_SPEED_TEXT);
+		//and the tag of a valve, whose actuator chooses its model and
+		//whether it follows a bubble (step 10-f)
+	PidValveTag::refresh(this);
 	emit optionChoicesChanged();
 }
 
@@ -1131,7 +1135,10 @@ QString Element::pidTagModel() const
 	if (m_data.m_pid_family.isEmpty() || !folio || !folio->project()) {
 		return QString();
 	}
-	return folio->project()->pidCodification().tag_models.value(m_data.m_pid_family);
+		//A valve: the model of its kind, else that of the valves (step 10-f)
+	return PidTag::modelOf(folio->project()->pidCodification().tag_models, m_data.m_pid_family,
+						   m_data.m_pid_class, m_data.m_pid_family == PidTag::valveFamily()
+						   ? resolvedOptions().value(QStringLiteral("command")) : QString());
 }
 
 /**
@@ -1150,12 +1157,20 @@ DiagramContext Element::withPidLabel(const DiagramContext &information, const QS
 		return information;
 	}
 	DiagramContext result = information;
+		//The fields of a valve (step 10-f): the code of its item, the DN of
+		//its pipes, worked out only when the model writes them
+	QHash<QString, QString> more;
+	if (PidTag::showsValveFields(model)) {
+		more.insert(QStringLiteral("component"), information.value(PidTag::componentKey()).toString());
+		more.insert(QStringLiteral("dn"), PidValveTag::dnOf(this));
+	}
 	result.addValue(QStringLiteral("label"),
 					PidTag::label(model,
 								  information.value(PidTag::unitKey()).toString(),
 								  PidTag::identifier(information, prefix),
 								  information.value(PidTag::trainKey()).toString(),
-								  information.value(PidTag::orderKey()).toString()));
+								  information.value(PidTag::orderKey()).toString(),
+								  more));
 		//A formula would make another label (actualLabel())
 	if (result.contains(QStringLiteral("formula"))) {
 		result.addValue(QStringLiteral("formula"), QString());
@@ -3990,7 +4005,8 @@ void Element::setElementInformations(DiagramContext dc)
 		//not typed when there is a model: ElementInfoWidget); what a file
 		//saved is read as it is
 	if (!m_reading_informations) {
-		dc = withPidLabel(dc);
+			//A controlled valve takes the tag of its bubble (step 10-f)
+		dc = withPidLabel(PidValveTag::followed(this, dc));
 	}
 	if (m_data.m_informations == dc) {
 		return;
@@ -4012,6 +4028,8 @@ void Element::setElementInformations(DiagramContext dc)
 			//A datum may now go against its options, or not any more
 			//(PidDataOptions::drawVeil())
 		update();
+			//The valves of the loop of a bubble follow it (step 10-f)
+		PidValveTag::refreshValvesOf(this);
 	}
 
 	bool label_changed = old_info.value("label").toString() != dc.value("label").toString();

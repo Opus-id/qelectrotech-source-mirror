@@ -69,6 +69,10 @@ QString ProjectPrintWindow::noteKeyName(const QETProject *project, const QString
 			return QCoreApplication::translate("ProjectPrintWindow", "Number", "of a P&ID tag");
 		if (key == QLatin1String("pid_letters"))
 			return QCoreApplication::translate("ProjectPrintWindow", "Letters of identification", "of an instrument");
+		if (key == QLatin1String("pid_loop_letters"))
+			return QCoreApplication::translate("ProjectPrintWindow", "Letters of the loop", "of a controlled valve");
+		if (key == QLatin1String("pid_component"))
+			return QCoreApplication::translate("ProjectPrintWindow", "Item code", "of a valve");
 		if (project) {
 			for (const PidCodification::DataField &field : project->pidCodification().data_fields)
 				if (field.key() == key) return field.title();

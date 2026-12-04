@@ -1338,7 +1338,8 @@ bool PidCodification::isDataName(const QString &name)
 		//The fields of the tag (the unit is the plant, no "pid_" name), and
 		//the texts made of them
 	const QStringList taken{PidTag::trainKey(), PidTag::orderKey(),
-							PidTag::lettersKey(), QETInformation::PID_TAG_ID,
+							PidTag::lettersKey(), PidTag::loopLettersKey(),
+							PidTag::componentKey(), QETInformation::PID_TAG_ID,
 							QETInformation::PID_TAG_REST, QETInformation::PID_STANDBY_TEXT,
 							QETInformation::PID_SPEED_TEXT};
 	return !taken.contains(dataPrefix() + name);

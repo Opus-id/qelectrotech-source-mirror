@@ -48,6 +48,12 @@ class QETProject;
 	showing one is placed by the same change when it is first filled
 	(Element::newPidText()); emptied, the text stays and shows nothing.
 
+	A valve has the code of its item (PidTag::componentKey(), step 10-f),
+	which a model writes by {component}. A controlled valve has letters
+	too, typed: while it has none and is joined to a bubble by a signal
+	line, it follows it (PidValveTag): its unit, train and order are those
+	of the bubble, shown and not typed, and the tab says which bubble.
+
 	When the project has a model of tag for the family, an empty order is
 	given the next one of its unit, identifier and train
 	(PidTag::nextOrder()) as soon as the unit is there, and follows them
@@ -65,8 +71,9 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 			/// equipment, a valve or an instrument
 		static bool isWanted(const Element *element);
 			/// The keys of the information of @p element this section shows:
-			/// the fields of its tag, the letters for an instrument only;
-			/// none when it is not wanted
+			/// the fields of its tag, the letters for an instrument or a
+			/// controlled valve, the code of the item for a valve; none
+			/// when it is not wanted
 		static QStringList shownKeys(const Element *element);
 			/// The keys of what is written beside an instrument bubble: the
 			/// parameter analysed, the high and the low limits
@@ -88,8 +95,17 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 
 		QComboBox *unitField() const { return m_unit; }
 		QComboBox *lettersField() const { return m_letters; }
-			/// The letters are asked: the element is an instrument
+			/// The letters are asked: the element is an instrument, or a
+			/// controlled valve (step 10-f)
 		bool asksLetters() const;
+			/// The element is an instrument: what is written beside its
+			/// bubble is asked
+		bool isInstrument() const;
+			/// The element is a valve: the code of its item is asked
+		bool isValve() const;
+		QLineEdit *componentField() const { return m_component; }
+			/// What the tab says of the bubble a valve follows; hidden else
+		QLabel *loopShown() const { return m_loop; }
 		QLineEdit *trainField() const { return m_train; }
 		QLineEdit *orderField() const { return m_order; }
 		QPushButton *nextButton() const { return m_next; }
@@ -130,6 +146,9 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 		QLabel *m_limits_high_title = nullptr;
 		QLineEdit *m_limits_low = nullptr;
 		QLabel *m_limits_low_title = nullptr;
+		QLineEdit *m_component = nullptr;
+		QLabel *m_component_title = nullptr;
+		QLabel *m_loop = nullptr;
 		QPointer<QETProject> m_project;
 };
 

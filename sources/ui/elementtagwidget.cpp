@@ -23,6 +23,7 @@
 #include <piddataoptions.h>
 #include <pidtag.h>
 #include <pidtooltip.h>
+#include <pidvalvetag.h>
 #include <placesuggestions.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/structureboxitem.h>
@@ -102,6 +103,20 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	order_row->addWidget(m_next);
 	layout->addRow(tr("Order:"), order_row);
 
+		//A valve: the code of its item (step 10-f)
+	m_component = new QLineEdit(this);
+	m_component->setObjectName(QStringLiteral("component"));
+	m_component->setToolTip(PidToolTip::wrapped(tr("The code of the item of the valve in its piping class or "
+												   "catalogue (66KL21), which a model of tag writes by {component}")));
+	m_component_title = new QLabel(tr("Item code:"), this);
+	layout->addRow(m_component_title, m_component);
+
+		//A controlled valve which follows its bubble: which one
+	m_loop = new QLabel(this);
+	m_loop->setObjectName(QStringLiteral("loop"));
+	m_loop->setWordWrap(true);
+	layout->addRow(m_loop);
+
 	m_label = new QLabel(this);
 	m_label->setObjectName(QStringLiteral("label"));
 	m_label->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -166,6 +181,8 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 		}
 	});
 	connect(m_train, &QLineEdit::editingFinished, this, &ElementTagWidget::keyFieldDone);
+	connect(m_component, &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
+	connect(m_component, &QLineEdit::textEdited, this, [this]() { showLabel(edited()); });
 	connect(m_order, &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
 		//An order typed is the user's: it no longer follows the unit
 	connect(m_order, &QLineEdit::textEdited, this, [this]() { m_auto_order.clear(); });
@@ -224,6 +241,13 @@ QStringList ElementTagWidget::shownKeys(const Element *element)
 	if (element->elementData().m_pid_family == PidTag::instrumentFamily()) {
 		keys << PidTag::lettersKey() << besideKeys();
 	}
+	if (element->elementData().m_pid_family == PidTag::valveFamily()) {
+			//The letters taken from a bubble are the identifier this tab shows
+		keys << PidTag::componentKey() << PidTag::loopLettersKey();
+		if (PidValveTag::isControlledValve(element)) {
+			keys << PidTag::lettersKey();
+		}
+	}
 	return keys;
 }
 
@@ -242,7 +266,17 @@ QStringList ElementTagWidget::besideKeys()
 */
 bool ElementTagWidget::asksLetters() const
 {
+	return isInstrument() || PidValveTag::isControlledValve(m_element);
+}
+
+bool ElementTagWidget::isInstrument() const
+{
 	return m_element && m_element->pidFamily() == PidTag::instrumentFamily();
+}
+
+bool ElementTagWidget::isValve() const
+{
+	return m_element && m_element->pidFamily() == PidTag::valveFamily();
 }
 
 /**
@@ -264,6 +298,8 @@ void ElementTagWidget::setElement(Element *element)
 			//Undone, redone, changed in the Informations tab, or a new type
 		connect(m_element, &Element::elementInfoChange, this, &ElementTagWidget::updateUi);
 		connect(m_element, &Element::symbolChanged, this, &ElementTagWidget::updateUi);
+			//An actuator chosen or taken away: letters asked, or not
+		connect(m_element, &Element::optionChoicesChanged, this, &ElementTagWidget::updateUi);
 	}
 	if (m_project) {
 		connect(m_project, &QETProject::pidCodificationChanged, this, [this]() {
@@ -290,7 +326,7 @@ void ElementTagWidget::fillAnalyses()
 	const QString typed = m_analysis->currentText();
 	m_analysis->clear();
 	m_analysis->addItem(QString(), QString());
-	if (m_project && asksLetters()) {
+	if (m_project && isInstrument()) {
 		for (const PidCodification::Entry &analysis : m_project->pidCodification().analysis_parameters) {
 			m_analysis->addItem(analysis.name.isEmpty() ? analysis.code
 														: QStringLiteral("%1 – %2").arg(analysis.code, analysis.name),
@@ -335,7 +371,8 @@ void ElementTagWidget::fillLetters()
 	const QString typed = m_letters->currentText();
 	m_letters->clear();
 	m_letters->addItem(QString(), QString());
-	if (m_project && asksLetters()) {
+		//Those of the instruments: a valve has its own (PV, TV...)
+	if (m_project && isInstrument()) {
 		for (const PidCodification::Entry &letters : m_project->pidCodification().instrument_letters) {
 			m_letters->addItem(letters.name.isEmpty() ? letters.code
 													  : QStringLiteral("%1 – %2").arg(letters.code, letters.name),
@@ -434,13 +471,19 @@ DiagramContext ElementTagWidget::edited() const
 	information.addValue(PidTag::unitKey(), unitCode());
 	if (asksLetters()) {
 		information.addValue(PidTag::lettersKey(), lettersCode());
+	}
+	if (isInstrument()) {
 		information.addValue(QETInformation::PID_ANALYSIS, analysisCode());
 		information.addValue(QETInformation::PID_LIMITS_HIGH, limitsOf(m_limits_high));
 		information.addValue(QETInformation::PID_LIMITS_LOW, limitsOf(m_limits_low));
 	}
+	if (isValve()) {
+		information.addValue(PidTag::componentKey(), m_component->text().trimmed());
+	}
 	information.addValue(PidTag::trainKey(), train);
 	information.addValue(PidTag::orderKey(), order);
-	return m_element->withPidLabel(information);
+		//A valve which follows its bubble shows the tag it takes
+	return m_element->withPidLabel(PidValveTag::followed(m_element, information));
 }
 
 /**
@@ -460,7 +503,11 @@ void ElementTagWidget::showLabel(const DiagramContext &information)
 	}
 
 	m_duplicate->clear();
+		//A tag whose model has no order names a kind of item, which
+		//several valves hold ("66KL21-80"): never a duplicate (step 10-f)
+	const QString model = m_element ? m_element->pidTagModel() : QString();
 	if (m_project && m_element && !label.isEmpty()
+		&& (model.isEmpty() || PidTag::showsOrder(model))
 		&& ElementAutoNumSchemeCommand::labelsHeldBesides(m_project, m_element).contains(label)) {
 		m_duplicate->setText(tr("Another element of the project already has this label."));
 	}
@@ -478,7 +525,8 @@ void ElementTagWidget::updateUi()
 	const DiagramContext information = m_element->elementInformations();
 	{
 		const QSignalBlocker b1(m_unit), b2(m_train), b3(m_order), b4(m_letters),
-				b5(m_analysis), b6(m_limits_high), b7(m_limits_low);
+				b5(m_analysis), b6(m_limits_high), b7(m_limits_low), b8(m_component);
+		m_component->setText(information.value(PidTag::componentKey()).toString());
 		const QString analysis = information.value(QETInformation::PID_ANALYSIS).toString();
 		const int analysis_index = analysis.isEmpty() ? -1 : m_analysis->findData(analysis);
 		if (analysis_index > 0) {
@@ -519,10 +567,29 @@ void ElementTagWidget::updateUi()
 	m_letters->setVisible(letters);
 	for (QWidget *beside : std::initializer_list<QWidget *>{m_analysis_title, m_analysis, m_limits_high_title,
 															m_limits_high, m_limits_low_title, m_limits_low}) {
-		beside->setVisible(letters);
+		beside->setVisible(isInstrument());
 	}
-	m_letters->lineEdit()->setPlaceholderText(identifier);
-	m_next->setEnabled(!m_element->pidTagModel().isEmpty());
+	m_component_title->setVisible(isValve());
+	m_component->setVisible(isValve());
+		//The identifier the tag has while no letters are typed: those a
+		//valve takes from its bubble, else that of the symbol
+	const QString loop_letters = information.value(PidTag::loopLettersKey()).toString().trimmed();
+	m_letters->lineEdit()->setPlaceholderText(loop_letters.isEmpty() ? identifier : loop_letters);
+		//A valve which follows its bubble: its unit, train and order are
+		//those of the bubble, shown, not typed
+	const Element *bubble = PidValveTag::follows(m_element) ? PidValveTag::bubbleOf(m_element) : nullptr;
+	for (QWidget *field : std::initializer_list<QWidget *>{m_unit, m_train, m_order}) {
+		field->setEnabled(!bubble);
+	}
+	m_loop->setVisible(bubble);
+	if (bubble) {
+		const QString bubble_label = bubble->elementInformations().value(QETInformation::ELMT_LABEL)
+				.toString().replace(QLatin1Char('\n'), QLatin1Char(' ')).trimmed();
+		m_loop->setText(tr("Follows the bubble %1, to which a signal line joins it: unit, train and order "
+						   "are those of the bubble. Letters typed stop that.")
+						.arg(bubble_label.isEmpty() ? PidTag::identifier(bubble) : bubble_label));
+	}
+	m_next->setEnabled(!m_element->pidTagModel().isEmpty() && !bubble);
 	showLabel(information);
 }
 
@@ -591,7 +658,7 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 	DiagramContext new_information = edited();
 		//Fields left empty are not written, as a symbol that has no tag
 	for (const QString &key : QStringList{PidTag::unitKey(), PidTag::trainKey(), PidTag::orderKey(),
-										  PidTag::lettersKey()} + besideKeys()) {
+										  PidTag::lettersKey(), PidTag::componentKey()} + besideKeys()) {
 		if (new_information.value(key).toString().isEmpty() && !old_information.contains(key)) {
 			new_information.remove(key);
 		}

@@ -9078,6 +9078,21 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <translation>Paramètre analysé :</translation>
     </message>
     <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="110"/>
+        <source>The code of the item of the valve in its piping class or catalogue (66KL21), which a model of tag writes by {component}</source>
+        <translation>Le code d&apos;article de la vanne dans sa classe de tuyauterie ou son catalogue (66KL21), qu&apos;un modèle de repère écrit par {component}</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="112"/>
+        <source>Item code:</source>
+        <translation>Code d&apos;article :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="560"/>
+        <source>Follows the bubble %1, to which a signal line joins it: unit, train and order are those of the bubble. Letters typed stop that.</source>
+        <translation>Suit la bulle %1, à laquelle une ligne de signal la relie : unité, train et ordre sont ceux de la bulle. Des lettres tapées arrêtent le suivi.</translation>
+    </message>
+    <message>
         <location filename="../sources/ui/elementtagwidget.cpp" line="136"/>
         <source>The high limits of the measurement (alarm A, switching S, safety Z: AH SHH), separated by spaces from the nearest to the centre line outwards; written right of the bubble, above its centre line, one by line</source>
         <translation>Les seuils hauts de la mesure (alarme A, commutation S, sécurité Z : AH SHH), séparés par des espaces, du plus proche de l&apos;axe au plus éloigné ; écrits à droite de la bulle, au-dessus de son axe, un par ligne</translation>
@@ -19104,6 +19119,36 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <translation>Repères des vannes :</translation>
     </message>
     <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="1045"/>
+        <source>Manual valves:</source>
+        <translation>Vannes manuelles :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="1045"/>
+        <source>Controlled valves:</source>
+        <translation>Vannes commandées :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="1045"/>
+        <source>Safety valves:</source>
+        <translation>Soupapes :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="724"/>
+        <source>Item code of the valve (66KL21)</source>
+        <translation>Code d&apos;article de la vanne (66KL21)</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="725"/>
+        <source>DN of the pipes of the valve (80; 25/50)</source>
+        <translation>DN des tuyauteries de la vanne (80 ; 25/50)</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="737"/>
+        <source>No model: the one of the valves</source>
+        <translation>Pas de modèle : celui des vannes</translation>
+    </message>
+    <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="755"/>
         <source>Tags of instruments:</source>
         <translation>Repères des instruments :</translation>
@@ -22984,6 +23029,16 @@ Donnez-leur une autre numérotation d&apos;abord.</numerusform>
         <source>Letters of identification</source>
         <comment>of an instrument</comment>
         <translation>Lettres d&apos;identification</translation>
+    </message>
+    <message>
+        <source>Letters of the loop</source>
+        <comment>of a controlled valve</comment>
+        <translation>Lettres de la boucle</translation>
+    </message>
+    <message>
+        <source>Item code</source>
+        <comment>of a valve</comment>
+        <translation>Code d&apos;article</translation>
     </message>
     <message>
         <source>Draw what is reported</source>

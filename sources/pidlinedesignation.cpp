@@ -28,6 +28,20 @@ QString PidLineDesignation::modelKey()
 	return QStringLiteral("line");
 }
 
+QString PidLineDesignation::dnText(const PipeProperties &pipe, const PidCodification &codification)
+{
+		//The DN alone, as the size writes it ("60/65" for equal DN)
+	if (!pipe.nominal.isSet()) {
+		return QStringLiteral("?");
+	}
+	QString dn = codification.text(pipe.nominal, pipe.material);
+	const QString prefix = QStringLiteral("DN ");
+	if (dn.startsWith(prefix)) {
+		dn = dn.mid(prefix.size());
+	}
+	return dn;
+}
+
 QString PidLineDesignation::text(const QString &model,
 								 const PipeProperties &pipe,
 								 const PidCodification &codification)
@@ -44,15 +58,7 @@ QString PidLineDesignation::text(const QString &model,
 	const PipeDiameter written = pipe.writtenSize(codification.outsideDiameterFor(pipe.material));
 	const QString size = pipe.hasSize() ? codification.text(written, pipe.material)
 										: QStringLiteral("DN ?");
-		//The DN alone, as the size writes it ("60/65" for equal DN)
-	QString dn = QStringLiteral("?");
-	if (pipe.nominal.isSet()) {
-		dn = codification.text(pipe.nominal, pipe.material);
-		const QString prefix = QStringLiteral("DN ");
-		if (dn.startsWith(prefix)) {
-			dn = dn.mid(prefix.size());
-		}
-	}
+	const QString dn = dnText(pipe, codification);
 
 		//The name the codification gives a code, else the code
 	auto nameOf = [](const PidCodification::Entry *entry, const QString &code) {

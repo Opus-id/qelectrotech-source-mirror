@@ -36,6 +36,8 @@
 #include <pidtee.h>
 #include <pidfreeend.h>
 #include <pidprocessconnection.h>
+#include <pidtag.h>
+#include <pidvalvetag.h>
 #include <pipeconnection.h>
 #include <properties/elementoptions.h>
 #include <signalproperties.h>
@@ -296,6 +298,8 @@ bool Terminal::addConductor(Conductor *conductor)
 		//A nozzle joined to one on the same point draws no mark
 	if (takesConductorColor() || d->m_medium == TerminalData::Pipe || isHiddenByOptions()) update();
 	emit conductorWasAdded(conductor);
+		//A controlled valve joined to its bubble takes its tag (step 10-f)
+	if (d->m_medium == TerminalData::Signal) PidValveTag::refresh(parent_element_);
 	return(true);
 }
 
@@ -314,6 +318,9 @@ void Terminal::removeConductor(Conductor *conductor)
 		//and the mark of a line of another medium with that line
 	if (m_mixed_media) refreshMediumMix();
 	emit conductorWasRemoved(conductor);
+		//A valve left by its bubble keeps its tag, unless it now has one
+		//bubble only (step 10-f)
+	if (d->m_medium == TerminalData::Signal) PidValveTag::refresh(parent_element_);
 }
 
 /**
@@ -2731,6 +2738,10 @@ void Terminal::updateDiameterToolTip()
 		//and a reducer writes its sizes (step 8r-3 e)
 	if (parent_element_) {
 		parent_element_->refreshReducerSizes();
+			//and a valve whose tag writes its DN its tag (step 10-f)
+		if (PidTag::showsValveFields(parent_element_->pidTagModel())) {
+			PidValveTag::refresh(parent_element_);
+		}
 	}
 }
 

@@ -165,6 +165,9 @@ class Element : public QetGraphicsItem
 		DiagramContext elementInformations()const;
 			/// This symbol's own copy of its information, whatever the store holds
 		DiagramContext ownInformations() const {return m_data.m_informations;}
+			/// True while the information of this element is read from a
+			/// file: what it holds is taken as it is (PidValveTag::reading())
+		bool isReadingInformations() const {return m_reading_informations;}
 			/// Give this element @p dc. A P&ID tag follows its fields, however
 			/// they change (its unit from the Informations tab, a panel of
 			/// several symbols, a rename of the plant, a script, an undo...):
@@ -509,7 +512,8 @@ class Element : public QetGraphicsItem
 			/// in the database of its project (an undo step: PidIdentifierCommand)
 		void changePrefix(const QString &prefix);
 			/// The model of the tags of the family of this P&ID symbol in
-			/// its project (PidTag), empty when there is none
+			/// its project (PidTag), empty when there is none; for a valve,
+			/// the one of its kind when the project has it (PidTag::modelOf())
 		QString pidTagModel() const;
 			/// @p information with the label the model makes of its tag
 			/// fields and the identifier of this element; as it is when

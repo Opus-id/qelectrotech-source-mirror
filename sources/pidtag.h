@@ -20,6 +20,7 @@
 
 #include <QHash>
 #include <QList>
+#include <QMap>
 #include <QString>
 #include <QUuid>
 
@@ -57,17 +58,53 @@ namespace PidTag
 	QString unitKey();
 	QString trainKey();
 	QString orderKey();
-		/// The letters of identification of an instrument
+		/// The letters of identification of an instrument, or of a
+		/// controlled valve, typed
 	QString lettersKey();
+		/// The letters a controlled valve takes from the bubble it is
+		/// joined to (PidValveTag, step 10-f): the first letter of the
+		/// bubble and V ("PICSA" gives "PV"); letters typed come first
+	QString loopLettersKey();
+		/// The code of the item of a valve ("66KL21"), written by the
+		/// field {component} of a model (step 10-f)
+	QString componentKey();
 
 		/// The family of the symbols which have letters (ElementData::m_pid_family)
 	QString instrumentFamily();
+		/// The family of the valves, whose tags have three models of their
+		/// own besides the one of the family (modelKey())
+	QString valveFamily();
+
+		/// The keys of the models of the valves in PidCodification::tag_models,
+		/// besides valveFamily(): a manual valve, a controlled valve, a
+		/// safety valve (step 10-f)
+	QString manualValveKey();
+	QString controlledValveKey();
+	QString safetyValveKey();
+
+		/// A valve whose actuator, the value @p command of its option
+		/// "command", is driven: none of none, manual, float or
+		/// counterweight, which no loop drives
+	bool isControlled(const QString &command);
+		/// The key of the model a symbol of @p family, of class @p pid_class
+		/// (ElementData::m_pid_class), whose option "command" is at @p
+		/// command, takes: for a valve, safetyValveKey() for the class
+		/// "safety_valve", controlledValveKey() when isControlled(), else
+		/// manualValveKey(); @p family for any other
+	QString modelKey(const QString &family, const QString &pid_class, const QString &command);
+		/// The model of @p models (PidCodification::tag_models) of such a
+		/// symbol: the one of its key, else, empty, the one of its family
+	QString modelOf(const QMap<QString, QString> &models, const QString &family,
+					const QString &pid_class, const QString &command);
+		/// @p models has a model for a symbol of @p family, of whatever kind
+	bool hasModel(const QMap<QString, QString> &models, const QString &family);
 
 		/// @p information holds at least one field of a tag
 	bool hasFields(const DiagramContext &information);
 
 		/// The identifier of the tag of an element of @p information whose
-		/// symbol gives @p prefix: its letters when it has some, else @p prefix
+		/// symbol gives @p prefix: its letters when it has some, else those
+		/// it takes from its bubble (loopLettersKey()), else @p prefix
 	QString identifier(const DiagramContext &information, const QString &prefix);
 		/// The identifier of the tag of @p element (identifier() above)
 	QString identifier(const Element *element);
@@ -91,12 +128,22 @@ namespace PidTag
 			Nothing while a model which shows the order has none: a tag
 			without its number is no tag yet, and what the model writes
 			between its fields would stand alone ("47.").
+			A valve has two more fields (step 10-f), given by @p more under
+			their names: {component}, the code of its item, and {dn}, the DN
+			of its pipes. A model without the order writes its tag whatever
+			the order: "{component}-{dn}" gives "66KL21-80".
 		*/
 	QString label(const QString &model,
 				  const QString &unit,
 				  const QString &id,
 				  const QString &train,
-				  const QString &order);
+				  const QString &order,
+				  const QHash<QString, QString> &more = {});
+		/// @p model holds a field {component} or {dn} of a valve
+	bool showsValveFields(const QString &model);
+		/// @p model shows the order ({order} or {order:N}): a tag without
+		/// one never is the same as another (sameTagKey())
+	bool showsOrder(const QString &model);
 
 		/**
 			The label @p model gives without its identifier ({id} left out),
@@ -199,6 +246,9 @@ namespace PidTag
 		QString family;
 		QString label;                    ///< trimmed
 		bool fields = false;              ///< its label is made by the model
+			/// Its model shows the order (showsOrder()): a tag without one,
+			/// "66KL21-80", names a kind of item, which several hold
+		bool numbered = true;
 	};
 
 		/**
@@ -215,8 +265,8 @@ namespace PidTag
 		/// unit, identifier, train (none is 0) and order, a number as its
 		/// value ("05" is 5), and the text written: two families whose
 		/// models write the same fields differently never clash. Empty for a
-		/// label typed by hand or a tag without an order, which no other tag
-		/// is the same as
+		/// label typed by hand, a tag without an order or whose model does
+		/// not show it (Tagged::numbered), which no other tag is the same as
 	QString sameTagKey(const Tagged &tag);
 
 		/**
