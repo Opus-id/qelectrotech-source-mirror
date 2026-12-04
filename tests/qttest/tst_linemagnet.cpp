@@ -491,13 +491,29 @@ class tst_linemagnet : public QObject
 			QVERIFY(p);
 			QVERIFY(PidLineMagnet::find(p, 40, {p}).isNull());
 
-				// a segment of 5 down from the bend: the nozzle at 10 does not
-				// fit on it
+				// a jog of 5 down and up in the middle of a line, far from
+				// the nozzles (a run out of a nozzle is never shorter than
+				// pipeExit): the nozzle at 10 fits on none of its bends
 			const qreal y3 = nextRow();
 			Element *e = place(m_equipment, QPointF(0, y3));
-			Element *f = place(m_equipment, QPointF(200, y3 + 15), 90);
-			pipe(nozzle(e, "N2"), nozzle(f, "N1"))->setPathPoints(
-				{QPointF(10, y3), QPointF(200, y3), QPointF(200, y3 + 5)});
+			Element *f = place(m_equipment, QPointF(410, y3));
+			Conductor *jog = pipe(nozzle(e, "N2"), nozzle(f, "N1"));
+			const QList<QPointF> route{QPointF(10, y3), QPointF(200, y3), QPointF(200, y3 + 5),
+									   QPointF(300, y3 + 5), QPointF(300, y3), QPointF(400, y3)};
+			jog->setPathPoints(route);
+			QList<QPointF> drawn;
+			const QPainterPath path = jog->path();
+			for (int i = 0 ; i < path.elementCount() ; ++i) {
+				drawn << jog->mapToScene(QPointF(path.elementAt(i).x, path.elementAt(i).y));
+			}
+				// (the runs out of the nozzles may be split, on one line)
+			QStringList seen;
+			for (const QPointF &p : std::as_const(drawn)) seen << QStringLiteral("%1,%2").arg(p.x()).arg(p.y() - y3);
+			QVERIFY2(drawn.contains(route.at(1)) && drawn.contains(route.at(2))
+					 && drawn.contains(route.at(3)) && drawn.contains(route.at(4)),
+					 qPrintable(seen.join(QLatin1Char(' '))));
+			QCOMPARE(drawn.first(), route.first());
+			QCOMPARE(drawn.last(), route.last());
 			Element *v = place(m_angle, QPointF(200, y3 + 10));
 			QVERIFY(PidLineMagnet::find(v, 20, {v}).isNull());
 		}
