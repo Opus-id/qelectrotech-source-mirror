@@ -112,8 +112,12 @@ void RevisionsConfigPage::readValuesFromProject()
 void RevisionsConfigPage::adjustReadOnly()
 {
 	const bool read_only = m_project->isReadOnly();
+		//A double click or F2, as the tables of upstream: not any key,
+		//which under Wayland edits again at each event of the input method
+		//the editor makes when it takes the focus, until QET crashes
 	m_table->setEditTriggers(read_only ? QAbstractItemView::NoEditTriggers
-									   : QAbstractItemView::AllEditTriggers);
+									   : QAbstractItemView::DoubleClicked
+										 | QAbstractItemView::EditKeyPressed);
 	m_add->setEnabled(!read_only);
 	m_remove->setEnabled(!read_only);
 	updateMoveButtons();

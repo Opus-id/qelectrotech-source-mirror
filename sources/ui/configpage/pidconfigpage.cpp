@@ -403,8 +403,7 @@ void PidConfigPage::initWidgets()
 		}
 		table->setSelectionBehavior(QAbstractItemView::SelectRows);
 		table->setSelectionMode(QAbstractItemView::ExtendedSelection);
-		table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed
-							   | QAbstractItemView::AnyKeyPressed);
+		table->setEditTriggers(QAbstractItemView::DoubleClicked | QAbstractItemView::EditKeyPressed);
 		table->verticalHeader()->hide();
 			//The name takes the width left, the other columns that of what
 			//they hold
@@ -1239,15 +1238,10 @@ void PidConfigPage::initLayout()
 									   "right click on a symbol placed, Options, \"Make these choices "
 									   "the defaults of the project\"."), symbols_tab);
 	symbols_help->setWordWrap(true);
-	symbols_layout->addWidget(symbols_help);
-	symbols_layout->addWidget(m_option_default_table);
-	auto *option_buttons = new QHBoxLayout();
-	option_buttons->addWidget(m_add_option_default);
-	option_buttons->addWidget(m_remove_option_default);
-	option_buttons->addStretch();
-	symbols_layout->addLayout(option_buttons);
-		//The line weights of the symbols: what Normal and Strong are
-	auto *weights_box = new QGroupBox(tr("Line weights of the P&ID symbols"), symbols_tab);
+		//First the line weights of the symbols: what Normal and Strong
+		//are (the user's choice of 04/12); "&&": a "&" alone would make a
+		//shortcut of the letter after it
+	auto *weights_box = new QGroupBox(tr("Line weights of the P&&ID symbols"), symbols_tab);
 	auto *weights_form = new QFormLayout(weights_box);
 	const QStringList symbol_weights{PidCodification::normalWeight(), PidCodification::strongWeight()};
 	const QStringList weight_names{tr("Normal:", "a line weight"), tr("Strong:", "a line weight")};
@@ -1258,6 +1252,14 @@ void PidConfigPage::initLayout()
 		weights_form->addRow(weight_names.at(i), row);
 	}
 	symbols_layout->addWidget(weights_box);
+		//Then the defaults of the options of the symbols placed new
+	symbols_layout->addWidget(symbols_help);
+	symbols_layout->addWidget(m_option_default_table);
+	auto *option_buttons = new QHBoxLayout();
+	option_buttons->addWidget(m_add_option_default);
+	option_buttons->addWidget(m_remove_option_default);
+	option_buttons->addStretch();
+	symbols_layout->addLayout(option_buttons);
 	tabs->addTab(symbols_tab, tr("Symbols"));
 
 		//Under the tabs, what acts on the whole page: a file read or
@@ -2036,11 +2038,14 @@ void PidConfigPage::setToolSymbol(const QString &role, const QString &location)
 void PidConfigPage::adjustReadOnly()
 {
 	const bool read_only = m_project->isReadOnly();
+		//A double click or F2, as the tables of upstream: not any key,
+		//which under Wayland edits again at each event of the input method
+		//the editor makes when it takes the focus, until QET crashes. The
+		//other tables of the page take these.
 	for (QTableWidget *table : std::as_const(m_code_tables)) {
 		table->setEditTriggers(read_only ? QAbstractItemView::NoEditTriggers
 										 : QAbstractItemView::DoubleClicked
-										   | QAbstractItemView::EditKeyPressed
-										   | QAbstractItemView::AnyKeyPressed);
+										   | QAbstractItemView::EditKeyPressed);
 	}
 	m_add_entry->setEnabled(!read_only);
 	m_remove_entry->setEnabled(!read_only);

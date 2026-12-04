@@ -19252,7 +19252,7 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     <message><source>The width of the signal lines, in mm on paper. Not set: 0.25 mm.</source><translation>La largeur des lignes de signal, en mm sur le papier. Non réglée : 0,25 mm.</translation></message>
     <message><source>Not set</source><comment>a line weight</comment><translation>Non réglée</translation></message>
     <message><source>Width of the lines:</source><translation>Largeur des lignes :</translation></message>
-    <message><source>Line weights of the P&amp;ID symbols</source><translation>Épaisseurs de trait des symboles P&amp;ID</translation></message>
+    <message><source>Line weights of the P&amp;&amp;ID symbols</source><translation>Épaisseurs de trait des symboles P&amp;&amp;ID</translation></message>
     <message><source>Normal:</source><comment>a line weight</comment><translation>Normale :</translation></message>
     <message><source>Strong:</source><comment>a line weight</comment><translation>Forte :</translation></message>
     <message><source>Reads into this page what the file has: codes, sizes of materials, colors, texts, connections, marks of the signal lines. What the file has not stays as it is.</source><translation>Lit dans cette page ce que le fichier contient : codes, tailles des matériaux, couleurs, textes, raccords, marques des lignes de signal. Ce que le fichier ne contient pas reste tel quel.</translation></message>

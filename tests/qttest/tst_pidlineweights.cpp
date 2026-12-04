@@ -15,7 +15,10 @@
 
 #include <QDomDocument>
 #include <QDoubleSpinBox>
+#include <QGroupBox>
 #include <QImage>
+#include <QLayout>
+#include <QTableWidget>
 #include <QPainter>
 
 #include <memory>
@@ -337,6 +340,21 @@ class tst_pidlineweights : public QObject
 			auto *strong = page.findChild<QDoubleSpinBox *>(QStringLiteral("line_weight_strong"));
 			auto *signal = page.findChild<QDoubleSpinBox *>(QStringLiteral("line_weight_signal"));
 			QVERIFY(normal && strong && signal);
+				// "P&ID" written in the title, not "PID" with a shortcut on
+				// the I; the box first in the tab of the symbols
+			auto *box = qobject_cast<QGroupBox *>(normal->parentWidget());
+			QVERIFY(box);
+			QCOMPARE(box->title(), QStringLiteral("Line weights of the P&&ID symbols"));
+			QCOMPARE(box->parentWidget()->layout()->indexOf(box), 0);
+				// every table of the page is edited by a double click or F2,
+				// as those of upstream: any key loops under Wayland (input
+				// method event at each focus) until QET crashes (04/12)
+			const auto tables = page.findChildren<QTableWidget *>();
+			QVERIFY(!tables.isEmpty());
+			for (const QTableWidget *table : tables) {
+				QVERIFY2(!table->editTriggers().testFlag(QAbstractItemView::AnyKeyPressed),
+						 qPrintable(table->objectName()));
+			}
 			QCOMPARE(normal->value(), 0.25);
 			QCOMPARE(strong->value(), strong->minimum());
 			QVERIFY(!strong->specialValueText().isEmpty());
