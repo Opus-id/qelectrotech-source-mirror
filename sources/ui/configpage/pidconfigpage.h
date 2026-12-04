@@ -200,6 +200,11 @@ class PidConfigPage : public ProjectConfigPage
 		void readConnectionWidgets();
 		void showToolSymbols();
 		void showSignalMarks();
+			/// Show the line weights of the page in their fields, and take
+			/// them back (step 10-e-2): the least value of a field, said in
+			/// words, is a weight not set
+		void showLineWeights();
+		void readLineWeights();
 			/// Fill the table of the defaults of the options from the page
 		void showOptionDefaults();
 			/// Take the defaults of the options from their table: the lines
@@ -341,6 +346,10 @@ class PidConfigPage : public ProjectConfigPage
 			/// list of the marks of the catalogue, each with its picture
 		QMap<SignalProperties::SignalType, QComboBox *> m_signal_marks;
 		QPushButton *m_reset_signal_marks = nullptr;
+			/// The line weights of the project, in mm, by the words of
+			/// PidCodification::lineWeightKinds(): normal and strong in the
+			/// tab of the symbols, signal in that of the signal lines
+		QMap<QString, QDoubleSpinBox *> m_line_weights;
 			/// The options the symbols of a family take when placed new: a
 			/// line by family and option, their words as in the files
 		QTableWidget *m_option_default_table = nullptr;

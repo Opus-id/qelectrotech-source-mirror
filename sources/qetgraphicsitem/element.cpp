@@ -1317,7 +1317,8 @@ QColor Element::statusInk() const
 	the project sets for the status of works of this element, else that of
 	the pipe of a fitting (inkingPipe()), or of the pipes of a valve or of an
 	instrument which agree (agreedPipeColor(), when the project says so),
-	else that of @p family, unless the folio is drawn in black
+	else that of @p family, unless the folio is drawn in black; and the line
+	weights of the project (ElementPictureFactory::weightsChoice())
 */
 ElementOptions::Choices Element::inkedChoices(const ElementOptions &options,
 											   const QString &family) const
@@ -1327,14 +1328,23 @@ ElementOptions::Choices Element::inkedChoices(const ElementOptions &options,
 		return choices;
 	}
 	const Diagram *folio = diagram();
-	if (folio && !folio->drawColoredConductors()) {
-		return choices;
-	}
 	const QETProject *project = folio ? folio->project() : m_location.project();
 	if (!project) {
 		return choices;
 	}
 	const PidCodification &codification = project->pidCodification();
+		//The line weights the project sets, in mm of paper (step 10-e-2):
+		//on a folio drawn in black too
+	const qreal normal_mm = codification.lineWeight(PidCodification::normalWeight());
+	const qreal strong_mm = codification.lineWeight(PidCodification::strongWeight());
+	if (normal_mm > 0 || strong_mm > 0) {
+		choices.insert(ElementPictureFactory::weightsChoice(),
+					   ElementPictureFactory::weightsText(PidScale::mmToPx(normal_mm, project),
+														  PidScale::mmToPx(strong_mm, project)));
+	}
+	if (folio && !folio->drawColoredConductors()) {
+		return choices;
+	}
 	QColor ink = codification.status_colors.value(m_option_choices.value(PidStatus::option()));
 	if (!ink.isValid() && family == QLatin1String("pipe")) {
 		if (const Conductor *pipe = inkingPipe()) {

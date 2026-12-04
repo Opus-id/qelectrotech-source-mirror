@@ -172,6 +172,17 @@ qreal ElementPictureFactory::thinWidth(qreal thin_px)
 }
 
 /**
+	@brief ElementPictureFactory::weightsText
+	See the declaration: four decimals, so that the same widths make the
+	same key
+*/
+QString ElementPictureFactory::weightsText(qreal normal_px, qreal strong_px)
+{
+	return QString::number(qMax(0.0, normal_px), 'f', 4) + QLatin1Char(' ')
+			+ QString::number(qMax(0.0, strong_px), 'f', 4);
+}
+
+/**
 	@brief ElementPictureFactory::thinPx
 	@param px_per_mm : QETProject::pxPerMm()
 	@return the width in px of thin lines in a project drawn to scale
@@ -693,6 +704,14 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 	m_build_pid = dom.hasAttribute(QStringLiteral("pid_family"));
 	m_build_thin_px = thin_px;
 	if (thin_px > 0) m_thin_widths.insert(thin_px);
+		//The line weights the project of a P&ID symbol sets (step 10-e-2)
+	m_build_normal_px = 0;
+	m_build_strong_px = 0;
+	if (m_build_pid) {
+		const QStringList weights = choices.value(weightsChoice()).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+		m_build_normal_px = qMax(0.0, weights.value(0).toDouble());
+		m_build_strong_px = qMax(0.0, weights.value(1).toDouble());
+	}
 		//The colour this build draws the definition's colours in, kept
 		//with its key: see colourKey()
 	m_build_color = color;
@@ -758,6 +777,8 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 	qDeleteAll(low_primitives.m_texts);
 
 	m_build_thin_px = 0;
+	m_build_normal_px = 0;
+	m_build_strong_px = 0;
 
 		//dropCache() forgets the drawings with options chosen by this key,
 		//and dropKey() those of each width of thin lines and of each colour
@@ -1200,8 +1221,10 @@ void ElementPictureFactory::setPainterStyle(const QDomElement &dom, QPainter &pa
 			} else if (style_name == "line-weight") {
 				if (style_value == "none") pen.setColor(QColor(0, 0, 0, 0));
 				else if (style_value == "thin") pen.setWidthF(thinWidth(m_build_thin_px));
-				else if (style_value == "normal") pen.setWidthF(1.0);
-				else if (style_value == "hight") pen.setWidthF(2.0);
+				else if (style_value == "normal")
+					pen.setWidthF(m_build_normal_px > 0 ? m_build_normal_px : 1.0);
+				else if (style_value == "hight")
+					pen.setWidthF(m_build_strong_px > 0 ? m_build_strong_px : 2.0);
 				else if (style_value == "eleve") pen.setWidthF(5.0);
 
 			} else if (style_name == "line-cap") {

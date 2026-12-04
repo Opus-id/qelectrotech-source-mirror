@@ -737,6 +737,27 @@ class PidCodification
 		static bool linePatternFromString(const QString &word, LinePattern &pattern);
 			/// What the user reads of @p pattern
 		static QString linePatternName(LinePattern pattern);
+			/// The line weights of the project (step 10-e-2, E7), in mm of
+			/// paper at any module M, by the words of lineWeightKinds():
+			/// what the "normal" and the "strong" weights of the parts of a
+			/// P&ID symbol are (line-weight:normal and line-weight:hight of
+			/// its file), and the width of the signal lines. One not set
+			/// draws as before: 1 and 2 units for the symbols, 0.25 mm for
+			/// the signal lines. The symbols of no family are not touched.
+			/// Written only when set.
+		QMap<QString, qreal> line_weights;
+		static QString normalWeight() { return QStringLiteral("normal"); }
+		static QString strongWeight() { return QStringLiteral("strong"); }
+		static QString signalWeight() { return QStringLiteral("signal"); }
+		static const QStringList &lineWeightKinds();
+			/// A width a line weight may have, in mm
+		static bool isLineWeight(qreal mm) { return mm >= 0.1 && mm <= 2.0; }
+			/// The weight @p kind in mm, 0 when it is not set
+		qreal lineWeight(const QString &kind) const { return line_weights.value(kind); }
+			/// Set the weight @p kind to @p mm; 0 takes it out. False,
+			/// nothing changed, for a kind not known or a width out of
+			/// isLineWeight()
+		bool setLineWeight(const QString &kind, qreal mm);
 
 			/// The valves, and the instruments placed on a pipe, are drawn in
 			/// the colour of their pipes when all those joined to them agree
@@ -883,7 +904,7 @@ class PidCodification
 					|| insulation_stub != defaultInsulationStub()
 					|| parallel_numbering || !spare_text.isEmpty() || !two_speeds_text.isEmpty()
 					|| !drawn_connections.isEmpty() || !drawsOnAllFamilies() || !tool_symbols.isEmpty()
-				|| !option_defaults.isEmpty() || line_kinds != isoLineKinds();
+				|| !option_defaults.isEmpty() || line_kinds != isoLineKinds() || !line_weights.isEmpty();
 		}
 		bool isEmpty() const {
 			return !hasCodes() && !hasColors() && !hasTextSettings() && signal_marks.isEmpty();
@@ -964,7 +985,9 @@ class PidCodification
 			/// of symbols, an option and its value, option_defaults), and of lines
 			/// "line_kind;L4;Buried;0.7;dash_dot" ("genre_ligne": a kind of line,
 			/// its name, empty for one of ISO 10628-1, its width in mm and its
-			/// pattern, step 8r-6), of lines
+			/// pattern, step 8r-6), of lines "line_weight;strong;0.5"
+			/// ("epaisseur_trait": a line weight of lineWeightKinds() and its
+			/// width in mm, step 10-e-2), of lines
 			/// "signal_mark;pneumatic;bar2" ("marque_signal": a type of signal
 			/// and the mark of its lines, by their words of the files; a file
 			/// which has some says them all, a type it leaves out taking the
@@ -998,7 +1021,7 @@ class PidCodification
 									   QMap<QString, QList<Size>> *loose_sizes = nullptr);
 			/// The presentation: colours, settings of texts, connections
 			/// drawn, models of tags, symbols of the tools, defaults of the
-			/// options and marks of the signal lines, as lines fromCsv()
+			/// options, marks of the signal lines and line weights, as lines fromCsv()
 			/// reads; what is
 			/// kept in the settings, for new projects. The codes stay out,
 			/// kept apart (codesToCsv())

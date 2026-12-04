@@ -316,7 +316,9 @@ class Conductor : public QGraphicsObject
 		QPen plainPen(qreal detail) const;
 			/// The width of the line of this pipe as its project draws its
 			/// kind of line (PidCodification::lineKind(), step 8r-6); that of
-			/// ISO 10628-1 without a project. For another conductor, its own
+			/// ISO 10628-1 without a project. A signal line: the width its
+			/// project sets (PidCodification::signalWeight(), step 10-e-2),
+			/// else as another conductor, its own
 			/// (ConductorProperties::lineWidth()).
 		qreal lineWidth() const;
 			/// The dashes of this pipe, in widths of its line, as its

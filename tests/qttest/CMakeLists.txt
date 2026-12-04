@@ -784,6 +784,9 @@ qet_add_app_test(tst_textleader tst_textleader.cpp)
 # take tenths of a point and the field of upstream, the marks of the
 # connections are one grid step high.
 qet_add_app_test(tst_pidscale tst_pidscale.cpp)
+# Step 10-e-2 (E7): the line weights Normal and Strong of the P&ID symbols and
+# the width of the signal lines, set by the project in mm of paper.
+qet_add_app_test(tst_pidlineweights tst_pidlineweights.cpp)
 # The marks of a signal line: the words of the catalogue, the mark of each
 # type of signal, where the marks stand along a line and which way they read.
 add_executable(

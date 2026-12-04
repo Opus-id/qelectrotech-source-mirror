@@ -889,6 +889,31 @@ void PidConfigPage::initWidgets()
 	m_reset_signal_marks->setObjectName(QStringLiteral("signal_marks_reset"));
 	connect(m_reset_signal_marks, &QPushButton::clicked, this, &PidConfigPage::resetSignalMarks);
 
+		//The line weights of the project, in mm of paper at any module M
+		//(step 10-e-2); the least value says in words that it is not set
+	const QMap<QString, QString> weight_tips{
+		{PidCodification::normalWeight(),
+		 tr("The width of the lines a P&ID symbol draws with the Normal weight (valves, instruments), "
+			"in mm on paper. Not set: 1 unit of drawing, 0.25 mm with a module of 2.5 mm.")},
+		{PidCodification::strongWeight(),
+		 tr("The width of the lines a P&ID symbol draws with the Strong weight (equipment), in mm "
+			"on paper. Not set: 2 units of drawing, 0.5 mm with a module of 2.5 mm.")},
+		{PidCodification::signalWeight(),
+		 tr("The width of the signal lines, in mm on paper. Not set: 0.25 mm.")}};
+	for (const QString &kind : PidCodification::lineWeightKinds())
+	{
+		auto *weight = new QDoubleSpinBox(this);
+		weight->setObjectName(QStringLiteral("line_weight_") + kind);
+		weight->setRange(0.0, 2.0);
+		weight->setDecimals(2);
+		weight->setSingleStep(0.05);
+		weight->setSuffix(tr(" mm"));
+		weight->setSpecialValueText(tr("Not set", "a line weight"));
+		weight->setToolTip(wrapped(weight_tips.value(kind)));
+		connect(weight, &QDoubleSpinBox::valueChanged, this, &PidConfigPage::readLineWeights);
+		m_line_weights.insert(kind, weight);
+	}
+
 		//The options the symbols of a family take when placed new, their
 		//words as in the files of the symbols and of the project
 	m_option_default_table = new QTableWidget(0, 3, this);
@@ -1176,6 +1201,10 @@ void PidConfigPage::initLayout()
 		signal_form->addRow(tr("%1:", "a type of signal, before the list of its marks")
 							.arg(SignalProperties::typeName(type)), row);
 	}
+	auto *signal_width = new QHBoxLayout();
+	signal_width->addWidget(m_line_weights.value(PidCodification::signalWeight()));
+	signal_width->addStretch(1);
+	signal_form->addRow(tr("Width of the lines:"), signal_width);
 	signal_layout->addLayout(signal_form);
 	auto *signal_buttons = new QHBoxLayout();
 	signal_buttons->addWidget(m_reset_signal_marks);
@@ -1217,6 +1246,18 @@ void PidConfigPage::initLayout()
 	option_buttons->addWidget(m_remove_option_default);
 	option_buttons->addStretch();
 	symbols_layout->addLayout(option_buttons);
+		//The line weights of the symbols: what Normal and Strong are
+	auto *weights_box = new QGroupBox(tr("Line weights of the P&ID symbols"), symbols_tab);
+	auto *weights_form = new QFormLayout(weights_box);
+	const QStringList symbol_weights{PidCodification::normalWeight(), PidCodification::strongWeight()};
+	const QStringList weight_names{tr("Normal:", "a line weight"), tr("Strong:", "a line weight")};
+	for (int i = 0 ; i < symbol_weights.size() ; ++i) {
+		auto *row = new QHBoxLayout();
+		row->addWidget(m_line_weights.value(symbol_weights.at(i)));
+		row->addStretch(1);
+		weights_form->addRow(weight_names.at(i), row);
+	}
+	symbols_layout->addWidget(weights_box);
 	tabs->addTab(symbols_tab, tr("Symbols"));
 
 		//Under the tabs, what acts on the whole page: a file read or
@@ -1317,6 +1358,7 @@ void PidConfigPage::showCodification(bool fill_codes, bool codes_from_project)
 	showModelPreviews();
 	showToolSymbols();
 	showSignalMarks();
+	showLineWeights();
 	showOptionDefaults();
 	showIdentifiers();
 	showPipingClasses();
@@ -1886,6 +1928,38 @@ void PidConfigPage::showSignalMarks()
 }
 
 /**
+	@brief PidConfigPage::showLineWeights
+	See the declaration
+*/
+void PidConfigPage::showLineWeights()
+{
+	for (auto it = m_line_weights.cbegin() ; it != m_line_weights.cend() ; ++it) {
+		const QSignalBlocker blocker(it.value());
+		it.value()->setValue(m_codification.lineWeight(it.key()));
+	}
+}
+
+/**
+	@brief PidConfigPage::readLineWeights
+	See the declaration. A width typed under the least one a weight may have
+	(PidCodification::isLineWeight()) becomes that one.
+*/
+void PidConfigPage::readLineWeights()
+{
+	for (auto it = m_line_weights.cbegin() ; it != m_line_weights.cend() ; ++it)
+	{
+		QDoubleSpinBox *box = it.value();
+		qreal mm = box->value() <= box->minimum() ? 0 : box->value();
+		if (mm > 0 && !PidCodification::isLineWeight(mm)) {
+			mm = 0.1;
+			const QSignalBlocker blocker(box);
+			box->setValue(mm);
+		}
+		m_codification.setLineWeight(it.key(), mm);
+	}
+}
+
+/**
 	@brief PidConfigPage::setSignalMark
 	See the declaration
 */
@@ -2021,6 +2095,9 @@ void PidConfigPage::adjustReadOnly()
 		marks->setEnabled(!read_only);
 	}
 	m_reset_signal_marks->setEnabled(!read_only);
+	for (QDoubleSpinBox *weight : std::as_const(m_line_weights)) {
+		weight->setEnabled(!read_only);
+	}
 	m_option_default_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
 	m_identifier_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());
 	m_class_table->setEditTriggers(m_code_tables.value(PidCodification::List::Fluids)->editTriggers());

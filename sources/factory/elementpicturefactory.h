@@ -97,6 +97,15 @@ class ElementPictureFactory
 			/// colour than black (a colour name): only the ink changes, the
 			/// white that masks and the colours chosen in the symbol stay
 		static QString inkChoice() { return QStringLiteral("__ink"); }
+			/// The entry of the choices which draws the "normal" and the
+			/// "strong" (hight) line weights of a P&ID symbol with the
+			/// widths its project sets (step 10-e-2), in px: weightsText().
+			/// Each drawing has its key, as for the ink; a symbol of no
+			/// family (pid_family) is drawn as always.
+		static QString weightsChoice() { return QStringLiteral("__weights"); }
+			/// The value of weightsChoice() for @p normal_px and
+			/// @p strong_px, 0 for one drawn as always
+		static QString weightsText(qreal normal_px, qreal strong_px);
 
 			/// The "thin" line weight of an element part, in px: 0.5 px as
 			/// drawn since always, or @a thin_px (thinPx()) for a folio of
@@ -192,6 +201,11 @@ class ElementPictureFactory
 		bool m_build_pid = false;
 			/// What build() draws thin lines with, read by setPainterStyle()
 		qreal m_build_thin_px = 0;
+			/// What build() draws the normal and the strong line weights of
+			/// a P&ID symbol with (weightsChoice()), 0 as always: read by
+			/// setPainterStyle()
+		qreal m_build_normal_px = 0;
+		qreal m_build_strong_px = 0;
 			/// What build() draws the definition's colours in, read by
 			/// setPainterStyle() and parseText(); invalid draws it as the
 			/// definition has it

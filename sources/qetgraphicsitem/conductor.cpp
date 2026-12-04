@@ -3263,11 +3263,18 @@ qreal Conductor::drawnWidth(const PotentialType *type) const
 qreal Conductor::lineWidth() const
 {
 	const Diagram *parent_diagram = diagram();
+	const QETProject *project = parent_diagram ? parent_diagram->project() : nullptr;
+		//A signal line: the width its project sets, if it does (10-e-2)
+	if (m_properties.m_medium == TerminalData::Signal && project) {
+		const qreal mm = project->pidCodification().lineWeight(PidCodification::signalWeight());
+		if (mm > 0) {
+			return mm * unitsByMm(parent_diagram);
+		}
+	}
 	if (m_properties.m_medium != TerminalData::Pipe) {
 			//A wire keeps its own width: unitsByMm() only sizes a signal line
 		return m_properties.lineWidth(unitsByMm(parent_diagram));
 	}
-	const QETProject *project = parent_diagram ? parent_diagram->project() : nullptr;
 	const PidCodification::LineKindEntry kind = project
 			? project->pidCodification().lineKind(m_properties.m_pipe.line_kind)
 			: PidCodification().lineKind(m_properties.m_pipe.line_kind);

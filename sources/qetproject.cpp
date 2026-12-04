@@ -4979,6 +4979,10 @@ void QETProject::setPidCodification(const PidCodification &codification)
 	const bool spare_text = codification.spareText() != m_pid_codification.spareText();
 		//and a motor with two speeds
 	const bool speed_text = codification.twoSpeedsText() != m_pid_codification.twoSpeedsText();
+		//The width of the signal lines (step 10-e-2)
+	const bool signal_width = !qFuzzyCompare(
+				1 + codification.lineWeight(PidCodification::signalWeight()),
+				1 + m_pid_codification.lineWeight(PidCodification::signalWeight()));
 	if (codification.text_sizes.value(PidCodification::nozzleTexts())
 			!= m_pid_codification.text_sizes.value(PidCodification::nozzleTexts())
 		|| codification.show_nozzle_sizes != m_pid_codification.show_nozzle_sizes
@@ -5044,6 +5048,10 @@ void QETProject::setPidCodification(const PidCodification &codification)
 				//and the designation of a pipe: its model, its size, its colour
 			else if (auto *pipe = qgraphicsitem_cast<Conductor *>(item)) {
 				pipe->refreshDesignation();
+					//A signal line drawn with another width
+				if (signal_width && pipe->properties().m_medium == TerminalData::Signal) {
+					pipe->projectScaleChanged();
+				}
 			}
 		}
 		folio->update();

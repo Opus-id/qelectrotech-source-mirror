@@ -91,6 +91,18 @@ namespace
 	const QString option_default_tag = QStringLiteral("option_default");
 	const QString signal_mark_tag = QStringLiteral("signal_mark");
 	const QString line_kind_tag = QStringLiteral("line_kind");
+	const QString line_weight_tag = QStringLiteral("line_weight");
+		/// A line weight read from a file: its kind, which may be in
+		/// capitals, and its width in mm with a point or a comma; false when
+		/// it cannot be read
+	bool lineWeightFromFields(const QString &kind_text, const QString &width,
+							  QString &kind, qreal &mm)
+	{
+		bool ok = false;
+		kind = kind_text.trimmed().toLower();
+		mm = QString(width).replace(QLatin1Char(','), QLatin1Char('.')).trimmed().toDouble(&ok);
+		return ok && PidCodification::lineWeightKinds().contains(kind) && PidCodification::isLineWeight(mm);
+	}
 		/// A kind of line read from a file, in @p entry: its code, its name,
 		/// its width in mm with a point or a comma, the word of its pattern
 		/// (solid when empty); false when it cannot be read
@@ -1990,6 +2002,7 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 		result.tool_symbols = other.tool_symbols;
 		result.option_defaults = other.option_defaults;
 		result.line_kinds = other.line_kinds;
+		result.line_weights = other.line_weights;
 	}
 		//A file which has marks of signal lines says them all
 	if (signal_marks.isEmpty()) {
@@ -2173,6 +2186,17 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 		}
 		e.setAttribute(QStringLiteral("width"), QString::number(entry.width));
 		e.setAttribute(QStringLiteral("pattern"), linePatternToString(entry.pattern));
+		block.appendChild(e);
+	}
+		//The line weights set, in the order of lineWeightKinds()
+	for (const QString &kind : lineWeightKinds())
+	{
+		if (!line_weights.contains(kind)) {
+			continue;
+		}
+		QDomElement e = document.createElement(line_weight_tag);
+		e.setAttribute(QStringLiteral("kind"), kind);
+		e.setAttribute(QStringLiteral("width"), QString::number(line_weights.value(kind)));
 		block.appendChild(e);
 	}
 		//The data of the symbols: what is empty is not written
@@ -2371,6 +2395,17 @@ void PidCodification::fromXml(const QDomElement &parent)
 			setLineKind(entry);
 		}
 	}
+	line_weights.clear();
+	for (QDomElement e = block.firstChildElement(line_weight_tag) ; !e.isNull() ;
+		 e = e.nextSiblingElement(line_weight_tag))
+	{
+		QString kind;
+		qreal mm = 0;
+		if (lineWeightFromFields(e.attribute(QStringLiteral("kind")), e.attribute(QStringLiteral("width")),
+								 kind, mm)) {
+			setLineWeight(kind, mm);
+		}
+	}
 	data_fields.clear();
 	for (QDomElement e = block.firstChildElement(data_tag) ; !e.isNull() ;
 		 e = e.nextSiblingElement(data_tag))
@@ -2498,6 +2533,12 @@ QString PidCodification::presentationToCsv() const
 			text += line_kind_tag + QLatin1Char(';') + entry.code + QLatin1Char(';') + csvField(entry.name)
 					+ QLatin1Char(';') + QString::number(entry.width) + QLatin1Char(';')
 					+ linePatternToString(entry.pattern) + QLatin1Char('\n');
+		}
+	}
+	for (const QString &kind : lineWeightKinds()) {
+		if (line_weights.contains(kind)) {
+			text += line_weight_tag + QLatin1Char(';') + kind + QLatin1Char(';')
+					+ QString::number(line_weights.value(kind)) + QLatin1Char('\n');
 		}
 	}
 	return text;
@@ -2908,6 +2949,18 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 			}
 			continue;
 		}
+		if (kind == line_weight_tag || kind == QLatin1String("epaisseur_trait")
+			|| kind == QStringLiteral("épaisseur_trait"))
+		{
+				//A kind not known, a width not read or out of the range
+			QString weight;
+			qreal mm = 0;
+			if (!lineWeightFromFields(fields.value(1), fields.value(2), weight, mm)
+				|| !codification.setLineWeight(weight, mm)) {
+				++left_out;
+			}
+			continue;
+		}
 		if (kind == signal_mark_tag || kind == QLatin1String("marque_signal"))
 		{
 				//Kept even when it is the default one: the file says it
@@ -3076,8 +3129,39 @@ bool PidCodification::operator==(const PidCodification &other) const
 			&& tool_symbols == other.tool_symbols
 			&& option_defaults == other.option_defaults
 			&& line_kinds == other.line_kinds
+			&& line_weights == other.line_weights
 			&& signal_marks == other.signal_marks
 			&& data_fields == other.data_fields;
+}
+
+/**
+	@brief PidCodification::lineWeightKinds
+	See the declaration: in the order the files write them
+*/
+const QStringList &PidCodification::lineWeightKinds()
+{
+	static const QStringList kinds{normalWeight(), strongWeight(), signalWeight()};
+	return kinds;
+}
+
+/**
+	@brief PidCodification::setLineWeight
+	See the declaration
+*/
+bool PidCodification::setLineWeight(const QString &kind, qreal mm)
+{
+	if (!lineWeightKinds().contains(kind)) {
+		return false;
+	}
+	if (mm == 0) {
+		line_weights.remove(kind);
+		return true;
+	}
+	if (!isLineWeight(mm)) {
+		return false;
+	}
+	line_weights.insert(kind, mm);
+	return true;
 }
 
 /**
