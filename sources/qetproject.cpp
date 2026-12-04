@@ -7076,6 +7076,20 @@ void QETProject::replaceProperties(const DiagramContext &context)
 				if (auto *dimension = dynamic_cast<DimensionItem *>(item))
 					dimension->projectScaleChanged();
 		}
+			//P&ID: the widths and lengths given in mm of paper (PidScale,
+			//step 10-e-1), on the folios built; another one is built with
+			//them. The texts keep their points, as those of upstream
+		for (Diagram *folio : builtFolios())
+		{
+			for (QGraphicsItem *item : folio->items())
+			{
+				if (auto *conductor = qgraphicsitem_cast<Conductor *>(item))
+					conductor->projectScaleChanged();
+					//The lines of the nozzles of an equipment
+				else if (auto *element = qgraphicsitem_cast<Element *>(item))
+					element->update();
+			}
+		}
 	}
 }
 

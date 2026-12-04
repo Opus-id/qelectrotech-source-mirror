@@ -370,6 +370,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/pidinsulation.h
   ${QET_DIR}/sources/leaderline.cpp
   ${QET_DIR}/sources/leaderline.h
+  ${QET_DIR}/sources/pidscale.cpp
+  ${QET_DIR}/sources/pidscale.h
   ${QET_DIR}/sources/pidstatus.cpp
   ${QET_DIR}/sources/pidstatus.h
   ${QET_DIR}/sources/selectioncategories.cpp

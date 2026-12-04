@@ -54,9 +54,12 @@ ProjectPropertiesDialog::ProjectPropertiesDialog(QETProject *project, QWidget *p
 	m_properties_dialog->setPageHidden(terminal_strip_page,
 			!PidInterfaceProfile::showsFamily(PidInterfaceProfile::TerminalStrips));
 	m_properties_dialog->addPage(new RevisionsConfigPage(project));
-	m_properties_dialog->addPage(new PidConfigPage(project));
+	auto *pid_page = new PidConfigPage(project);
+	m_properties_dialog->addPage(pid_page);
 
 	connect(mainPage, &ProjectMainConfigPage::paperPxPerMmChanged, newDiagramPage, &NewDiagramPage::setPaperPxPerMm);
+		//The sizes of the P&ID texts are shown as heights in mm (10-e-1)
+	connect(mainPage, &ProjectMainConfigPage::paperPxPerMmChanged, pid_page, &PidConfigPage::setPaperPxPerMm);
 	connect(projectAutoNumConfigPage, qOverload<QString>(&ProjectAutoNumConfigPage::setAutoNum), newDiagramPage, &NewDiagramPage::setFolioAutonum);
 	connect(projectAutoNumConfigPage, &ProjectAutoNumConfigPage::saveCurrentTbp, newDiagramPage, &NewDiagramPage::saveCurrentTbp);
 	connect(projectAutoNumConfigPage, &ProjectAutoNumConfigPage::loadSavedTbp, newDiagramPage, &NewDiagramPage::loadSavedTbp);

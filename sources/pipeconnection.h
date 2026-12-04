@@ -187,24 +187,28 @@ class PipeConnection
 			/// nozzles on the side of its body, which a mark there would
 			/// merge with. On any other symbol (equipment), whose nozzles are
 			/// at the end of a short line, the mark is on the nozzle itself.
-		static constexpr qreal inlineMarkDistance = 4;
+			/// The marks are drawing, in units: as large on paper as the
+			/// module M makes the symbols (PidScale). Since step 10-e-1, a
+			/// mark is one grid step high (2 mm at M = 2.0), the height of the
+			/// body of a valve, and every length of the marks half what it was.
+		static constexpr qreal inlineMarkDistance = 2;
 			/// Where a pipe draws the flange it brings to a flange: the
 			/// counter-flange of an equipment, the only flange drawn on a
 			/// valve, whose side stands for its own
-		static constexpr qreal pipeFlangeDistance = 4;
+		static constexpr qreal pipeFlangeDistance = 2;
 			/// The straight length a pipe keeps beyond the part it brings
 			/// (pipePartStart()) before it may turn: part of pipeExit
-		static constexpr qreal pipePartMargin = 8;
-			/// Half the length of a flange across the pipe: that of the side
-			/// of the generic valve
-		static constexpr qreal markHalfHeight = 10;
+		static constexpr qreal pipePartMargin = 4;
+			/// Half the length of a flange across the pipe: half a grid step,
+			/// half the height of the body of a valve
+		static constexpr qreal markHalfHeight = 5;
 			/// How far a pipe routed by itself leaves a nozzle straight at
 			/// least, whatever its connection, drawn or not: the most any
-			/// connection takes (22 on a valve: the socket or the half of a
+			/// connection takes (11 on a valve: the socket or the half of a
 			/// quick coupling a pipe brings, and the straight run beyond),
 			/// on the grid. The same route for the same symbols, which the
 			/// drawing of the connections never moves.
-		static constexpr qreal pipeExit = 30;
+		static constexpr qreal pipeExit = 20;
 
 			/// The mark a nozzle of @p type draws at its end, in a frame whose
 			/// x goes from the nozzle along the pipe and whose y goes across,
@@ -230,38 +234,38 @@ class PipeConnection
 				case Unspecified:
 					break;
 				case Socket:
-					strokes->moveTo(d + 10, -h);
+					strokes->moveTo(d + 5, -h);
 					strokes->lineTo(d, -h);
 					strokes->lineTo(d, h);
-					strokes->lineTo(d + 10, h);
+					strokes->lineTo(d + 5, h);
 					break;
 				case Thread: {
-					const qreal from = d > 0 ? d : d - 4;
-					strokes->moveTo(from, -6);
-					strokes->lineTo(from + 8, -6);
-					strokes->moveTo(from, 6);
-					strokes->lineTo(from + 8, 6);
+					const qreal from = d > 0 ? d : d - 2;
+					strokes->moveTo(from, -3);
+					strokes->lineTo(from + 4, -3);
+					strokes->moveTo(from, 3);
+					strokes->lineTo(from + 4, 3);
 					break;
 				}
 				case ButtWeld:
-					fills->addEllipse(QPointF(d, 0), 4, 4);
+					fills->addEllipse(QPointF(d, 0), 2, 2);
 					break;
 				case Grooved:
-					strokes->moveTo(d, -7);
-					strokes->lineTo(d, 7);
-					strokes->moveTo(d - 2, -8);
-					strokes->lineTo(d - 2, -h);
-					strokes->lineTo(d + 6, -h);
-					strokes->lineTo(d + 6, -8);
-					strokes->moveTo(d - 2, 8);
-					strokes->lineTo(d - 2, h);
-					strokes->lineTo(d + 6, h);
-					strokes->lineTo(d + 6, 8);
+					strokes->moveTo(d, -3.5);
+					strokes->lineTo(d, 3.5);
+					strokes->moveTo(d - 1, -4);
+					strokes->lineTo(d - 1, -h);
+					strokes->lineTo(d + 3, -h);
+					strokes->lineTo(d + 3, -4);
+					strokes->moveTo(d - 1, 4);
+					strokes->lineTo(d - 1, h);
+					strokes->lineTo(d + 3, h);
+					strokes->lineTo(d + 3, 4);
 					break;
 				case QuickCoupling:
 					strokes->moveTo(d, -h);
 					strokes->lineTo(d, h);
-					strokes->lineTo(d + 6, h);
+					strokes->lineTo(d + 3, h);
 					break;
 			}
 		}
@@ -290,18 +294,19 @@ class PipeConnection
 		{
 			switch (type) {
 				case Flange:        return pipeFlangeDistance;
-				case PlainEnd:      return at + 10;
-				case Grooved:       return at + 4;
-				case QuickCoupling: return at + 10;
+				case PlainEnd:      return at + 5;
+				case Grooved:       return at + 2;
+				case QuickCoupling: return at + 5;
 				default:            return 0;
 			}
 		}
 			/// The part a pipe brings to a nozzle of @p type whose mark is at
-			/// @p at, in the frame of markShapes(): a flange 1 mm from the
-			/// nozzle or from the side of a valve; a socket open towards the
-			/// nozzle, which enters it; a grooved end 1 mm after that of the
-			/// nozzle, in its collar; the other half of a quick coupling,
-			/// the same hook turned over, 1 mm from each line of the first
+			/// @p at, in the frame of markShapes(): a flange 2 units (0.4 mm
+			/// at M = 2.0) from the nozzle or from the side of a valve; a
+			/// socket open towards the nozzle, which enters it; a grooved end
+			/// 2 units after that of the nozzle, in its collar; the other
+			/// half of a quick coupling, the same hook turned over, 2 units
+			/// from each line of the first
 		static void pipePartShapes(Type type, qreal at, QPainterPath *strokes)
 		{
 			const qreal h = markHalfHeight;
@@ -312,18 +317,18 @@ class PipeConnection
 					break;
 				case PlainEnd:
 					strokes->moveTo(at, -h);
-					strokes->lineTo(at + 10, -h);
-					strokes->lineTo(at + 10, h);
+					strokes->lineTo(at + 5, -h);
+					strokes->lineTo(at + 5, h);
 					strokes->lineTo(at, h);
 					break;
 				case Grooved:
-					strokes->moveTo(at + 4, -7);
-					strokes->lineTo(at + 4, 7);
+					strokes->moveTo(at + 2, -3.5);
+					strokes->lineTo(at + 2, 3.5);
 					break;
 				case QuickCoupling:
-					strokes->moveTo(at + 10, h);
-					strokes->lineTo(at + 10, -h);
-					strokes->lineTo(at + 4, -h);
+					strokes->moveTo(at + 5, h);
+					strokes->lineTo(at + 5, -h);
+					strokes->lineTo(at + 2, -h);
 					break;
 				default:
 					break;

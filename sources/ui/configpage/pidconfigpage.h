@@ -22,6 +22,8 @@
 #include "../../undocommand/changepidcodificationcommand.h"
 #include "projectconfigpages.h"
 
+#include <QFont>
+
 #include <functional>
 
 class QCheckBox;
@@ -103,6 +105,11 @@ class PidConfigPage : public ProjectConfigPage
 			/// Write the codification of this page, codes then presentation, in
 			/// the file @p path, which importCsv() reads back
 		bool exportCsv(const QString &path);
+			/// Show the sizes of texts for @p px_per_mm pixels by millimetre
+			/// of paper, 0 for points: the module or the scale chosen in the
+			/// page of the project, not applied yet. The sizes stay the same
+			/// in points (step 10-e-1)
+		void setPaperPxPerMm(qreal px_per_mm);
 			/// The codes changed in this page, which the pipes and symbols
 			/// bearing them will take when it is applied
 		ChangePidCodificationCommand::CodeChanges codeChanges() const;
@@ -284,8 +291,19 @@ class PidConfigPage : public ProjectConfigPage
 		QPushButton *m_save_codification = nullptr;
 			/// What the page says of the last default saved
 		QLabel *m_default_saved = nullptr;
-			/// The size of each category of texts, 0 for that of the symbol
-		QMap<QString, QSpinBox *> m_text_sizes;
+			/// The size of each category of texts, 0 for that of the symbol:
+			/// the field of upstream (TextSizeBox), a capital height in mm in
+			/// a project drawn to scale, points in one in pixels (10-e-1)
+		QMap<QString, QDoubleSpinBox *> m_text_sizes;
+			/// The pixels per millimetre the size fields show, 0 for points
+			/// (TextSizeBox::pxPerMm()); the module chosen in the page of
+			/// the project changes it before it is applied
+		qreal m_text_px_per_mm = 0;
+			/// The font whose capital height is shown for @p category
+		static QFont textSizeFont(const QString &category);
+			/// Set up the size fields for m_text_px_per_mm and show in them
+			/// the sizes of the page
+		void configureTextSizes();
 			/// What gives each category of texts back the size of the symbol
 		QMap<QString, QPushButton *> m_text_size_resets;
 			/// How the labels (0) and the designations (1) are inked: the

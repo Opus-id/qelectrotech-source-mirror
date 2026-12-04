@@ -220,13 +220,14 @@ void ChangePidCodificationCommand::findLabels()
 		folio->ensureLoaded();
 		for (const Element *element : folio->elements())
 		{
-			const int old_size = element->labelSize(m_old_codification);
-			const int new_size = element->labelSize(m_new_codification);
-			if (old_size == new_size) {
+			const qreal old_size = element->labelSize(m_old_codification);
+			const qreal new_size = element->labelSize(m_new_codification);
+				//Sizes to a tenth of a point (PidCodification::text_sizes)
+			if (qAbs(old_size - new_size) < 0.05) {
 				continue;
 			}
 			for (DynamicElementTextItem *text : element->labelTexts()) {
-				if (text->font().pointSize() == old_size) {
+				if (qAbs(text->font().pointSizeF() - old_size) < 0.05) {
 					m_labels << LabelSize{text, old_size, new_size};
 				}
 			}
@@ -234,10 +235,10 @@ void ChangePidCodificationCommand::findLabels()
 	}
 }
 
-void ChangePidCodificationCommand::setSize(DynamicElementTextItem *text, int size)
+void ChangePidCodificationCommand::setSize(DynamicElementTextItem *text, qreal size)
 {
 	QFont font = text->font();
-	font.setPointSize(size);
+	font.setPointSizeF(size);
 	text->setFont(font);
 }
 

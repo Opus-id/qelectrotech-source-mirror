@@ -1199,34 +1199,35 @@ ConductorProperties ConductorProperties::defaultsFor(TerminalData::Medium medium
 }
 
 namespace {
-		//The line widths of ISO 10628-1 (5.3.1), at four drawing units per
-		//millimetre, close to the 3.78 of the PDF export, so that the paper
-		//sizes of a folio fit: 1 mm for the main flow lines, 0.5 mm for the
-		//subsidiary and auxiliary ones
-	constexpr qreal main_line_width = 4.0;
-	constexpr qreal medium_line_width = 2.0;
+		//The line widths of ISO 10628-1 (5.3.1), in mm of paper: 1 mm for the
+		//main flow lines, 0.5 mm for the subsidiary and auxiliary ones
+	constexpr qreal main_line_mm = 1.0;
+	constexpr qreal medium_line_mm = 0.5;
 		//The same standard, for the control and transmission lines: 0.25 mm
-	constexpr qreal signal_line_width = 1.0;
+	constexpr qreal signal_line_mm = 0.25;
 }
 
 /**
 	@brief ConductorProperties::lineWidth
+	@param px_per_mm : the drawing units of a millimetre of paper
+	(PidScale::pxPerMm()): 4 by default, that of the default module M
 	@return the width the conductor is drawn with. A wire: its own width
 	(cond_size), as always. A pipe: the width of its kind of line (ISO
 	10628-1), a main line twice as wide as a secondary or an auxiliary one;
 	its kind is the only setting of it. A signal line: a thin line, whatever
-	width it was given as a wire.
+	width it was given as a wire. The widths of a pipe and a signal line are
+	in mm of paper, the same at any module M (step 10-e-1).
 */
-qreal ConductorProperties::lineWidth() const
+qreal ConductorProperties::lineWidth(qreal px_per_mm) const
 {
 	switch (m_medium) {
 		case TerminalData::Pipe:
 				//A kind added by a project: a main line, without the project
-			return m_pipe.line_kind == PipeProperties::Secondary
-					|| m_pipe.line_kind == PipeProperties::Auxiliary ? medium_line_width
-																	 : main_line_width;
+			return px_per_mm * (m_pipe.line_kind == PipeProperties::Secondary
+								|| m_pipe.line_kind == PipeProperties::Auxiliary ? medium_line_mm
+																				 : main_line_mm);
 		case TerminalData::Signal:
-			return signal_line_width;
+			return px_per_mm * signal_line_mm;
 		default:
 			return cond_size;
 	}

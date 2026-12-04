@@ -49,6 +49,7 @@
 #include <shownkinds.h>
 #include <factory/elementpicturefactory.h>
 #include <leaderline.h>
+#include <pidscale.h>
 #include <qetapp.h>
 #include <QSettings>
 
@@ -68,6 +69,12 @@ namespace {
 		//0 is never current, so a fresh cache is always rebuilt.
 	quint64 s_conductor_geometry_generation = 1;
 	void conductorGeometryChanged() { ++s_conductor_geometry_generation; }
+		/// The drawing units of a millimetre of paper on @p folio, for the
+		/// widths and the lengths a project gives in mm (PidScale, 10-e-1)
+	qreal unitsByMm(const Diagram *folio)
+	{
+		return PidScale::pxPerMm(folio ? folio->project() : nullptr);
+	}
 }
 
 quint64 Conductor::geometryGeneration()
@@ -1471,7 +1478,7 @@ void Conductor::drawSignalMarks(QPainter *painter, const QColor &color, qreal de
 			&& painter->device()->devType() == QInternal::Widget;
 	painter->save();
 	painter->setRenderHint(QPainter::Antialiasing, true);
-	QPen pen(color, m_properties.lineWidth(), Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
+	QPen pen(color, lineWidth(), Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
 	if (on_screen && detail < 1.0) {
 		pen.setCosmetic(true);
 	}
@@ -1635,8 +1642,9 @@ void Conductor::showExitStop(const Terminal *terminal)
 		editor->statusBar()->clearMessage();
 		return;
 	}
-		//4 units to the millimetre, written in the language of the application
-	const QString length = QLocale(QETApp::langFromSetting()).toString(exitRoom() / 4.0);
+		//In mm of paper (the room is drawing, which follows the module M),
+		//written in the language of the application
+	const QString length = QLocale(QETApp::langFromSetting()).toString(exitRoom() / unitsByMm(folio));
 	editor->statusBar()->showMessage(terminal->name().isEmpty()
 			? tr("Stop: straight run of %1 mm out of the nozzle").arg(length)
 			: tr("Stop: straight run of %1 mm out of nozzle %2").arg(length, terminal->name()));
@@ -1943,13 +1951,13 @@ bool Conductor::insulationEndsAt(const Terminal *terminal) const
 
 namespace {
 		/// The length of the insulation stubs of the project of @p folio,
-		/// in drawing units (4 by mm)
+		/// in drawing units: a length in mm of paper (unitsByMm())
 	qreal insulationStubOf(const Diagram *folio)
 	{
 		const qreal mm = folio && folio->project()
 				? folio->project()->pidCodification().insulation_stub
 				: PidCodification::defaultInsulationStub();
-		return mm * 4.0;
+		return mm * unitsByMm(folio);
 	}
 }
 
@@ -2214,7 +2222,9 @@ void Conductor::drawInsulation(QPainter *painter, const QColor &color, bool plai
 	painter->save();
 	painter->setRenderHint(QPainter::Antialiasing, true);
 	painter->setBrush(Qt::NoBrush);
-	QPen pen(inkOf(PidCodification::insulationColorKey()), PidInsulation::line_width,
+		//A thin line on paper, along a band drawn as large as the symbols
+	const qreal line_width = PidInsulation::line_mm * unitsByMm(folio);
+	QPen pen(inkOf(PidCodification::insulationColorKey()), line_width,
 			 Qt::SolidLine, Qt::FlatCap, Qt::MiterJoin);
 	if (on_screen && detail < 1.0) {
 		pen.setCosmetic(true);
@@ -2225,8 +2235,8 @@ void Conductor::drawInsulation(QPainter *painter, const QColor &color, bool plai
 	}
 	if (!dashes.isEmpty()) {
 		pen.setColor(inkOf(PidCodification::tracingColorKey()));
-		pen.setDashPattern({PidInsulation::dash / PidInsulation::line_width,
-							PidInsulation::dash_gap / PidInsulation::line_width});
+		pen.setDashPattern({PidInsulation::dash / line_width,
+							PidInsulation::dash_gap / line_width});
 		painter->setPen(pen);
 		painter->drawPath(dashes);
 	}
@@ -3252,15 +3262,16 @@ qreal Conductor::drawnWidth(const PotentialType *type) const
 */
 qreal Conductor::lineWidth() const
 {
-	if (m_properties.m_medium != TerminalData::Pipe) {
-		return m_properties.lineWidth();
-	}
 	const Diagram *parent_diagram = diagram();
+	if (m_properties.m_medium != TerminalData::Pipe) {
+			//A wire keeps its own width: unitsByMm() only sizes a signal line
+		return m_properties.lineWidth(unitsByMm(parent_diagram));
+	}
 	const QETProject *project = parent_diagram ? parent_diagram->project() : nullptr;
 	const PidCodification::LineKindEntry kind = project
 			? project->pidCodification().lineKind(m_properties.m_pipe.line_kind)
 			: PidCodification().lineKind(m_properties.m_pipe.line_kind);
-	return kind.width * LeaderLine::unitsByMillimetre;
+	return kind.width * unitsByMm(parent_diagram);
 }
 
 /**
@@ -3868,8 +3879,8 @@ void Conductor::updateDesignationLook()
 	const QETProject *project = diagram() ? diagram()->project() : nullptr;
 	const PidCodification codification = project ? project->pidCodification() : PidCodification();
 	QFont font = m_text_item->font();
-	const int size = codification.text_sizes.value(PidLineDesignation::modelKey());
-	font.setPointSize(size > 0 ? size : m_properties.text_size);
+	const qreal size = codification.text_sizes.value(PidLineDesignation::modelKey());
+	font.setPointSizeF(size > 0 ? size : m_properties.text_size);
 	m_text_item->setFont(font);
 	const QColor ink = codification.textInk(true, pipeColor());
 	m_text_item->setColor(ink.isValid() ? ink : m_properties.text_color);
@@ -3900,18 +3911,20 @@ void Conductor::updateLeader()
 			//the symbols (D2, 10-d-2)
 		Qt::Orientations orientation;
 		QPointF anchor = posForText(orientation);
+			//The leader line is measured on paper: its distance is a setting
+			//in mm, its end and its room are thin text work (10-e-1)
+		const qreal mm = unitsByMm(diagram());
 		if (m_properties.m_medium != TerminalData::Electrical) {
 			QList<QPointF> spots;
 			QList<QRectF> areas;
 			leaderObstacles(&spots, &areas);
-			anchor = LeaderLine::anchor(text, segmentsToPoints(), spots, areas,
-										2 * LeaderLine::unitsByMillimetre, anchor);
+			anchor = LeaderLine::anchor(text, segmentsToPoints(), spots, areas, 2 * mm, anchor);
 		}
 			//A plain end stops 0.5 mm short of the edge of the line
-		const qreal clearance = lineWidth() / 2 + LeaderLine::unitsByMillimetre / 2;
+		const qreal clearance = lineWidth() / 2 + mm / 2;
 		leader = LeaderLine::path(text, segmentsToPoints(), anchor,
-								  project->textLeaderDistance() * LeaderLine::unitsByMillimetre,
-								  project->textLeaderEnd(), LeaderLine::unitsByMillimetre, clearance);
+								  project->textLeaderDistance() * mm,
+								  project->textLeaderEnd(), mm, clearance);
 	}
 	if (leader.isEmpty()) {
 		if (m_leader) {
@@ -3928,7 +3941,8 @@ void Conductor::updateLeader()
 	}
 	const QColor ink = m_text_item->color();
 	QPen pen(ink);
-	pen.setWidthF(1.0);
+		//0.25 mm of paper, the finest line, at any module M
+	pen.setWidthF(0.25 * unitsByMm(diagram()));
 	pen.setCapStyle(Qt::FlatCap);
 	m_leader->setPen(pen);
 	m_leader->setBrush(ink);
@@ -3951,7 +3965,7 @@ void Conductor::leaderObstacles(QList<QPointF> *spots, QList<QRectF> *areas) con
 	for (const QPointF &point : points) {
 		wire << mapToScene(point);
 	}
-	const qreal mm = LeaderLine::unitsByMillimetre;
+	const qreal mm = unitsByMm(folio);
 	const QRectF around = mapRectToScene(path().boundingRect()).adjusted(-1, -1, 1, 1);
 	QList<QVector<QPointF>> others;
 	for (QGraphicsItem *item : folio->items(around))
@@ -4116,6 +4130,25 @@ void Conductor::refreshDesignation()
 	updateDesignationLook();
 	updateTextVisibility();
 	calculateTextItemPosition();
+}
+
+/**
+	@brief Conductor::projectScaleChanged
+	See the declaration
+*/
+void Conductor::projectScaleChanged()
+{
+	if (m_properties.m_medium == TerminalData::Electrical) {
+		if (m_leader) {
+			updateLeader();
+		}
+		return;
+	}
+		//Its width changes its shape, and which line gives way at a crossing
+	prepareGeometryChange();
+	conductorGeometryChanged();
+	updateLeader();
+	update();
 }
 
 /**

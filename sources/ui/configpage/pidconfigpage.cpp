@@ -20,15 +20,18 @@
 #include "../../ElementsCollection/elementslocation.h"
 #include "../../elementdialog.h"
 #include "../../pidlinedesignation.h"
+#include "../../pidscale.h"
 #include "../../pidtag.h"
 #include "../../pidtooltip.h"
 #include "../../pipediameter.h"
 #include "../../pipeproperties.h"
 #include "../../placerename.h"
+#include "../../qetapp.h"
 #include "../../qeticons.h"
 #include "../../qetproject.h"
 #include "../../undocommand/changepidcodificationcommand.h"
 #include "../../utils/qetsettings.h"
+#include "../../utils/textsizebox.h"
 
 #include <QApplication>
 #include <QButtonGroup>
@@ -648,26 +651,27 @@ void PidConfigPage::initWidgets()
 	connect(m_save_codification, &QPushButton::clicked, this, &PidConfigPage::saveAsDefaultCodification);
 	m_default_saved = new QLabel(this);
 
+		//The field of upstream: a height in mm in a project drawn to scale
+	m_text_px_per_mm = TextSizeBox::pxPerMm(m_project);
 	for (const QString &category : PidCodification::textCategories())
 	{
-		auto *size = new QSpinBox(this);
+		auto *size = new QDoubleSpinBox(this);
 		size->setObjectName(QStringLiteral("text_size_") + category);
-		size->setRange(0, 200);
-		size->setSuffix(tr(" pt"));
 			//A pipe has no symbol: its designation has the size of the text
 			//of a conductor
 		const bool line = category == QLatin1String("line");
 		size->setSpecialValueText(line ? tr("Default size") : tr("Size of the symbol"));
-		connect(size, &QSpinBox::valueChanged, this, &PidConfigPage::readTextWidgets);
+		connect(size, &QDoubleSpinBox::valueChanged, this, &PidConfigPage::readTextWidgets);
 		m_text_sizes.insert(category, size);
 
 			//Emptying the field gives its former value back: 0 is not obvious
 		auto *reset = new QPushButton(line ? tr("Back to the default size")
 										   : tr("Back to the size of the symbol"), this);
 		reset->setObjectName(QStringLiteral("text_size_reset_") + category);
-		connect(reset, &QPushButton::clicked, size, [size]() { size->setValue(0); });
+		connect(reset, &QPushButton::clicked, size, [size]() { size->setValue(size->minimum()); });
 		m_text_size_resets.insert(category, reset);
 	}
+	configureTextSizes();
 		//The ink of the labels, then of the designations: each its own
 		//group of two choices
 	const QStringList ink_names{QStringLiteral("label_ink"), QStringLiteral("designation_ink")};
@@ -1265,10 +1269,7 @@ void PidConfigPage::showCodification(bool fill_codes, bool codes_from_project)
 
 		//Each change of a widget reads them all: they are all set first
 	const PidCodification codification = m_codification;
-	for (auto it = m_text_sizes.cbegin() ; it != m_text_sizes.cend() ; ++it) {
-		const QSignalBlocker blocker(it.value());
-		it.value()->setValue(codification.text_sizes.value(it.key()));
-	}
+	configureTextSizes();
 	const bool of_object[2] = {codification.colored_labels, codification.colored_designations};
 	const QColor fixed[2] = {codification.label_color, codification.designation_color};
 	for (int kind = 0 ; kind < 2 ; ++kind) {
@@ -1700,14 +1701,14 @@ void PidConfigPage::removeSelectedOptionDefaults()
 }
 
 namespace {
-		/// A picture of a line of @p width mm drawn with @p pattern, at four
-		/// pixels by mm as the folio at 100 %
-	QIcon linePicture(qreal width, PidCodification::LinePattern pattern)
+		/// A picture of a line of @p width mm drawn with @p pattern, at
+		/// @p px_per_mm pixels by mm as the folio at 100 % (PidScale)
+	QIcon linePicture(qreal width, PidCodification::LinePattern pattern, qreal px_per_mm)
 	{
 		QPixmap picture(48, 12);
 		picture.fill(Qt::transparent);
 		QPainter painter(&picture);
-		QPen pen(Qt::black, qMax(1.0, width * 4.0), Qt::SolidLine, Qt::FlatCap);
+		QPen pen(Qt::black, qMax(1.0, width * px_per_mm), Qt::SolidLine, Qt::FlatCap);
 		const QList<qreal> dashes = PidCodification::dashPattern(pattern);
 		if (!dashes.isEmpty()) {
 			pen.setDashPattern(dashes);
@@ -1734,7 +1735,8 @@ void PidConfigPage::showLineKinds()
 		const int row = m_line_kind_table->rowCount();
 		m_line_kind_table->insertRow(row);
 		const bool iso = PidCodification::isIsoLineKind(kind.code);
-		auto *code = new QTableWidgetItem(linePicture(kind.width, kind.pattern), kind.code);
+		auto *code = new QTableWidgetItem(linePicture(kind.width, kind.pattern, PidScale::pxPerMm(m_project)),
+										  kind.code);
 		auto *name = new QTableWidgetItem(iso ? m_codification.lineKindName(kind.code) : kind.name);
 		if (iso) {
 			code->setFlags(code->flags() & ~Qt::ItemIsEditable);
@@ -1746,7 +1748,8 @@ void PidConfigPage::showLineKinds()
 		auto *pattern = new QComboBox(m_line_kind_table);
 		pattern->setObjectName(QStringLiteral("line_pattern_") + QString::number(row));
 		for (PidCodification::LinePattern known : PidCodification::linePatterns()) {
-			pattern->addItem(linePicture(0.5, known), PidCodification::linePatternName(known), int(known));
+			pattern->addItem(linePicture(0.5, known, PidScale::pxPerMm(m_project)),
+							 PidCodification::linePatternName(known), int(known));
 		}
 		pattern->setCurrentIndex(pattern->findData(int(kind.pattern)));
 		pattern->setEnabled(!m_project->isReadOnly());
@@ -1799,7 +1802,8 @@ void PidConfigPage::readLineKindTable()
 																 "needed: this line is left out.")));
 		}
 		if (taken) {
-			m_line_kind_table->item(row, 0)->setIcon(linePicture(kind.width, kind.pattern));
+			m_line_kind_table->item(row, 0)->setIcon(linePicture(kind.width, kind.pattern,
+																 PidScale::pxPerMm(m_project)));
 		}
 	}
 }
@@ -1820,7 +1824,8 @@ void PidConfigPage::addLineKind()
 		auto *pattern = new QComboBox(m_line_kind_table);
 		pattern->setObjectName(QStringLiteral("line_pattern_") + QString::number(row));
 		for (PidCodification::LinePattern known : PidCodification::linePatterns()) {
-			pattern->addItem(linePicture(0.5, known), PidCodification::linePatternName(known), int(known));
+			pattern->addItem(linePicture(0.5, known, PidScale::pxPerMm(m_project)),
+							 PidCodification::linePatternName(known), int(known));
 		}
 		connect(pattern, &QComboBox::activated, this, &PidConfigPage::readLineKindTable);
 		m_line_kind_table->setCellWidget(row, 3, pattern);
@@ -1982,7 +1987,7 @@ void PidConfigPage::adjustReadOnly()
 	m_table->setEnabled(!read_only);
 	m_choose->setEnabled(!read_only);
 	m_clear->setEnabled(!read_only);
-	for (QSpinBox *size : std::as_const(m_text_sizes)) {
+	for (QDoubleSpinBox *size : std::as_const(m_text_sizes)) {
 		size->setEnabled(!read_only);
 	}
 	for (QPushButton *reset : std::as_const(m_text_size_resets)) {
@@ -2060,15 +2065,78 @@ void PidConfigPage::readConnectionWidgets()
 }
 
 /**
+	@brief PidConfigPage::textSizeFont
+	See the declaration: that of the texts of the symbols, and of the
+	nozzles and the designations, which have the font of the folio texts
+*/
+QFont PidConfigPage::textSizeFont(const QString &category)
+{
+	if (category == QLatin1String("line") || category == PidCodification::nozzleTexts()) {
+		return QETApp::diagramTextsFont();
+	}
+	return QETApp::dynamicTextsItemFont();
+}
+
+/**
+	@brief PidConfigPage::configureTextSizes
+	See the declaration. 0 points, the size of the symbol, is the least
+	value of each field, which then says so in words.
+*/
+void PidConfigPage::configureTextSizes()
+{
+	for (auto it = m_text_sizes.cbegin() ; it != m_text_sizes.cend() ; ++it)
+	{
+		QDoubleSpinBox *box = it.value();
+		const QSignalBlocker blocker(box);
+		const QFont font = textSizeFont(it.key());
+		TextSizeBox::configure(box, m_text_px_per_mm, 0, 200, font);
+		if (m_text_px_per_mm <= 0) {
+			box->setSuffix(tr(" pt"));
+		}
+		const qreal points = m_codification.text_sizes.value(it.key());
+		if (points > 0) {
+			TextSizeBox::setPoints(box, m_text_px_per_mm, points, font);
+		} else {
+			box->setValue(box->minimum());
+		}
+	}
+}
+
+/**
+	@brief PidConfigPage::setPaperPxPerMm
+	See the declaration
+*/
+void PidConfigPage::setPaperPxPerMm(qreal px_per_mm)
+{
+	if (qFuzzyCompare(1.0 + px_per_mm, 1.0 + m_text_px_per_mm)) {
+		return;
+	}
+	m_text_px_per_mm = px_per_mm;
+	configureTextSizes();
+}
+
+/**
 	@brief PidConfigPage::readTextWidgets
 	Take what the tab of the texts shows
 */
 void PidConfigPage::readTextWidgets()
 {
+		//A size shown and not changed keeps its points: a height in mm
+		//rounded to the hundredth would move it by a tenth of a point
+	const QMap<QString, qreal> before = m_codification.text_sizes;
 	m_codification.text_sizes.clear();
-	for (auto it = m_text_sizes.cbegin() ; it != m_text_sizes.cend() ; ++it) {
-		if (it.value()->value() > 0) {
-			m_codification.text_sizes.insert(it.key(), it.value()->value());
+	for (auto it = m_text_sizes.cbegin() ; it != m_text_sizes.cend() ; ++it)
+	{
+		const QDoubleSpinBox *box = it.value();
+		if (box->value() <= box->minimum()) {
+			continue;
+		}
+		const QFont font = textSizeFont(it.key());
+		const qreal kept = before.value(it.key());
+		const qreal points = kept > 0 && TextSizeBox::isUnchanged(box, m_text_px_per_mm, kept, font)
+				? kept : TextSizeBox::points(box, m_text_px_per_mm, font);
+		if (points > 0) {
+			m_codification.text_sizes.insert(it.key(), points);
 		}
 	}
 	m_codification.colored_labels = m_ink_object[0]->isChecked();

@@ -220,9 +220,10 @@ class TerminalData : public PropertiesInterface
 			return qMax(0, metrics.ascent() - metrics.capHeight());
 		}
 			/// How far the texts of a nozzle begin from its end, along its
-			/// pipe: 1 mm, so that they touch nothing of the symbol drawn at
-			/// the end of the nozzle (the cover of a manhole)
-		static constexpr qreal nozzleLabelAway = 4;
+			/// pipe: 2 units, so that they touch nothing of the symbol drawn
+			/// at the end of the nozzle (the cover of a manhole); half what it
+			/// was, as the marks of the connections (step 10-e-1)
+		static constexpr qreal nozzleLabelAway = 2;
 			/// The NozzleLabels of a nozzle whose pipe leaves towards
 			/// @p leaving on the sheet, of texts of the sizes @p name and
 			/// @p size (empty for a text not written). Along a horizontal

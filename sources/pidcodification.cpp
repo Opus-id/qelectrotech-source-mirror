@@ -332,9 +332,17 @@ namespace
 	}
 	constexpr int largest_text_size = 200;
 
-	bool isTextSize(int size)
+	bool isTextSize(qreal size)
 	{
 		return size > 0 && size <= largest_text_size;
+	}
+		/// A size of text read from @p text, in points with a point or a
+		/// comma, to a tenth of a point; 0 when it is not one
+	qreal textSizeFromText(const QString &text)
+	{
+		bool ok = false;
+		const qreal read = QString(text).replace(QLatin1Char(','), QLatin1Char('.')).trimmed().toDouble(&ok);
+		return ok ? qRound(read * 10.0) / 10.0 : 0;
 	}
 
 	const PidCodification::Entry *find(const QList<PidCodification::Entry> &list,
@@ -2077,7 +2085,7 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 	{
 		QDomElement e = document.createElement(QStringLiteral("text_size"));
 		e.setAttribute(QStringLiteral("category"), it.key());
-		e.setAttribute(QStringLiteral("points"), it.value());
+		e.setAttribute(QStringLiteral("points"), QString::number(it.value()));
 		block.appendChild(e);
 	}
 	const QString label_ink = inkToText(colored_labels, label_color);
@@ -2289,7 +2297,7 @@ void PidCodification::fromXml(const QDomElement &parent)
 		 e = e.nextSiblingElement(tag))
 	{
 		const QString category = e.attribute(QStringLiteral("category")).trimmed();
-		const int size = e.attribute(QStringLiteral("points")).toInt();
+		const qreal size = textSizeFromText(e.attribute(QStringLiteral("points")));
 		if (!category.isEmpty() && isTextSize(size)) {
 			text_sizes.insert(category, size);
 		}
@@ -2688,7 +2696,7 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 		if (kind == QLatin1String("text_size") || kind == QLatin1String("taille_texte"))
 		{
 			const QString category = fields.value(1);
-			const int size = fields.value(2).toInt();
+			const qreal size = textSizeFromText(fields.value(2));
 			if (category.isEmpty() || !isTextSize(size) || codification.text_sizes.contains(category)) {
 				++left_out;
 			} else {

@@ -30,6 +30,7 @@
 #include <drawinglayers/drawinglayers.h>
 #include <elementsmover.h>
 #include <leaderline.h>
+#include <pidscale.h>
 #include <piddataoptions.h>
 #include <pidduplicatetags.h>
 #include <pidflow.h>
@@ -1003,7 +1004,7 @@ namespace {
 	/// The size of the label a symbol describes, or of a part of it (an
 	/// instrument bubble, see DynamicElementTextItem::isLabel()), else that
 	/// of a new text
-	int labelSizeOfSymbol(const QDomElement &definition)
+	qreal labelSizeOfSymbol(const QDomElement &definition)
 	{
 		const QString tag = QStringLiteral("dynamic_text");
 		const QDomElement description = definition.firstChildElement(QStringLiteral("description"));
@@ -1024,11 +1025,11 @@ namespace {
 			if (text.hasAttribute(QStringLiteral("font"))) {
 				QFont font;
 				QETUtils::fontFromString(font, text.attribute(QStringLiteral("font")));
-				return font.pointSize();
+				return font.pointSizeF();
 			}
-			return text.attribute(QStringLiteral("font_size"), QString::number(9)).toInt();
+			return text.attribute(QStringLiteral("font_size"), QString::number(9)).toDouble();
 		}
-		return QETApp::dynamicTextsItemFont().pointSize();
+		return QETApp::dynamicTextsItemFont().pointSizeF();
 	}
 }
 
@@ -1036,12 +1037,12 @@ namespace {
 	@brief Element::labelSize
 	See the declaration
 */
-int Element::labelSize(const PidCodification &codification) const
+qreal Element::labelSize(const PidCodification &codification) const
 {
 	if (m_data.m_pid_family.isEmpty()) {
 		return 0;
 	}
-	const int size = codification.text_sizes.value(m_data.m_pid_family);
+	const qreal size = codification.text_sizes.value(m_data.m_pid_family);
 	return size > 0 ? size : labelSizeOfSymbol(m_location.xml());
 }
 
@@ -1051,13 +1052,13 @@ int Element::labelSize(const PidCodification &codification) const
 */
 void Element::takeLabelSize(const PidCodification &codification)
 {
-	const int size = codification.text_sizes.value(m_data.m_pid_family);
+	const qreal size = codification.text_sizes.value(m_data.m_pid_family);
 	if (size <= 0) {
 		return;
 	}
 	for (DynamicElementTextItem *text : labelTexts()) {
 		QFont font = text->font();
-		font.setPointSize(size);
+		font.setPointSizeF(size);
 		text->setFont(font);
 	}
 }
@@ -1810,7 +1811,7 @@ void Element::drawJunction(QPainter *painter, qreal detail) const
 			const PidCodification::LineKindEntry main = project
 					? project->pidCodification().lineKind(PipeProperties::Main)
 					: PidCodification::isoLineKinds().constFirst();
-			pen = Conductor::zoomedPen(QPen(symbolInk(), main.width * LeaderLine::unitsByMillimetre,
+			pen = Conductor::zoomedPen(QPen(symbolInk(), main.width * PidScale::pxPerMm(project),
 											Qt::SolidLine, Qt::SquareCap, Qt::MiterJoin), detail, true);
 			const QList<qreal> dashes = PidCodification::dashPattern(main.pattern);
 			if (!dashes.isEmpty()) {
@@ -5527,10 +5528,10 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 														: Qt::AlignHCenter | Qt::AlignTop);
 	text->setKeepVisualRotation(true);
 	const Diagram *folio = diagram();
-	const int size = (folio && folio->project()) ? labelSize(folio->project()->pidCodification()) : 0;
+	const qreal size = (folio && folio->project()) ? labelSize(folio->project()->pidCodification()) : 0;
 	if (size > 0) {
 		QFont font = text->font();
-		font.setPointSize(size);
+		font.setPointSizeF(size);
 		text->setFont(font);
 	}
 	text->setPlainText(infoForDisplay(info_name));

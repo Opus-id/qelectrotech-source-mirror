@@ -24,7 +24,9 @@
 
 /**
 	The drawing of an insulated or heat traced part of a pipe (step 7d),
-	along a path of straight segments, in drawing units (4 by mm): an
+	along a path of straight segments, in drawing units, as large on paper
+	as the module M makes the symbols (the millimetres below are those of
+	the default module, 4 units by mm; PidScale): an
 	insulation is a band of two lines either side of the pipe, hatched
 	across at 45°; a heat tracing a dashed line beside the pipe, inside the
 	band when the pipe is insulated too. Drawn as short stubs where the
@@ -40,9 +42,9 @@ namespace PidInsulation
 		/// The dashes of a heat tracing: 2 mm drawn, 1 mm blank
 	constexpr qreal dash = 8.0;
 	constexpr qreal dash_gap = 4.0;
-		/// The width of the lines of the band, the hatches and the dashes:
-		/// 0.25 mm
-	constexpr qreal line_width = 1.0;
+		/// The width of the lines of the band, the hatches and the dashes,
+		/// in mm of paper at any module M (step 10-e-1)
+	constexpr qreal line_mm = 0.25;
 
 		/// The length of the path @p points
 	qreal length(const QList<QPointF> &points);

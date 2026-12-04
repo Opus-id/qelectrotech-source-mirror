@@ -737,7 +737,7 @@ QRectF Terminal::boundingRect() const
 		//The largest mark, with its pen; behind the point, the diamond of
 		//two sizes at a contact
 	const qreal h = PipeConnection::markHalfHeight + 3;
-	return own.united(markTransform().mapRect(QRectF(-7, -h, 25, 2 * h)));
+	return own.united(markTransform().mapRect(QRectF(-7, -h, 16, 2 * h)));
 }
 
 /**
@@ -2872,10 +2872,10 @@ QFont Terminal::labelFont() const
 	const Diagram *folio = diagram();
 	if (d->m_medium == TerminalData::Pipe && folio && folio->project())
 	{
-		const int size = folio->project()->pidCodification().text_sizes.value(
+		const qreal size = folio->project()->pidCodification().text_sizes.value(
 					PidCodification::nozzleTexts());
 		if (size > 0) {
-			font.setPointSize(size);
+			font.setPointSizeF(size);
 		}
 	}
 	return font;

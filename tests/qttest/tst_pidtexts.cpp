@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScopeGuard>
+#include <QDoubleSpinBox>
 #include <QSpinBox>
 #include <QtMath>
 #include <QTemporaryDir>
@@ -901,7 +902,7 @@ class tst_pidtexts : public QObject
 		{
 			Element *pump = place(m_pump);
 			PidConfigPage page(&m_project);
-			auto *size = page.findChild<QSpinBox *>(QStringLiteral("text_size_equipment"));
+			auto *size = page.findChild<QDoubleSpinBox *>(QStringLiteral("text_size_equipment"));
 			auto *colored = page.findChild<QRadioButton *>(QStringLiteral("label_ink_object"));
 			auto *fixed = page.findChild<QRadioButton *>(QStringLiteral("label_ink_fixed"));
 			auto *paper = page.findChild<QCheckBox *>(QStringLiteral("nozzle_texts_on_paper"));
@@ -922,7 +923,7 @@ class tst_pidtexts : public QObject
 			QCOMPARE(labelSize(pump), 12);
 
 			PidConfigPage again(&m_project);
-			QCOMPARE(again.findChild<QSpinBox *>(QStringLiteral("text_size_equipment"))->value(), 12);
+			QCOMPARE(again.findChild<QDoubleSpinBox *>(QStringLiteral("text_size_equipment"))->value(), 12);
 			QVERIFY(again.findChild<QRadioButton *>(QStringLiteral("label_ink_object"))->isChecked());
 			QVERIFY(again.findChild<QRadioButton *>(QStringLiteral("designation_ink_fixed"))->isChecked());
 			QVERIFY(!again.findChild<QCheckBox *>(QStringLiteral("nozzle_texts_on_paper"))->isChecked());
@@ -972,7 +973,7 @@ class tst_pidtexts : public QObject
 			setCodification(c);
 
 			PidConfigPage page(&m_project);
-			auto *size = page.findChild<QSpinBox *>(QStringLiteral("text_size_equipment"));
+			auto *size = page.findChild<QDoubleSpinBox *>(QStringLiteral("text_size_equipment"));
 			auto *reset = page.findChild<QPushButton *>(QStringLiteral("text_size_reset_equipment"));
 			QVERIFY(size && reset);
 			QCOMPARE(size->value(), 12);
@@ -992,7 +993,7 @@ class tst_pidtexts : public QObject
 			PidConfigPage page(&m_project);
 			page.show();
 			QVERIFY(QTest::qWaitForWindowActive(&page));
-			auto *size = page.findChild<QSpinBox *>(QStringLiteral("text_size_nozzle"));
+			auto *size = page.findChild<QDoubleSpinBox *>(QStringLiteral("text_size_nozzle"));
 			QVERIFY(size);
 			size->setValue(symbol_size + 10);
 			page.applyProjectConf();

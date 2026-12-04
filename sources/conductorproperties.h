@@ -221,7 +221,7 @@ class ConductorProperties
 		static ConductorProperties defaultsFor(TerminalData::Medium medium,
 						       const ConductorProperties &electrical);
 		ConductorProperties withoutElectricalFields() const;
-		qreal lineWidth() const;
+		qreal lineWidth(qreal px_per_mm = 4.0) const;
 		Qt::PenStyle lineStyle() const;
 		bool usesDashPattern() const;
 

@@ -610,8 +610,10 @@ class PidCodification
 		QMap<QString, QColor> object_colors;
 			/// The colour of a status of works, see statuses()
 		QMap<QString, QColor> status_colors;
-			/// The size in points of a category of texts, see textCategories()
-		QMap<QString, int> text_sizes;
+			/// The size in points of a category of texts, see textCategories():
+			/// to a tenth of a point, as the field of upstream gives it from a
+			/// height in mm (TextSizeBox, step 10-e-1)
+		QMap<QString, qreal> text_sizes;
 			/// The labels of the symbols are drawn in the colour of their
 			/// symbol, nothing being written in the text itself
 		bool colored_labels = false;

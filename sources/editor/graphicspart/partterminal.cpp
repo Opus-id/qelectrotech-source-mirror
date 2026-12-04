@@ -281,7 +281,7 @@ QRectF PartTerminal::boundingRect() const
 	if (d->m_medium == TerminalData::Pipe) {
 		const qreal h = PipeConnection::markHalfHeight + 1;
 		br = br.united(markFrame(d->m_orientation).mapRect(
-						   QRectF(-5, -h, PipeConnection::inlineMarkDistance + 16, 2 * h)));
+						   QRectF(-3, -h, PipeConnection::inlineMarkDistance + 9, 2 * h)));
 	}
 	return(br);
 }

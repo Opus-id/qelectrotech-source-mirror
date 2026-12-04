@@ -214,12 +214,15 @@ class tst_connectionmark : public QObject
 	}
 
 		/// A folio drawn as on paper, around @p center
-	static QImage render(Diagram *folio, const QPointF &center)
+		/// The 80 x 80 units of @p folio around @p center, @p zoom pixels a
+		/// unit: zoomed for the marks of one grid step, whose parts are a
+		/// few units apart
+	static QImage render(Diagram *folio, const QPointF &center, int zoom = 1)
 	{
-		QImage image(80, 80, QImage::Format_RGB32);
+		QImage image(80 * zoom, 80 * zoom, QImage::Format_RGB32);
 		image.fill(Qt::white);
 		QPainter painter(&image);
-		folio->render(&painter, QRectF(0, 0, 80, 80),
+		folio->render(&painter, QRectF(0, 0, 80 * zoom, 80 * zoom),
 					  QRectF(center - QPointF(40, 40), QSizeF(80, 80)));
 		painter.end();
 		return image;
@@ -240,7 +243,7 @@ class tst_connectionmark : public QObject
 		{
 			for (PipeConnection::Type type : PipeConnection::all()) {
 				QPainterPath strokes, fills;
-				PipeConnection::markShapes(type, 4, &strokes, &fills);
+				PipeConnection::markShapes(type, PipeConnection::inlineMarkDistance, &strokes, &fills);
 				const QRectF rect = strokes.boundingRect().united(fills.boundingRect());
 				if (type == PipeConnection::PlainEnd || type == PipeConnection::Unspecified) {
 					QVERIFY(strokes.isEmpty() && fills.isEmpty());
@@ -250,50 +253,52 @@ class tst_connectionmark : public QObject
 				QVERIFY(PipeConnection::hasOwnMark(type));
 					// on the side of the pipe, within the room of the nozzle
 				QVERIFY2(rect.left() >= 0, qPrintable(PipeConnection::toString(type)));
-				QVERIFY(rect.right() <= 16);
-				QVERIFY(rect.top() >= -12 && rect.bottom() <= 12);
+				QVERIFY(rect.right() <= 8);
+				QVERIFY(rect.top() >= -6 && rect.bottom() <= 6);
 			}
-				// a flange: a line of 20 across, 1 mm from a valve
+				// Step 10-e-1: the marks are one grid step high, every length
+				// half what it was. A flange: a line of 10 across, 2 units
+				// from a valve
 			QPainterPath flange, none;
-			PipeConnection::markShapes(PipeConnection::Flange, 4, &flange, &none);
-			QCOMPARE(flange.boundingRect(), QRectF(4, -10, 0, 20));
+			PipeConnection::markShapes(PipeConnection::Flange, 2, &flange, &none);
+			QCOMPARE(flange.boundingRect(), QRectF(2, -5, 0, 10));
 			QVERIFY(none.isEmpty());
 				// on an equipment, on the nozzle itself
 			QPainterPath on_nozzle;
 			PipeConnection::markShapes(PipeConnection::Flange, 0, &on_nozzle, &none);
-			QCOMPARE(on_nozzle.boundingRect(), QRectF(0, -10, 0, 20));
-				// a thread: two lines of 8 along the pipe, 6 either side of
+			QCOMPARE(on_nozzle.boundingRect(), QRectF(0, -5, 0, 10));
+				// a thread: two lines of 4 along the pipe, 3 either side of
 				// it, which nothing crosses: no flange. After the side of a
 				// valve, astride the end of the nozzle of an equipment.
 			QPainterPath thread;
-			PipeConnection::markShapes(PipeConnection::Thread, 4, &thread, &none);
-			QCOMPARE(thread.boundingRect(), QRectF(4, -6, 8, 12));
+			PipeConnection::markShapes(PipeConnection::Thread, 2, &thread, &none);
+			QCOMPARE(thread.boundingRect(), QRectF(2, -3, 4, 6));
 			for (int i = 0 ; i < thread.elementCount() ; ++i) {
-				QCOMPARE(qAbs(thread.elementAt(i).y), 6.0);
+				QCOMPARE(qAbs(thread.elementAt(i).y), 3.0);
 			}
 			QPainterPath thread_on_nozzle;
 			PipeConnection::markShapes(PipeConnection::Thread, 0, &thread_on_nozzle, &none);
-			QCOMPARE(thread_on_nozzle.boundingRect(), QRectF(-4, -6, 8, 12));
-				// a socket opens towards the pipe, its arms 10 long
+			QCOMPARE(thread_on_nozzle.boundingRect(), QRectF(-2, -3, 4, 6));
+				// a socket opens towards the pipe, its arms 5 long
 			QPainterPath socket;
-			PipeConnection::markShapes(PipeConnection::Socket, 4, &socket, &none);
-			QCOMPARE(socket.boundingRect(), QRectF(4, -10, 10, 20));
-				// a butt weld, a dot of radius 4 at the mark
+			PipeConnection::markShapes(PipeConnection::Socket, 2, &socket, &none);
+			QCOMPARE(socket.boundingRect(), QRectF(2, -5, 5, 10));
+				// a butt weld, a dot of radius 2 at the mark
 			QPainterPath weld_lines, weld;
-			PipeConnection::markShapes(PipeConnection::ButtWeld, 4, &weld_lines, &weld);
+			PipeConnection::markShapes(PipeConnection::ButtWeld, 2, &weld_lines, &weld);
 			QVERIFY(weld_lines.isEmpty());
-			QCOMPARE(weld.boundingRect(), QRectF(0, -4, 8, 8));
-				// a grooved end, a line of 14 in a collar of 8 x 20 with hooks
+			QCOMPARE(weld.boundingRect(), QRectF(0, -2, 4, 4));
+				// a grooved end, a line of 7 in a collar of 4 x 10 with hooks
 			QPainterPath collar;
-			PipeConnection::markShapes(PipeConnection::Grooved, 4, &collar, &none);
-			QCOMPARE(collar.boundingRect(), QRectF(2, -10, 8, 20));
+			PipeConnection::markShapes(PipeConnection::Grooved, 2, &collar, &none);
+			QCOMPARE(collar.boundingRect(), QRectF(1, -5, 4, 10));
 			QPainterPath collar_on_nozzle;
 			PipeConnection::markShapes(PipeConnection::Grooved, 0, &collar_on_nozzle, &none);
-			QCOMPARE(collar_on_nozzle.boundingRect(), QRectF(-2, -10, 8, 20));
-				// a quick coupling, its half: a hook of 20 x 6
+			QCOMPARE(collar_on_nozzle.boundingRect(), QRectF(-1, -5, 4, 10));
+				// a quick coupling, its half: a hook of 10 x 3
 			QPainterPath half;
-			PipeConnection::markShapes(PipeConnection::QuickCoupling, 4, &half, &none);
-			QCOMPARE(half.boundingRect(), QRectF(4, -10, 6, 20));
+			PipeConnection::markShapes(PipeConnection::QuickCoupling, 2, &half, &none);
+			QCOMPARE(half.boundingRect(), QRectF(2, -5, 3, 10));
 				// the plain end is drawn with the sockets
 			QCOMPARE(PipeConnection::drawnWith(PipeConnection::PlainEnd), PipeConnection::Socket);
 			QCOMPARE(PipeConnection::drawnWith(PipeConnection::Thread), PipeConnection::Thread);
@@ -310,42 +315,43 @@ class tst_connectionmark : public QObject
 				PipeConnection::pipePartShapes(type, 4, &part);
 				QCOMPARE(part.isEmpty(), !bringing.contains(type));
 			}
-				// its flange, 1 mm from the nozzle or from the side of a valve
+				// its flange, 2 units from the nozzle or from the side of a
+				// valve (step 10-e-1: half what it was)
 			QPainterPath flange, flange_on_nozzle;
-			PipeConnection::pipePartShapes(PipeConnection::Flange, 4, &flange);
+			PipeConnection::pipePartShapes(PipeConnection::Flange, 2, &flange);
 			PipeConnection::pipePartShapes(PipeConnection::Flange, 0, &flange_on_nozzle);
-			QCOMPARE(flange.boundingRect(), QRectF(4, -10, 0, 20));
+			QCOMPARE(flange.boundingRect(), QRectF(2, -5, 0, 10));
 			QCOMPARE(flange_on_nozzle, flange);
 				// its socket, open towards the nozzle, which enters it
 			QPainterPath socket;
 			PipeConnection::pipePartShapes(PipeConnection::PlainEnd, 0, &socket);
-			QCOMPARE(socket.boundingRect(), QRectF(0, -10, 10, 20));
+			QCOMPARE(socket.boundingRect(), QRectF(0, -5, 5, 10));
 			QCOMPARE(socket.elementAt(0).x, 0.0);
-				// its grooved end, 1 mm after that of the nozzle
+				// its grooved end, 2 units after that of the nozzle
 			QPainterPath grooved;
-			PipeConnection::pipePartShapes(PipeConnection::Grooved, 4, &grooved);
-			QCOMPARE(grooved.boundingRect(), QRectF(8, -7, 0, 14));
-				// its half of a quick coupling, the same hook turned over: 1 mm
-				// between each arm and the line in front
+			PipeConnection::pipePartShapes(PipeConnection::Grooved, 2, &grooved);
+			QCOMPARE(grooved.boundingRect(), QRectF(4, -3.5, 0, 7));
+				// its half of a quick coupling, the same hook turned over: 2
+				// units between each arm and the line in front
 			QPainterPath half, other_half, none;
-			PipeConnection::markShapes(PipeConnection::QuickCoupling, 4, &half, &none);
-			PipeConnection::pipePartShapes(PipeConnection::QuickCoupling, 4, &other_half);
-			QCOMPARE(other_half.boundingRect(), QRectF(8, -10, 6, 20));
+			PipeConnection::markShapes(PipeConnection::QuickCoupling, 2, &half, &none);
+			PipeConnection::pipePartShapes(PipeConnection::QuickCoupling, 2, &other_half);
+			QCOMPARE(other_half.boundingRect(), QRectF(4, -5, 3, 10));
 			QCOMPARE(other_half.elementAt(2).y, -half.elementAt(2).y);
-			QCOMPARE(other_half.boundingRect().right() - half.boundingRect().right(), 4.0);
-			QCOMPARE(other_half.boundingRect().left() - half.boundingRect().left(), 4.0);
+			QCOMPARE(other_half.boundingRect().right() - half.boundingRect().right(), 2.0);
+			QCOMPARE(other_half.boundingRect().left() - half.boundingRect().left(), 2.0);
 
 				// where the pipe begins: after the part it brings; without it,
 				// at the mark of a valve, else at the nozzle
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Flange, 0, true), 4.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Flange, 4, true), 4.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Flange, 4, false), 0.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::PlainEnd, 4, true), 14.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::PlainEnd, 4, false), 0.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Grooved, 0, true), 4.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Grooved, 4, false), 4.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::QuickCoupling, 4, true), 14.0);
-			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Socket, 4, true), 4.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Flange, 0, true), 2.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Flange, 2, true), 2.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Flange, 2, false), 0.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::PlainEnd, 2, true), 7.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::PlainEnd, 2, false), 0.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Grooved, 0, true), 2.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Grooved, 2, false), 2.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::QuickCoupling, 2, true), 7.0);
+			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Socket, 2, true), 2.0);
 			QCOMPARE(PipeConnection::pipeStart(PipeConnection::Socket, 0, true), 0.0);
 		}
 
@@ -637,7 +643,7 @@ class tst_connectionmark : public QObject
 			QCOMPARE(a2->markDistance(), 0.0);
 			QVERIFY(pipe->drawsPipePart(a2));
 			QVERIFY(pipe->drawsPipePart(b1));
-			QCOMPARE(pipe->pipeStartAt(a2), 4.0);
+			QCOMPARE(pipe->pipeStartAt(a2), 2.0);
 				// on another connection, none, and the pipe begins at the
 				// nozzle, where the mark of an equipment is
 			PidCodification welds = project.pidCodification();
@@ -666,7 +672,7 @@ class tst_connectionmark : public QObject
 			valve->setNozzleConnections({{QStringLiteral("N2"), PipeConnection::Flange}});
 			Terminal *v1 = terminal(valve, QStringLiteral("N1"));
 			Terminal *v2 = terminal(valve, QStringLiteral("N2"));
-			QCOMPARE(v1->markDistance(), 4.0);
+			QCOMPARE(v1->markDistance(), 2.0);
 				// a free flange of a valve: its side, nothing more
 			QVERIFY(v1->drawsConnectionMark());
 			QVERIFY(!v1->drawsOwnMark());
@@ -676,7 +682,7 @@ class tst_connectionmark : public QObject
 			folio->addItem(pipe);
 			QVERIFY(!v2->drawsOwnMark());
 			QVERIFY(pipe->drawsPipePart(v2));
-			QCOMPARE(pipe->pipeStartAt(v2), 4.0);
+			QCOMPARE(pipe->pipeStartAt(v2), 2.0);
 				// another connection: the valve draws it, 1 mm from its body,
 				// and the pipe stops there
 			PidCodification sockets = project.pidCodification();
@@ -685,13 +691,13 @@ class tst_connectionmark : public QObject
 			valve->setNozzleConnections({{QStringLiteral("N2"), PipeConnection::Socket}});
 			QVERIFY(v2->drawsOwnMark());
 			QVERIFY(!pipe->drawsPipePart(v2));
-			QCOMPARE(pipe->pipeStartAt(v2), 4.0);
+			QCOMPARE(pipe->pipeStartAt(v2), 2.0);
 				// a plain end: the pipe brings its socket, its mouth 1 mm from
 				// the body, and begins at its back
 			valve->setNozzleConnections({{QStringLiteral("N2"), PipeConnection::PlainEnd}});
 			QVERIFY(!v2->drawsOwnMark());
 			QVERIFY(pipe->drawsPipePart(v2));
-			QCOMPARE(pipe->pipeStartAt(v2), 14.0);
+			QCOMPARE(pipe->pipeStartAt(v2), 7.0);
 				// the sockets not drawn: the pipe goes to the nozzle
 			project.setPidCodification(PidCodification());
 			drawFlanges(project);
@@ -719,14 +725,14 @@ class tst_connectionmark : public QObject
 			tank->setNozzleConnections({{QStringLiteral("N1"), PipeConnection::Grooved}});
 			QVERIFY(v2->drawsOwnMark() && t1->drawsOwnMark());
 			QVERIFY(pipe->drawsPipePart(v2) && pipe->drawsPipePart(t1));
-			QCOMPARE(pipe->pipeStartAt(v2), 8.0);
-			QCOMPARE(pipe->pipeStartAt(t1), 4.0);
-				// a quick coupling: the other half, 2.5 mm from the nozzle's
+			QCOMPARE(pipe->pipeStartAt(v2), 4.0);
+			QCOMPARE(pipe->pipeStartAt(t1), 2.0);
+				// a quick coupling: the other half, 5 units from the nozzle's
 			valve->setNozzleConnections({{QStringLiteral("N2"), PipeConnection::QuickCoupling}});
 			tank->setNozzleConnections({{QStringLiteral("N1"), PipeConnection::QuickCoupling}});
 			QVERIFY(pipe->drawsPipePart(v2) && pipe->drawsPipePart(t1));
-			QCOMPARE(pipe->pipeStartAt(v2), 14.0);
-			QCOMPARE(pipe->pipeStartAt(t1), 10.0);
+			QCOMPARE(pipe->pipeStartAt(v2), 7.0);
+			QCOMPARE(pipe->pipeStartAt(t1), 5.0);
 		}
 
 		void aShortStraightPipeKeepsItsParts()
@@ -749,7 +755,7 @@ class tst_connectionmark : public QObject
 			QVERIFY(a2->drawsConnectionMark());
 			QVERIFY(pipe->drawsPipePart(a2));
 			QVERIFY(pipe->drawsPipePart(b1));
-			QCOMPARE(pipe->pipeStartAt(a2), 4.0);
+			QCOMPARE(pipe->pipeStartAt(a2), 2.0);
 				// nor the half of a quick coupling
 			PidCodification quick = project.pidCodification();
 			quick.drawn_connections << PipeConnection::QuickCoupling;
@@ -757,7 +763,7 @@ class tst_connectionmark : public QObject
 			a->setNozzleConnections({{QStringLiteral("N2"), PipeConnection::QuickCoupling}});
 			QVERIFY(a2->drawsOwnMark());
 			QVERIFY(pipe->drawsPipePart(a2));
-			QCOMPARE(pipe->pipeStartAt(a2), 10.0);
+			QCOMPARE(pipe->pipeStartAt(a2), 5.0);
 		}
 
 		void aPipeNeverTurnsTooCloseToANozzle()
@@ -775,7 +781,7 @@ class tst_connectionmark : public QObject
 				// a path turning 2.5 mm from a nozzle, as drawn before: too short
 			QVERIFY(pipe->exitsTooShort({a2, a2 + QPointF(10, 0), a2 + QPointF(10, 100), b1}));
 			QVERIFY(pipe->exitsTooShort({a2, a2 + QPointF(50, 0), a2 + QPointF(50, 100), b1}));
-				// 7.5 mm from each: enough
+				// pipeExit (2 grid steps) from each: enough
 			QVERIFY(!pipe->exitsTooShort({a2, a2 + QPointF(30, 0), a2 + QPointF(30, 50),
 										  b1 - QPointF(30, 50), b1 - QPointF(30, 0), b1}));
 				// going back into its symbol: too short
@@ -846,7 +852,8 @@ class tst_connectionmark : public QObject
 				const int n = path.elementCount();
 				return QLineF(QPointF(path.elementAt(n - 2)), QPointF(path.elementAt(n - 1))).length();
 			};
-				// 7.5 mm straight from each nozzle: room for its flange
+				// pipeExit (2 grid steps) straight from each nozzle: room for
+				// its flange
 			QCOMPARE(firstRun(pipe), PipeConnection::pipeExit);
 			QCOMPARE(lastRun(pipe), PipeConnection::pipeExit);
 			QVERIFY(pipe->drawsPipePart(a2));
@@ -860,8 +867,26 @@ class tst_connectionmark : public QObject
 			QCOMPARE(pipe->path(), route);
 				// a segment moved by hand towards the nozzle stops at its exit
 				// (step 7c-bis): no bend going back over the first run
-			QVERIFY(pipe->moveSegment(1, -25, 0));
-			QCOMPARE(firstRun(pipe), PipeConnection::pipeExit);
+			auto dump = [](const Conductor *conductor) {
+				QStringList points;
+				const QPainterPath path = conductor->path();
+				for (int i = 0 ; i < path.elementCount() ; ++i) {
+					points << QStringLiteral("%1,%2").arg(path.elementAt(i).x).arg(path.elementAt(i).y);
+				}
+				return points.join(QLatin1Char(' '));
+			};
+			const QString before = dump(pipe);
+				// the segment going down: the route leaves each nozzle by
+				// pipeExit, then on to the middle, in two segments on one line
+			int down = -1;
+			const QList<ConductorSegment *> segments = pipe->segmentsList();
+			for (int i = 1 ; i < segments.size() && down < 0 ; ++i) {
+				if (segments.at(i)->isVertical() && qAbs(segments.at(i)->length()) > 0.5) down = i;
+			}
+			QVERIFY(down > 0);
+			QVERIFY(pipe->moveSegment(down, -25, 0));
+			QVERIFY2(qFuzzyCompare(firstRun(pipe), PipeConnection::pipeExit),
+					 qPrintable(before + QStringLiteral(" -> ") + dump(pipe)));
 			QVERIFY(!pipe->foldsBack(pointsOf(pipe)));
 				// an electrical wire between the same symbols: as before
 			auto *wire = new Conductor(terminal(a, QStringLiteral("E1")), terminal(b, QStringLiteral("E1")));
@@ -870,7 +895,7 @@ class tst_connectionmark : public QObject
 			QCOMPARE(firstRun(wire), 10.0);
 		}
 
-			// Step 7c-bis: a segment dragged towards a nozzle stops 7.5 mm
+			// Step 7c-bis: a segment dragged towards a nozzle stops pipeExit
 			// from it, never behind, and goes on again when it comes back;
 			// a wire keeps the stop of upstream
 		void aDraggedSegmentStopsAtTheExitOfANozzle()
@@ -900,7 +925,7 @@ class tst_connectionmark : public QObject
 											 ->firstPoint()).x();
 			};
 			QVERIFY(across(pipe, true) > 0);
-				// far behind N2: it stops 7.5 mm out of it
+				// far behind N2: it stops pipeExit out of it
 			QVERIFY(pipe->moveSegment(across(pipe, true), -500, 0));
 			QCOMPARE(xOf(pipe), 220 + PipeConnection::pipeExit);
 			QVERIFY(!pipe->foldsBack(pointsOf(pipe)));
@@ -910,7 +935,7 @@ class tst_connectionmark : public QObject
 			QVERIFY(!pipe->foldsBack(pointsOf(pipe)));
 				// back between them: it follows again
 			QVERIFY(pipe->moveSegment(across(pipe, true), -40, 0));
-			QCOMPARE(xOf(pipe), 310.0);
+			QCOMPARE(xOf(pipe), 380 - PipeConnection::pipeExit - 40);
 
 				// a wire between the same symbols (E1, north): the stop of
 				// upstream, 12 from the end of the stub of its first terminal
@@ -1144,10 +1169,10 @@ class tst_connectionmark : public QObject
 			QVERIFY(pipe->drawsPipePart(m1));
 			QCOMPARE(pipe->pipeStartAt(m1), 0.0);
 			QVERIFY(pipe->lineIntoSpecBreak(m1).isNull());
-				// the counter-flange on N1 of the mark, x 290, from y 190 to
-				// 210; nothing between it and the valve
+				// the counter-flange on N1 of the mark, x 290, from y 195 to
+				// 205; nothing between it and the valve
 			const QImage drawn = render(folio, QPointF(290, 200));
-			QVERIFY(dark(drawn, 40, 33));
+			QVERIFY(dark(drawn, 40, 36));
 			QVERIFY(qGray(drawn.pixel(50, 40)) >= 192);
 				// the pipe stops at its counter-flange: its square end does
 				// not show beyond it, from x 291 to 292 (defect of the l4)
@@ -1368,34 +1393,34 @@ class tst_connectionmark : public QObject
 				return image;
 			};
 				// a flange, the default: a line across the end of the nozzle,
-				// from y 30 to 50 at x 40
+				// from y 35 to 45 at x 40 (one grid step, step 10-e-1)
 			QPainterPath dots;
-			QCOMPARE(part.connectionMark(&dots).boundingRect(), QRectF(0, -10, 0, 20));
+			QCOMPARE(part.connectionMark(&dots).boundingRect(), QRectF(0, -5, 0, 10));
 			QVERIFY(dots.isEmpty());
-			QVERIFY(dark(drawn(), 40, 33));
-			QVERIFY(part.boundingRect().contains(QPointF(0, -10)));
+			QVERIFY(dark(drawn(), 40, 36));
+			QVERIFY(part.boundingRect().contains(QPointF(0, -5)));
 				// a socket opens towards the pipe; facing west, to the west
 			part.setConnection(PipeConnection::Socket);
-			QCOMPARE(part.connectionMark().boundingRect(), QRectF(0, -10, 10, 20));
-			QVERIFY(dark(drawn(), 46, 30) || dark(drawn(), 46, 29));
+			QCOMPARE(part.connectionMark().boundingRect(), QRectF(0, -5, 5, 10));
+			QVERIFY(dark(drawn(), 43, 35) || dark(drawn(), 43, 34));
 			part.setOrientation(Qet::West);
-			QCOMPARE(part.connectionMark().boundingRect(), QRectF(-10, -10, 10, 20));
+			QCOMPARE(part.connectionMark().boundingRect(), QRectF(-5, -5, 5, 10));
 			part.setOrientation(Qet::East);
 				// a butt weld: a dot on the end of the nozzle
 			part.setConnection(PipeConnection::ButtWeld);
 			QVERIFY(part.connectionMark(&dots).isEmpty());
-			QCOMPARE(dots.boundingRect(), QRectF(-4, -4, 8, 8));
+			QCOMPARE(dots.boundingRect(), QRectF(-2, -2, 4, 4));
 				// a plain end: nothing, as before
 			part.setConnection(PipeConnection::PlainEnd);
 			QVERIFY(part.connectionMark(&dots).isEmpty() && dots.isEmpty());
-			QVERIFY(!dark(drawn(), 40, 33));
+			QVERIFY(!dark(drawn(), 40, 36));
 				// the frame of the symbol never counted the mark
 			QCOMPARE(part.sceneGeometricRect(), frame);
 				// any other terminal: nothing
 			part.setConnection(PipeConnection::Flange);
 			part.setMedium(TerminalData::Electrical);
 			QVERIFY(part.connectionMark(&dots).isEmpty() && dots.isEmpty());
-			QVERIFY(!dark(drawn(), 40, 33));
+			QVERIFY(!dark(drawn(), 40, 36));
 			scene.removeItem(&part);
 
 				// a symbol a line runs through, a valve: its side stands for
@@ -1418,7 +1443,7 @@ class tst_connectionmark : public QObject
 				// N2, a plain end facing east, made a socket
 			n2->setConnection(PipeConnection::Socket);
 			QCOMPARE(n2->connectionMark().boundingRect(),
-					 QRectF(PipeConnection::inlineMarkDistance, -10, 10, 20));
+					 QRectF(PipeConnection::inlineMarkDistance, -5, 5, 10));
 		}
 
 			// ---- on paper ----
@@ -1430,12 +1455,12 @@ class tst_connectionmark : public QObject
 			QVERIFY(valve);
 			folio->setDrawTerminals(false);
 			folio->setDisplayGrid(false);
-				// N1 at x 180: the flange of an equipment on it, from y 190 to 210
+				// N1 at x 180: the flange of an equipment on it, from y 195 to 205
 			const QPointF center(180, 200);
-			QVERIFY(!dark(render(folio, center), 40, 33));
+			QVERIFY(!dark(render(folio, center), 40, 36));
 			drawFlanges(project);
-			QVERIFY(dark(render(folio, center), 40, 33));
-			QVERIFY(!dark(render(folio, center), 34, 33));
+			QVERIFY(dark(render(folio, center), 40, 36));
+			QVERIFY(!dark(render(folio, center), 34, 36));
 		}
 
 		void aPipeBeginsAtTheFlangeItBrings()
@@ -1451,18 +1476,19 @@ class tst_connectionmark : public QObject
 			auto *pipe = new Conductor(terminal(valve, QStringLiteral("N2")),
 									   terminal(tank, QStringLiteral("N1")));
 			folio->addItem(pipe);
-				// N2 of the valve at x 220; at x 222, between the body and the
-				// flange 1 mm beyond, the pipe is drawn, then no more
+				// N2 of the valve at x 220; the flange 2 units beyond (step
+				// 10-e-1), where the pipe begins: the 2 units between the body
+				// and the flange are too few for a pixel to tell, the pipe
+				// says where it begins
 			const QPointF center(220, 200);
 			auto light = [](const QImage &image, int x, int y) {
 				return qGray(image.pixel(x, y)) >= 192;
 			};
-			QVERIFY(!light(render(folio, center), 42, 40));
 			drawFlanges(project);
+			QCOMPARE(pipe->pipeStartAt(terminal(valve, QStringLiteral("N2"))), PipeConnection::pipeFlangeDistance);
 			const QImage drawn = render(folio, center);
-			QVERIFY(light(drawn, 42, 40));
 				// the flange of the pipe, and the pipe beyond
-			QVERIFY(dark(drawn, 44, 33));
+			QVERIFY(dark(drawn, 42, 36));
 			QVERIFY(!light(drawn, 50, 40));
 		}
 
@@ -1481,34 +1507,34 @@ class tst_connectionmark : public QObject
 			a->setNozzleConnections({{QStringLiteral("N2"), PipeConnection::QuickCoupling}});
 			auto *pipe = new Conductor(terminal(a, QStringLiteral("N2")), terminal(b, QStringLiteral("N1")));
 			folio->addItem(pipe);
-				// N2 of a at x 220: the arm of its half from x 220 to 226,
-				// that of the pipe from 224 to 230, on the other side; at
-				// x 222, only the arm of the nozzle
+				// N2 of a at x 220: the arm of its half from x 220 to 223,
+				// that of the pipe from 222 to 225, on the other side (step
+				// 10-e-1: half what they were); at x 221, only the arm of the
+				// nozzle, at x 224 only that of the pipe, before its bar at
+				// x 225: drawn 4 pixels a unit for them to tell apart, the
+				// arms at y 195 and 205 (pixels 140 and 180)
 			const QPointF center(220, 200);
-			auto armAt = [](const QImage &image, int y) {
+			const int zoom = 4;
+			auto darkAt = [](const QImage &image, int x, int y) {
 				for (int dy = -1 ; dy <= 1 ; ++dy) {
-					if (qGray(image.pixel(42, y + dy)) < 192) return true;
+					if (qGray(image.pixel(x, y + dy)) < 192) return true;
 				}
 				return false;
 			};
-			const QImage drawn = render(folio, center);
-			QVERIFY(armAt(drawn, 50));
-			QVERIFY(!armAt(drawn, 30));
+			auto armAt = [&](const QImage &image, int y) { return darkAt(image, 41 * zoom, y); };
+			const QImage drawn = render(folio, center, zoom);
+			QVERIFY(armAt(drawn, 180));
+			QVERIFY(!armAt(drawn, 140));
 				// mirrored top to bottom: the half of the nozzle turns over,
 				// the half of the pipe with it
 			a->setVerticalMirror(true);
-			const QImage mirrored = render(folio, center);
-			QVERIFY(armAt(mirrored, 30));
-			QVERIFY(!armAt(mirrored, 50));
+			const QImage mirrored = render(folio, center, zoom);
+			QVERIFY(armAt(mirrored, 140));
+			QVERIFY(!armAt(mirrored, 180));
 				// and the arm of the pipe is on the other side
-			auto pipeArmAt = [](const QImage &image, int y) {
-				for (int dy = -1 ; dy <= 1 ; ++dy) {
-					if (qGray(image.pixel(48, y + dy)) < 192) return true;
-				}
-				return false;
-			};
-			QVERIFY(pipeArmAt(mirrored, 50));
-			QVERIFY(!pipeArmAt(mirrored, 30));
+			auto pipeArmAt = [&](const QImage &image, int y) { return darkAt(image, 44 * zoom, y); };
+			QVERIFY(pipeArmAt(mirrored, 180));
+			QVERIFY(!pipeArmAt(mirrored, 140));
 		}
 };
 

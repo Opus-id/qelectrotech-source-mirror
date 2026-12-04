@@ -236,6 +236,12 @@ class Conductor : public QGraphicsObject
 		void updateTextVisibility();
 		void updateDesignationLook();
 		void refreshDesignation();
+			/// The scale or the module M of the project changed
+			/// (QETProject::replaceProperties()): draw again what is
+			/// measured on paper (PidScale), the width of a pipe or a signal
+			/// line, its stubs of insulation, its leader line. A wire keeps
+			/// its width; only its leader line is drawn again
+		void projectScaleChanged();
 			/// The pieces of the pipe @a whole cut by a symbol, which all took
 			/// its data: only one keeps showing its designation, so that a cut
 			/// never writes it twice. The one nearest to the designation of

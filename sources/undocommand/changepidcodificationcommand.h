@@ -88,8 +88,8 @@ class ChangePidCodificationCommand : public QUndoCommand
 		struct LabelSize
 		{
 			QPointer<DynamicElementTextItem> text;
-			int old_size;
-			int new_size;
+			qreal old_size;
+			qreal new_size;
 		};
 		struct PipeChange
 		{
@@ -102,7 +102,7 @@ class ChangePidCodificationCommand : public QUndoCommand
 		void findCodeUsers(const CodeChanges &changes);
 		void findCounters(const CodeChanges &changes);
 		void setCounters(const Counters &counters);
-		static void setSize(DynamicElementTextItem *text, int size);
+		static void setSize(DynamicElementTextItem *text, qreal size);
 
 		QPointer<QETProject> m_project;
 		PidCodification m_old_codification, m_new_codification;

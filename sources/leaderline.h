@@ -76,9 +76,6 @@ namespace LeaderLine
 	QPointF anchor(const QRectF &text, const QList<QPointF> &points,
 				   const QList<QPointF> &spots, const QList<QRectF> &areas,
 				   qreal margin, const QPointF &fallback);
-
-		/// Drawing units by millimetre (README-PID: 4)
-	constexpr qreal unitsByMillimetre = 4.0;
 }
 
 #endif

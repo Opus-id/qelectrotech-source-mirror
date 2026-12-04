@@ -486,7 +486,7 @@ class Element : public QetGraphicsItem
 			/// The size of the labels of this symbol under @p codification:
 			/// the one of its family, else the one of the symbol. 0 for a
 			/// symbol which is not of a P&ID
-		int labelSize(const PidCodification &codification) const;
+		qreal labelSize(const PidCodification &codification) const;
 			/// Give the labels of this new element the size of its family,
 			/// if @p codification sets one
 		void takeLabelSize(const PidCodification &codification);

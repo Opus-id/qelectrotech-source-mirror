@@ -64,7 +64,8 @@ namespace {
 		if (nozzles != 1) {
 			return false;
 		}
-			//3 mm, at 4 units per mm
+			//Drawing, as large as the symbol: 3 mm at the default module M,
+			//2.4 mm at M = 2.0 (PidScale)
 		const qreal length = 12.0;
 		QPointF way;
 		switch (Qet::orientationFromString(QString::fromUtf8(end.attribute("orientation").as_string())))

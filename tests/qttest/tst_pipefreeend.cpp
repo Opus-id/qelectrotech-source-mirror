@@ -7,6 +7,7 @@
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
 #include "pidfreeend.h"
+#include "pipeconnection.h"
 #include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
@@ -495,11 +496,12 @@ class tst_pipefreeend : public QObject
 			mouse(QEvent::GraphicsSceneMouseMove, handle + QPointF(0, 1), Qt::NoButton, Qt::LeftButton);
 			mouse(QEvent::GraphicsSceneMouseMove, handle + QPointF(0, 40), Qt::NoButton, Qt::LeftButton);
 			mouse(QEvent::GraphicsSceneMouseRelease, handle + QPointF(0, 40), Qt::LeftButton, Qt::NoButton);
-				// no crash: the line goes down between two runs of 7.5 mm
+				// no crash: the line goes down between two runs of pipeExit
 			const qreal y = start.y();
-			const QList<QPointF> moved{QPointF(start.x(), y), QPointF(start.x() + 30, y),
-									   QPointF(start.x() + 30, y + 40), QPointF(end.x() - 30, y + 40),
-									   QPointF(end.x() - 30, y), QPointF(end.x(), y)};
+			const qreal exit = PipeConnection::pipeExit;
+			const QList<QPointF> moved{QPointF(start.x(), y), QPointF(start.x() + exit, y),
+									   QPointF(start.x() + exit, y + 40), QPointF(end.x() - exit, y + 40),
+									   QPointF(end.x() - exit, y), QPointF(end.x(), y)};
 			QCOMPARE(pointsOf(pipe), moved);
 			startTool();
 		}

@@ -57,6 +57,7 @@
 #include <QLineEdit>
 #include <QPainter>
 #include <QScopeGuard>
+#include <QDoubleSpinBox>
 #include <QSpinBox>
 #include <QStyleOptionGraphicsItem>
 #include <QLabel>
@@ -296,7 +297,8 @@ class tst_nozzlediameter : public QObject
 			const qreal gap = TerminalData::nozzleLabelGap;
 			const qreal away = TerminalData::nozzleLabelAway;
 			QVERIFY(gap > PipeConnection::markHalfHeight);
-			QCOMPARE(away, 4.0);
+				// step 10-e-1: half what it was, as the marks
+			QCOMPARE(away, 2.0);
 			const QSizeF name(20, 10);
 			const QSizeF size(30, 10);
 
@@ -4652,7 +4654,7 @@ class tst_nozzlediameter : public QObject
 			PidConfigPage page(&project);
 			auto *box = page.findChild<QCheckBox *>(QStringLiteral("reducer_sizes"));
 			QVERIFY(box && box->isChecked());
-			QVERIFY(page.findChild<QSpinBox *>(QStringLiteral("text_size_pipe")));
+			QVERIFY(page.findChild<QDoubleSpinBox *>(QStringLiteral("text_size_pipe")));
 			box->setChecked(false);
 			page.applyProjectConf();
 			QVERIFY(!project.pidCodification().reducer_sizes);
