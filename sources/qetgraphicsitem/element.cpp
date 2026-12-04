@@ -619,9 +619,11 @@ void Element::updateThinWeight()
 	m_thin_px = thin_px;
 	if (m_picture.isNull())
 		return; //Not drawn yet: buildFromXml() will use m_thin_px
+	m_conductor_picture_color = conductorColor();
 	ElementPictureFactory::instance()->getPictures(
 				m_location, m_picture, m_low_zoom_picture,
-				inkedChoices(m_data.m_options, m_data.m_pid_family), m_thin_px);
+				inkedChoices(m_data.m_options, m_data.m_pid_family), m_thin_px,
+				m_conductor_picture_color);
 	updateSymbolPictures(true);
 	updateDrawnRect();
 	update();
@@ -667,7 +669,8 @@ void Element::updateSymbolPictures(bool force)
 				m_readable_picture,
 				m_readable_low_zoom_picture,
 				inkedChoices(m_data.m_options, m_data.m_pid_family),
-				m_thin_px);
+				m_thin_px,
+				m_conductor_picture_color);
 	updateDrawnRect();
 	update();
 }
@@ -923,7 +926,8 @@ void Element::takePictures()
 	QPicture low_zoom_picture;
 	ElementPictureFactory::instance()->getPictures(m_location, picture, low_zoom_picture,
 												   inkedChoices(m_data.m_options, m_data.m_pid_family),
-												   m_thin_px);
+												   m_thin_px,
+												   m_conductor_picture_color);
 	if (!picture.isNull()) {
 		m_picture = picture;
 		m_low_zoom_picture = low_zoom_picture;
@@ -1653,6 +1657,13 @@ void Element::paint(
 			QGIUtility::drawBoundingRectSelection(this, painter);
 		return;
 	}
+		//The colour of the conductors can change without anything telling
+		//this symbol (the potential types of the project, a wire linked
+		//to it): the drawing is baked with its colour, so look before
+		//drawing when this symbol takes it
+	if (m_takes_conductor_color)
+		updateConductorPicture();
+
 	const bool readable = !m_readable_transform.isIdentity();
 	const QPicture &picture = readable ? m_readable_picture : m_picture;
 	const QPicture &low_zoom_picture = readable ? m_readable_low_zoom_picture
@@ -1966,16 +1977,72 @@ void Element::setShownAsDot(bool dot)
 */
 void Element::drawAsDot(QPainter *painter, const QPointF &meet) const
 {
-	QPen pen(Qt::black);
+		//The colour the conductors are drawn in, black as always when the
+		//symbol does not take it or none is connected yet
+	const QColor color = conductorColor();
+	const QColor ink = color.isValid() ? color : QColor(Qt::black);
+	QPen pen(ink);
 	pen.setWidthF(1);
 	painter->setPen(pen);
 	painter->setRenderHint(QPainter::Antialiasing, false);
 	for (const Terminal *terminal : m_terminals)
 		painter->drawLine(mapFromScene(terminal->dockConductor()), meet);
 	painter->setRenderHint(QPainter::Antialiasing, true);
-	painter->setBrush(Qt::black);
+	painter->setBrush(ink);
 	painter->setPen(Qt::NoPen);
 	painter->drawEllipse(meet, 2.0, 2.0);
+}
+
+/**
+	@brief Element::conductorColor
+	@return the colour the conductors connected to this symbol are drawn
+	in, when this symbol takes it (takesConductorColor()) and they all
+	share it: an invalid colour otherwise, so the symbol keeps the colours
+	its definition gives it. A symbol with nothing connected yet, or with
+	wires of two colours on it, draws as it always did.
+*/
+QColor Element::conductorColor() const
+{
+	if (!m_takes_conductor_color)
+		return QColor();
+
+	QColor color;
+	bool connected = false;
+	for (const Terminal *terminal : m_terminals) {
+		for (const Conductor *conductor : terminal->conductors()) {
+			const QColor here = conductor->drawnColor();
+			if (!connected) {
+				color = here;
+				connected = true;
+			} else if (here != color) {
+				return QColor(); //Two colours: the definition's own
+			}
+		}
+	}
+	return connected ? color : QColor();
+}
+
+/**
+	@brief Element::updateConductorPicture
+	Take the drawing of the symbol again when the colour of its
+	conductors changed, and redraw it. Does nothing while the drawing
+	already shows that colour, which is what every symbol that does not
+	take its conductors' colour gets (an invalid colour throughout).
+*/
+void Element::updateConductorPicture()
+{
+	const QColor color = conductorColor();
+	if (color == m_conductor_picture_color)
+		return;
+	m_conductor_picture_color = color;
+	if (m_picture.isNull())
+		return;
+	ElementPictureFactory::instance()->getPictures(
+				m_location, m_picture, m_low_zoom_picture,
+				inkedChoices(m_data.m_options, m_data.m_pid_family), m_thin_px,
+				m_conductor_picture_color);
+	updateSymbolPictures(true);
+	update();
 }
 
 /**
@@ -2243,6 +2310,8 @@ bool Element::buildFromXml(const QDomElement &xml_def_elmt, int *state)
 	m_corner = m_kind_informations.value(QStringLiteral("corner")).toString() == QLatin1String("true")
 		|| QUuid(xml_def_elmt.firstChildElement(QStringLiteral("uuid")).attribute(QStringLiteral("uuid")))
 			== QUuid(QStringLiteral("{b4bba5d9-a60d-8f6c-a61d-1b18a5c9397d}")); //114_connections/corner.elmt
+	m_takes_conductor_color = m_kind_informations.value(
+		QStringLiteral("takes_conductor_color")).toString() == QLatin1String("true");
 	if (isDrawingAid())
 		ShownKinds::tag(this, ShownKinds::DrawingAids);
 		//load element information
@@ -2312,12 +2381,16 @@ bool Element::buildFromXml(const QDomElement &xml_def_elmt, int *state)
 		}
 	}
 
+		//The drawing is baked with the colour it is taken in: this symbol
+		//takes the colour of its conductors when its definition says so
+	m_conductor_picture_color = conductorColor();
 	ElementPictureFactory *epf = ElementPictureFactory::instance();
 	epf->getPictures(m_location,
 			 m_picture,
 			 m_low_zoom_picture,
 			 inkedChoices(m_data.m_options, m_data.m_pid_family),
-			 m_thin_px);
+			 m_thin_px,
+			 m_conductor_picture_color);
 	updateDrawnRect();
 
 	if(!m_picture.isNull())
@@ -2460,6 +2533,10 @@ Terminal *Element::parseTerminal(const QDomElement &dom_element)
 
 	connect(new_terminal, &Terminal::conductorWasAdded,   this, &Element::watchConductorText);
 	connect(new_terminal, &Terminal::conductorWasRemoved, this, &Element::updateConductorTexts);
+		//The colour this symbol draws in follows the wires on its
+		//terminals, see takesConductorColor()
+	connect(new_terminal, &Terminal::conductorWasAdded,   this, &Element::updateConductorPicture);
+	connect(new_terminal, &Terminal::conductorWasRemoved, this, &Element::updateConductorPicture);
 
 		//Sort from top to bottom and left to right
 	std::sort(m_terminals.begin(),
@@ -5649,13 +5726,26 @@ Element::ReloadPictureResult Element::reloadPicture(bool adopt_frame)
 
 	ElementOptions options;
 	options.fromXml(definition);
+
+		//The definition may have been edited: whether this symbol draws in
+		//the colour of its conductors is read from it, without touching the
+		//rest of m_kind_informations, which the other things this symbol
+		//is tagged with are read from (#802)
+	DiagramContext kinds;
+	kinds.fromXml(definition.firstChildElement(QStringLiteral("kindInformations")),
+				  QStringLiteral("kindInformation"));
+	m_takes_conductor_color = kinds.value(QStringLiteral("takes_conductor_color")).toString()
+			== QLatin1String("true");
+	m_conductor_picture_color = conductorColor();
+
 	QPicture picture;
 	QPicture low_zoom_picture;
 	ElementPictureFactory::instance()->getPictures(m_location,
 												   picture,
 												   low_zoom_picture,
 												   inkedChoices(options, definition.attribute(QStringLiteral("pid_family"))),
-												   m_thin_px);
+												   m_thin_px,
+												   m_conductor_picture_color);
 	if (picture.isNull()) {
 		return ReloadPictureResult::Unavailable;
 	}
@@ -6278,6 +6368,9 @@ void Element::watchConductorText(Conductor *conductor)
 {
 	if (conductor) {
 		connect(conductor, &Conductor::propertiesChange, this, &Element::updateConductorTexts, Qt::UniqueConnection);
+		//Its colour can change too: what this symbol draws in follows it,
+		//see takesConductorColor()
+		connect(conductor, &Conductor::propertiesChange, this, &Element::updateConductorPicture, Qt::UniqueConnection);
 	}
 	updateConductorTexts();
 }

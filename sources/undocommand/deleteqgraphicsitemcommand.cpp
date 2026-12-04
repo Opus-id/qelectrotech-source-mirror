@@ -1116,6 +1116,12 @@ void DeleteQGraphicsItemCommand::undo()
 		}
 	}
 
+		//The wires are back on the sheet: a mark of a cable which stood
+		//on one of them while they were gone takes that wire again
+	if (m_removed_contents.count(DiagramContent::AnyConductor)) {
+		CableManager::rebindOrphanCores(m_diagram->project());
+	}
+
 	QUndoCommand::undo();
 }
 
@@ -1178,6 +1184,13 @@ void DeleteQGraphicsItemCommand::redo()
 			CableManager::refreshLabels(m_diagram->project());
 			break;
 		}
+	}
+
+		//The wires are gone, but the marks of the cable cores they were
+		//stand on: whichever wire comes to stand on one of them again
+		//takes it (CableManager::rebindOrphanCores)
+	if (m_removed_contents.count(DiagramContent::AnyConductor)) {
+		CableManager::rebindOrphanCores(m_diagram->project());
 	}
 
 	QUndoCommand::redo();

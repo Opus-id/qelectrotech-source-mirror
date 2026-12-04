@@ -254,11 +254,14 @@ void makeWire(State &s, Terminal *a, Terminal *b, QUndoCommand *parent)
 	if (same) {
 		props = (*others.cbegin())->properties();
 		for (const Conductor *other : others)
-			if (other->properties() != props)
+				//The block marks one wire and never travels, so it
+				//may not make the wires of a potential differ
+			if (!other->properties().sameValuesAs(props))
 				same = false;
 	}
 	if (same) {
-		conductor->setProperties(props);
+			//A new conductor is never born blocking
+		conductor->setProperties(props.withoutBlock());
 	} else {
 		conductor->setProperties(ConductorProperties::defaultsFor(
 			conductor->medium(), diagram->defaultConductorProperties));
