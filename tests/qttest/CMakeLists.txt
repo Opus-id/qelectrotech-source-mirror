@@ -1603,6 +1603,8 @@ add_executable(
 add_test(NAME tst_sheetbackgroundsetting COMMAND tst_sheetbackgroundsetting)
 target_include_directories(tst_sheetbackgroundsetting PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_sheetbackgroundsetting PRIVATE Qt::Test Qt::Gui)
+set_tests_properties(tst_sheetbackgroundsetting PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # SpaceMouseMotion::map() -- how a 3D mouse sample pans and zooms a view.
 # Pure code with no device or widget behind it, so it is built and run
@@ -3201,6 +3203,10 @@ qet_add_app_test(tst_eplanpartimport tst_eplanpartimport.cpp)
 # drilling pattern, undo, the properties panel and the script API; the heat
 # balance of the enclosure (Cabinet layout > Heat balance of the enclosure).
 qet_add_app_test(tst_panellayout tst_panellayout.cpp)
+# Cabinet layout in 3D: bodies from the sizes of the layout, the glTF file,
+# the picture of the view, a STEP model assigned to a device (read only
+# with Open CASCADE; the test writes its own model), the script API.
+qet_add_app_test(tst_panel3d tst_panel3d.cpp)
 # File > Import sPlan schematic: target, command line, progress and result
 # of the import program, and the menu command (tools/splan_import has the
 # tests of the translation itself).
