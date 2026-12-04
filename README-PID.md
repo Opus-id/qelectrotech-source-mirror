@@ -200,8 +200,9 @@ line.*
   comes before any other. Chosen on the page of the object, or for a whole
   selection in its context menu, in one undo step. On a symbol it is kept
   with the options, in `.qet`, `.qetz` and `.qetdb` files.
-- **Drawn after its kind of line** (ISO 10628-1): main line 1 mm (4 units),
-  secondary 0.5 mm (2 units), auxiliary 0.5 mm dashed. **The kinds are a
+- **Drawn after its kind of line** (ISO 10628-1): main line 1 mm,
+  secondary 0.5 mm, auxiliary 0.5 mm dashed, in mm on paper at any module
+  (with symbols at M = 2.0, 0.7 / 0.35 mm read better). **The kinds are a
   list of the project** (*Lines* tab of the *P&ID* page): a code, a name,
   a width in mm and a pattern among solid, dashes, short dashes and
   dash-dot, with a preview and *Back to the values of ISO 10628-1*; the
@@ -405,7 +406,8 @@ line.*
   hydraulic, capillary, guided electromagnetic, data link
   (`pid_signal_type`, written only when chosen). It stays on its line: it
   is never passed on to the lines connected to it.
-- **Drawn after its type**: a thin line (0.25 mm, 1 unit) in the color the
+- **Drawn after its type**: a thin line (0.25 mm on paper, or the width the
+  project sets) in the color the
   project gives the signal lines (`object_color;signal;#rrggbb`), with the
   mark of its type repeated every 12 mm along each straight run, read from
   the bottom or from the right. The catalogue of eleven marks is fixed in
@@ -889,11 +891,25 @@ line.*
   theirs.
 
 **Scale and paper sizes**
-- P&ID drawings use 4 drawing units per millimetre, close to the 3.78 of
-  the PDF export. Choose the paper size in the *Format* list of the folio
-  properties (A0 to A3 suit a P&ID): widths and symbols come out at about
-  106 % of their nominal size, and a P&ID is not drawn to scale anyway. The
-  default of a new folio is set in the project properties, *New sheet*.
+- A P&ID project is in millimetres, with the **module M** of QElectroTech
+  (project properties): what one grid step of 10 drawing units is on paper.
+  **2.0 mm suits a P&ID.** The symbols of the P&ID collection are counted in
+  grid steps, every terminal on the grid and on the outline of its symbol:
+  a valve, a check valve, a tee 2 × 1 steps (4 × 2 mm at M = 2.0); a pump or
+  another rotating machine a circle of 4 steps (8 mm) with a neck of one
+  step to each nozzle; an instrument bubble 4 steps high, 4 (round) or 6
+  (oval) wide. They are right at any module.
+- What is set in mm keeps its size on paper whatever the module: the widths
+  of the kinds of line, of the signal lines and of the lines of the symbols
+  (*Normal*, *Strong*), the stubs of insulation, the leader lines. What
+  belongs to the drawing (marks of connection, magnets, the free ends)
+  follows the module, as the symbols. Changing the module redraws the folios.
+- Text sizes are in points of the drawing: at M = 2.0 a size of 7.5 points
+  comes out as 6 points would at the old 4 units per mm (multiply by
+  2.5 / M). For instance, at M = 2.0: 7.5 points for the nozzles, 8.75 for
+  the fittings, the lines and the instruments, 10 for the valves, 12.5 for
+  the equipment (CSV lines `text_size;nozzle;7.5`...).
+- The default of a new folio is set in the project properties, *New sheet*.
 - The *P&ID* page of the project properties sets the size of the tags of
   equipment, valves, instruments and fittings (*Labels of fittings*, the
   `pipe` family: reducers, tees...), of the names and diameters of the
