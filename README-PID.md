@@ -679,6 +679,16 @@ line.*
   `tag_model;equipment;...`) or are typed in the *Models* section of the
   *Texts* tab of the *P&ID* page, where *Insert a field* lists the fields
   of each family and an example shows what the model makes.
+- **Tags of valves** (step 10-f): besides the model of the valves, one for
+  the manual valves, the controlled valves (a driven actuator) and the
+  safety valves, each empty one being that of the valves. A valve writes
+  its item code (`{component}`) and the DN of its pipes (`{dn}`):
+  `{component}-{dn}` gives `66KL21-80`, which several valves hold: a tag
+  whose model has no order is never a duplicate. A controlled valve joined
+  by a signal line to one bubble takes its first letter and V, its unit,
+  train and order (`PICSA 4712.02` gives `PV 4712.02`) and follows it;
+  letters typed on the valve stop that, a valve whose line goes keeps its
+  tag, and opening a file changes none.
 - **Tags of a selection**: when several symbols are selected, those whose
   family has a model get a *P&ID tag* frame above the panel of
   QElectroTech, in the properties panel and in *Edit the selected item*:
@@ -1071,7 +1081,10 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<element>` | `<options>` block | `<option name="…" value="…"/>`, among them `pid_status` (`existing`, `demolished`) | the default of each option; to be built | a value is chosen |
 | `.qet`, `<element>` | `<pid_nozzles>` block | `<nozzle name dn od thread connection mark/>`, `mark` = `always`, `never`; on the block, `same_connection`, `same_size`, `same_mark` = `false` | those of the symbol and the project; nozzles linked | a nozzle of the placed symbol is changed, or a link undone |
 | `.qet`, `<element>` | information `pid_train`, `pid_order` (the functional unit is QElectroTech's `plant`) | text | empty | the *Tag* section is filled |
-| `.qet`, `<element>` | information `pid_letters` | letters of identification of an instrument (`PT`) | the identifier of its symbol | the letters of an instrument are typed |
+| `.qet`, `<element>` | information `pid_letters` | letters of identification of an instrument (`PT`) or of a controlled valve (`HV`) | the identifier of its symbol | the letters of an instrument or of a controlled valve are typed |
+| `.qet`, `<element>` | information `pid_loop_letters` | the letters a controlled valve takes from the bubble a signal line joins it to: its first letter and V (`PV`); the valve also takes its `plant`, `pid_train` and `pid_order` | none | a controlled valve follows a bubble; worked out again when the bubble or the line changes, never when a file is read |
+| `.qet`, `<element>` | information `pid_component` | the item code of a valve (`66KL21`), written by `{component}` in a model | none | the *Tag* section of a valve has it |
+| `.qet`, `<pid_codification>`; presentation CSV | `<tag_model family="manual_valve">` (`controlled_valve`, `safety_valve`); CSV `tag_model;manual_valve;{component}-{dn}` | the model of the tags of one kind of valve; `{component}` and `{dn}` (DN of its pipes, `25/50` when they differ) for any valve | the model of the valves (`valve`) | a model of that kind is typed |
 | `.qet`, `<element>` | information `pid_limits_high`, `pid_limits_low` | the limits of the measurement on each side of the centre line of the bubble, in capitals, separated by one space from the nearest to the line outwards (`AH SHH`); written beside the bubble one by line | none | the *Tag* section of an instrument has them |
 | `.qet`, `<element>` | information `pid_analysis` | what an analyser measures, a code of the codification or free text, several separated by a comma (`pH, T°`) | none | the *Tag* section of an instrument has it |
 | `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_limits_high</info_name>` (`pid_limits_low`, `pid_analysis`) | a text of the element as QElectroTech writes them, aligned on its bottom left for the high limits, its top left for the others | none | the *Tag* section placed it, the first time the value was filled; another QElectroTech shows the limits on one line |
