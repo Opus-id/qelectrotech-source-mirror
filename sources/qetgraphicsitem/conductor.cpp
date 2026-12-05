@@ -5249,9 +5249,10 @@ bool isContained(const QPointF &a, const QPointF &b, const QPointF &c) {
 /**
 	@brief Conductor::drawnColor
 	@return the colour the conductor is drawn in: that of a pipe when it has
-	one, that of the status of works of a signal line or of the signal lines
-	of the project, its potential type's when the project draws from them,
-	else its own
+	one, that of the status of works of a signal line, that of the process
+	connections or of the instruments for a process connection, or that of
+	the signal lines of the project, its potential type's when the project
+	draws from them, else its own
 */
 QColor Conductor::drawnColor() const
 {
@@ -5268,6 +5269,17 @@ QColor Conductor::drawnColor() const
 		const QColor status = codification.status_colors.value(m_properties.m_signal.status);
 		if (status.isValid()) {
 			return status;
+		}
+			//A process connection belongs to its instrument (step 10-g, C6):
+			//its own colour, else that of the instruments
+		if (m_properties.m_signal.signal_type == SignalProperties::ProcessConnection) {
+			for (const QString &key : {PidCodification::processConnectionColorKey(),
+									   QStringLiteral("instrument")}) {
+				const QColor own = codification.object_colors.value(key);
+				if (own.isValid()) {
+					return own;
+				}
+			}
 		}
 		const QColor family = codification.object_colors.value(QStringLiteral("signal"));
 		if (family.isValid()) {

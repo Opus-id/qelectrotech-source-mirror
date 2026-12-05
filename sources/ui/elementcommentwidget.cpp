@@ -23,6 +23,7 @@
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/elementtextitemgroup.h>
 #include <qetinformation.h>
+#include <piddataoptions.h>
 #include <pidtooltip.h>
 #include <undocommand/changeelementinformationcommand.h>
 
@@ -38,6 +39,24 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 	AbstractElementPropertiesEditorWidget(parent)
 {
 	auto *layout = new QVBoxLayout(this);
+		//The slope a slope symbol writes above its triangle (step 10-g, C5)
+	if (showsSlope(element)) {
+		m_slope = new QLineEdit(this);
+		m_slope->setObjectName(QStringLiteral("slope"));
+		m_slope->setPlaceholderText(QStringLiteral("5 mm/m"));
+		m_slope->setToolTip(PidToolTip::wrapped(tr("Written above the triangle of the symbol, as it is typed "
+												   "(5 mm/m, 0.5 %); nothing is written when it is empty.")));
+		layout->addWidget(m_slope);
+		connect(m_slope, &QLineEdit::editingFinished, this, [this]() {
+			if (m_live_edit) {
+				apply();
+			}
+		});
+	}
+	if (!showsInformation(element, QETInformation::ELMT_COMMENT)) {
+		setElement(element);
+		return;
+	}
 	m_comment = new QPlainTextEdit(this);
 	m_comment->setObjectName(QStringLiteral("comment"));
 	m_comment->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: where the fluid comes from or goes "
@@ -89,7 +108,16 @@ bool ElementCommentWidget::eventFilter(QObject *watched, QEvent *event)
 bool ElementCommentWidget::isWanted(const Element *element)
 {
 	return element && !element->pidFamily().isEmpty()
-		&& showsInformation(element, QETInformation::ELMT_COMMENT);
+		&& (showsInformation(element, QETInformation::ELMT_COMMENT) || showsSlope(element));
+}
+
+/**
+	@brief ElementCommentWidget::showsSlope
+	See the declaration
+*/
+bool ElementCommentWidget::showsSlope(const Element *element)
+{
+	return element && (element->isSlope() || showsInformation(element, QETInformation::PID_SLOPE));
 }
 
 /**
@@ -136,9 +164,16 @@ void ElementCommentWidget::updateUi()
 	}
 	const QString comment = m_element->elementInformations().value(QETInformation::ELMT_COMMENT).toString();
 		//Set again only when it differs, the cursor staying where it is
-	if (comment != m_comment->toPlainText()) {
+	if (m_comment && comment != m_comment->toPlainText()) {
 		const QSignalBlocker blocker(m_comment);
 		m_comment->setPlainText(comment);
+	}
+	if (m_slope) {
+		const QString slope = m_element->elementInformations().value(QETInformation::PID_SLOPE).toString();
+		if (slope != m_slope->text()) {
+			const QSignalBlocker blocker(m_slope);
+			m_slope->setText(slope);
+		}
 	}
 	if (m_notes) {
 		const QString notes = m_element->elementInformations().value(QETInformation::ELMT_NOTES).toString();
@@ -167,15 +202,32 @@ QUndoCommand *ElementCommentWidget::associatedUndo() const
 			new_information.addValue(key, value);
 		}
 	};
-	put(QETInformation::ELMT_COMMENT, m_comment->toPlainText().trimmed());
+	if (m_comment) {
+		put(QETInformation::ELMT_COMMENT, m_comment->toPlainText().trimmed());
+	}
 	if (m_notes) {
 		put(QETInformation::ELMT_NOTES, m_notes->text().trimmed());
+	}
+	if (m_slope) {
+		put(QETInformation::PID_SLOPE, m_slope->text().trimmed());
 	}
 	if (new_information == old_information) {
 		return nullptr;
 	}
+	const QString text = m_comment ? tr("Change the comment of an element") : tr("Change the slope of a line");
+		//The slope filled the first time: its text is placed above the
+		//triangle in the same change (step 10-g), unless one shows it
+		//already. Emptied, the text stays and shows nothing.
+	if (m_slope && !new_information.value(QETInformation::PID_SLOPE).toString().isEmpty()
+		&& old_information.value(QETInformation::PID_SLOPE).toString().isEmpty()
+		&& !m_element->showsInformationText(QETInformation::PID_SLOPE)) {
+		auto *undo = new QUndoCommand(text);
+		new ChangeElementInformationCommand(m_element, old_information, new_information, undo);
+		PidDataOptions::addTextCommand(m_element, QETInformation::PID_SLOPE, undo);
+		return undo;
+	}
 	auto *undo = new ChangeElementInformationCommand(m_element, old_information, new_information);
-	undo->setText(tr("Change the comment of an element"));
+	undo->setText(text);
 	return undo;
 }
 
@@ -197,5 +249,5 @@ bool ElementCommentWidget::setLiveEdit(bool live_edit)
 
 QString ElementCommentWidget::title() const
 {
-	return tr("Comment");
+	return m_comment ? tr("Comment") : tr("Slope");
 }

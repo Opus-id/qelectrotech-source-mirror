@@ -832,6 +832,20 @@ void PidConfigPage::initWidgets()
 	m_written_texts.value(PidCodification::safetySizeWord())->setToolTip(
 				wrapped(tr("Written before the DN of the nozzles of a safety valve, under its set pressure: "
 						   "\"DN = 25/50\", inlet then outlet")));
+		//What each text of a fail position says, and what it is called in
+		//French (step 10-g; the table of the manual, chapter 6)
+	m_written_texts.value(PidCodification::failTextWord(QStringLiteral("closed")))->setToolTip(
+				wrapped(tr("Written right of the stem of a valve which closes when the energy fails. "
+						   "English: F.C. (fail closed); French: NF (normalement fermée) or FMA "
+						   "(fermeture par manque d'air).")));
+	m_written_texts.value(PidCodification::failTextWord(QStringLiteral("open")))->setToolTip(
+				wrapped(tr("Written right of the stem of a valve which opens when the energy fails. "
+						   "English: F.O. (fail open); French: NO (normalement ouverte) or OMA "
+						   "(ouverture par manque d'air).")));
+	m_written_texts.value(PidCodification::failTextWord(QStringLiteral("locked")))->setToolTip(
+				wrapped(tr("Written right of the stem of a valve which stays where it is when the energy "
+						   "fails. English: F.L. (fail locked, fail last); French: RP (reste en position) "
+						   "or MP (maintien en position).")));
 	m_written_texts.value(PidCodification::reducerSeparatorWord())->setToolTip(
 				wrapped(tr("Written between the two sizes of a reducer, without a space: \"80×50\", "
 						   "\"80x50\" or \"80/50\"")));
@@ -2560,6 +2574,10 @@ void PidConfigPage::fillTable()
 	for (int i = 0 ; i < object_keys.size() ; ++i) {
 		add(ObjectFamily, tr("Family of objects"), object_keys.at(i), objects.at(i));
 	}
+		//The lines from a bubble to the process (step 10-g, C6): none, those
+		//of the instruments, else of the signal lines
+	add(ObjectFamily, tr("Family of objects"), PidCodification::processConnectionColorKey(),
+		tr("Process connections"));
 		//The stubs of the insulated parts of the lines (step 7d)
 	add(ObjectFamily, tr("Insulation"), PidCodification::insulationColorKey(),
 		tr("Stubs of an insulation (hatches)"));

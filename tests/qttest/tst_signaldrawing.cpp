@@ -293,6 +293,49 @@ class tst_signaldrawing : public QObject
 			QCOMPARE(line->drawnColor(), line_before);
 		}
 
+			// A process connection (step 10-g, C6): its own colour, else that
+			// of the instruments, else that of the signal lines; a status of
+			// works first. Another signal line keeps that of the signal lines.
+		void aProcessConnectionTakesItsOwnColourThenThatOfTheInstruments()
+		{
+			Conductor *process = draw(m_signals);
+			Conductor *line = draw(m_signals);
+			Conductor *wire = draw(m_electrical);
+			QVERIFY(process && line && wire);
+			setType(process, SignalProperties::ProcessConnection);
+			const QColor process_before = process->drawnColor();
+			const QColor wire_before = wire->drawnColor();
+
+			m_project.setPidCodification(PidCodification::fromCsv(QStringLiteral(
+				"object_color;signal;#0000ff\n")));
+			QCOMPARE(process->drawnColor(), QColor(0, 0, 255));
+
+			m_project.setPidCodification(PidCodification::fromCsv(QStringLiteral(
+				"object_color;signal;#0000ff\nobject_color;instrument;#008000\n")));
+			QCOMPARE(process->drawnColor(), QColor(0, 0x80, 0));
+			QCOMPARE(line->drawnColor(), QColor(0, 0, 255));
+			QCOMPARE(wire->drawnColor(), wire_before);
+				// drawn in it
+			QVERIFY(picture(process).pixelsOf(QColor(0, 0x80, 0)) > 0);
+
+			m_project.setPidCodification(PidCodification::fromCsv(QStringLiteral(
+				"object_color;signal;#0000ff\nobject_color;instrument;#008000\n"
+				"object_color;process_connection;#ff0000\nstatus_color;demolished;#00ffff\n")));
+			QCOMPARE(PidCodification::processConnectionColorKey(), QStringLiteral("process_connection"));
+			QCOMPARE(process->drawnColor(), QColor(Qt::red));
+			QCOMPARE(line->drawnColor(), QColor(0, 0, 255));
+			ConductorProperties p = process->properties();
+			p.m_signal.status = QStringLiteral("demolished");
+			process->setProperties(p);
+			QCOMPARE(process->drawnColor(), QColor(0, 0xff, 0xff));
+			p.m_signal.status.clear();
+			process->setProperties(p);
+
+			m_project.setPidCodification(PidCodification());
+			QCOMPARE(process->drawnColor(), process_before);
+			QCOMPARE(wire->drawnColor(), wire_before);
+		}
+
 			// ---- its marks ----
 		void eachTypeOfSignalHasItsMarksAlongTheLine()
 		{

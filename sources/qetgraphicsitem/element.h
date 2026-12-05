@@ -302,7 +302,9 @@ class Element : public QetGraphicsItem
 				  valve, even empty, on the edge the label keeps (step
 				  10-f-3): centred, or from the side of an angle valve;
 				- PID_FAIL_TEXT, right of the arrow of the fail position,
-				  the foot of its letters no lower than the arrow.
+				  the foot of its letters no lower than the arrow;
+				- PID_SLOPE, centred above the triangle of a slope symbol,
+				  from which it grows (step 10-g, C5).
 				The tag section of an instrument bubble places the limits
 				and PID_ANALYSIS when they are first filled.
 			*/
@@ -473,8 +475,16 @@ class Element : public QetGraphicsItem
 		bool isFlowArrow() const {
 			return m_data.m_pid_role == QLatin1String("flow_arrow");
 		}
+			/// True for a slope symbol (pid_role="slope", step 10-g, C5): a
+			/// triangle above the line, as the PipeSlopeSymbol of DEXPI, and
+			/// the slope typed in its P&ID tab (QETInformation::PID_SLOPE)
+			/// written above it. Nothing stops there.
+		bool isSlope() const {
+			return m_data.m_pid_role == QLatin1String("slope");
+		}
 			/// A mark on the line, no piece: a spec break, an insulation
-			/// limit, a jacket limit, a flow arrow (ElementData::isLineMarkRole()). It
+			/// limit, a jacket limit, a flow arrow, a slope (step 10-g)
+			/// (ElementData::isLineMarkRole()). It
 			/// never draws a connection, the pipes are drawn into its
 			/// middle, and a symbol placed against it meets the connection
 			/// beyond it, as if it were not there.

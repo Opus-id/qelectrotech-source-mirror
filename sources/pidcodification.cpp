@@ -1343,7 +1343,8 @@ bool PidCodification::isDataName(const QString &name)
 							PidTag::componentKey(), QETInformation::PID_TAG_ID,
 							QETInformation::PID_TAG_REST, QETInformation::PID_STANDBY_TEXT,
 							QETInformation::PID_SPEED_TEXT, QETInformation::PID_SET_PRESSURE,
-							QETInformation::PID_SAFETY_TEXT, QETInformation::PID_FAIL_TEXT};
+							QETInformation::PID_SAFETY_TEXT, QETInformation::PID_FAIL_TEXT,
+							QETInformation::PID_SLOPE};
 	return !taken.contains(dataPrefix() + name);
 }
 

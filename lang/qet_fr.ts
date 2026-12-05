@@ -8974,6 +8974,18 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <source>Comment</source>
         <translation>Commentaire</translation>
     </message>
+    <message>
+        <source>Written above the triangle of the symbol, as it is typed (5 mm/m, 0.5 %); nothing is written when it is empty.</source>
+        <translation>Écrite au-dessus du triangle du symbole, telle qu&apos;elle est tapée (5 mm/m, 0,5 %) ; rien n&apos;est écrit quand elle est vide.</translation>
+    </message>
+    <message>
+        <source>Change the slope of a line</source>
+        <translation>Modifier la pente d&apos;une ligne</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Pente</translation>
+    </message>
 </context>
 <context>
     <name>ElementTagWidget</name>
@@ -19516,6 +19528,22 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     <message>
         <source>Between the two sizes of a reducer:</source>
         <translation>Entre les deux tailles d&apos;une réduction :</translation>
+    </message>
+    <message>
+        <source>Process connections</source>
+        <translation>Liaisons au procédé</translation>
+    </message>
+    <message>
+        <source>Written right of the stem of a valve which closes when the energy fails. English: F.C. (fail closed); French: NF (normalement fermée) or FMA (fermeture par manque d&apos;air).</source>
+        <translation>Texte écrit à droite de la tige d&apos;une vanne qui se ferme quand l&apos;énergie manque. Anglais : F.C. (fail closed) ; français : NF (normalement fermée) ou FMA (fermeture par manque d&apos;air).</translation>
+    </message>
+    <message>
+        <source>Written right of the stem of a valve which opens when the energy fails. English: F.O. (fail open); French: NO (normalement ouverte) or OMA (ouverture par manque d&apos;air).</source>
+        <translation>Texte écrit à droite de la tige d&apos;une vanne qui s&apos;ouvre quand l&apos;énergie manque. Anglais : F.O. (fail open) ; français : NO (normalement ouverte) ou OMA (ouverture par manque d&apos;air).</translation>
+    </message>
+    <message>
+        <source>Written right of the stem of a valve which stays where it is when the energy fails. English: F.L. (fail locked, fail last); French: RP (reste en position) or MP (maintien en position).</source>
+        <translation>Texte écrit à droite de la tige d&apos;une vanne qui reste où elle est quand l&apos;énergie manque. Anglais : F.L. (fail locked, fail last) ; français : RP (reste en position) ou MP (maintien en position).</translation>
     </message>
 </context>
 <context>
@@ -33319,6 +33347,10 @@ Comment voulez-vous les placer ?</translation>
         <source>Fail position, text</source>
         <translation>Position par manque d&apos;énergie, texte</translation>
     </message>
+    <message>
+        <source>Slope</source>
+        <translation>Pente</translation>
+    </message>
 </context>
 <context>
     <name>QTextOrientationWidget</name>
@@ -38509,6 +38541,10 @@ Les autres champs ne sont pas utilisés.</translation>
     <message>
         <source>The kind of object the symbol stands for, in one word such as &quot;pump&quot; or &quot;tank&quot;, the same on every symbol of that kind. The lists of a project give it for each symbol.</source>
         <translation>Le genre d&apos;objet que le symbole représente, en un mot comme « pump » ou « tank », le même sur tous les symboles de ce genre. Les listes d&apos;un projet le donnent pour chaque symbole.</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Pente</translation>
     </message>
 </context>
 <context>

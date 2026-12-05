@@ -260,8 +260,11 @@ QString PidTag::safetyValveKey() { return QStringLiteral("safety_valve"); }
 
 bool PidTag::isControlled(const QString &command)
 {
+		//By hand under a valve box too (step 10-g: it was taken for a
+		//controlled valve)
 	static const QStringList unpowered{QString(), QStringLiteral("none"), QStringLiteral("manual"),
-									   QStringLiteral("float"), QStringLiteral("counterweight")};
+									   QStringLiteral("key_box"), QStringLiteral("float"),
+									   QStringLiteral("counterweight")};
 	return !unpowered.contains(command.trimmed());
 }
 

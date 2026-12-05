@@ -1705,6 +1705,105 @@ class tst_elementtag : public QObject
 			properties.setElement(plain);
 			QVERIFY(!properties.findChild<ElementCommentWidget *>());
 		}
+
+			// Step 10-g, C5: a slope symbol (pid_role="slope", the triangle of
+			// C01 a quarter of a step above the line) has its slope in its
+			// P&ID tab, a section of its own; filled the first time, its text
+			// is placed centred above the triangle, at the size of the texts
+			// of its family, in the same change; it grows away from the
+			// triangle, its middle kept
+		void aSlopeSymbolWritesItsSlopeAboveItsTriangle()
+		{
+			m_project->setPidCodification(PidCodification::fromCsv(QStringLiteral("text_size;pipe;8.8\n")));
+			QDomDocument ds, da;
+			ds.setContent(QStringLiteral(
+				"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"pipe\" "
+				"pid_inline=\"true\" pid_role=\"slope\" width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+				"<uuid uuid=\"{eeeeeeee-0000-0000-0000-00000000000e}\"/><names><name lang=\"en\">S</name></names>"
+				"<description><polygon x1=\"-20\" y1=\"-2.5\" x2=\"-20\" y2=\"-12.5\" x3=\"20\" y3=\"-2.5\" "
+				"closed=\"true\" style=\"line-style:normal;line-weight:normal;filling:none;color:black\"/>"
+				"<terminal uuid=\"{%1}\" name=\"N1\" x=\"-20\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+				"<terminal uuid=\"{%2}\" name=\"N2\" x=\"20\" y=\"0\" orientation=\"e\" type=\"Generic\" medium=\"pipe\"/>"
+				"</description></definition>")
+				.arg(QUuid::createUuid().toString(QUuid::WithoutBraces),
+					 QUuid::createUuid().toString(QUuid::WithoutBraces)));
+			Element *slope = place(m_folio, add(*m_project, "slope.elmt", ds.documentElement()));
+			Element *arrow = place(m_folio, add(*m_project, "arrow2.elmt",
+				definition(da, "ffffffff-0000-0000-0000-00000000000f", "A",
+						   QStringLiteral("pid_family=\"pipe\""), true, {QStringLiteral("comment")})));
+			QVERIFY(slope && arrow);
+			QVERIFY(slope->isSlope());
+			QVERIFY(slope->isLineMark());
+			QVERIFY(!slope->isFlowArrow());
+			QVERIFY(ElementCommentWidget::isWanted(slope));
+			QVERIFY(ElementCommentWidget::showsSlope(slope));
+			QVERIFY(!ElementCommentWidget::showsSlope(arrow));
+			QVERIFY(!slope->showsInformationText(QETInformation::PID_SLOPE));
+			QCOMPARE(QETInformation::translatedInfoKey(QETInformation::PID_SLOPE), QStringLiteral("Slope"));
+				// not a name a data field of the project may take
+			QVERIFY(!PidCodification::isDataName(QStringLiteral("slope")));
+
+			ElementPropertiesWidget properties(slope);
+			auto *section = properties.findChild<ElementCommentWidget *>();
+			QVERIFY(section);
+			QVERIFY(section->slopeField());
+			QVERIFY(!section->commentField());
+			QCOMPARE(section->title(), QStringLiteral("Slope"));
+			section->setLiveEdit(true);
+			const int steps = m_folio->undoStack().count();
+			section->slopeField()->setText(QStringLiteral("5 mm/m"));
+			emit section->slopeField()->editingFinished();
+			QCOMPARE(slope->elementInformations().value(QETInformation::PID_SLOPE).toString(),
+					 QStringLiteral("5 mm/m"));
+				// one change: the slope and its text
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+			DynamicElementTextItem *text = nullptr;
+			for (DynamicElementTextItem *t : slope->dynamicTextItems()) {
+				if (t->infoName() == QETInformation::PID_SLOPE) {
+					text = t;
+				}
+			}
+			QVERIFY(text);
+			QCOMPARE(text->toPlainText(), QStringLiteral("5 mm/m"));
+				// the size of the texts of the pipes (tenths of a point)
+			QCOMPARE(text->font().pointSizeF(), 8.8);
+				// the letters, without the margin of their box
+			const auto place_of = [slope](const DynamicElementTextItem *t) {
+				const qreal margin = t->document()->documentMargin();
+				return t->mapRectToItem(slope, t->boundingRect()).adjusted(margin, margin, -margin, -margin);
+			};
+			const QRectF first = place_of(text);
+				// centred on the triangle, above it, clear of it
+			QVERIFY2(qAbs(first.center().x()) < 1, qPrintable(QString::number(first.center().x())));
+			QVERIFY2(first.bottom() < -12.5, qPrintable(QString::number(first.bottom())));
+			QVERIFY2(first.bottom() > -20, qPrintable(QString::number(first.bottom())));
+
+				// longer: still centred, its foot where it was
+			section->slopeField()->setText(QStringLiteral("10 mm/m (min.)"));
+			emit section->slopeField()->editingFinished();
+			QCOMPARE(text->toPlainText(), QStringLiteral("10 mm/m (min.)"));
+			const QRectF longer = place_of(text);
+			QVERIFY(longer.width() > first.width());
+			QVERIFY2(qAbs(longer.center().x()) < 1, qPrintable(QString::number(longer.center().x())));
+			QVERIFY(qAbs(longer.bottom() - first.bottom()) < 0.5);
+
+				// undone: the first slope, then nothing, and no text
+			m_folio->undoStack().undo();
+			QCOMPARE(section->slopeField()->text(), QStringLiteral("5 mm/m"));
+			m_folio->undoStack().undo();
+			QVERIFY(slope->elementInformations().value(QETInformation::PID_SLOPE).toString().isEmpty());
+			QVERIFY(!slope->showsInformationText(QETInformation::PID_SLOPE));
+			QVERIFY(section->slopeField()->text().isEmpty());
+
+				// from a slope to an arrow of inlet: the comment section
+			properties.setElement(arrow);
+			section = properties.findChild<ElementCommentWidget *>();
+			QVERIFY(section);
+			QVERIFY(section->commentField());
+			QVERIFY(!section->slopeField());
+			QCOMPARE(section->title(), QStringLiteral("Comment"));
+			m_project->setPidCodification(PidCodification());
+		}
 };
 
 QET_APP_TEST_MAIN(tst_elementtag)

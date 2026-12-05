@@ -722,6 +722,10 @@ class PidCodification
 			/// containment pipes in object_colors (step 8r-1); none: that of
 			/// the pipe. A status of works comes first.
 		static QString jacketColorKey() { return QStringLiteral("jacket"); }
+			/// The key of the colour of the process connections in
+			/// object_colors (step 10-g, C6); none: that of the instruments,
+			/// else that of the signal lines. A status of works comes first.
+		static QString processConnectionColorKey() { return QStringLiteral("process_connection"); }
 			/// The patterns of dashes a kind of line may be drawn with (step
 			/// 8r-6): a fixed list, in widths of the line, as the dashes of
 			/// QElectroTech

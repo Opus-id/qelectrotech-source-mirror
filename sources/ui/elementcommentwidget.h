@@ -38,6 +38,11 @@ class QPlainTextEdit;
 	%{notes}"); one which shows its notes there also gets a line for them:
 	the tag of the equipment on the other side. Both are applied as one change.
 	The Informations tab is not there to type them on a folio report.
+
+	A slope symbol (step 10-g, C5) shows its slope above its triangle (the
+	element information QETInformation::PID_SLOPE): the section, then called
+	"Slope", has a line for it alone, no comment. Filled the first time, the
+	text is placed in the same change (Element::newPidText()).
 */
 class ElementCommentWidget : public AbstractElementPropertiesEditorWidget
 {
@@ -45,11 +50,15 @@ class ElementCommentWidget : public AbstractElementPropertiesEditorWidget
 	public:
 		explicit ElementCommentWidget(Element *element, QWidget *parent = nullptr);
 
-			/// Whether @p element is a P&ID symbol which shows its comment
+			/// Whether @p element is a P&ID symbol which shows its comment or
+			/// its slope
 		static bool isWanted(const Element *element);
 			/// Whether a text of @p element shows its information @p key:
 			/// read alone, or as %{key} in a composite text
 		static bool showsInformation(const Element *element, const QString &key);
+			/// Whether @p element is a slope symbol, or shows a slope
+			/// (QETInformation::PID_SLOPE): the section has a line for it
+		static bool showsSlope(const Element *element);
 
 		void setElement(Element *element) override;
 		void apply() override;
@@ -58,9 +67,12 @@ class ElementCommentWidget : public AbstractElementPropertiesEditorWidget
 		void updateUi() override;
 		bool setLiveEdit(bool live_edit) override;
 
+			/// nullptr when the symbol does not show its comment
 		QPlainTextEdit *commentField() const { return m_comment; }
 			/// The tag on the other side; nullptr when the symbol does not show it
 		QLineEdit *notesField() const { return m_notes; }
+			/// The slope; nullptr when the symbol does not show it
+		QLineEdit *slopeField() const { return m_slope; }
 
 	protected:
 		bool eventFilter(QObject *watched, QEvent *event) override;
@@ -68,6 +80,7 @@ class ElementCommentWidget : public AbstractElementPropertiesEditorWidget
 	private:
 		QPlainTextEdit *m_comment = nullptr;
 		QLineEdit *m_notes = nullptr;
+		QLineEdit *m_slope = nullptr;
 };
 
 #endif // ELEMENTCOMMENTWIDGET_H

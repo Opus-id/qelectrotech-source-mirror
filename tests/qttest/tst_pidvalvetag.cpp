@@ -294,6 +294,10 @@ class tst_pidvalvetag : public QObject
 			QVERIFY(PidTag::isControlled(QStringLiteral("diaphragm")));
 			QVERIFY(PidTag::isControlled(QStringLiteral("solenoid")));
 			QVERIFY(!PidTag::isControlled(QStringLiteral("manual")));
+				// step 10-g: by hand under a valve box; the actuator "general"
+				// of C01 is a driven one
+			QVERIFY(!PidTag::isControlled(QStringLiteral("key_box")));
+			QVERIFY(PidTag::isControlled(QStringLiteral("general")));
 			QVERIFY(!PidTag::isControlled(QStringLiteral("none")));
 			QVERIFY(!PidTag::isControlled(QStringLiteral("float")));
 			QVERIFY(!PidTag::isControlled(QStringLiteral("counterweight")));

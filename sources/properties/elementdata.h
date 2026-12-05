@@ -409,17 +409,19 @@ class ElementData : public PropertiesInterface
 			/// "jacket_limit", where the jacket of a double containment
 			/// line stops (Element::isJacketLimit());
 			/// "flow_arrow", the arrow of the direction of flow, a drawing
-			/// only (Element::isFlowArrow()); none for any other symbol. A
-			/// role this version does not know is kept as it is.
+			/// only (Element::isFlowArrow()); "slope", the slope of a line,
+			/// a drawing with its text (step 10-g, C5); none for any other
+			/// symbol. A role this version does not know is kept as it is.
 		QString m_pid_role;
 			/// True for the roles of a mark on the line, no piece (@see
 			/// Element::isLineMark()): a spec break, an insulation limit,
-			/// a jacket limit, a flow arrow
+			/// a jacket limit, a flow arrow, a slope
 		static bool isLineMarkRole(const QString &role) {
 			return role == QLatin1String("spec_break")
 				|| role == QLatin1String("insulation_limit")
 				|| role == QLatin1String("jacket_limit")
-				|| role == QLatin1String("flow_arrow");
+				|| role == QLatin1String("flow_arrow")
+				|| role == QLatin1String("slope");
 		}
 			/// The large side of a reducer, by the name of its nozzle
 			/// (attribute pid_large="N1", Element::largeNozzle()): a large

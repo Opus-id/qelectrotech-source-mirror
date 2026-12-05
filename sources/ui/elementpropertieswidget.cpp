@@ -168,7 +168,12 @@ void ElementPropertiesWidget::setElement(Element *element)
 		   && ElementCommentWidget::isWanted(previous_element)
 				== ElementCommentWidget::isWanted(m_element)
 		   && ElementCommentWidget::showsInformation(previous_element, QETInformation::ELMT_NOTES)
-				== ElementCommentWidget::showsInformation(m_element, QETInformation::ELMT_NOTES))
+				== ElementCommentWidget::showsInformation(m_element, QETInformation::ELMT_NOTES)
+				//...the comment and the slope (step 10-g): one section or the other
+		   && ElementCommentWidget::showsInformation(previous_element, QETInformation::ELMT_COMMENT)
+				== ElementCommentWidget::showsInformation(m_element, QETInformation::ELMT_COMMENT)
+		   && ElementCommentWidget::showsSlope(previous_element)
+				== ElementCommentWidget::showsSlope(m_element))
 		{
 			bool chained_changed = false;
 			if (m_element->linkType() & Element::AllReport) {

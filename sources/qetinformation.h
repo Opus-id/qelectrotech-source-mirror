@@ -82,6 +82,10 @@ namespace QETInformation
 		//Stored, filled in the tag section of a safety valve (step 10-f-2):
 		//its set pressure, as it is typed ("6 barg")
 	static QString PID_SET_PRESSURE                  = "pid_set_pressure";
+		//Stored, filled in the P&ID tab of a slope symbol (step 10-g, C5)
+		//and written by it above its triangle: the slope of the line, as it
+		//is typed ("5 mm/m", "0.5 %")
+	static QString PID_SLOPE                         = "pid_slope";
 		//Not stored: what a safety valve writes under its tag, its set
 		//pressure and the DN of its nozzles ("P = 6 barg\nDN = 25/50"),
 		//and what a controlled valve writes of its fail position ("F.C.")

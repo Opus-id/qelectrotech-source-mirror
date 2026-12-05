@@ -964,13 +964,17 @@ class tst_pidcolors : public QObject
 				PidConfigPage page(&m_project);
 				auto *table = page.findChild<QTableWidget *>(QStringLiteral("color_table"));
 				QVERIFY(table);
-					// two families of fluid, five of object, the stubs of an
-					// insulation and of a heat tracing (step 7d), the jacket of a
-					// double containment pipe (step 8r-1), two statuses
-				QCOMPARE(table->rowCount(), 12);
-				QCOMPARE(table->item(7, 1)->text(), QStringLiteral("Stubs of an insulation (hatches)"));
-				QCOMPARE(table->item(8, 1)->text(), QStringLiteral("Stubs of a heat tracing (dashes)"));
-				QCOMPARE(table->item(9, 1)->text(), QStringLiteral("Jacket of a double containment pipe"));
+					// two families of fluid, five of object, the process
+					// connections (step 10-g), the stubs of an insulation and
+					// of a heat tracing (step 7d), the jacket of a double
+					// containment pipe (step 8r-1), two statuses
+				QCOMPARE(table->rowCount(), 13);
+				QCOMPARE(table->item(7, 1)->text(), QStringLiteral("Process connections"));
+				QCOMPARE(table->item(7, 0)->data(Qt::UserRole + 1).toString(),
+						 PidCodification::processConnectionColorKey());
+				QCOMPARE(table->item(8, 1)->text(), QStringLiteral("Stubs of an insulation (hatches)"));
+				QCOMPARE(table->item(9, 1)->text(), QStringLiteral("Stubs of a heat tracing (dashes)"));
+				QCOMPARE(table->item(10, 1)->text(), QStringLiteral("Jacket of a double containment pipe"));
 
 				page.setColor(PidConfigPage::FluidFamily, QStringLiteral("E"), QColor(0, 0, 255));
 				page.setColor(PidConfigPage::ObjectFamily, QStringLiteral("pipe"), QColor(1, 1, 1));
@@ -985,16 +989,16 @@ class tst_pidcolors : public QObject
 				table->selectRow(0);
 				table->setSelectionMode(QAbstractItemView::MultiSelection);
 				table->selectRow(1);
-				table->selectRow(10);
+				table->selectRow(11);
 				page.setColorOfSelection(QColor(3, 3, 3));
 				QCOMPARE(table->item(0, 2)->text(), QColor(3, 3, 3).name());
 				QCOMPARE(table->item(1, 2)->text(), QColor(3, 3, 3).name());
-				QCOMPARE(table->item(10, 2)->text(), QColor(3, 3, 3).name());
+				QCOMPARE(table->item(11, 2)->text(), QColor(3, 3, 3).name());
 					// the selection stays, for what comes next
 				QCOMPARE(table->selectionModel()->selectedRows().size(), 3);
 				page.setColorOfSelection(QColor());
 				QVERIFY(table->item(0, 2)->text().isEmpty());
-				QVERIFY(table->item(10, 2)->text().isEmpty());
+				QVERIFY(table->item(11, 2)->text().isEmpty());
 				page.setColor(PidConfigPage::FluidFamily, QStringLiteral("E"), QColor(0, 0, 255));
 				page.setColor(PidConfigPage::Status, QStringLiteral("existing"), QColor(2, 2, 2));
 				page.applyProjectConf();
@@ -1062,6 +1066,21 @@ class tst_pidcolors : public QObject
 				auto *button = page.findChild<QPushButton *>(name);
 				QVERIFY(button);
 				QVERIFY2(Qt::mightBeRichText(button->toolTip()), qPrintable(name));
+			}
+				// step 10-g: each text of a fail position says what it means
+				// and its French names, cut on several lines
+			const QList<std::pair<QString, QStringList>> fail_texts{
+				{QStringLiteral("closed"), {QStringLiteral("F.C."), QStringLiteral("NF"), QStringLiteral("FMA")}},
+				{QStringLiteral("open"), {QStringLiteral("F.O."), QStringLiteral("NO"), QStringLiteral("OMA")}},
+				{QStringLiteral("locked"), {QStringLiteral("F.L."), QStringLiteral("RP"), QStringLiteral("MP")}}};
+			for (const auto &[position, words] : fail_texts) {
+				auto *field = page.findChild<QLineEdit *>(PidCodification::failTextWord(position));
+				QVERIFY2(field, qPrintable(position));
+				const QString tip = field->toolTip();
+				QVERIFY2(Qt::mightBeRichText(tip), qPrintable(position));
+				for (const QString &word : words) {
+					QVERIFY2(tip.contains(word), qPrintable(position + QLatin1Char(' ') + word));
+				}
 			}
 		}
 

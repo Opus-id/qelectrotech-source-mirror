@@ -5564,13 +5564,16 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 	const bool high = info_name == QETInformation::PID_LIMITS_HIGH;
 	const bool low = info_name == QETInformation::PID_LIMITS_LOW;
 	const bool analysis = info_name == QETInformation::PID_ANALYSIS;
+	const bool slope = info_name == QETInformation::PID_SLOPE;
 	auto *text = new DynamicElementTextItem(this);
 	text->setTextFrom(DynamicElementTextItem::ElementInfo);
 	text->setInfoName(info_name);
 		//It stays where it is put when what it reads changes (centred, from
 		//its left, or from its bottom: high limits grow upwards, away from
-		//the centre line), and level when the symbol turns
+		//the centre line, a slope away from its triangle), and level when
+		//the symbol turns
 	text->setAlignment((speed || fail) ? Qt::AlignLeft | Qt::AlignVCenter
+							 : slope ? Qt::AlignHCenter | Qt::AlignBottom
 							 : high ? Qt::AlignLeft | Qt::AlignBottom
 									: (low || analysis) ? Qt::AlignLeft | Qt::AlignTop
 														: Qt::AlignHCenter | Qt::AlignTop);
@@ -5665,6 +5668,16 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 			left = qMax(left, actuator.right());
 		}
 		text->setPos(left + 2 - margin, top);
+		return text;
+	}
+
+	if (slope)
+	{
+			//Above the triangle of a slope symbol, centred on it (step 10-g,
+			//C5), the foot of its letters as far from it as the triangle is
+			//from the line: clear of the line, as the triangle
+		const QRectF drawn = drawingRect();
+		text->setPos(drawn.center().x() - room.width() / 2, drawn.top() - 2 - room.height() + margin);
 		return text;
 	}
 
@@ -5969,7 +5982,7 @@ bool Element::canChangeLocationTo(const ElementsLocation &location) const
 	const QString new_role = definition.attribute(QStringLiteral("pid_role")).trimmed();
 	for (const QString &role : {QStringLiteral("reducer"), QStringLiteral("spec_break"),
 								QStringLiteral("insulation_limit"), QStringLiteral("jacket_limit"),
-								QStringLiteral("flow_arrow")}) {
+								QStringLiteral("flow_arrow"), QStringLiteral("slope")}) {
 		if ((new_role == role) != (m_data.m_pid_role == role)) {
 			return false;
 		}
