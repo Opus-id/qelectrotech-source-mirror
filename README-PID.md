@@ -906,7 +906,9 @@ line.*
   only when every symbol selected does, *Correct* never proposes it, and it
   draws as its default; the choice made for it is forgotten with the
   change that hides it, in the same undo step (also by *Change type*), so
-  that it comes back at its default. The element editor shows such a symbol case by case: its
+  that it comes back at its default. The text it had placed (the fail
+  position of a valve) goes in the same step, put back where it was by
+  the undo; *None* chosen while the option is offered keeps it, empty. The element editor shows such a symbol case by case: its
   bar *Options preview* has a list of the values of each option (none for
   an option the values picked hide), and
   hides the parts of the other cases (only on screen; the file keeps
