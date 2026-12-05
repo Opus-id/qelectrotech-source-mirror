@@ -785,6 +785,16 @@ line.*
   speeds. It shows `pid_speed_text`, never stored, empty while the speed
   is fixed or variable. What it writes is a setting of the presentation
   (`text_option;two_speeds_text;2V`; none: `2S`, translated).
+- **Safety valves and fail positions** (step 10-f-2): the set pressure of
+  a safety valve, typed in its *Tag* section, places under its tag one
+  text of two lines, `P = 6 barg` and `DN = 25/50` (the DN of its
+  nozzles, inlet then outlet), which follows the pipes. A controlled
+  valve shows where it goes on loss of energy as the project says: the
+  arrow on its stem (the default), its text right of the stem (`F.C.`,
+  `F.O.`, `F.L.`), both, or nothing; every valve follows at once. The
+  text is placed as soon as a fail position is chosen, empty while the
+  project draws the arrow alone. The words are settings of the
+  presentation (page *P&ID*, *Texts* tab).
 - **Line designation**: the model of the lines in the presentation of the
   project (CSV line `tag_model;line;{fluid} {size} {material}`, or the
   *Models* section of the *Texts* tab) puts the
@@ -1115,6 +1125,11 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_standby_text</info_name>` | a text of the element as QElectroTech writes them | none | the *Data* section placed the text of a spare; another QElectroTech shows it empty |
 | `.qet`, `<pid_codification>` | `two_speeds_text` | what a motor with two speeds writes on the folio | `2S`, translated (`2V` in French) | the project has a text of its own |
 | `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_speed_text</info_name>` | a text of the element as QElectroTech writes them | none | the option `speed` of the symbol came to `two_speeds`; another QElectroTech shows it empty |
+| `.qet`, `<element>` | information `pid_set_pressure` | the set pressure of a safety valve, as typed (`6 barg`) | none | the *Tag* section of a safety valve has it |
+| `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_safety_text</info_name>` (`pid_fail_text`) | a text of the element as QElectroTech writes them: two lines under a safety valve (`P = 6 barg`, `DN = 25/50`), the fail position right of the stem of a controlled valve (`F.C.`) | none | the set pressure was first filled; a fail position was chosen (empty while the project draws the arrow alone); another QElectroTech shows them empty |
+| `.qet`, `<pid_codification>`; presentation CSV | `set_pressure_text`, `safety_size_text`, `fail_closed_text`, `fail_open_text`, `fail_locked_text`; CSV `text_option;fail_closed_text;NF` | what a valve writes before its set pressure and its DN, and for each fail position | `P =`, `DN =`, `F.C.`, `F.O.`, `F.L.` | the project has a text of its own |
+| `.qet`, `<pid_codification>`; presentation CSV | `fail_position_mark` = `text`, `both`, `none`; CSV `text_option;fail_position_mark;text` | how a controlled valve shows its fail position: its text, the arrow and the text, nothing | `arrow` | another way |
+| `.elmt`, a part | `show_if="…;__fail_mark=arrow,both"` | a choice the program gives, no option of the symbol: the arrow of a fail position is hidden when the project writes the text alone or nothing | not given: the condition is left aside, the part drawn (as by another QElectroTech) | the arrow of a fail position |
 | `.qet`, `<pid_codification>` | `insulation_stub` | length of the insulation stubs in mm | `8` | another length |
 | `.qet`, `<pid_codification>` | `<line_kind code name width pattern/>` | `code` = `main`, `secondary`, `auxiliary` or a code the project adds; `name` (an added kind only); `width` in mm; `pattern` = `solid`, `dashes`, `short_dashes`, `dash_dot` | the three kinds of ISO 10628-1: 1 mm; 0.5 mm; 0.5 mm in dashes | a kind of ISO changed, or a kind added (page *P&ID*, *Lines*) |
 | `.qet`, `<pid_codification>` | `<line_weight kind width/>` | `kind` = `normal`, `strong` (the line weights Normal and Strong of the P&ID symbols, `line-weight:normal` and `line-weight:hight` of their files) or `signal` (the signal lines); `width` in mm on paper, 0.1 to 2; CSV `line_weight;normal;0.25` (or `epaisseur_trait`) | none: 1 and 2 units of drawing, 0.25 mm for the signal lines; a symbol of no family is never touched | the weight is set (page *P&ID*, *Symbols* or *Signal lines*) |
