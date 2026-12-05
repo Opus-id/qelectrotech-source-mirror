@@ -320,6 +320,12 @@ line.*
 - **Flow arrow** (a symbol of `pid_role` = `flow_arrow`, an open chevron):
   placed on a pipe as a valve, it is a mark on the line; the pipe is drawn
   through it and nothing stops there.
+- **Slope** (a symbol of `pid_role` = `slope`, a right triangle of 4 × 1
+  steps of the grid, a quarter of a step above the line so that it is not
+  read as a direction of flow): a mark on the line as the flow arrow, never
+  a source of direction. Its *Slope* section takes the slope as free text
+  (`5 mm/m`); filled the first time, it is written above the triangle,
+  centred, at the size of the texts of the pipes; nothing when empty.
 - **Direction of flow, found from the symbols**, never typed nor saved: the
   nozzles of flow arrows, check valves, pumps (and compressors) and the
   arrows of arrival and departure say where the fluid comes in and goes
@@ -682,8 +688,9 @@ line.*
   *Texts* tab of the *P&ID* page, where *Insert a field* lists the fields
   of each family and an example shows what the model makes.
 - **Tags of valves** (step 10-f): besides the model of the valves, one for
-  the manual valves, the controlled valves (a driven actuator) and the
-  safety valves, each empty one being that of the valves. A valve writes
+  the manual valves, the controlled valves (a driven actuator: motor,
+  general actuator — an empty circle, when the energy is not told —,
+  diaphragm, piston, solenoid; a key box is manual) and the safety valves, each empty one being that of the valves. A valve writes
   its item code (`{component}`) and the DN of its pipes (`{dn}`):
   `{component}-{dn}` gives `66KL21-80`, which several valves hold: a tag
   whose model has no order is never a duplicate. A controlled valve joined
@@ -1075,7 +1082,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, `<definition>` | `pid_class` | one word, free (`pump`, `tank`, `valve`) | none | the symbol says what kind of object it is, whatever its file is called (line *Class* of the *Piping* block of the element editor); the equipment list gives it |
 | `.elmt`, `<definition>` | `pid_inline` | `true` | a line does not run through it | a line runs through its two nozzles (valve) |
 | `.elmt`, `<definition>` | `pid_run` | names of nozzles, space separated (`N1 N2 N3`) | the two nozzles of a `pid_inline` symbol | a tee or a three-way valve |
-| `.elmt`, `<definition>` | `pid_role` | `reducer`, `free_end`, `spec_break`, `junction`, `closure`, `insulation_limit`, `jacket_limit`, `flow_arrow` | none | the symbol plays that role for the lines |
+| `.elmt`, `<definition>` | `pid_role` | `reducer`, `free_end`, `spec_break`, `junction`, `closure`, `insulation_limit`, `jacket_limit`, `flow_arrow`, `slope` | none | the symbol plays that role for the lines |
 | `.elmt`, `<definition>` | `pid_large` | name of a nozzle (`N1`) | none: the way of the reducer is not checked | a reducer names its large side; a large side smaller than the other one is marked |
 | `.elmt`, `<definition>` | `prefix` | identifier of the tag (`PC`) | that of the collection folder | the symbol gives one; for a P&ID symbol, the project may give another (`<symbol_identifier>`) |
 | `.elmt`, `<definition>` | `<options>` block | options, each with named values and a default | no option | the symbol declares options |
@@ -1102,6 +1109,8 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_limits_high</info_name>` (`pid_limits_low`, `pid_analysis`) | a text of the element as QElectroTech writes them, aligned on its bottom left for the high limits, its top left for the others | none | the *Tag* section placed it, the first time the value was filled; another QElectroTech shows the limits on one line |
 | `.qet`, `<element>` | information `pid_<name>` (`pid_power`, `pid_starter`) | the value alone, without its unit: text, number with a point, a value of a list, `true` | empty | a line of the *Data* section is filled; stored as a custom property of QElectroTech is |
 | `.qet`, `<element>` | information `pid_standby` | `installed`, `spare` (kept in its crate) | none: no standby | the symbol is a standby (a line of the *Data* section, for the classes the project says) |
+| `.qet`, `<element>` | information `pid_slope` | the slope of the line, as typed (`5 mm/m`, `0.5 %`) | none | the *Slope* section of a slope symbol (`pid_role="slope"`) is filled; the first time, a `<dynamic_elmt_text>` of `<info_name>pid_slope</info_name>` is placed above the triangle, centred (another QElectroTech shows it empty) |
+| `.qet`, `<pid_codification>`; presentation CSV | `<color group="object" key="process_connection" value="#rrggbb"/>`; CSV `object_color;process_connection;#008000` | the colour of the process connections (signal lines of type `process_connection`) | that of the instruments, else that of the signal lines; a status of works first | the project has a colour of its own (page *P&ID*, *Colors*, *Process connections*) |
 | `.qet`, `<element>` | `pid_tool_placed` | `true` | `false`: placed by the user | a blind flange the pipe tool placed on a free end; it goes with the pipe it closes |
 | `.qet`, `<conductor>` | `medium` | `pipe`, `signal` | `electrical` | not electrical |
 | `.qet`, `<conductor>` | `pid_dn`, `pid_od` | DN; outside diameter to the tenth | none | set |
