@@ -31,6 +31,7 @@
 #include <QEvent>
 #include <QFormLayout>
 #include <QIcon>
+#include <QLabel>
 #include <QPalette>
 #include <QPointer>
 #include <QSignalBlocker>
@@ -112,7 +113,11 @@ void ElementOptionsWidget::buildLists()
 			//Applied at once, in the dialog of the element as in the dock:
 			//the drawing follows the choice, as it follows the type
 		connect(list, &QComboBox::currentIndexChanged, this, &ElementOptionsWidget::apply);
-		m_layout->addRow(tr("%1:", "label of the list of an option").arg(option.names.name(option.name)), list);
+			//A long name goes on two lines: an option shown by a choice
+			//must not widen the panel, which would move the drawing
+		auto *label = new QLabel(tr("%1:", "label of the list of an option").arg(option.names.name(option.name)), this);
+		label->setWordWrap(true);
+		m_layout->addRow(label, list);
 		m_lists.append({option.name, list});
 	}
 

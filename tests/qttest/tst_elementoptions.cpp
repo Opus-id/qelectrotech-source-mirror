@@ -649,6 +649,38 @@ class tst_elementoptions : public QObject
 			QVERIFY(plain->optionChoices().isEmpty());
 		}
 
+			// An option shown by a choice does not widen the tab, whatever its
+			// name: the panel would widen and move the drawing of the folio
+		void anOptionShownDoesNotWidenTheTab()
+		{
+			QETProject project;
+			project.embeddedElementCollection()->createDir(
+						QStringLiteral("import"), QStringLiteral("hanging"), NamesList());
+			QDomDocument doc;
+			doc.setContent(handwheelValve(QStringLiteral("7a666666-6666-6666-6666-666666666666"),
+										  QStringLiteral("command=motor"))
+						   .replace(QStringLiteral(">Handwheel<"),
+									QStringLiteral(">Position of the valve on loss of energy<")));
+			project.embeddedElementCollection()->addElementDefinition(
+						QStringLiteral("import/hanging"), QStringLiteral("long.elmt"), doc.documentElement());
+			Diagram *folio = project.addNewDiagram();
+			Element *valve = place(folio, ElementsLocation(
+									   QStringLiteral("embed://import/hanging/long.elmt"), &project));
+			QVERIFY(valve);
+			ElementOptionsWidget tab(valve);
+			tab.setLiveEdit(true);
+			QComboBox *command = tab.comboFor(QStringLiteral("command"));
+			QComboBox *handwheel = tab.comboFor(QStringLiteral("handwheel"));
+			QVERIFY(command && handwheel);
+			QVERIFY(handwheel->isHidden());
+			const int narrow = tab.minimumSizeHint().width();
+
+			command->setCurrentIndex(command->findData(QStringLiteral("motor")));
+			QVERIFY(!handwheel->isHidden());
+			QVERIFY2(tab.minimumSizeHint().width() <= narrow,
+					 qPrintable(QStringLiteral("%1 > %2").arg(tab.minimumSizeHint().width()).arg(narrow)));
+		}
+
 			// 10-g-ter: a new type whose options hide one forgets its choice;
 			// the undo gives it back
 		void aNewTypeForgetsAnOptionItHides()
