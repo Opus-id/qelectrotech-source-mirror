@@ -323,7 +323,7 @@ line.*
   slope, spec break, insulation or jacket limit) takes the colour of the
   line marks (*Colors* tab), black without one, never that of its pipe.
 - **Slope** (a symbol of `pid_role` = `slope`, a right triangle of 4 × 1
-  steps of the grid, a quarter of a step above the line so that it is not
+  steps of the grid, half a step above the line so that it is not
   read as a direction of flow): a mark on the line as the flow arrow, never
   a source of direction. Its *Slope* section takes the slope as free text
   (`5 mm/m`); filled the first time, it is written above the triangle,
