@@ -4407,6 +4407,15 @@ void DiagramView::updateOptionsMenu()
 	const ElementOptions::Choices first_resolved = first->resolvedOptions();
 	for (const ElementOptions::Option &option : first->elementData().m_options.options())
 	{
+			//Only when every selected symbol offers it: none whose other
+			//options hide it (step 10-g-ter)
+		const bool offered = std::all_of(elements.cbegin(), elements.cend(),
+			[&option](const Element *element) {
+				return element->elementData().m_options.isOffered(option.name, element->resolvedOptions());
+			});
+		if (!offered) {
+			continue;
+		}
 			//The values every selected symbol offers for this option
 		QList<ElementOptions::Value> values;
 		for (const ElementOptions::Value &value : option.values) {

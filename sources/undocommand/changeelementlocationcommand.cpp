@@ -31,7 +31,8 @@ ChangeElementLocationCommand::ChangeElementLocationCommand(
 	m_old_location(element->location()),
 	m_new_location(new_location),
 	m_old_prefix(element->getPrefix()),
-	m_old_nozzle_diameters(element->nozzleDiameters())
+	m_old_nozzle_diameters(element->nozzleDiameters()),
+	m_old_choices(element->optionChoices())
 {
 	setText(QObject::tr("Change the type of an element"));
 		//A size the new symbol gives a nozzle of equipment goes to the
@@ -51,6 +52,7 @@ void ChangeElementLocationCommand::undo()
 	QUndoCommand::undo();
 	if (m_element) {
 		m_element->changeLocation(m_old_location);
+		m_element->setOptionChoices(m_old_choices);
 		m_element->setNozzleDiameters(m_old_nozzle_diameters);
 		if (m_element->getPrefix() != m_old_prefix) {
 			m_element->setPrefix(m_old_prefix);
@@ -63,6 +65,9 @@ void ChangeElementLocationCommand::redo()
 {
 	if (m_element) {
 		m_element->changeLocation(m_new_location);
+			//An option the new symbol hides is forgotten; the others stay,
+			//those it does not offer waiting for a symbol that does
+		m_element->setOptionChoices(m_element->elementData().m_options.withoutHidden(m_old_choices));
 	}
 		//Then the pipes, from the sizes of the new symbol
 	QUndoCommand::redo();

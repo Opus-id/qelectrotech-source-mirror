@@ -367,11 +367,34 @@ void QETElementEditor::fillOptionPreview()
 */
 void QETElementEditor::applyOptionPreview()
 {
+	const QString prefix = QStringLiteral("option_preview_");
 	ElementOptions::Choices choices;
 	for (const QComboBox *list : m_options_toolbar->findChildren<QComboBox *>()) {
 		const QString value = list->currentData().toString();
 		if (!value.isEmpty()) {
-			choices.insert(list->objectName().mid(QStringLiteral("option_preview_").size()), value);
+			choices.insert(list->objectName().mid(prefix.size()), value);
+		}
+	}
+		//An option the values picked hide is not offered, as on a placed
+		//symbol (step 10-g-ter): its list is hidden and it has its default,
+		//which may hide another
+	const ElementOptions options = m_elmt_scene->elementData().m_options;
+	QStringList hidden;
+	for (bool more = true ; more ; ) {
+		more = false;
+		for (const ElementOptions::Option &option : options.options()) {
+			if (!hidden.contains(option.name) && !option.show_if.isEmpty()
+					&& !ElementOptions::isShown(option.show_if, choices)) {
+				hidden << option.name;
+				choices.insert(option.name, option.default_value);
+				more = true;
+			}
+		}
+	}
+	for (QAction *action : m_options_toolbar->actions()) {
+		const QWidget *list = m_options_toolbar->widgetForAction(action);
+		if (list && list->objectName().startsWith(prefix)) {
+			action->setVisible(!hidden.contains(list->objectName().mid(prefix.size())));
 		}
 	}
 	m_elmt_scene->setOptionPreview(choices);

@@ -72,11 +72,13 @@ namespace PidDataOptions {
 							const ElementOptions::Choices &new_resolved,
 							const DiagramContext &information);
 
-		/// The undo step giving @p element the choices @p new_choices, its
+		/// The undo step giving @p element the choices @p choices, its
 		/// data following them, under @p parent; null when the choices are
 		/// those it has. A motor which comes to have two speeds gets its
-		/// text in the same step (needsSpeedText())
-	QUndoCommand *optionsCommand(Element *element, const ElementOptions::Choices &new_choices,
+		/// text in the same step (needsSpeedText()). The choice of an
+		/// option the others hide is left out (ElementOptions::withoutHidden(),
+		/// step 10-g-ter)
+	QUndoCommand *optionsCommand(Element *element, const ElementOptions::Choices &choices,
 								 QUndoCommand *parent = nullptr);
 
 		/// What giving @p element the value @p value of its option @p option

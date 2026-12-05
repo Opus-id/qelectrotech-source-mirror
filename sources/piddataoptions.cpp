@@ -185,13 +185,19 @@ DiagramContext PidDataOptions::followed(const QList<PidCodification::DataField> 
 	return result;
 }
 
-QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOptions::Choices &new_choices,
+QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOptions::Choices &choices,
 											 QUndoCommand *parent)
 {
-	if (!element || new_choices == element->optionChoices()) {
+	if (!element) {
 		return nullptr;
 	}
 	const ElementOptions &options = element->elementData().m_options;
+		//What was chosen for an option the others now hide is forgotten
+		//(step 10-g-ter): shown again, it has its default
+	const ElementOptions::Choices new_choices = options.withoutHidden(choices);
+	if (new_choices == element->optionChoices()) {
+		return nullptr;
+	}
 	const ElementOptions::Choices old_resolved = options.resolved(element->optionChoices());
 	const ElementOptions::Choices new_resolved = options.resolved(new_choices);
 	const DiagramContext old_information = element->elementInformations();

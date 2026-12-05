@@ -255,8 +255,10 @@ QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
 		if (!element) {
 			continue;
 		}
-		const ElementOptions::Option *offered = element->elementData().m_options.option(option);
-		if (!offered || !offered->hasValue(value)) {
+		const ElementOptions &options = element->elementData().m_options;
+		const ElementOptions::Option *offered = options.option(option);
+			//Not on a symbol whose other options hide it (step 10-g-ter)
+		if (!offered || !offered->hasValue(value) || !options.isOffered(option, element->resolvedOptions())) {
 			continue;
 		}
 		ElementOptions::Choices choices = element->optionChoices();
@@ -341,6 +343,9 @@ void ElementOptionsWidget::updateUi()
 	};
 	for (const auto &pair : std::as_const(m_lists))
 	{
+			//An option the others hide is not offered (step 10-g-ter)
+		m_layout->setRowVisible(pair.second,
+								m_element->elementData().m_options.isOffered(pair.first, resolved));
 		const QSignalBlocker blocker(pair.second);
 		pair.second->setCurrentIndex(pair.second->findData(resolved.value(pair.first)));
 			//Each value drawn with the other options as they are chosen,

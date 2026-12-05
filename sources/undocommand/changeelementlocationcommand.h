@@ -20,6 +20,7 @@
 
 #include "../ElementsCollection/elementslocation.h"
 #include "../pipediameter.h"
+#include "../properties/elementoptions.h"
 
 #include <QPointer>
 #include <QUndoCommand>
@@ -50,6 +51,9 @@ class ChangeElementLocationCommand : public QUndoCommand
 			/// The sizes of its nozzles before: the new symbol drops those of
 			/// the nozzles which follow their pipe (Terminal::followsPipe())
 		NozzleDiameters m_old_nozzle_diameters;
+			/// The options chosen before: the new symbol forgets those its
+			/// other options hide (step 10-g-ter)
+		ElementOptions::Choices m_old_choices;
 };
 
 #endif // CHANGEELEMENTLOCATIONCOMMAND_H

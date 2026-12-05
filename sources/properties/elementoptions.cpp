@@ -85,6 +85,7 @@ void ElementOptions::fromXml(const QDomElement &definition)
 			continue;
 		}
 		option.names.fromXml(o);
+		option.show_if = o.attribute(QStringLiteral("show_if")).trimmed();
 		QSet<QString> value_names;
 		for (QDomElement v = o.firstChildElement(value_tag) ; !v.isNull() ;
 			 v = v.nextSiblingElement(value_tag))
@@ -123,6 +124,9 @@ QDomElement ElementOptions::toXml(QDomDocument &document) const
 		QDomElement o = document.createElement(option_tag);
 		o.setAttribute(QStringLiteral("name"), option.name);
 		o.setAttribute(QStringLiteral("default"), option.default_value);
+		if (!option.show_if.isEmpty()) {
+			o.setAttribute(QStringLiteral("show_if"), option.show_if);
+		}
 		if (!option.names.isEmpty()) {
 			o.appendChild(option.names.toXml(document));
 		}
@@ -166,7 +170,54 @@ ElementOptions::Choices ElementOptions::resolved(const Choices &chosen) const
 		const QString value = chosen.value(option.name);
 		choices.insert(option.name, option.hasValue(value) ? value : option.default_value);
 	}
+		//The options hidden by the others take their default, which may
+		//hide others: the hidden ones only grow, so this ends
+	QSet<QString> hidden;
+	for (int pass = 0 ; pass <= m_options.size() ; ++pass)
+	{
+		Choices then = choices;
+		for (const QString &name : std::as_const(hidden)) {
+			then.insert(name, option(name)->default_value);
+		}
+		bool more = false;
+		for (const Option &option : m_options) {
+			if (!hidden.contains(option.name) && !option.show_if.isEmpty()
+					&& !isShown(option.show_if, then)) {
+				hidden.insert(option.name);
+				more = true;
+			}
+		}
+		if (!more) {
+			return then;
+		}
+	}
 	return choices;
+}
+
+/**
+	@brief ElementOptions::isOffered
+	See the declaration
+*/
+bool ElementOptions::isOffered(const QString &name, const Choices &resolved) const
+{
+	const Option *offered = option(name);
+	return offered && (offered->show_if.isEmpty() || isShown(offered->show_if, resolved));
+}
+
+/**
+	@brief ElementOptions::withoutHidden
+	See the declaration
+*/
+ElementOptions::Choices ElementOptions::withoutHidden(const Choices &chosen) const
+{
+	const Choices values = resolved(chosen);
+	Choices kept = chosen;
+	for (const Option &option : m_options) {
+		if (!isOffered(option.name, values)) {
+			kept.remove(option.name);
+		}
+	}
+	return kept;
 }
 
 /**
@@ -317,7 +368,7 @@ bool ElementOptions::operator==(const ElementOptions &other) const
 	{
 		const Option &a = m_options.at(i);
 		const Option &b = other.m_options.at(i);
-		if (a.name != b.name || a.default_value != b.default_value
+		if (a.name != b.name || a.default_value != b.default_value || a.show_if != b.show_if
 			|| a.names != b.names || a.values.size() != b.values.size()) {
 			return false;
 		}

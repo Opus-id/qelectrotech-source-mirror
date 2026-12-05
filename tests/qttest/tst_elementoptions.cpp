@@ -35,6 +35,8 @@
 #include "qetresult.h"
 #include "ui/elementoptionswidget.h"
 #include "undocommand/changeelementoptionscommand.h"
+#include "undocommand/changeelementlocationcommand.h"
+#include "editor/ui/qetelementeditor.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
@@ -47,6 +49,7 @@
 #include <QPainter>
 #include <QPicture>
 #include <QTemporaryDir>
+#include <QToolBar>
 
 /**
 	The options of a symbol (ElementOptions): a placed element chooses a
@@ -276,6 +279,53 @@ class tst_elementoptions : public QObject
 		return ElementsLocation(QStringLiteral("embed://import/valves/actuated.elmt"), &project);
 	}
 
+		// A valve whose options hang on each other (step 10-g-ter): a
+		// handwheel offered when @p handwheel_if holds, a limit switch only
+		// on a handwheel; a line (y = -10) drawn for the handwheel
+	static QString handwheelValve(const QString &uuid, const QString &handwheel_if)
+	{
+		return QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{%1}\"/>"
+			"<names><name lang=\"en\">Handwheel valve</name></names>"
+			"<options>"
+			"<option name=\"command\" default=\"none\">"
+			"<names><name lang=\"en\">Actuator</name></names>"
+			"<value name=\"none\"/><value name=\"manual\"/><value name=\"motor\"/>"
+			"</option>"
+			"<option name=\"handwheel\" default=\"false\" show_if=\"%2\">"
+			"<names><name lang=\"en\">Handwheel</name></names>"
+			"<value name=\"false\"/><value name=\"true\"/>"
+			"</option>"
+			"<option name=\"limit\" default=\"none\" show_if=\"handwheel=true\">"
+			"<names><name lang=\"en\">Limit switch</name></names>"
+			"<value name=\"none\"/><value name=\"switch\"/>"
+			"</option>"
+			"</options>"
+			"<description>"
+			"<line x1=\"-10\" y1=\"0\" x2=\"10\" y2=\"0\" end1=\"none\" end2=\"none\" "
+			"length1=\"1.5\" length2=\"1.5\" style=\"line-weight:normal\" antialias=\"false\"/>"
+			"<line x1=\"-10\" y1=\"-10\" x2=\"10\" y2=\"-10\" end1=\"none\" end2=\"none\" "
+			"length1=\"1.5\" length2=\"1.5\" style=\"line-weight:normal\" antialias=\"false\" "
+			"show_if=\"handwheel=true\"/>"
+			"<terminal x=\"-20\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\" name=\"N1\" "
+			"uuid=\"{%1}\"/>"
+			"</description></definition>").arg(uuid, handwheel_if);
+	}
+
+	static ElementsLocation addHandwheelValve(QETProject &project, const QString &file,
+											  const QString &uuid, const QString &handwheel_if)
+	{
+		project.embeddedElementCollection()->createDir(
+					QStringLiteral("import"), QStringLiteral("hanging"), NamesList());
+		QDomDocument doc;
+		doc.setContent(handwheelValve(uuid, handwheel_if));
+		project.embeddedElementCollection()->addElementDefinition(
+					QStringLiteral("import/hanging"), file, doc.documentElement());
+		return ElementsLocation(QStringLiteral("embed://import/hanging/") + file, &project);
+	}
+
 	static QStringList texts(const QList<HiddenTerminalCorrections::Proposal> &found)
 	{
 		QStringList list;
@@ -474,6 +524,250 @@ class tst_elementoptions : public QObject
 			const ElementOptions::Choices resolved{{QStringLiteral("motor"), QStringLiteral("fixed")},
 												   {QStringLiteral("seal"), QStringLiteral("single")}};
 			QCOMPARE(ElementOptions::isShown(show_if, resolved), shown);
+		}
+
+			// 10-g-ter: an option offered only when the others say so, read
+			// and written as declared; hidden, it has its default, which may
+			// hide another in turn
+		void anOptionMayHangOnTheOthers()
+		{
+			QDomDocument doc;
+			QVERIFY(doc.setContent(handwheelValve(QStringLiteral("7a555555-5555-5555-5555-555555555555"),
+												  QStringLiteral("command=motor"))));
+			ElementOptions options;
+			options.fromXml(doc.documentElement());
+			QCOMPARE(options.options().size(), 3);
+			QVERIFY(options.option(QStringLiteral("command"))->show_if.isEmpty());
+			QCOMPARE(options.option(QStringLiteral("handwheel"))->show_if, QStringLiteral("command=motor"));
+
+			QDomDocument out;
+			QDomElement definition = out.createElement(QStringLiteral("definition"));
+			out.appendChild(definition);
+			definition.appendChild(options.toXml(out));
+			ElementOptions again;
+			again.fromXml(definition);
+			QVERIFY(again == options);
+			QCOMPARE(definition.elementsByTagName(QStringLiteral("option")).at(0).toElement()
+					 .hasAttribute(QStringLiteral("show_if")), false);
+			QDomDocument other_doc;
+			QVERIFY(other_doc.setContent(handwheelValve(QStringLiteral("7a555555-5555-5555-5555-555555555555"),
+														QStringLiteral("command=manual"))));
+			ElementOptions other;
+			other.fromXml(other_doc.documentElement());
+			QVERIFY(other != options);
+
+			const ElementOptions::Choices all{{QStringLiteral("command"), QStringLiteral("motor")},
+											  {QStringLiteral("handwheel"), QStringLiteral("true")},
+											  {QStringLiteral("limit"), QStringLiteral("switch")}};
+			QCOMPARE(options.resolved(all), all);
+			QVERIFY(options.isOffered(QStringLiteral("handwheel"), options.resolved(all)));
+				// without a motor: no handwheel, so no limit switch either
+			ElementOptions::Choices manual = all;
+			manual.insert(QStringLiteral("command"), QStringLiteral("manual"));
+			const ElementOptions::Choices hidden{{QStringLiteral("command"), QStringLiteral("manual")},
+												 {QStringLiteral("handwheel"), QStringLiteral("false")},
+												 {QStringLiteral("limit"), QStringLiteral("none")}};
+			QCOMPARE(options.resolved(manual), hidden);
+			QVERIFY(!options.isOffered(QStringLiteral("handwheel"), hidden));
+			QVERIFY(!options.isOffered(QStringLiteral("limit"), hidden));
+			QVERIFY(options.isOffered(QStringLiteral("command"), hidden));
+			QVERIFY(!options.isOffered(QStringLiteral("seal"), hidden));
+				// what a change keeps: not the choices of the options hidden;
+				// a choice of an option the symbol has not stays
+			manual.insert(QStringLiteral("seal"), QStringLiteral("double"));
+			const ElementOptions::Choices kept{{QStringLiteral("command"), QStringLiteral("manual")},
+											   {QStringLiteral("seal"), QStringLiteral("double")}};
+			QCOMPARE(options.withoutHidden(manual), kept);
+			QCOMPARE(options.withoutHidden(all), all);
+				// a handwheel without a limit switch: the limit has its default
+			const ElementOptions::Choices no_handwheel{{QStringLiteral("command"), QStringLiteral("motor")},
+													   {QStringLiteral("limit"), QStringLiteral("switch")}};
+			QCOMPARE(options.resolved(no_handwheel).value(QStringLiteral("limit")), QStringLiteral("none"));
+			QCOMPARE(options.withoutHidden(no_handwheel),
+					 (ElementOptions::Choices{{QStringLiteral("command"), QStringLiteral("motor")}}));
+		}
+
+			// 10-g-ter: the tab hides an option the others hide; changed so
+			// that they hide it, the choice made for it goes in the same undo
+			// step, and comes back with the undo
+		void aHiddenOptionIsForgottenWithItsUndo()
+		{
+			QETProject project;
+			const ElementsLocation location = addHandwheelValve(project, QStringLiteral("a.elmt"),
+					QStringLiteral("7a555555-5555-5555-5555-555555555555"), QStringLiteral("command=motor"));
+			Diagram *folio = project.addNewDiagram();
+			Element *valve = place(folio, location);
+			QVERIFY(valve);
+			ElementOptionsWidget tab(valve);
+			tab.setLiveEdit(true);
+			QComboBox *command = tab.comboFor(QStringLiteral("command"));
+			QComboBox *handwheel = tab.comboFor(QStringLiteral("handwheel"));
+			QComboBox *limit = tab.comboFor(QStringLiteral("limit"));
+			QVERIFY(command && handwheel && limit);
+			QVERIFY(!command->isHidden());
+			QVERIFY(handwheel->isHidden());
+			QVERIFY(limit->isHidden());
+				// the context menu offers nothing for it either
+			QVERIFY(!ElementOptionsWidget::choose({valve}, QStringLiteral("handwheel"), QStringLiteral("true")));
+
+			command->setCurrentIndex(command->findData(QStringLiteral("motor")));
+			QVERIFY(!handwheel->isHidden());
+			QVERIFY(limit->isHidden());
+			handwheel->setCurrentIndex(handwheel->findData(QStringLiteral("true")));
+			QVERIFY(!limit->isHidden());
+			limit->setCurrentIndex(limit->findData(QStringLiteral("switch")));
+			const ElementOptions::Choices all{{QStringLiteral("command"), QStringLiteral("motor")},
+											  {QStringLiteral("handwheel"), QStringLiteral("true")},
+											  {QStringLiteral("limit"), QStringLiteral("switch")}};
+			QCOMPARE(valve->optionChoices(), all);
+			QVERIFY(inked(render(valve), 0, -10));
+
+			const int step = folio->undoStack().index();
+			command->setCurrentIndex(command->findData(QStringLiteral("manual")));
+			QCOMPARE(folio->undoStack().index(), step + 1);
+			QCOMPARE(valve->optionChoices(),
+					 (ElementOptions::Choices{{QStringLiteral("command"), QStringLiteral("manual")}}));
+			QVERIFY(handwheel->isHidden());
+			QVERIFY(limit->isHidden());
+			QVERIFY(!inked(render(valve), 0, -10));
+
+			folio->undoStack().undo();
+			QCOMPARE(valve->optionChoices(), all);
+			QVERIFY(!handwheel->isHidden());
+			QCOMPARE(handwheel->currentData().toString(), QStringLiteral("true"));
+
+				// several symbols: given only to those which offer it
+			Element *plain = place(folio, location);
+			QVERIFY(plain);
+			QVERIFY(!ElementOptionsWidget::choose({valve, plain}, QStringLiteral("handwheel"),
+												   QStringLiteral("true")));
+			QUndoCommand *undo = ElementOptionsWidget::choose({valve, plain}, QStringLiteral("limit"),
+															  QStringLiteral("none"));
+			QVERIFY(undo);
+			folio->undoStack().push(undo);
+			QVERIFY(!valve->optionChoices().contains(QStringLiteral("limit")));
+			QVERIFY(plain->optionChoices().isEmpty());
+		}
+
+			// 10-g-ter: a new type whose options hide one forgets its choice;
+			// the undo gives it back
+		void aNewTypeForgetsAnOptionItHides()
+		{
+			QETProject project;
+			const ElementsLocation motor_only = addHandwheelValve(project, QStringLiteral("a.elmt"),
+					QStringLiteral("7a555555-5555-5555-5555-555555555555"), QStringLiteral("command=motor"));
+			const ElementsLocation manual_only = addHandwheelValve(project, QStringLiteral("b.elmt"),
+					QStringLiteral("7a666666-6666-6666-6666-666666666666"), QStringLiteral("command=manual"));
+			Diagram *folio = project.addNewDiagram();
+			Element *valve = place(folio, motor_only);
+			QVERIFY(valve);
+			const ElementOptions::Choices all{{QStringLiteral("command"), QStringLiteral("motor")},
+											  {QStringLiteral("handwheel"), QStringLiteral("true")},
+											  {QStringLiteral("seal"), QStringLiteral("double")}};
+			valve->setOptionChoices(all);
+			QVERIFY(valve->canChangeLocationTo(manual_only));
+			folio->undoStack().push(new ChangeElementLocationCommand(valve, manual_only));
+			QCOMPARE(valve->location(), manual_only);
+				// the actuator stays, as the choice of an option it has not
+			QCOMPARE(valve->optionChoices(),
+					 (ElementOptions::Choices{{QStringLiteral("command"), QStringLiteral("motor")},
+											  {QStringLiteral("seal"), QStringLiteral("double")}}));
+			folio->undoStack().undo();
+			QCOMPARE(valve->location(), motor_only);
+			QCOMPARE(valve->optionChoices(), all);
+			folio->undoStack().redo();
+			QVERIFY(!valve->optionChoices().contains(QStringLiteral("handwheel")));
+		}
+
+			// 10-g-ter: "Correct" never proposes a value of an option the
+			// others hide
+		void aHiddenOptionIsNoCorrection()
+		{
+			QETProject project;
+			project.embeddedElementCollection()->createDir(
+						QStringLiteral("import"), QStringLiteral("hanging"), NamesList());
+			QDomDocument doc;
+			QString definition = handwheelValve(QStringLiteral("7a555555-5555-5555-5555-555555555555"),
+												QStringLiteral("command=motor"));
+				// a signal terminal for the limit switch only
+			definition.replace(QStringLiteral("</description>"), QStringLiteral(
+				"<terminal x=\"0\" y=\"-20\" orientation=\"n\" type=\"Generic\" medium=\"signal\" name=\"S1\" "
+				"show_if=\"limit=switch\" uuid=\"{7a555555-0000-0000-0000-000000000002}\"/></description>"));
+			QVERIFY(doc.setContent(definition));
+			project.embeddedElementCollection()->addElementDefinition(
+						QStringLiteral("import/hanging"), QStringLiteral("s.elmt"), doc.documentElement());
+			Diagram *folio = project.addNewDiagram();
+			Element *valve = place(folio, ElementsLocation(QStringLiteral("embed://import/hanging/s.elmt"), &project));
+			QVERIFY(valve);
+			valve->setOptionChoices({{QStringLiteral("command"), QStringLiteral("motor")},
+									 {QStringLiteral("handwheel"), QStringLiteral("true")},
+									 {QStringLiteral("limit"), QStringLiteral("switch")}});
+			Terminal *s1 = terminalNamed(valve, QStringLiteral("S1"));
+			QVERIFY(s1);
+			Element *other = place(folio, ElementsLocation(QStringLiteral("embed://import/hanging/s.elmt"), &project));
+			QVERIFY(other);
+			other->setPos(400, 200);
+			Terminal *n1 = terminalNamed(other, QStringLiteral("N1"));
+			QVERIFY(n1);
+			auto *wire = new Conductor(s1, n1);
+			folio->addItem(wire);
+				// the motor taken away: no handwheel, no limit switch, S1 hidden
+			valve->setOptionChoices({{QStringLiteral("command"), QStringLiteral("manual")},
+									 {QStringLiteral("handwheel"), QStringLiteral("true")},
+									 {QStringLiteral("limit"), QStringLiteral("switch")}});
+			QVERIFY(s1->isHiddenByOptions());
+				// the limit switch is hidden: never offered; only the motor
+				// shows S1 again
+			const QStringList found = texts(HiddenTerminalCorrections::proposals(valve, s1->dockConductor()));
+			QVERIFY2(!found.join(QLatin1Char('|')).contains(QStringLiteral("Limit switch")), qPrintable(found.join('|')));
+			QVERIFY2(found.contains(QStringLiteral("Set Actuator to motor")), qPrintable(found.join('|')));
+		}
+
+			// 10-g-ter: the preview of the element editor hides the list of an
+			// option the values picked hide, the option at its default
+		void theEditorPreviewHidesAHiddenOption()
+		{
+			QTemporaryDir dir;
+			QVERIFY(dir.isValid());
+			const QString path = dir.filePath(QStringLiteral("valve.elmt"));
+			QFile file(path);
+			QVERIFY(file.open(QIODevice::WriteOnly));
+			file.write(handwheelValve(QStringLiteral("7a555555-5555-5555-5555-555555555555"),
+									  QStringLiteral("command=motor")).toUtf8());
+			file.close();
+
+			QETElementEditor window;
+			window.fromFile(path);
+			auto *bar = window.findChild<QToolBar *>(QStringLiteral("options_toolbar"));
+			QVERIFY(bar);
+			auto listShown = [bar](const QString &option) {
+				for (QAction *action : bar->actions()) {
+					const QWidget *list = bar->widgetForAction(action);
+					if (list && list->objectName() == QStringLiteral("option_preview_") + option) {
+						return action->isVisible();
+					}
+				}
+				return false;
+			};
+			auto *command = window.findChild<QComboBox *>(QStringLiteral("option_preview_command"));
+			auto *handwheel = window.findChild<QComboBox *>(QStringLiteral("option_preview_handwheel"));
+			QVERIFY(command && handwheel);
+				// "All": every list
+			QVERIFY(listShown(QStringLiteral("handwheel")) && listShown(QStringLiteral("limit")));
+			handwheel->setCurrentIndex(handwheel->findData(QStringLiteral("true")));
+			QVERIFY(listShown(QStringLiteral("limit")));
+				// a manual valve: no handwheel, so no limit switch, the
+				// handwheel not drawn though it was picked
+			command->setCurrentIndex(command->findData(QStringLiteral("manual")));
+			QVERIFY(!listShown(QStringLiteral("handwheel")));
+			QVERIFY(!listShown(QStringLiteral("limit")));
+			QCOMPARE(window.elementScene()->optionPreview().value(QStringLiteral("handwheel")),
+					 QStringLiteral("false"));
+			command->setCurrentIndex(command->findData(QStringLiteral("motor")));
+			QVERIFY(listShown(QStringLiteral("handwheel")) && listShown(QStringLiteral("limit")));
+			QCOMPARE(window.elementScene()->optionPreview().value(QStringLiteral("handwheel")),
+					 QStringLiteral("true"));
+			window.elementScene()->reset();
 		}
 
 		void theKeyTellsTheChoicesApart()

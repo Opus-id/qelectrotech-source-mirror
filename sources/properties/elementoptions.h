@@ -52,6 +52,11 @@
 	drawn only when the motor is fixed or variable. Several conditions,
 	separated by ";", must all hold. A part without show_if is always drawn.
 
+	An option may carry show_if too (step 10-g-ter): it is offered only when
+	the other options say so, a handwheel only on a valve with an actuator.
+	Hidden, it has its default value, whatever was chosen (resolved()), and
+	a change of options forgets what was chosen for it (withoutHidden()).
+
 	A placed element writes the values it was given in its own <options>
 	block (choicesToXml()); a value not given is the default.
 
@@ -79,6 +84,9 @@ class ElementOptions
 			QString default_value;
 			NamesList names;
 			QList<Value> values;
+				/// When the option is offered, as show_if of a part of the
+				/// drawing says when it is drawn; empty: always (10-g-ter)
+			QString show_if;
 
 				/// Whether @p value is one of the values of this option
 			bool hasValue(const QString &value) const;
@@ -102,8 +110,15 @@ class ElementOptions
 			/// The value of every option once @p chosen is applied: the one
 			/// chosen when it is one of the values of the option, else the
 			/// default. A choice for an option that does not exist is left
-			/// out.
+			/// out. An option hidden by the others (Option::show_if) has its
+			/// default, and so may hide another in turn.
 		Choices resolved(const Choices &chosen) const;
+			/// Whether the option named @p name is offered with the values
+			/// @p resolved: it exists and its show_if holds
+		bool isOffered(const QString &name, const Choices &resolved) const;
+			/// @p chosen without the choices of the options it hides: what
+			/// a change of options keeps (10-g-ter)
+		Choices withoutHidden(const Choices &chosen) const;
 
 			/// Whether a part whose show_if attribute is @p show_if is drawn
 			/// with the values @p resolved. A condition on an option @p

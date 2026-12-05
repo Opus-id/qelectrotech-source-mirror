@@ -82,21 +82,13 @@ QList<HiddenTerminalCorrections::Proposal> terminalProposals(Terminal *hidden)
 	const ElementOptions offered = element->elementData().m_options;
 	for (const ElementOptions::Option &option : offered.options())
 	{
+			//Not an option the others hide (step 10-g-ter)
+		if (!offered.isOffered(option.name, now)) {
+			continue;
+		}
 		for (const ElementOptions::Value &value : option.values)
 		{
 			if (value.name == now.value(option.name)) {
-				continue;
-			}
-			ElementOptions::Choices tried = now;
-			tried.insert(option.name, value.name);
-			if (!shownWith(hidden->showIf(), tried)) {
-				continue;
-			}
-			bool hides_another = false;
-			for (const Terminal *terminal : std::as_const(wired)) {
-				hides_another = hides_another || !shownWith(terminal->showIf(), tried);
-			}
-			if (hides_another) {
 				continue;
 			}
 				//Written as the options of the panel write it: nothing for
@@ -106,6 +98,18 @@ QList<HiddenTerminalCorrections::Proposal> terminalProposals(Terminal *hidden)
 				chosen.remove(option.name);
 			} else {
 				chosen.insert(option.name, value.name);
+			}
+				//The values then, an option it hides at its default
+			const ElementOptions::Choices tried = offered.resolved(chosen);
+			if (!shownWith(hidden->showIf(), tried)) {
+				continue;
+			}
+			bool hides_another = false;
+			for (const Terminal *terminal : std::as_const(wired)) {
+				hides_another = hides_another || !shownWith(terminal->showIf(), tried);
+			}
+			if (hides_another) {
+				continue;
 			}
 			Proposal proposal;
 			proposal.kind = Proposal::ShowAgain;
