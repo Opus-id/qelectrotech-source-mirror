@@ -899,8 +899,16 @@ line.*
   and ISO 14617. Conditions separated by ";" must all hold; lists of them
   separated by "|" are alternatives (`show_if="command=motor|limit_switches=true"`:
   the signal terminal of a valve, shown with an automatic actuator or with
-  limit switches). The element editor shows such a symbol case by case: its
-  bar *Options preview* has a list of the values of each option, and
+  limit switches). An option may carry `show_if` too: it is offered only
+  when the other options say so (a handwheel, a positioner, a fail
+  position on an automatic actuator only). While they do not, its list is
+  hidden in the *Type and options* section, the *Options* submenu offers it
+  only when every symbol selected does, *Correct* never proposes it, and it
+  draws as its default; the choice made for it is forgotten with the
+  change that hides it, in the same undo step (also by *Change type*), so
+  that it comes back at its default. The element editor shows such a symbol case by case: its
+  bar *Options preview* has a list of the values of each option (none for
+  an option the values picked hide), and
   hides the parts of the other cases (only on screen; the file keeps
   them all). A terminal may depend on the options too: the signal
   terminal of a valve is shown, and takes a signal line, for an automatic
@@ -1097,6 +1105,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, `<definition>` | `<options>` block | options, each with named values and a default | no option | the symbol declares options |
 | `.elmt`, `<options>`, a `<value>` | `<descriptions><description lang/></descriptions>` | what the value means, one sentence by language, beside its `<names>` | none: no tool tip | the library says what the value means (tool tip of the *Type and options* list and of the *Options* submenu) |
 | `.elmt`, a part | `show_if` | `option=value,value`, conditions separated by `;` | always drawn | the part belongs to some values |
+| `.elmt`, `<options>`, an `<option>` | `show_if` | as for a part, on the other options | always offered | the option is offered only with some values of the others (a handwheel with an automatic actuator) |
 | `.elmt`, a part | `line-cap`, `line-join` in `style` | `round`, `flat` / `miter`, `round`, `bevel` | square ends, default corners | not the default |
 | `.elmt`, `<dynamic_text>` | `<info_name>` `pid_tag_id`, `pid_tag_rest` | the identifier of the tag; the tag without it (read when drawn, never saved) | — | a text of the symbol shows a part of its tag (instrument bubble) |
 | `.elmt`, `<terminal>` | `medium` | `pipe`, `signal` | `electrical` | not electrical |
