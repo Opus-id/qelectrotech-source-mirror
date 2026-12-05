@@ -526,8 +526,10 @@ line.*
   *Reverse the reducer* mirrors it on the axis of its pipes, which go over
   to the nozzle in front, its own sizes swapped, in one undo step.
 - **A reducer writes its two sizes** where its label goes, when it has no
-  label of its own: `100 × 80`, `Ø 125 × 110` (the sign once), `Ø 110 ×
-  DN 80` when they differ, in the order of the drawing (left first, or
+  label of its own: `100×80`, `Ø 125×110` (the sign once), `Ø 110×DN 80`
+  when they differ, joined by the separator of the project as typed,
+  without a space (`×` by default; `80/50`, `80x50`; *Between the two
+  sizes of a reducer*, tab *Texts*), in the order of the drawing (left first, or
   the way the vertical texts read), kept up to date; nothing while a side
   has no size. On screen and on paper only: the file keeps an empty label,
   and a label typed takes its place. Box *Write the sizes of the reducers*
@@ -1128,6 +1130,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<element>` | information `pid_set_pressure` | the set pressure of a safety valve, as typed (`6 barg`) | none | the *Tag* section of a safety valve has it |
 | `.qet`, `<element>`, a `<dynamic_elmt_text>` | `<info_name>pid_safety_text</info_name>` (`pid_fail_text`) | a text of the element as QElectroTech writes them: two lines under a safety valve (`P = 6 barg`, `DN = 25/50`), the fail position right of the stem of a controlled valve (`F.C.`) | none | the set pressure was first filled; a fail position was chosen (empty while the project draws the arrow alone); another QElectroTech shows them empty |
 | `.qet`, `<pid_codification>`; presentation CSV | `set_pressure_text`, `safety_size_text`, `fail_closed_text`, `fail_open_text`, `fail_locked_text`; CSV `text_option;fail_closed_text;NF` | what a valve writes before its set pressure and its DN, and for each fail position | `P =`, `DN =`, `F.C.`, `F.O.`, `F.L.` | the project has a text of its own |
+| `.qet`, `<pid_codification>`; presentation CSV | `reducer_separator_text`; CSV `text_option;reducer_separator_text;/` | what a reducer writes between its two sizes, as typed, without a space (`80/50`, `80x50`) | `×` (`80×50`) | the project has a separator of its own |
 | `.qet`, `<pid_codification>`; presentation CSV | `fail_position_mark` = `text`, `both`, `none`; CSV `text_option;fail_position_mark;text` | how a controlled valve shows its fail position: its text, the arrow and the text, nothing | `arrow` | another way |
 | `.elmt`, a part | `show_if="…;__fail_mark=arrow,both"` | a choice the program gives, no option of the symbol: the arrow of a fail position is hidden when the project writes the text alone or nothing | not given: the condition is left aside, the part drawn (as by another QElectroTech) | the arrow of a fail position |
 | `.qet`, `<pid_codification>` | `insulation_stub` | length of the insulation stubs in mm | `8` | another length |
