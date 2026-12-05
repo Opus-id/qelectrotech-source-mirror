@@ -319,7 +319,9 @@ line.*
   criteria* treat the jacket as the insulation.
 - **Flow arrow** (a symbol of `pid_role` = `flow_arrow`, an open chevron):
   placed on a pipe as a valve, it is a mark on the line; the pipe is drawn
-  through it and nothing stops there.
+  through it and nothing stops there. A mark on the line (flow arrow,
+  slope, spec break, insulation or jacket limit) takes the colour of the
+  line marks (*Colors* tab), black without one, never that of its pipe.
 - **Slope** (a symbol of `pid_role` = `slope`, a right triangle of 4 × 1
   steps of the grid, a quarter of a step above the line so that it is not
   read as a direction of flow): a mark on the line as the flow arrow, never
@@ -1111,6 +1113,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<element>` | information `pid_standby` | `installed`, `spare` (kept in its crate) | none: no standby | the symbol is a standby (a line of the *Data* section, for the classes the project says) |
 | `.qet`, `<element>` | information `pid_slope` | the slope of the line, as typed (`5 mm/m`, `0.5 %`) | none | the *Slope* section of a slope symbol (`pid_role="slope"`) is filled; the first time, a `<dynamic_elmt_text>` of `<info_name>pid_slope</info_name>` is placed above the triangle, centred (another QElectroTech shows it empty) |
 | `.qet`, `<pid_codification>`; presentation CSV | `<color group="object" key="process_connection" value="#rrggbb"/>`; CSV `object_color;process_connection;#008000` | the colour of the process connections (signal lines of type `process_connection`) | that of the instruments, else that of the signal lines; a status of works first | the project has a colour of its own (page *P&ID*, *Colors*, *Process connections*) |
+| `.qet`, `<pid_codification>`; presentation CSV | `<color group="object" key="line_mark" value="#rrggbb"/>`; CSV `object_color;line_mark;#000000` | the colour of the marks on the lines (flow arrows, slopes, spec breaks, insulation and jacket limits) | black, never that of their pipe; a status of works first | the project has a colour of its own (page *P&ID*, *Colors*, *Line marks*) |
 | `.qet`, `<element>` | `pid_tool_placed` | `true` | `false`: placed by the user | a blind flange the pipe tool placed on a free end; it goes with the pipe it closes |
 | `.qet`, `<conductor>` | `medium` | `pipe`, `signal` | `electrical` | not electrical |
 | `.qet`, `<conductor>` | `pid_dn`, `pid_od` | DN; outside diameter to the tenth | none | set |
