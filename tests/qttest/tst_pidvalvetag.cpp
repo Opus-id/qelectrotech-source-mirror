@@ -205,8 +205,10 @@ class tst_pidvalvetag : public QObject
 		// from -30 to -20 on its stem) the project may hide (step 10-f-2);
 		// @p drawn_actuator: a motor drawn too, a circle of 20 right above
 		// the arrow (from -50 to -30)
-	ElementsLocation failValve(bool drawn_actuator = false)
+	ElementsLocation failValve(bool drawn_actuator = false, bool hanging = false)
 	{
+			// @p hanging: the fail position offered with a motor only (10-g-ter)
+		const QString fail_if = hanging ? QStringLiteral(" show_if=\"command=motor\"") : QString();
 		const QString actuator = drawn_actuator
 				? QStringLiteral("<ellipse x=\"-10\" y=\"-50\" width=\"20\" height=\"20\" style=\"line-style:normal;"
 								 "line-weight:normal;filling:none;color:black\" antialias=\"false\" "
@@ -220,7 +222,7 @@ class tst_pidvalvetag : public QObject
 			"<options><option name=\"command\" default=\"manual\"><names><name lang=\"en\">Actuator</name></names>"
 			"<value name=\"manual\"><names><name lang=\"en\">Manual</name></names></value>"
 			"<value name=\"motor\"><names><name lang=\"en\">Motor</name></names></value></option>"
-			"<option name=\"fail_position\" default=\"none\"><names><name lang=\"en\">Fail</name></names>"
+			"<option name=\"fail_position\" default=\"none\"%4><names><name lang=\"en\">Fail</name></names>"
 			"<value name=\"none\"><names><name lang=\"en\">None</name></names></value>"
 			"<value name=\"open\"><names><name lang=\"en\">Open</name></names></value>"
 			"<value name=\"closed\"><names><name lang=\"en\">Closed</name></names></value>"
@@ -232,8 +234,11 @@ class tst_pidvalvetag : public QObject
 			"end2=\"none\" style=\"line-style:normal;line-weight:normal;filling:none;color:black\" "
 			"antialias=\"false\" show_if=\"fail_position=open,closed,locked;command=motor;__fail_mark=arrow,both\"/>"
 			"%3%1</description></definition>")
-						   .arg(pipeNozzles(), drawn_actuator ? QStringLiteral("9") : QStringLiteral("6"), actuator));
-		return add(drawn_actuator ? QStringLiteral("fail_motor.elmt") : QStringLiteral("fail.elmt"),
+						   .arg(pipeNozzles(), drawn_actuator ? QStringLiteral("9") : hanging ? QStringLiteral("a")
+																					   : QStringLiteral("6"),
+							actuator, fail_if));
+		return add(drawn_actuator ? QStringLiteral("fail_motor.elmt")
+								  : hanging ? QStringLiteral("fail_hanging.elmt") : QStringLiteral("fail.elmt"),
 				   doc.documentElement());
 	}
 
@@ -798,6 +803,54 @@ class tst_pidvalvetag : public QObject
 			QVERIFY(ElementOptions::isShown(show_if, {{QStringLiteral("fail_position"), QStringLiteral("closed")}}));
 			QVERIFY(!ElementOptions::isShown(show_if, {{QStringLiteral("fail_position"), QStringLiteral("closed")},
 													   {ElementPictureFactory::failMarkChoice(), QStringLiteral("text")}}));
+		}
+
+			// 10-g-ter (decision of 05/12/2026): the fail position offered with
+			// a motor only, the valve made manual: its text goes with the
+			// option in the same step, put back where it was by the undo;
+			// "none" chosen keeps it, empty
+		void theFailTextGoesWithItsHiddenOption()
+		{
+			Element *valve = place(failValve(false, true), QPointF(200, m_next_y += 200));
+			QVERIFY(valve);
+			const ElementOptions::Choices closed{{QStringLiteral("command"), QStringLiteral("motor")},
+												 {PidCodification::failPositionOption(), QStringLiteral("closed")}};
+			m_folio->undoStack().push(PidDataOptions::optionsCommand(valve, closed));
+			DynamicElementTextItem *text = textShowing(valve, QETInformation::PID_FAIL_TEXT);
+			QVERIFY(text);
+			const QPointF moved = text->pos() + QPointF(5, -5);
+			text->setPos(moved);
+
+				// "none": the option still offered, the text stays
+			QUndoCommand *none = PidDataOptions::optionsCommand(
+						valve, {{QStringLiteral("command"), QStringLiteral("motor")}});
+			QVERIFY(none);
+			m_folio->undoStack().push(none);
+			QCOMPARE(textShowing(valve, QETInformation::PID_FAIL_TEXT), text);
+			m_folio->undoStack().undo();
+
+				// manual: the option hidden, its choice and its text gone
+			const int step = m_folio->undoStack().index();
+			QUndoCommand *manual = PidDataOptions::optionsCommand(
+						valve, {{QStringLiteral("command"), QStringLiteral("manual")},
+								{PidCodification::failPositionOption(), QStringLiteral("closed")}});
+			QVERIFY(manual);
+			m_folio->undoStack().push(manual);
+			QCOMPARE(m_folio->undoStack().index(), step + 1);
+			QVERIFY(!valve->optionChoices().contains(PidCodification::failPositionOption()));
+			QVERIFY(!textShowing(valve, QETInformation::PID_FAIL_TEXT));
+				// undone: back where it was moved
+			m_folio->undoStack().undo();
+			QCOMPARE(valve->optionChoices(), closed);
+			QCOMPARE(textShowing(valve, QETInformation::PID_FAIL_TEXT), text);
+			QCOMPARE(text->pos(), moved);
+			m_folio->undoStack().redo();
+			QVERIFY(!textShowing(valve, QETInformation::PID_FAIL_TEXT));
+				// a motor and a position again: a new text, at its usual place
+			m_folio->undoStack().push(PidDataOptions::optionsCommand(valve, closed));
+			DynamicElementTextItem *again = textShowing(valve, QETInformation::PID_FAIL_TEXT);
+			QVERIFY(again);
+			QCOMPARE(again->pos(), moved - QPointF(5, -5));
 		}
 
 			// A short stem (step 10-f-3, valves of 11_valves_short_stem): the

@@ -118,6 +118,59 @@ namespace
 			QPointer<DynamicElementTextItem> m_text;
 	};
 
+		/// Take @p text away from @p element, given back by the undo
+		/// (step 10-g-ter: the text of an option the others come to hide)
+	class RemoveTextCommand : public QUndoCommand
+	{
+		public:
+			RemoveTextCommand(Element *element, DynamicElementTextItem *text, QUndoCommand *parent) :
+				QUndoCommand(parent), m_element(element), m_text(text) {}
+
+			~RemoveTextCommand() override
+			{
+				if (m_text && (!m_element || !m_element->dynamicTextItems().contains(m_text.data()))) {
+					delete m_text.data();
+				}
+			}
+
+			void redo() override
+			{
+				if (!m_element || !m_text) {
+					return;
+				}
+				m_element->removeDynamicTextItem(m_text.data());
+				if (m_text->scene()) {
+					m_text->scene()->removeItem(m_text.data());
+				}
+			}
+
+			void undo() override
+			{
+				if (!m_element || !m_text) {
+					return;
+				}
+				m_text->setParentItem(m_element.data());
+				m_element->addDynamicTextItem(m_text.data());
+			}
+
+		private:
+			QPointer<Element> m_element;
+			QPointer<DynamicElementTextItem> m_text;
+	};
+
+		/// The texts of @p element showing the information @p info_name by
+		/// themselves, not in a group
+	QList<DynamicElementTextItem *> textsShowing(const Element *element, const QString &info_name)
+	{
+		QList<DynamicElementTextItem *> texts;
+		for (DynamicElementTextItem *text : element->dynamicTextItems()) {
+			if (text->textFrom() == DynamicElementTextItem::ElementInfo && text->infoName() == info_name) {
+				texts << text;
+			}
+		}
+		return texts;
+	}
+
 		/// The symbol a right click on @p item is about: the symbol, or the
 		/// symbol of a text of its own
 	Element *symbolOf(QGraphicsItem *item)
@@ -205,7 +258,20 @@ QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOpti
 													new_resolved, old_information);
 	const bool speed_text = needsSpeedText(element, old_resolved, new_resolved);
 	const bool fail_text = needsFailText(element, old_resolved, new_resolved);
-	if (new_information == old_information && !speed_text && !fail_text) {
+		//The text of an option the others come to hide goes with it (step
+		//10-g-ter, decision of 05/12/2026): put back where it was by the
+		//undo, at its usual place when the option is given again
+	QList<DynamicElementTextItem *> gone;
+	const QList<QPair<QString, QString>> option_texts{
+		{PidCodification::failPositionOption(), QETInformation::PID_FAIL_TEXT},
+		{PidCodification::speedOption(), QETInformation::PID_SPEED_TEXT}};
+	for (const auto &option_text : option_texts) {
+		if (options.isOffered(option_text.first, old_resolved)
+				&& !options.isOffered(option_text.first, new_resolved)) {
+			gone << textsShowing(element, option_text.second);
+		}
+	}
+	if (new_information == old_information && !speed_text && !fail_text && gone.isEmpty()) {
 		return new ChangeElementOptionsCommand(element, new_choices, parent);
 	}
 	auto *undo = new QUndoCommand(parent);
@@ -221,6 +287,9 @@ QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOpti
 		//and the fail position, right of the arrow it speaks of (step 10-f-2)
 	if (fail_text) {
 		addTextCommand(element, QETInformation::PID_FAIL_TEXT, undo);
+	}
+	for (DynamicElementTextItem *text : std::as_const(gone)) {
+		new RemoveTextCommand(element, text, undo);
 	}
 	return undo;
 }
