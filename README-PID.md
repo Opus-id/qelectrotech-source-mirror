@@ -640,7 +640,14 @@ line.*
   saved as information of the element. The model of its family in the
   project, for instance `{unit} {id} {train}{order:2}`, makes its label
   (`U01 PC 105`); `\n`
-  starts a new line. The label
+  starts a new line. A text after the colon of a field is written before
+  it only when it is filled: `{unit} {id} {order:2}{train:-}` writes
+  `U01 PC 05-A`, and `U01 PC 05` without a train. The trains are numbers
+  or letters, as the *Models* section of the *Texts* tab says (*Trains*).
+  In numbers, a model showing `{train}` writes 0 for a tag without train,
+  so that all tags have as many digits; `{train:-}` never does. In
+  letters, the train is one letter, put in capitals (`a` and `A` are the
+  same train), and a 0 written before reads as no train. The label
   follows a change of model or of type, and a label held twice in the
   project is told (the same fields and the same text: two families whose
   models write them differently never clash). Equipments and instruments
@@ -1151,6 +1158,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.qet`, `<pid_codification>` | `symbols_follow_pipes` | `false` | `true`: valves and instruments on a line take the color their pipes agree on | they keep the color of their family |
 | `.qet`, `<pid_codification>` | `reducer_sizes` | `false` | `true`: a reducer without a label writes its two sizes | they are not written |
 | `.qet`, `<pid_codification>` | `instrument_numbering` | `parallel` | in series | the loops of the instruments are numbered in parallel |
+| `.qet`, `<pid_codification>` | `train_numbering` | `letters`; CSV `tag_option;train_numbering;letters` (or `lettres`; `digits` / `chiffres` for the default) | numbers | the trains are written in letters |
 | `.qet`, `<pid_codification>` | `<tool_symbol role location/>` | `role` = `free_end`, `tee`, `blind_flange` or `reducer`; `location` a symbol of a collection (`custom://…`) | none: the pipe tool needs a nozzle, a click on a pipe places no tee, a process connection is not drawn to a free end, *Correct* inserts no reducer | a symbol is chosen for the role |
 | `.qet`, `<pid_codification>` | `<symbol_identifier symbol identifier/>` | `symbol` = the name of the file of a P&ID symbol without `.elmt` (`pump_centrifugal`); `identifier` = the identifier of its tags (`PC`) | none: the identifier of the symbol file, else of its folder | the project gives a symbol an identifier (page *P&ID*, *Codification*, *Identifiers*; CSV line `identifier;pump_centrifugal;PC`); taken when the symbol is placed or its type changed, or by *Apply the identifiers* on a selection |
 | `.qet`, `<pid_codification>` | `<option_default family option value/>` | `family` = a `pid_family`; `option`, `value` = names of the `<options>` block of its symbols (`instrument`, `shape`, `oval`) | none: a symbol placed new takes the defaults of its own file | the project gives an option of a family a value (page *P&ID*, *Symbols*; right click, *Options*); only a symbol placed new takes it, written in its own `<options>` |
