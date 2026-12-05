@@ -22,8 +22,13 @@
 #include "../../qeticons.h"
 #include "../../qetproject.h"
 #include "../../utils/editinginputguard.h"
+#include "../../dataBase/projectdatabase.h"
 
 #include <QDate>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QListWidget>
+#include <QSqlQuery>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -52,12 +57,12 @@ QIcon RevisionsConfigPage::icon() const
 
 void RevisionsConfigPage::initWidgets()
 {
-	m_table = new QTableWidget(0, 5, this);
+	m_table = new QTableWidget(0, 6, this);
 	m_table->setObjectName(QStringLiteral("revisionTable"));
 		//See EditingInputGuard: a table edited under Wayland
 	EditingInputGuard::install(m_table);
 	m_table->setHorizontalHeaderLabels({tr("Revision"), tr("Date"), tr("Description"),
-										tr("Author"), tr("Approved by")});
+										tr("Author"), tr("Approved by"), tr("Sheets")});
 	m_table->horizontalHeader()->setSectionResizeMode(2, QHeaderView::Stretch);
 	m_table->verticalHeader()->setVisible(false);
 	m_table->setSelectionBehavior(QAbstractItemView::SelectRows);
@@ -76,6 +81,17 @@ void RevisionsConfigPage::initWidgets()
 	connect(m_move_up, &QPushButton::clicked, this, [this]() {moveRevision(-1);});
 	connect(m_move_down, &QPushButton::clicked, this, [this]() {moveRevision(1);});
 	connect(m_table, &QTableWidget::currentCellChanged, this, &RevisionsConfigPage::updateMoveButtons);
+	m_folios = new QPushButton(tr("Sheets..."), this);
+	m_folios->setObjectName(QStringLiteral("chooseFolios"));
+	m_folios->setToolTip(tr("Tick the sheets the selected revision changed"));
+	connect(m_folios, &QPushButton::clicked, this, [this]() {
+		chooseFolios(m_table->currentRow());
+	});
+		//The Folios cell is not typed in: a double-click opens the list
+	connect(m_table, &QTableWidget::cellDoubleClicked, this, [this](int row, int column) {
+		if (column == 5)
+			chooseFolios(row);
+	});
 }
 
 void RevisionsConfigPage::initLayout()
@@ -85,6 +101,7 @@ void RevisionsConfigPage::initLayout()
 	buttons->addWidget(m_remove);
 	buttons->addWidget(m_move_up);
 	buttons->addWidget(m_move_down);
+	buttons->addWidget(m_folios);
 	buttons->addStretch();
 	auto *layout = new QVBoxLayout(this);
 	auto *help = new QLabel(tr("The project's revision history, the latest last. "
@@ -108,6 +125,7 @@ void RevisionsConfigPage::readValuesFromProject()
 		const QString values[] = {r.revision, r.date, r.description, r.author, r.approver};
 		for (int column = 0 ; column < 5 ; ++column)
 			m_table->setItem(row, column, new QTableWidgetItem(values[column]));
+		showFolios(row, r.folios);
 	}
 	updateMoveButtons();
 }
@@ -119,6 +137,7 @@ void RevisionsConfigPage::adjustReadOnly()
 									   : QAbstractItemView::AllEditTriggers);
 	m_add->setEnabled(!read_only);
 	m_remove->setEnabled(!read_only);
+	m_folios->setEnabled(!read_only);
 	updateMoveButtons();
 }
 
@@ -130,7 +149,10 @@ void RevisionsConfigPage::applyProjectConf()
 			const QTableWidgetItem *item = m_table->item(row, column);
 			return item ? item->text().trimmed() : QString();
 		};
-		revisions << Revision{text(0), text(1), text(2), text(3), text(4)};
+		Revision r{text(0), text(1), text(2), text(3), text(4), {}};
+		if (const QTableWidgetItem *item = m_table->item(row, 5))
+			r.folios = item->data(Qt::UserRole).toStringList();
+		revisions << r;
 	}
 	RevisionList list;
 	list.setRevisions(revisions);
@@ -150,6 +172,7 @@ void RevisionsConfigPage::addRevision()
 		m_table->setItem(row, column, new QTableWidgetItem(
 			column == 1 ? QLocale::system().toString(QDate::currentDate(), QLocale::ShortFormat)
 						: QString()));
+	showFolios(row, {});
 	m_table->setCurrentCell(row, 0);
 	m_table->setFocus();
 		//Once the new row is laid out: opened at once, the editor fails
@@ -218,4 +241,99 @@ void RevisionsConfigPage::updateMoveButtons()
 	const int row = m_table->currentRow();
 	m_move_up->setEnabled(editable && row > 0);
 	m_move_down->setEnabled(editable && row >= 0 && row < m_table->rowCount() - 1);
+}
+
+/**
+	@brief RevisionsConfigPage::projectFolios
+	@return the project's folios in order, each with its uuid and the
+	text it is listed by: its position, its own number when it has one,
+	and its title
+*/
+QList<RevisionsConfigPage::Folio> RevisionsConfigPage::projectFolios() const
+{
+	QList<Folio> folios;
+	QSqlQuery query = m_project->dataBase()->newQuery(QStringLiteral(
+		"SELECT folio_number, folio, title, folio_uuid FROM qet_folios ORDER BY folio_number"));
+	if (!query.exec())
+		return folios;
+	while (query.next()) {
+		QString text = query.value(0).toString();
+		const QString number = query.value(1).toString().trimmed();
+		if (!number.isEmpty() && number != text)
+			text += QStringLiteral(" (%1)").arg(number);
+		const QString title = query.value(2).toString().trimmed();
+		if (!title.isEmpty())
+			text += QStringLiteral(" - ") + title;
+		folios << Folio{query.value(3).toString(), text};
+	}
+	return folios;
+}
+
+/**
+	@brief RevisionsConfigPage::showFolios
+	Show in the Folios cell of @p row the folios of @p folios, by their
+	position in the project, and keep their uuids in it. A folio no
+	longer in the project is kept, not shown.
+*/
+void RevisionsConfigPage::showFolios(int row, const QStringList &folios)
+{
+	QStringList positions;
+	const QList<Folio> all = projectFolios();
+	for (int i = 0 ; i < all.size() ; ++i)
+		if (folios.contains(all.at(i).uuid))
+			positions << QString::number(i + 1);
+	auto *item = new QTableWidgetItem(positions.join(QStringLiteral(", ")));
+	item->setData(Qt::UserRole, folios);
+	item->setFlags(item->flags() & ~Qt::ItemIsEditable);
+	item->setToolTip(tr("Double-click to tick the sheets this revision changed"));
+	m_table->setItem(row, 5, item);
+}
+
+/**
+	@brief RevisionsConfigPage::chooseFolios
+	The list of the project's folios, ticked where revision @p row
+	changed them: the ticks chosen go to the row
+*/
+void RevisionsConfigPage::chooseFolios(int row)
+{
+	if (row < 0 || row >= m_table->rowCount() || m_project->isReadOnly())
+		return;
+	const QTableWidgetItem *cell = m_table->item(row, 5);
+	const QStringList ticked = cell ? cell->data(Qt::UserRole).toStringList() : QStringList();
+	const QTableWidgetItem *index = m_table->item(row, 0);
+
+	QDialog dialog(this);
+	dialog.setWindowTitle(tr("Sheets changed by revision %1")
+						  .arg(index ? index->text() : QString::number(row + 1)));
+	auto *layout = new QVBoxLayout(&dialog);
+	auto *list = new QListWidget(&dialog);
+	list->setObjectName(QStringLiteral("revisionFolios"));
+	const QList<Folio> folios = projectFolios();
+	for (const Folio &folio : folios) {
+		auto *item = new QListWidgetItem(folio.text, list);
+		item->setData(Qt::UserRole, folio.uuid);
+		item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+		item->setCheckState(ticked.contains(folio.uuid) ? Qt::Checked : Qt::Unchecked);
+	}
+	layout->addWidget(list);
+	auto *box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+	connect(box, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+	connect(box, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+	layout->addWidget(box);
+	if (dialog.exec() != QDialog::Accepted)
+		return;
+
+		//The folios ticked, and those no longer in the project as they were
+	QStringList chosen;
+	for (const QString &uuid : ticked) {
+		bool in_project = false;
+		for (const Folio &folio : folios)
+			in_project = in_project || folio.uuid == uuid;
+		if (!in_project)
+			chosen << uuid;
+	}
+	for (int i = 0 ; i < list->count() ; ++i)
+		if (list->item(i)->checkState() == Qt::Checked)
+			chosen << list->item(i)->data(Qt::UserRole).toString();
+	showFolios(row, chosen);
 }
