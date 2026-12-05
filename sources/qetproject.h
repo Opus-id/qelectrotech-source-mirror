@@ -764,8 +764,10 @@ class QETProject : public QObject
 		QetzReader m_container;
 			/// File path this project is saved to
 		QString m_file_path;
-			/// Current state of the project
-		ProjectState m_state;
+			/// Current state of the project; a new project, made without a
+			/// file, is Ok (else a value left in memory, which may say that
+			/// its XML is being read)
+		ProjectState m_state = Ok;
 			/// Diagrams carried by the project
 		QList<Diagram *> m_diagrams_list;
 			/// Project title
