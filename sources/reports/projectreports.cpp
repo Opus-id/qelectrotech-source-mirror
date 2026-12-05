@@ -117,10 +117,16 @@ namespace ProjectReports
 				"WHERE sf.folio_number = %1 AND (SELECT instr(ft.value, '%') FROM folio_titleblock ft "
 				"WHERE ft.diagram_uuid = sf.folio_uuid AND ft.name = 'folio') = 0), %1)").arg(position);
 		}
-			/// The sheet column of the view @p view, which has folio_number
+			/// The sheet column of the view @p view, which has folio_number.
+			/// A subquery, "(SELECT ...) AS name", by its name: the P&ID fork
+			/// leaves pipes and P&ID symbols out of some lists that way
 		QString sheet(const QString &view)
 		{
-			return sheetAt(view + QStringLiteral(".folio_number"));
+			const QString as = QStringLiteral(") AS ");
+			const QString name = view.startsWith(QLatin1Char('(')) && view.lastIndexOf(as) > 0
+					? view.mid(view.lastIndexOf(as) + as.size())
+					: view;
+			return sheetAt(name + QStringLiteral(".folio_number"));
 		}
 		QString csvField(const QString &value)
 		{
@@ -207,7 +213,7 @@ namespace ProjectReports
 			r.id = QStringLiteral("parts");
 			r.title = Text::tr("Parts list");
 				//No symbol of a P&ID: the P&ID equipment list has them
-			r.source = QStringLiteral("(SELECT * FROM qet_device_list WHERE %1)")
+			r.source = QStringLiteral("(SELECT * FROM qet_device_list WHERE %1) AS qet_device_list")
 					.arg(projectDataBase::notPidSymbolSql(QStringLiteral("head_uuid")));
 			r.places = {QStringLiteral("structure_id")};
 			r.order = QStringLiteral("structure_id");
@@ -225,7 +231,7 @@ namespace ProjectReports
 			r.id = QStringLiteral("wires");
 			r.title = Text::tr("Wire list");
 				//No pipe and no signal line: they are no wires
-			r.source = QStringLiteral("(SELECT * FROM qet_wires WHERE %1)")
+			r.source = QStringLiteral("(SELECT * FROM qet_wires WHERE %1) AS qet_wires")
 					.arg(projectDataBase::electricalWireSql(QStringLiteral("medium")));
 			r.places = {QStringLiteral("from_structure_id"), QStringLiteral("to_structure_id")};
 			r.order = QStringLiteral("folio_number, ") + number_order;
