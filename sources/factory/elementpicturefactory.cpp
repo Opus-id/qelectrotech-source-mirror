@@ -641,7 +641,11 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 		//The parts drawn for these options, the defaults where none is chosen
 	ElementOptions options;
 	options.fromXml(dom);
-	const Choices resolved = options.resolved(choices);
+	Choices resolved = options.resolved(choices);
+		//and the choice reserved to the program, which is no option
+	if (choices.contains(failMarkChoice())) {
+		resolved.insert(failMarkChoice(), choices.value(failMarkChoice()));
+	}
 
 		//Check if the current version can read the xml description
 	const auto elmt_version = QetVersion::fromXmlAttribute(dom);

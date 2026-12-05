@@ -4979,6 +4979,9 @@ void QETProject::setPidCodification(const PidCodification &codification)
 	const bool spare_text = codification.spareText() != m_pid_codification.spareText();
 		//and a motor with two speeds
 	const bool speed_text = codification.twoSpeedsText() != m_pid_codification.twoSpeedsText();
+		//and a valve, of its set pressure, DN and fail position (step 10-f-2)
+	const bool valve_texts = codification.written_texts != m_pid_codification.written_texts
+			|| codification.fail_mark != m_pid_codification.fail_mark;
 		//The width of the signal lines (step 10-e-2)
 	const bool signal_width = !qFuzzyCompare(
 				1 + codification.lineWeight(PidCodification::signalWeight()),
@@ -5030,6 +5033,10 @@ void QETProject::setPidCodification(const PidCodification &codification)
 				}
 				if (speed_text) {
 					element->refreshInformationText(QETInformation::PID_SPEED_TEXT);
+				}
+				if (valve_texts) {
+					element->refreshInformationText(QETInformation::PID_SAFETY_TEXT);
+					element->refreshInformationText(QETInformation::PID_FAIL_TEXT);
 				}
 					//and what its table of diameters says of its nozzles
 				for (Terminal *terminal : element->terminals()) {

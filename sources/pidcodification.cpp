@@ -71,6 +71,7 @@ namespace
 	const QString insulation_stub_word = QStringLiteral("insulation_stub");
 	const QString spare_text_word = QStringLiteral("spare_text");
 	const QString two_speeds_text_word = QStringLiteral("two_speeds_text");
+	const QString fail_mark_word = QStringLiteral("fail_position_mark");
 		/// A length of the insulation stubs read from @p text, in mm with a
 		/// point or a comma; false, nothing changed, when it is not one
 	bool insulationStubFromText(const QString &text, qreal &mm)
@@ -1341,7 +1342,8 @@ bool PidCodification::isDataName(const QString &name)
 							PidTag::lettersKey(), PidTag::loopLettersKey(),
 							PidTag::componentKey(), QETInformation::PID_TAG_ID,
 							QETInformation::PID_TAG_REST, QETInformation::PID_STANDBY_TEXT,
-							QETInformation::PID_SPEED_TEXT};
+							QETInformation::PID_SPEED_TEXT, QETInformation::PID_SET_PRESSURE,
+							QETInformation::PID_SAFETY_TEXT, QETInformation::PID_FAIL_TEXT};
 	return !taken.contains(dataPrefix() + name);
 }
 
@@ -1462,6 +1464,59 @@ QString PidCodification::twoSpeedsText() const
 	return two_speeds_text.trimmed().isEmpty()
 			? QCoreApplication::translate("PidCodification", "2S", "a motor with two speeds, written above it")
 			: two_speeds_text.trimmed();
+}
+
+/**
+	@brief PidCodification::writtenText
+	See the declaration
+*/
+QString PidCodification::writtenText(const QString &word) const
+{
+	const QString text = written_texts.value(word).trimmed();
+	return text.isEmpty() ? writtenTextDefault(word) : text;
+}
+
+QStringList PidCodification::writtenTextWords()
+{
+	return {setPressureWord(), safetySizeWord(), failTextWord(QStringLiteral("closed")),
+			failTextWord(QStringLiteral("open")), failTextWord(QStringLiteral("locked"))};
+}
+
+/**
+	@brief PidCodification::writtenTextDefault
+	See the declaration. The signs of a trade, the same in every language:
+	F.C. / F.O. / F.L., fail closed, open, locked (ISA-5.1)
+*/
+QString PidCodification::writtenTextDefault(const QString &word)
+{
+	if (word == setPressureWord()) return QStringLiteral("P =");
+	if (word == safetySizeWord()) return QStringLiteral("DN =");
+	if (word == failTextWord(QStringLiteral("open"))) return QStringLiteral("F.O.");
+	if (word == failTextWord(QStringLiteral("closed"))) return QStringLiteral("F.C.");
+	if (word == failTextWord(QStringLiteral("locked"))) return QStringLiteral("F.L.");
+	return QString();
+}
+
+QString PidCodification::failMarkToString(FailMark mark)
+{
+	switch (mark) {
+		case FailMark::Text: return QStringLiteral("text");
+		case FailMark::Both: return QStringLiteral("both");
+		case FailMark::None: return QStringLiteral("none");
+		case FailMark::Arrow: break;
+	}
+	return QStringLiteral("arrow");
+}
+
+bool PidCodification::failMarkFromString(const QString &text, FailMark &mark)
+{
+	for (FailMark known : {FailMark::Arrow, FailMark::Text, FailMark::Both, FailMark::None}) {
+		if (text.trimmed().toLower() == failMarkToString(known)) {
+			mark = known;
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -1998,6 +2053,8 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 		result.parallel_numbering = other.parallel_numbering;
 		result.spare_text = other.spare_text;
 		result.two_speeds_text = other.two_speeds_text;
+		result.written_texts = other.written_texts;
+		result.fail_mark = other.fail_mark;
 		result.drawn_connections = other.drawn_connections;
 		result.drawn_families = other.drawn_families;
 		result.tool_symbols = other.tool_symbols;
@@ -2136,6 +2193,14 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 	}
 	if (!two_speeds_text.trimmed().isEmpty()) {
 		block.setAttribute(two_speeds_text_word, two_speeds_text.trimmed());
+	}
+	for (const QString &word : writtenTextWords()) {
+		if (!written_texts.value(word).trimmed().isEmpty()) {
+			block.setAttribute(word, written_texts.value(word).trimmed());
+		}
+	}
+	if (fail_mark != FailMark::Arrow) {
+		block.setAttribute(fail_mark_word, failMarkToString(fail_mark));
 	}
 	if (!drawn_connections.isEmpty()) {
 		block.setAttribute(drawn_connections_word, connectionsToText(drawn_connections));
@@ -2347,6 +2412,15 @@ void PidCodification::fromXml(const QDomElement &parent)
 	insulationStubFromText(block.attribute(insulation_stub_word), insulation_stub);
 	spare_text = block.attribute(spare_text_word).trimmed();
 	two_speeds_text = block.attribute(two_speeds_text_word).trimmed();
+	written_texts.clear();
+	for (const QString &word : writtenTextWords()) {
+		const QString text = block.attribute(word).trimmed();
+		if (!text.isEmpty()) {
+			written_texts.insert(word, text);
+		}
+	}
+	fail_mark = FailMark::Arrow;
+	failMarkFromString(block.attribute(fail_mark_word), fail_mark);
 	drawn_connections = connectionsFromText(block.attribute(drawn_connections_word));
 		//None written: all of them
 	drawn_families = block.hasAttribute(drawn_families_word)
@@ -2497,6 +2571,16 @@ QString PidCodification::presentationToCsv() const
 	if (!two_speeds_text.trimmed().isEmpty()) {
 		text += QStringLiteral("text_option;") + two_speeds_text_word + QLatin1Char(';')
 				+ csvField(two_speeds_text.trimmed()) + QLatin1Char('\n');
+	}
+	for (const QString &word : writtenTextWords()) {
+		if (!written_texts.value(word).trimmed().isEmpty()) {
+			text += QStringLiteral("text_option;") + word + QLatin1Char(';')
+					+ csvField(written_texts.value(word).trimmed()) + QLatin1Char('\n');
+		}
+	}
+	if (fail_mark != FailMark::Arrow) {
+		text += QStringLiteral("text_option;") + fail_mark_word + QLatin1Char(';')
+				+ failMarkToString(fail_mark) + QLatin1Char('\n');
 	}
 	if (!drawn_connections.isEmpty()) {
 		text +=QStringLiteral("text_option;") + drawn_connections_word + QLatin1Char(';')
@@ -2763,6 +2847,17 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 					++left_out;
 				} else {
 					codification.two_speeds_text = fields.value(2);
+				}
+			} else if (writtenTextWords().contains(fields.value(1))) {
+					//As the text of a spare
+				if (fields.value(2).trimmed().isEmpty()) {
+					++left_out;
+				} else {
+					codification.written_texts.insert(fields.value(1), fields.value(2).trimmed());
+				}
+			} else if (fields.value(1) == fail_mark_word) {
+				if (!failMarkFromString(value, codification.fail_mark)) {
+					++left_out;
 				}
 			} else if (fields.value(1) == drawn_connections_word) {
 				int unknown = 0;
@@ -3109,6 +3204,8 @@ bool PidCodification::operator==(const PidCodification &other) const
 			&& parallel_numbering == other.parallel_numbering
 			&& spare_text == other.spare_text
 			&& two_speeds_text == other.two_speeds_text
+			&& written_texts == other.written_texts
+			&& fail_mark == other.fail_mark
 			&& fluid_family_colors == other.fluid_family_colors
 			&& object_colors == other.object_colors
 			&& status_colors == other.status_colors

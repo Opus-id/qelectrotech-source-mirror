@@ -20,6 +20,7 @@
 
 #include "diagram.h"
 #include "factory/elementpicturefactory.h"
+#include "pidtag.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
 #include "qetinformation.h"
@@ -197,7 +198,8 @@ QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOpti
 	const DiagramContext new_information = followed(fieldsOf(element), old_resolved,
 													new_resolved, old_information);
 	const bool speed_text = needsSpeedText(element, old_resolved, new_resolved);
-	if (new_information == old_information && !speed_text) {
+	const bool fail_text = needsFailText(element, old_resolved, new_resolved);
+	if (new_information == old_information && !speed_text && !fail_text) {
 		return new ChangeElementOptionsCommand(element, new_choices, parent);
 	}
 	auto *undo = new QUndoCommand(parent);
@@ -209,6 +211,10 @@ QUndoCommand *PidDataOptions::optionsCommand(Element *element, const ElementOpti
 		//After the options: the text is made with the motor it speaks of
 	if (speed_text) {
 		addTextCommand(element, QETInformation::PID_SPEED_TEXT, undo);
+	}
+		//and the fail position, right of the arrow it speaks of (step 10-f-2)
+	if (fail_text) {
+		addTextCommand(element, QETInformation::PID_FAIL_TEXT, undo);
 	}
 	return undo;
 }
@@ -294,6 +300,31 @@ void PidDataOptions::takeSpeedText(Element *element)
 	}
 	DynamicElementTextItem *text = element->newPidText(QETInformation::PID_SPEED_TEXT);
 	element->addDynamicTextItem(text);
+}
+
+bool PidDataOptions::needsFailText(const Element *element, const ElementOptions::Choices &old_resolved,
+								   const ElementOptions::Choices &new_resolved)
+{
+	if (!element || element->pidFamily() != PidTag::valveFamily()
+		|| element->elementData().m_pid_class == PidTag::safetyValveKey()) {
+		return false;
+	}
+	auto has_position = [](const ElementOptions::Choices &resolved) {
+		return PidTag::isControlled(resolved.value(QStringLiteral("command")))
+				&& PidCodification::failPositions().contains(
+					resolved.value(PidCodification::failPositionOption()));
+	};
+	return has_position(new_resolved) && !has_position(old_resolved)
+			&& !element->showsInformationText(QETInformation::PID_FAIL_TEXT);
+}
+
+void PidDataOptions::takeFailText(Element *element)
+{
+	if (!needsFailText(element, ElementOptions::Choices(), element ? element->resolvedOptions()
+																	: ElementOptions::Choices())) {
+		return;
+	}
+	element->addDynamicTextItem(element->newPidText(QETInformation::PID_FAIL_TEXT));
 }
 
 void PidDataOptions::takeData(Element *element, const PidCodification &codification)

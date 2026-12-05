@@ -37,6 +37,7 @@
 #include <pidfreeend.h>
 #include <pidprocessconnection.h>
 #include <pidtag.h>
+#include <qetinformation.h>
 #include <pidvalvetag.h>
 #include <pipeconnection.h>
 #include <properties/elementoptions.h>
@@ -2741,6 +2742,10 @@ void Terminal::updateDiameterToolTip()
 			//and a valve whose tag writes its DN its tag (step 10-f)
 		if (PidTag::showsValveFields(parent_element_->pidTagModel())) {
 			PidValveTag::refresh(parent_element_);
+		}
+			//and a safety valve the DN under its tag (step 10-f-2)
+		if (parent_element_->elementData().m_pid_class == PidTag::safetyValveKey()) {
+			parent_element_->refreshInformationText(QETInformation::PID_SAFETY_TEXT);
 		}
 	}
 }

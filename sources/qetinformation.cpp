@@ -530,6 +530,9 @@ QString QETInformation::translatedInfoKey(const QString &info)
 	else if (info == PID_LIMITS_HIGH)                    return QObject::tr("Limits, high side");
 	else if (info == PID_LIMITS_LOW)                     return QObject::tr("Limits, low side");
 	else if (info == PID_ANALYSIS)                       return QObject::tr("Analysed parameter");
+	else if (info == PID_SET_PRESSURE)                   return QObject::tr("Set pressure");
+	else if (info == PID_SAFETY_TEXT)                    return QObject::tr("Safety valve, set pressure and DN");
+	else if (info == PID_FAIL_TEXT)                      return QObject::tr("Fail position, text");
 
 	QString property;
 	int connection = 0;

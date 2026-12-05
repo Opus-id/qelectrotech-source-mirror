@@ -104,6 +104,16 @@ namespace PidDataOptions {
 		/// Give @p element, a symbol placed new, now on its folio, the text
 		/// of a motor with two speeds when its options say so; no undo
 	void takeSpeedText(Element *element);
+		/// @p element, a valve whose options go from @p old_resolved to
+		/// @p new_resolved, comes to be a controlled valve with a fail
+		/// position and has no text showing it yet (step 10-f-2): the
+		/// text is placed whatever its project shows, empty while it
+		/// draws the arrow alone (PidValveTag::failText())
+	bool needsFailText(const Element *element, const ElementOptions::Choices &old_resolved,
+					   const ElementOptions::Choices &new_resolved);
+		/// Give @p element, a symbol placed new, now on its folio, the text
+		/// of its fail position when its options say so; no undo
+	void takeFailText(Element *element);
 
 		/// What is wrong with a datum of a symbol: a value its options do not
 		/// allow (Value), or a datum they do not have, filled (Datum)

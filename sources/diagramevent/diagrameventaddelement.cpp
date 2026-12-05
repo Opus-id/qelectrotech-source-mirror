@@ -645,6 +645,8 @@ void DiagramEventAddElement::addElement()
 		//A motor with two speeds says so at once, in the words of its
 		//project (step 9a-quater)
 	PidDataOptions::takeSpeedText(element);
+		//and a controlled valve its fail position (step 10-f-2)
+	PidDataOptions::takeFailText(element);
 
 	QUndoCommand *undo_object = new QUndoCommand(tr("insert %1").arg(element->name()));
 	new AddGraphicsObjectCommand(element, m_diagram, m_element -> pos(), undo_object);

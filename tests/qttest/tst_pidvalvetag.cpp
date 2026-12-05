@@ -5,7 +5,9 @@
 #include "diagramcontent.h"
 #include "ElementsCollection/xmlelementcollection.h"
 #include "factory/elementfactory.h"
+#include "factory/elementpicturefactory.h"
 #include "pidcodification.h"
+#include "piddataoptions.h"
 #include "pidtag.h"
 #include "pidvalvetag.h"
 #include "qetgraphicsitem/conductor.h"
@@ -186,6 +188,44 @@ class tst_pidvalvetag : public QObject
 		codification.tag_models.insert(PidTag::manualValveKey(), QStringLiteral("{component}-{dn}"));
 		codification.tag_models.insert(PidTag::instrumentFamily(), QStringLiteral("{id} {unit}{train}.{order:2}"));
 		return codification;
+	}
+
+		// The text of @p element showing @p info_name, or nullptr
+	static DynamicElementTextItem *textShowing(Element *element, const QString &info_name)
+	{
+		for (DynamicElementTextItem *text : element->dynamicTextItems()) {
+			if (text->textFrom() == DynamicElementTextItem::ElementInfo && text->infoName() == info_name) {
+				return text;
+			}
+		}
+		return nullptr;
+	}
+
+		// A valve with an actuator and a fail position, whose arrow (a line
+		// from -30 to -20 on its stem) the project may hide (step 10-f-2)
+	ElementsLocation failValve()
+	{
+		QDomDocument doc;
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"valve\" "
+			"pid_class=\"control_valve\" prefix=\"V\" width=\"40\" height=\"60\" hotspot_x=\"20\" hotspot_y=\"40\">"
+			"<uuid uuid=\"{a1000000-0000-0000-0000-000000000006}\"/><names><name lang=\"en\">F</name></names>"
+			"<options><option name=\"command\" default=\"manual\"><names><name lang=\"en\">Actuator</name></names>"
+			"<value name=\"manual\"><names><name lang=\"en\">Manual</name></names></value>"
+			"<value name=\"motor\"><names><name lang=\"en\">Motor</name></names></value></option>"
+			"<option name=\"fail_position\" default=\"none\"><names><name lang=\"en\">Fail</name></names>"
+			"<value name=\"none\"><names><name lang=\"en\">None</name></names></value>"
+			"<value name=\"open\"><names><name lang=\"en\">Open</name></names></value>"
+			"<value name=\"closed\"><names><name lang=\"en\">Closed</name></names></value>"
+			"<value name=\"locked\"><names><name lang=\"en\">Locked</name></names></value></option></options>"
+			"<description>"
+			"<ellipse x=\"-5\" y=\"-5\" width=\"10\" height=\"10\" style=\"line-style:normal;"
+			"line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
+			"<line x1=\"0\" y1=\"-30\" x2=\"0\" y2=\"-20\" length1=\"1.5\" length2=\"1.5\" end1=\"none\" "
+			"end2=\"none\" style=\"line-style:normal;line-weight:normal;filling:none;color:black\" "
+			"antialias=\"false\" show_if=\"fail_position=open,closed,locked;command=motor;__fail_mark=arrow,both\"/>"
+			"%1</description></definition>").arg(pipeNozzles()));
+		return add(QStringLiteral("fail.elmt"), doc.documentElement());
 	}
 
 		// A controlled valve joined to the bubble PICSA 4712.02
@@ -555,6 +595,164 @@ class tst_pidvalvetag : public QObject
 			QMap<QString, QString> only_manual{{PidTag::manualValveKey(), QStringLiteral("{component}")}};
 			QVERIFY(PidTag::hasModel(only_manual, PidTag::valveFamily()));
 			QVERIFY(!PidTag::hasModel(only_manual, QStringLiteral("equipment")));
+		}
+
+			// A safety valve writes its set pressure and the DN of its nozzles
+			// under its tag, in one text placed when the pressure is first
+			// typed; the DN follows the pipes, the words the project (step
+			// 10-f-2)
+		void theSafetyValveWritesItsPressureAndDn()
+		{
+			Element *safety = valveOnALine(25, 50, m_safety);
+			QCOMPARE(PidValveTag::safetyText(safety), QString());
+
+			ElementTagWidget tab(safety);
+			QVERIFY(tab.isSafetyValve());
+			QVERIFY(!tab.setPressureField()->isHidden());
+			QVERIFY(ElementTagWidget::shownKeys(safety).contains(QETInformation::PID_SET_PRESSURE));
+			tab.setPressureField()->setText(QStringLiteral("6 barg"));
+			QUndoCommand *undo = tab.associatedUndo();
+			QVERIFY(undo);
+			m_folio->undoStack().push(undo);
+			QCOMPARE(info(safety, QETInformation::PID_SET_PRESSURE), QStringLiteral("6 barg"));
+			QCOMPARE(PidValveTag::safetyText(safety), QStringLiteral("P = 6 barg\nDN = 25/50"));
+			DynamicElementTextItem *text = textShowing(safety, QETInformation::PID_SAFETY_TEXT);
+			QVERIFY(text);
+			QCOMPARE(text->toPlainText(), QStringLiteral("P = 6 barg\nDN = 25/50"));
+				// Placed under the drawing and the tag
+			QVERIFY(text->pos().y() > 0);
+
+				// The DN follows the pipe
+			for (Conductor *pipe : terminal(safety, "N1")->conductors()) setPipeDn(pipe, 40);
+			QCOMPARE(text->toPlainText(), QStringLiteral("P = 6 barg\nDN = 40/50"));
+				// The words of the project
+			PidCodification codification = m_project->pidCodification();
+			codification.written_texts.insert(PidCodification::setPressureWord(), QStringLiteral("Ptarage ="));
+			codification.written_texts.insert(PidCodification::safetySizeWord(), QStringLiteral("Ø"));
+			m_project->setPidCodification(codification);
+			QCOMPARE(text->toPlainText(), QStringLiteral("Ptarage = 6 barg\nØ 40/50"));
+
+				// Undone: no pressure, no text
+			m_folio->undoStack().undo();
+			QVERIFY(!textShowing(safety, QETInformation::PID_SAFETY_TEXT));
+			QCOMPARE(PidValveTag::safetyText(safety), QString());
+
+				// Another valve writes none, and is not asked
+			Element *valve = valveOnALine();
+			setInfo(valve, QETInformation::PID_SET_PRESSURE, QStringLiteral("6 barg"));
+			QCOMPARE(PidValveTag::safetyText(valve), QString());
+			ElementTagWidget valve_tab(valve);
+			QVERIFY(valve_tab.setPressureField()->isHidden());
+				// Taken names: no datum of the codification may have them
+			QVERIFY(!PidCodification::isDataName(QStringLiteral("set_pressure")));
+			QVERIFY(!PidCodification::isDataName(QStringLiteral("safety_text")));
+			QVERIFY(!PidCodification::isDataName(QStringLiteral("fail_text")));
+		}
+
+			// The fail position of a controlled valve: an arrow by default, a
+			// text right of the stem, both or none, a setting of the project
+			// which every valve follows at once (step 10-f-2)
+		void theFailPositionFollowsTheProject()
+		{
+			Element *valve = place(failValve(), QPointF(200, m_next_y += 200));
+			QVERIFY(valve);
+			QCOMPARE(PidValveTag::failText(valve), QString());
+				// No fail position yet: no arrow, the top of the drawing is
+			// that of the circle
+			QVERIFY(valve->drawingRect().top() > -10);
+
+				// Its option chosen: the text is placed at once, empty while
+				// the project draws the arrow alone
+			QUndoCommand *undo = PidDataOptions::optionsCommand(
+						valve, {{QStringLiteral("command"), QStringLiteral("motor")},
+								{PidCodification::failPositionOption(), QStringLiteral("closed")}});
+			QVERIFY(undo);
+			m_folio->undoStack().push(undo);
+			DynamicElementTextItem *text = textShowing(valve, QETInformation::PID_FAIL_TEXT);
+			QVERIFY(text);
+			QCOMPARE(text->toPlainText(), QString());
+				// Right of the stem
+			QVERIFY(text->pos().x() + text->document()->documentMargin() > 0);
+				// and its arrow drawn: the top of the drawing is that of the arrow
+			QVERIFY(valve->drawingRect().top() < -25);
+
+				// The text alone: written, the arrow hidden
+			PidCodification codification = m_project->pidCodification();
+			codification.fail_mark = PidCodification::FailMark::Text;
+			m_project->setPidCodification(codification);
+			QCOMPARE(PidValveTag::failText(valve), QStringLiteral("F.C."));
+			QCOMPARE(text->toPlainText(), QStringLiteral("F.C."));
+			QVERIFY(valve->drawingRect().top() > -10);
+				// Both
+			codification.fail_mark = PidCodification::FailMark::Both;
+			codification.written_texts.insert(PidCodification::failTextWord(QStringLiteral("closed")),
+											  QStringLiteral("NF"));
+			m_project->setPidCodification(codification);
+			QCOMPARE(text->toPlainText(), QStringLiteral("NF"));
+			QVERIFY(valve->drawingRect().top() < -25);
+				// None
+			codification.fail_mark = PidCodification::FailMark::None;
+			m_project->setPidCodification(codification);
+			QCOMPARE(text->toPlainText(), QString());
+			QVERIFY(valve->drawingRect().top() > -10);
+
+				// Another position, then a manual valve: nothing written
+			codification.fail_mark = PidCodification::FailMark::Text;
+			m_project->setPidCodification(codification);
+			valve->setOptionChoices({{QStringLiteral("command"), QStringLiteral("motor")},
+									 {PidCodification::failPositionOption(), QStringLiteral("open")}});
+			QCOMPARE(text->toPlainText(), QStringLiteral("F.O."));
+			valve->setOptionChoices({{QStringLiteral("command"), QStringLiteral("manual")},
+									 {PidCodification::failPositionOption(), QStringLiteral("open")}});
+			QCOMPARE(text->toPlainText(), QString());
+
+				// Undone: the text goes with the option
+			m_folio->undoStack().undo();
+			QVERIFY(!textShowing(valve, QETInformation::PID_FAIL_TEXT));
+
+				// A condition on the reserved choice is left aside when the
+				// choice is not given: a QElectroTech which knows nothing of it
+				// draws the arrow
+			const QString show_if = QStringLiteral("fail_position=closed;__fail_mark=arrow,both");
+			QVERIFY(ElementOptions::isShown(show_if, {{QStringLiteral("fail_position"), QStringLiteral("closed")}}));
+			QVERIFY(!ElementOptions::isShown(show_if, {{QStringLiteral("fail_position"), QStringLiteral("closed")},
+													   {ElementPictureFactory::failMarkChoice(), QStringLiteral("text")}}));
+		}
+
+			// The words of the valves and the fail mark go through the CSV of
+			// the presentation and through a saved project; none set, none
+			// written
+		void theValveTextsAreKept()
+		{
+			PidCodification codification;
+			QVERIFY(!codification.hasTextSettings());
+			QCOMPARE(codification.writtenText(PidCodification::setPressureWord()), QStringLiteral("P ="));
+			QCOMPARE(codification.writtenText(PidCodification::failTextWord(QStringLiteral("locked"))),
+					 QStringLiteral("F.L."));
+			QVERIFY(!codification.presentationToCsv().contains(QStringLiteral("fail_position_mark")));
+			codification.fail_mark = PidCodification::FailMark::Both;
+			codification.written_texts.insert(PidCodification::failTextWord(QStringLiteral("open")), QStringLiteral("NO"));
+			QVERIFY(codification.hasTextSettings());
+			const QString csv = codification.presentationToCsv();
+			QVERIFY(csv.contains(QStringLiteral("text_option;fail_position_mark;both")));
+			QVERIFY(csv.contains(QStringLiteral("text_option;fail_open_text;NO")));
+			const PidCodification back = PidCodification::fromCsv(csv);
+			QVERIFY(back.fail_mark == PidCodification::FailMark::Both);
+			QCOMPARE(back.writtenText(PidCodification::failTextWord(QStringLiteral("open"))), QStringLiteral("NO"));
+			QCOMPARE(back.writtenText(PidCodification::failTextWord(QStringLiteral("closed"))), QStringLiteral("F.C."));
+
+			QDomDocument document;
+			QDomElement holder = document.createElement(QStringLiteral("project"));
+			holder.appendChild(codification.toXml(document));
+			PidCodification read;
+			read.fromXml(holder);
+			QVERIFY(read == codification);
+				// A word not known is left out
+			int skipped = 0;
+			const PidCodification wrong = PidCodification::fromCsv(
+						QStringLiteral("text_option;fail_position_mark;sometimes\n"), &skipped);
+			QVERIFY(wrong.fail_mark == PidCodification::FailMark::Arrow);
+			QCOMPARE(skipped, 1);
 		}
 
 			// An electrical symbol has none of it

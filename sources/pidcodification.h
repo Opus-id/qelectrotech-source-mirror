@@ -424,6 +424,46 @@ class PidCodification
 		static QString speedOption() { return QStringLiteral("speed"); }
 		static QString twoSpeeds() { return QStringLiteral("two_speeds"); }
 
+			/// What a valve writes of itself on the folio (step 10-f-2),
+			/// settings of the presentation by word
+			/// ("text_option;set_pressure_text;P ="): before the set
+			/// pressure of a safety valve (setPressureWord()), before the DN
+			/// of its nozzles (safetySizeWord()), and its fail position
+			/// (failTextWord()). One not set is its default (writtenText()).
+			/// Written only when set.
+		QMap<QString, QString> written_texts;
+			/// The text of @p word: the one set, else its default
+		QString writtenText(const QString &word) const;
+			/// The words of written_texts, in the order they are offered
+		static QStringList writtenTextWords();
+			/// The default of the text of @p word: "P =", "DN =", "F.O.",
+			/// "F.C.", "F.L."; none for a word not known
+		static QString writtenTextDefault(const QString &word);
+		static QString setPressureWord() { return QStringLiteral("set_pressure_text"); }
+		static QString safetySizeWord() { return QStringLiteral("safety_size_text"); }
+			/// The word of the text of the fail position @p position of a
+			/// valve (failPositions()): "fail_closed_text"
+		static QString failTextWord(const QString &position) {
+			return QStringLiteral("fail_") + position + QStringLiteral("_text");
+		}
+			/// The option of a valve which says where it goes on loss of
+			/// energy, and its values which are a position ("none" is not)
+		static QString failPositionOption() { return QStringLiteral("fail_position"); }
+		static QStringList failPositions() {
+			return {QStringLiteral("open"), QStringLiteral("closed"), QStringLiteral("locked")};
+		}
+			/// How a controlled valve shows its fail position, a setting of
+			/// the presentation ("text_option;fail_position_mark;text"): the
+			/// arrow of its symbol (ISO 10628-2, the default, not written),
+			/// its text (failTextWord()) right of its stem, both, or none
+		enum class FailMark { Arrow, Text, Both, None };
+		FailMark fail_mark = FailMark::Arrow;
+		static QString failMarkToString(FailMark mark);
+			/// false, @p mark unchanged, for a word not known
+		static bool failMarkFromString(const QString &text, FailMark &mark);
+		bool drawsFailArrow() const { return fail_mark == FailMark::Arrow || fail_mark == FailMark::Both; }
+		bool writesFailText() const { return fail_mark == FailMark::Text || fail_mark == FailMark::Both; }
+
 			/// The DN of the project which are the same size of line, by
 			/// pairs, the smaller first, in order: DN 60 exists for cast
 			/// iron only, where other materials have DN 65, and their
@@ -903,6 +943,7 @@ class PidCodification
 					|| !show_nozzle_sizes || !nozzle_dn_prefix || !reducer_sizes || decimal != Decimal::Language || !tag_models.isEmpty()
 					|| insulation_stub != defaultInsulationStub()
 					|| parallel_numbering || !spare_text.isEmpty() || !two_speeds_text.isEmpty()
+					|| !written_texts.isEmpty() || fail_mark != FailMark::Arrow
 					|| !drawn_connections.isEmpty() || !drawsOnAllFamilies() || !tool_symbols.isEmpty()
 				|| !option_defaults.isEmpty() || line_kinds != isoLineKinds() || !line_weights.isEmpty();
 		}
@@ -976,7 +1017,9 @@ class PidCodification
 			/// vertical_texts), or of the line
 			/// "text_option;spare_text;IN CRATE" (spare_text, as it is typed),
 			/// or of the line "text_option;two_speeds_text;2V" (two_speeds_text,
-			/// as it is typed), or of the line
+			/// as it is typed), or of the lines "text_option;set_pressure_text;P ="
+			/// (a word of writtenTextWords(), as it is typed), or of the line
+			/// "text_option;fail_position_mark;text" (fail_mark), or of the line
 			/// "text_option;drawn_connections;flange butt_weld" (the words
 			/// of PipeConnection, a word not known being left out), and of lines
 			/// "tool_symbol;free_end;custom://folder/symbol.elmt" ("symbole_outil",

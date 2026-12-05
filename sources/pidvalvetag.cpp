@@ -26,6 +26,7 @@
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
+#include "qetinformation.h"
 #include "qetproject.h"
 
 #include <QList>
@@ -61,6 +62,15 @@ QList<Element *> joinedBySignal(const Element *element)
 		}
 	}
 	return joined;
+}
+
+	/// The codification of the project of @p element; one empty, of the
+	/// defaults, for an element on no folio
+const PidCodification &codificationOf(const Element *element)
+{
+	static const PidCodification none;
+	const Diagram *folio = element ? element->diagram() : nullptr;
+	return (folio && folio->project()) ? folio->project()->pidCodification() : none;
 }
 
 }
@@ -162,6 +172,42 @@ QString PidValveTag::dnOf(const Element *valve)
 		}
 	}
 	return sizes.join(QLatin1Char('/'));
+}
+
+QString PidValveTag::safetyText(const Element *valve)
+{
+	if (!valve || valve->pidFamily() != PidTag::valveFamily()
+		|| valve->elementData().m_pid_class != PidTag::safetyValveKey()) {
+		return QString();
+	}
+	const QString pressure = valve->elementInformations().value(QETInformation::PID_SET_PRESSURE).toString().trimmed();
+	if (pressure.isEmpty()) {
+		return QString();
+	}
+	const PidCodification &codification = codificationOf(valve);
+	QString sizes = dnOf(valve);
+	if (sizes.isEmpty()) {
+		sizes = QStringLiteral("?");
+	}
+	return codification.writtenText(PidCodification::setPressureWord()) + QLatin1Char(' ') + pressure
+			+ QLatin1Char('\n')
+			+ codification.writtenText(PidCodification::safetySizeWord()) + QLatin1Char(' ') + sizes;
+}
+
+QString PidValveTag::failText(const Element *valve)
+{
+	if (!isControlledValve(valve)) {
+		return QString();
+	}
+	const QString position = valve->resolvedOptions().value(PidCodification::failPositionOption());
+	if (!PidCodification::failPositions().contains(position)) {
+		return QString();
+	}
+	const PidCodification &codification = codificationOf(valve);
+	if (!codification.writesFailText()) {
+		return QString();
+	}
+	return codification.writtenText(PidCodification::failTextWord(position));
 }
 
 void PidValveTag::refreshValvesOf(Element *bubble)

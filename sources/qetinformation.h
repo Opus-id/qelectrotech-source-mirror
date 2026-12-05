@@ -79,6 +79,15 @@ namespace QETInformation
 	static QString PID_LIMITS_HIGH                   = "pid_limits_high";
 	static QString PID_LIMITS_LOW                    = "pid_limits_low";
 	static QString PID_ANALYSIS                      = "pid_analysis";
+		//Stored, filled in the tag section of a safety valve (step 10-f-2):
+		//its set pressure, as it is typed ("6 barg")
+	static QString PID_SET_PRESSURE                  = "pid_set_pressure";
+		//Not stored: what a safety valve writes under its tag, its set
+		//pressure and the DN of its nozzles ("P = 6 barg\nDN = 25/50"),
+		//and what a controlled valve writes of its fail position ("F.C.")
+		//(@sa PidValveTag::safetyText, PidValveTag::failText)
+	static QString PID_SAFETY_TEXT                   = "pid_safety_text";
+	static QString PID_FAIL_TEXT                     = "pid_fail_text";
 	static QString ELMT_FORMULA                      = "formula";
 	/**
 		Uuid of the project's element numbering scheme the element's

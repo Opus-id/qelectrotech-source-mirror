@@ -699,6 +699,8 @@ void Element::setOptionChoices(const ElementOptions::Choices &choices)
 	}
 		//and the text of a motor with two speeds (step 9a-quater)
 	refreshInformationText(QETInformation::PID_SPEED_TEXT);
+		//and the text of the fail position of a valve (step 10-f-2)
+	refreshInformationText(QETInformation::PID_FAIL_TEXT);
 		//and the tag of a valve, whose actuator chooses its model and
 		//whether it follows a bubble (step 10-f)
 	PidValveTag::refresh(this);
@@ -1356,6 +1358,13 @@ ElementOptions::Choices Element::inkedChoices(const ElementOptions &options,
 		choices.insert(ElementPictureFactory::weightsChoice(),
 					   ElementPictureFactory::weightsText(PidScale::mmToPx(normal_mm, project),
 														  PidScale::mmToPx(strong_mm, project)));
+	}
+		//The arrow of the fail position, hidden when the project writes
+		//its text alone or nothing (step 10-f-2)
+	if (codification.fail_mark != PidCodification::FailMark::Arrow
+		&& options.option(PidCodification::failPositionOption())) {
+		choices.insert(ElementPictureFactory::failMarkChoice(),
+					   PidCodification::failMarkToString(codification.fail_mark));
 	}
 	if (folio && !folio->drawColoredConductors()) {
 		return choices;
@@ -5262,6 +5271,12 @@ QString Element::infoForDisplay(const QString &info_name, const Element *drawn_o
 	if (info_name == QETInformation::PID_SPEED_TEXT) {
 		return pidSpeedText();
 	}
+	if (info_name == QETInformation::PID_SAFETY_TEXT) {
+		return PidValveTag::safetyText(this);
+	}
+	if (info_name == QETInformation::PID_FAIL_TEXT) {
+		return PidValveTag::failText(this);
+	}
 		//The limits of a P&ID symbol, one by line from its centre line
 	if (!m_data.m_pid_family.isEmpty()
 		&& (info_name == QETInformation::PID_LIMITS_HIGH || info_name == QETInformation::PID_LIMITS_LOW)) {
@@ -5541,6 +5556,7 @@ bool Element::showsInformationText(const QString &info_name) const
 DynamicElementTextItem *Element::newPidText(const QString &info_name)
 {
 	const bool speed = info_name == QETInformation::PID_SPEED_TEXT;
+	const bool fail = info_name == QETInformation::PID_FAIL_TEXT;
 	const bool high = info_name == QETInformation::PID_LIMITS_HIGH;
 	const bool low = info_name == QETInformation::PID_LIMITS_LOW;
 	const bool analysis = info_name == QETInformation::PID_ANALYSIS;
@@ -5550,7 +5566,7 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 		//It stays where it is put when what it reads changes (centred, from
 		//its left, or from its bottom: high limits grow upwards, away from
 		//the centre line), and level when the symbol turns
-	text->setAlignment(speed ? Qt::AlignLeft | Qt::AlignVCenter
+	text->setAlignment((speed || fail) ? Qt::AlignLeft | Qt::AlignVCenter
 							 : high ? Qt::AlignLeft | Qt::AlignBottom
 									: (low || analysis) ? Qt::AlignLeft | Qt::AlignTop
 														: Qt::AlignHCenter | Qt::AlignTop);
@@ -5615,6 +5631,26 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 		return text;
 	}
 
+	if (fail)
+	{
+			//Right of the stem, where the arrow of the fail position is
+			//drawn (step 10-f-2), whether the project draws it or not: the
+			//parts of that option, the reserved choice which hides them
+			//being left out here
+		QRectF arrow = ElementPictureFactory::instance()->optionPartsRect(
+				m_location, m_option_choices, {PidCodification::failPositionOption()});
+		if (arrow.isEmpty()) {
+				//A symbol without the arrow: under its actuator, right of
+				//the stem (x = 0)
+			const QRectF actuator = ElementPictureFactory::instance()->optionPartsRect(
+					m_location, m_option_choices, {QStringLiteral("command")});
+			const qreal bottom = actuator.isEmpty() ? drawingRect().top() : actuator.bottom();
+			arrow = QRectF(-1, bottom, 2, room.height());
+		}
+		text->setPos(arrow.right() + 2 - margin, arrow.center().y() - room.height() / 2);
+		return text;
+	}
+
 		//Under the drawing and the texts it shows now, its label among them
 	QRectF shown = boundingRect();
 	QList<DynamicElementTextItem *> texts = dynamicTextItems();
@@ -5667,6 +5703,9 @@ void Element::addDisplayValues(DiagramContext &dc)
 		}
 		dc.addValue(QETInformation::PID_STANDBY_TEXT, pidStandbyText());
 		dc.addValue(QETInformation::PID_SPEED_TEXT, pidSpeedText());
+			//What a valve writes of itself (step 10-f-2)
+		dc.addValue(QETInformation::PID_SAFETY_TEXT, PidValveTag::safetyText(this));
+		dc.addValue(QETInformation::PID_FAIL_TEXT, PidValveTag::failText(this));
 			//The limits, one by line from the centre line (step 9g)
 		for (const QString &key : {QETInformation::PID_LIMITS_HIGH, QETInformation::PID_LIMITS_LOW}) {
 			if (m_data.m_informations.contains(key)) {

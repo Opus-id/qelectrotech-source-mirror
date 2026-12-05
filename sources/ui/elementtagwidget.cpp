@@ -111,6 +111,18 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	m_component_title = new QLabel(tr("Item code:"), this);
 	layout->addRow(m_component_title, m_component);
 
+		//A safety valve: its set pressure, written under its tag with the DN
+		//of its nozzles (step 10-f-2)
+	m_set_pressure = new QLineEdit(this);
+	m_set_pressure->setObjectName(QStringLiteral("set_pressure"));
+	m_set_pressure->setPlaceholderText(QStringLiteral("6 barg"));
+	m_set_pressure->setToolTip(PidToolTip::wrapped(tr("The pressure at which the safety valve opens, as it is to be "
+													  "read (6 barg), written under its tag after \"P =\", with the DN "
+													  "of its nozzles on a second line (the words are settings of the "
+													  "project)")));
+	m_set_pressure_title = new QLabel(tr("Set pressure:"), this);
+	layout->addRow(m_set_pressure_title, m_set_pressure);
+
 		//A controlled valve which follows its bubble: which one
 	m_loop = new QLabel(this);
 	m_loop->setObjectName(QStringLiteral("loop"));
@@ -183,6 +195,7 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 	connect(m_train, &QLineEdit::editingFinished, this, &ElementTagWidget::keyFieldDone);
 	connect(m_component, &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
 	connect(m_component, &QLineEdit::textEdited, this, [this]() { showLabel(edited()); });
+	connect(m_set_pressure, &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
 	connect(m_order, &QLineEdit::editingFinished, this, &ElementTagWidget::applyIfLive);
 		//An order typed is the user's: it no longer follows the unit
 	connect(m_order, &QLineEdit::textEdited, this, [this]() { m_auto_order.clear(); });
@@ -247,6 +260,9 @@ QStringList ElementTagWidget::shownKeys(const Element *element)
 		if (PidValveTag::isControlledValve(element)) {
 			keys << PidTag::lettersKey();
 		}
+		if (element->elementData().m_pid_class == PidTag::safetyValveKey()) {
+			keys << QETInformation::PID_SET_PRESSURE;
+		}
 	}
 	return keys;
 }
@@ -277,6 +293,11 @@ bool ElementTagWidget::isInstrument() const
 bool ElementTagWidget::isValve() const
 {
 	return m_element && m_element->pidFamily() == PidTag::valveFamily();
+}
+
+bool ElementTagWidget::isSafetyValve() const
+{
+	return isValve() && m_element->elementData().m_pid_class == PidTag::safetyValveKey();
 }
 
 /**
@@ -480,6 +501,9 @@ DiagramContext ElementTagWidget::edited() const
 	if (isValve()) {
 		information.addValue(PidTag::componentKey(), m_component->text().trimmed());
 	}
+	if (isSafetyValve()) {
+		information.addValue(QETInformation::PID_SET_PRESSURE, m_set_pressure->text().trimmed());
+	}
 	information.addValue(PidTag::trainKey(), train);
 	information.addValue(PidTag::orderKey(), order);
 		//A valve which follows its bubble shows the tag it takes
@@ -525,8 +549,9 @@ void ElementTagWidget::updateUi()
 	const DiagramContext information = m_element->elementInformations();
 	{
 		const QSignalBlocker b1(m_unit), b2(m_train), b3(m_order), b4(m_letters),
-				b5(m_analysis), b6(m_limits_high), b7(m_limits_low), b8(m_component);
+				b5(m_analysis), b6(m_limits_high), b7(m_limits_low), b8(m_component), b9(m_set_pressure);
 		m_component->setText(information.value(PidTag::componentKey()).toString());
+		m_set_pressure->setText(information.value(QETInformation::PID_SET_PRESSURE).toString());
 		const QString analysis = information.value(QETInformation::PID_ANALYSIS).toString();
 		const int analysis_index = analysis.isEmpty() ? -1 : m_analysis->findData(analysis);
 		if (analysis_index > 0) {
@@ -571,6 +596,8 @@ void ElementTagWidget::updateUi()
 	}
 	m_component_title->setVisible(isValve());
 	m_component->setVisible(isValve());
+	m_set_pressure_title->setVisible(isSafetyValve());
+	m_set_pressure->setVisible(isSafetyValve());
 		//The identifier the tag has while no letters are typed: those a
 		//valve takes from its bubble, else that of the symbol
 	const QString loop_letters = information.value(PidTag::loopLettersKey()).toString().trimmed();
@@ -658,7 +685,8 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 	DiagramContext new_information = edited();
 		//Fields left empty are not written, as a symbol that has no tag
 	for (const QString &key : QStringList{PidTag::unitKey(), PidTag::trainKey(), PidTag::orderKey(),
-										  PidTag::lettersKey(), PidTag::componentKey()} + besideKeys()) {
+										  PidTag::lettersKey(), PidTag::componentKey(),
+										  QETInformation::PID_SET_PRESSURE} + besideKeys()) {
 		if (new_information.value(key).toString().isEmpty() && !old_information.contains(key)) {
 			new_information.remove(key);
 		}
@@ -676,6 +704,13 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 			&& !m_element->showsInformationText(key)) {
 			placed << key;
 		}
+	}
+		//and under a safety valve, its set pressure with the DN of its
+		//nozzles, in one text (step 10-f-2)
+	if (!new_information.value(QETInformation::PID_SET_PRESSURE).toString().isEmpty()
+		&& old_information.value(QETInformation::PID_SET_PRESSURE).toString().isEmpty()
+		&& !m_element->showsInformationText(QETInformation::PID_SAFETY_TEXT)) {
+		placed << QETInformation::PID_SAFETY_TEXT;
 	}
 	if (placed.isEmpty()) {
 		auto *undo = new ChangeElementInformationCommand(m_element, old_information, new_information);

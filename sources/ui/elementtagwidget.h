@@ -104,6 +104,10 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 			/// The element is a valve: the code of its item is asked
 		bool isValve() const;
 		QLineEdit *componentField() const { return m_component; }
+			/// The element is a safety valve: its set pressure is asked,
+			/// written under its tag with the DN of its nozzles (step 10-f-2)
+		bool isSafetyValve() const;
+		QLineEdit *setPressureField() const { return m_set_pressure; }
 			/// What the tab says of the bubble a valve follows; hidden else
 		QLabel *loopShown() const { return m_loop; }
 		QLineEdit *trainField() const { return m_train; }
@@ -148,6 +152,8 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 		QLabel *m_limits_low_title = nullptr;
 		QLineEdit *m_component = nullptr;
 		QLabel *m_component_title = nullptr;
+		QLineEdit *m_set_pressure = nullptr;
+		QLabel *m_set_pressure_title = nullptr;
 		QLabel *m_loop = nullptr;
 		QPointer<QETProject> m_project;
 };

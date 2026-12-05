@@ -9112,6 +9112,14 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <source>Low limits:</source>
         <translation>Seuils bas :</translation>
     </message>
+    <message>
+        <source>The pressure at which the safety valve opens, as it is to be read (6 barg), written under its tag after &quot;P =&quot;, with the DN of its nozzles on a second line (the words are settings of the project)</source>
+        <translation>La pression à laquelle la soupape s&apos;ouvre, telle qu&apos;elle doit se lire (6 barg), écrite sous son repère après « P = », avec le DN de ses piquages sur une seconde ligne (les mots sont des réglages du projet)</translation>
+    </message>
+    <message>
+        <source>Set pressure:</source>
+        <translation>Pression de tarage :</translation>
+    </message>
 </context>
 <context>
     <name>ElementOptionsWidget</name>
@@ -19460,6 +19468,46 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
             <numerusform>%n classe de tuyauterie</numerusform>
             <numerusform>%n classes de tuyauterie</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <translation>Flèche</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Texte</translation>
+    </message>
+    <message>
+        <source>Arrow and text</source>
+        <translation>Flèche et texte</translation>
+    </message>
+    <message>
+        <source>Nothing</source>
+        <translation>Rien</translation>
+    </message>
+    <message>
+        <source>How a controlled valve shows where it goes on loss of energy (its option &quot;Fail position&quot;): the arrow on its stem, its text right of the stem (F.C., F.O., F.L.), both, or nothing. Every valve follows at once.</source>
+        <translation>Comment une vanne commandée montre où elle va par manque d&apos;énergie (son option « Position par manque d&apos;énergie ») : la flèche sur sa tige, son texte à droite de la tige (F.C., F.O., F.L.), les deux, ou rien. Toutes les vannes suivent aussitôt.</translation>
+    </message>
+    <message>
+        <source>Written before the set pressure of a safety valve, under its tag: &quot;P = 6 barg&quot;</source>
+        <translation>Écrit devant la pression de tarage d&apos;une soupape, sous son repère : « P = 6 barg »</translation>
+    </message>
+    <message>
+        <source>Written before the DN of the nozzles of a safety valve, under its set pressure: &quot;DN = 25/50&quot;, inlet then outlet</source>
+        <translation>Écrit devant le DN des piquages d&apos;une soupape, sous sa pression de tarage : « DN = 25/50 », entrée puis sortie</translation>
+    </message>
+    <message>
+        <source>Fail position of the valves:</source>
+        <translation>Position par manque d&apos;énergie des vannes :</translation>
+    </message>
+    <message>
+        <source>Its texts, closed, open, locked:</source>
+        <translation>Ses textes, fermée, ouverte, verrouillée :</translation>
+    </message>
+    <message>
+        <source>Under a safety valve, before its pressure and its DN:</source>
+        <translation>Sous une soupape, devant sa pression et son DN :</translation>
     </message>
 </context>
 <context>
@@ -33250,6 +33298,18 @@ Comment voulez-vous les placer ?</translation>
         <location filename="../sources/ui/layersdialog.cpp" line="105"/>
         <source>Individual element color (default: #000000)</source>
         <translation>Couleur individuelle de l&apos;élément (par défaut : #000000)</translation>
+    </message>
+    <message>
+        <source>Set pressure</source>
+        <translation>Pression de tarage</translation>
+    </message>
+    <message>
+        <source>Safety valve, set pressure and DN</source>
+        <translation>Soupape, pression de tarage et DN</translation>
+    </message>
+    <message>
+        <source>Fail position, text</source>
+        <translation>Position par manque d&apos;énergie, texte</translation>
     </message>
 </context>
 <context>

@@ -274,6 +274,12 @@ class PidConfigPage : public ProjectConfigPage
 			/// How the vertical texts of the P&ID symbols read
 			/// (PidCodification::vertical_texts)
 		QComboBox *m_vertical_texts = nullptr;
+			/// How a controlled valve shows its fail position
+			/// (PidCodification::fail_mark, step 10-f-2)
+		QComboBox *m_fail_mark = nullptr;
+			/// What a valve writes of itself, by word of
+			/// PidCodification::writtenTextWords(); empty, its default
+		QMap<QString, QLineEdit *> m_written_texts;
 			/// The length of the insulation stubs, in mm (step 7d)
 		QDoubleSpinBox *m_insulation_stub = nullptr;
 			/// The valves and the instruments on a line take the colour of

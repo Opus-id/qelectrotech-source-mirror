@@ -103,6 +103,14 @@ class ElementPictureFactory
 			/// Each drawing has its key, as for the ink; a symbol of no
 			/// family (pid_family) is drawn as always.
 		static QString weightsChoice() { return QStringLiteral("__weights"); }
+			/// A choice reserved to the program, not an option of the
+			/// symbol: how the project of a controlled valve shows its fail
+			/// position (PidCodification::failMarkToString(), step 10-f-2),
+			/// given only when it is not the arrow. Kept among the options
+			/// resolved, so that a part may say show_if="__fail_mark=arrow,both";
+			/// not given, the condition is left aside and the part drawn, as
+			/// a version of QElectroTech which knows nothing of it draws it.
+		static QString failMarkChoice() { return QStringLiteral("__fail_mark"); }
 			/// The value of weightsChoice() for @p normal_px and
 			/// @p strong_px, 0 for one drawn as always
 		static QString weightsText(qreal normal_px, qreal strong_px);

@@ -72,6 +72,20 @@ namespace PidValveTag
 		/// pipe has no size; empty when it has no nozzle
 	QString dnOf(const Element *valve);
 
+		/// What the safety valve @p valve writes under its tag (step
+		/// 10-f-2): its set pressure (QETInformation::PID_SET_PRESSURE)
+		/// after the text of its project ("P = 6 barg"), and on a second
+		/// line the DN of its nozzles, dnOf() ("DN = 25/50"); nothing for
+		/// another symbol, or while it has no set pressure
+	QString safetyText(const Element *valve);
+
+		/// What the controlled valve @p valve writes of its fail position
+		/// (option PidCodification::failPositionOption()): the text of its
+		/// project ("F.C.") when the project writes it
+		/// (PidCodification::writesFailText()); nothing else, or for no
+		/// position
+	QString failText(const Element *valve);
+
 		/// Give each valve following @p bubble what it takes from it now
 	void refreshValvesOf(Element *bubble);
 

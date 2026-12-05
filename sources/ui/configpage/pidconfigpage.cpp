@@ -808,6 +808,30 @@ void PidConfigPage::initWidgets()
 									"looks the same on every computer; else each one follows its own "
 									"setting (Settings > Appearance).")));
 	connect(m_vertical_texts, &QComboBox::activated, this, &PidConfigPage::readTextWidgets);
+		//What a valve writes of itself (step 10-f-2)
+	m_fail_mark = new QComboBox(this);
+	m_fail_mark->setObjectName(QStringLiteral("fail_position_mark"));
+	m_fail_mark->addItem(tr("Arrow"), int(PidCodification::FailMark::Arrow));
+	m_fail_mark->addItem(tr("Text"), int(PidCodification::FailMark::Text));
+	m_fail_mark->addItem(tr("Arrow and text"), int(PidCodification::FailMark::Both));
+	m_fail_mark->addItem(tr("Nothing"), int(PidCodification::FailMark::None));
+	m_fail_mark->setToolTip(wrapped(tr("How a controlled valve shows where it goes on loss of energy (its option "
+									   "\"Fail position\"): the arrow on its stem, its text right of the stem "
+									   "(F.C., F.O., F.L.), both, or nothing. Every valve follows at once.")));
+	connect(m_fail_mark, &QComboBox::activated, this, &PidConfigPage::readTextWidgets);
+	for (const QString &word : PidCodification::writtenTextWords()) {
+		auto *field = new QLineEdit(this);
+		field->setObjectName(word);
+		field->setPlaceholderText(PidCodification::writtenTextDefault(word));
+		field->setMaximumWidth(fontMetrics().horizontalAdvance(QStringLiteral("MMMMMMMMMMMM")));
+		connect(field, &QLineEdit::editingFinished, this, &PidConfigPage::readTextWidgets);
+		m_written_texts.insert(word, field);
+	}
+	m_written_texts.value(PidCodification::setPressureWord())->setToolTip(
+				wrapped(tr("Written before the set pressure of a safety valve, under its tag: \"P = 6 barg\"")));
+	m_written_texts.value(PidCodification::safetySizeWord())->setToolTip(
+				wrapped(tr("Written before the DN of the nozzles of a safety valve, under its set pressure: "
+						   "\"DN = 25/50\", inlet then outlet")));
 		//The stubs where the insulated part of a line begins and ends, and
 		//the mark in its middle (step 7d)
 	m_insulation_stub = new QDoubleSpinBox(this);
@@ -1029,6 +1053,22 @@ void PidConfigPage::initLayout()
 	vertical_row->addWidget(m_vertical_texts);
 	vertical_row->addStretch(1);
 	decimal->addRow(tr("Vertical texts of the P&ID symbols:"), vertical_row);
+		//What a valve writes of itself (step 10-f-2)
+	auto *fail_row = new QHBoxLayout();
+	fail_row->addWidget(m_fail_mark);
+	fail_row->addStretch(1);
+	decimal->addRow(tr("Fail position of the valves:"), fail_row);
+	auto *fail_texts_row = new QHBoxLayout();
+	for (const QString &position : {QStringLiteral("closed"), QStringLiteral("open"), QStringLiteral("locked")}) {
+		fail_texts_row->addWidget(m_written_texts.value(PidCodification::failTextWord(position)));
+	}
+	fail_texts_row->addStretch(1);
+	decimal->addRow(tr("Its texts, closed, open, locked:"), fail_texts_row);
+	auto *safety_row = new QHBoxLayout();
+	safety_row->addWidget(m_written_texts.value(PidCodification::setPressureWord()));
+	safety_row->addWidget(m_written_texts.value(PidCodification::safetySizeWord()));
+	safety_row->addStretch(1);
+	decimal->addRow(tr("Under a safety valve, before its pressure and its DN:"), safety_row);
 	texts_layout->addLayout(decimal);
 
 		//The models, each with its example under it
@@ -1358,6 +1398,12 @@ void PidConfigPage::showCodification(bool fill_codes, bool codes_from_project)
 	m_decimal->setCurrentIndex(m_decimal->findData(int(codification.effectiveDecimal())));
 	const QSignalBlocker vertical_blocker(m_vertical_texts);
 	m_vertical_texts->setCurrentIndex(m_vertical_texts->findData(int(codification.vertical_texts)));
+	const QSignalBlocker fail_blocker(m_fail_mark);
+	m_fail_mark->setCurrentIndex(m_fail_mark->findData(int(codification.fail_mark)));
+	for (auto it = m_written_texts.cbegin() ; it != m_written_texts.cend() ; ++it) {
+		const QSignalBlocker blocker(it.value());
+		it.value()->setText(codification.written_texts.value(it.key()));
+	}
 	const QSignalBlocker stub_blocker(m_insulation_stub);
 	m_insulation_stub->setValue(codification.insulation_stub);
 	const QSignalBlocker follow_blocker(m_symbols_follow_pipes);
@@ -2102,6 +2148,10 @@ void PidConfigPage::adjustReadOnly()
 	m_reducer_sizes->setEnabled(!read_only);
 	m_decimal->setEnabled(!read_only);
 	m_vertical_texts->setEnabled(!read_only);
+	m_fail_mark->setEnabled(!read_only);
+	for (QLineEdit *field : std::as_const(m_written_texts)) {
+		field->setReadOnly(read_only);
+	}
 	m_insulation_stub->setEnabled(!read_only);
 	m_symbols_follow_pipes->setEnabled(!read_only);
 	m_import->setEnabled(!read_only);
@@ -2272,6 +2322,15 @@ void PidConfigPage::readTextWidgets()
 	m_codification.nozzle_dn_prefix = m_nozzle_dn_prefix->isChecked();
 	m_codification.reducer_sizes = m_reducer_sizes->isChecked();
 	m_codification.vertical_texts = PidCodification::VerticalTexts(m_vertical_texts->currentData().toInt());
+	m_codification.fail_mark = PidCodification::FailMark(m_fail_mark->currentData().toInt());
+	for (auto it = m_written_texts.cbegin() ; it != m_written_texts.cend() ; ++it) {
+		const QString text = it.value()->text().trimmed();
+		if (text.isEmpty()) {
+			m_codification.written_texts.remove(it.key());
+		} else {
+			m_codification.written_texts.insert(it.key(), text);
+		}
+	}
 	m_codification.insulation_stub = m_insulation_stub->value();
 	m_codification.symbols_follow_pipes = m_symbols_follow_pipes->isChecked();
 		//Set only when it is chosen: else it waits to be fixed with codes
