@@ -39,6 +39,7 @@
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTextDocument>
+#include <QValidator>
 
 // The tag of a P&ID symbol is made of fields: the functional unit, the
 // identifier its symbol gives, the train and the order of the placed element,
@@ -244,6 +245,15 @@ class tst_elementtag : public QObject
 			QTest::newRow("no order, the other fields filled") << usual << "U01" << "PC" << "1" << " " << "";
 			QTest::newRow("a model without the order") << QStringLiteral("{id} {unit}")
 													   << "47" << "PC" << "" << "" << "PC 47";
+				// a text written before a field only when it is filled (10-g-bis)
+			const QString dash = QStringLiteral("{unit} {id} {order:2}{train:-}");
+			QTest::newRow("train after a dash") << dash << "U01" << "PC" << "A" << "5" << "U01 PC 05-A";
+			QTest::newRow("no train, no dash") << dash << "U01" << "PC" << "" << "5" << "U01 PC 05";
+			QTest::newRow("train 0, no dash") << dash << "U01" << "PC" << "0" << "5" << "U01 PC 05";
+			QTest::newRow("a word before the unit") << QStringLiteral("{id}{unit: in }")
+													<< "U01" << "PC" << "" << "" << "PC in U01";
+			QTest::newRow("no unit, no word") << QStringLiteral("{id}{unit: in }")
+											  << "" << "PC" << "" << "" << "PC";
 		}
 
 		void aModelMakesTheLabel()
@@ -602,6 +612,88 @@ class tst_elementtag : public QObject
 			QCOMPARE(third.orderField()->text(), QStringLiteral("1"));
 			QVERIFY(third.trainField()->text().isEmpty());
 			QCOMPARE(shownLabel(plain), QStringLiteral("AA-U02-001"));
+		}
+
+			// 10-g-bis: {train:-} writes the train after a dash, and never
+			// gives 0 for none; trains in letters, one letter in capitals,
+			// "a" and "A" the same train, a 0 written before read as none
+		void aTrainMayBeALetter()
+		{
+			PidCodification digits = withModel(QStringLiteral("{unit} {id} {order:2}{train:-}"));
+			QVERIFY(PidTag::showsTrain(QStringLiteral("{unit} {id} {order:2}{train:-}")));
+			QVERIFY(!PidTag::zeroForNoTrain(QStringLiteral("{unit} {id} {order:2}{train:-}"), digits));
+			QVERIFY(PidTag::zeroForNoTrain(QStringLiteral("{unit} {id} {train}{order:2}"), digits));
+			QVERIFY(PidTag::zeroForNoTrain(QStringLiteral("{train:1}{order}"), digits));
+			QCOMPARE(PidTag::trainText(QStringLiteral("0"), digits), QStringLiteral("0"));
+
+				// {train:-}: no 0 given by the tab
+			m_project->setPidCodification(digits);
+			Element *dashed = place(m_folio, m_a);
+			ElementTagWidget first(dashed);
+			first.setLiveEdit(true);
+			first.unitField()->setCurrentIndex(1);
+			emit first.unitField()->activated(1);
+			QCOMPARE(first.orderField()->text(), QStringLiteral("1"));
+			QVERIFY(first.trainField()->text().isEmpty());
+			QVERIFY(dashed->elementInformations().value(PidTag::trainKey()).toString().isEmpty());
+			QCOMPARE(shownLabel(dashed), QStringLiteral("U01 AA 01"));
+
+				// in letters
+			PidCodification letters = withModel(QStringLiteral("{unit} {id} {train}{order:2}"));
+			letters.train_letters = true;
+			QVERIFY(!PidTag::zeroForNoTrain(QStringLiteral("{unit} {id} {train}{order:2}"), letters));
+			QCOMPARE(PidTag::trainText(QStringLiteral(" a "), letters), QStringLiteral("A"));
+			QCOMPARE(PidTag::trainText(QStringLiteral("0"), letters), QString());
+			QCOMPARE(PidTag::trainText(QStringLiteral("00"), letters), QString());
+			m_project->setPidCodification(letters);
+
+				// a tag of train "a": train "A" counts with it
+			tag(place(m_folio, m_a), "U02", "a", "3");
+			QCOMPARE(PidTag::nextOrder(m_project, "U02", "AA", "A"), 4);
+				// a 0 written before is no train: counted with those without
+			Element *old = tag(place(m_folio, m_a), "U02", "0", "7");
+			QCOMPARE(shownLabel(old), QStringLiteral("U02 AA 07"));
+			QCOMPARE(PidTag::nextOrder(m_project, "U02", "AA", ""), 8);
+
+				// the tab: one letter, in capitals; none gives no 0
+			Element *a = place(m_folio, m_a);
+			ElementTagWidget tab(a);
+			tab.setLiveEdit(true);
+			QCOMPARE(tab.trainField()->maxLength(), 1);
+			QVERIFY(tab.trainField()->validator());
+			int at = 0;
+			QString text = QStringLiteral("1");
+			QCOMPARE(tab.trainField()->validator()->validate(text, at), QValidator::Invalid);
+			text = QStringLiteral("b");
+			QCOMPARE(tab.trainField()->validator()->validate(text, at), QValidator::Acceptable);
+			tab.trainField()->setText(QStringLiteral("b"));
+			emit tab.trainField()->textEdited(QStringLiteral("b"));
+			QCOMPARE(tab.trainField()->text(), QStringLiteral("B"));
+			emit tab.trainField()->editingFinished();
+			tab.unitField()->setCurrentIndex(2);
+			emit tab.unitField()->activated(2);
+			QCOMPARE(a->elementInformations().value(PidTag::trainKey()).toString(), QStringLiteral("B"));
+			QCOMPARE(shownLabel(a), QStringLiteral("U02 AA B01"));
+
+			Element *none = place(m_folio, m_a);
+			ElementTagWidget other(none);
+			other.setLiveEdit(true);
+			other.unitField()->setCurrentIndex(2);
+			emit other.unitField()->activated(2);
+			QCOMPARE(other.orderField()->text(), QStringLiteral("8"));
+			QVERIFY(other.trainField()->text().isEmpty());
+			QCOMPARE(shownLabel(none), QStringLiteral("U02 AA 08"));
+
+				// the 0 of the old tag shows empty
+			ElementTagWidget shown(old);
+			QVERIFY(shown.trainField()->text().isEmpty());
+
+				// back to numbers: the field takes numbers again
+			m_project->setPidCodification(digits);
+			shown.updateUi();
+			QCOMPARE(shown.trainField()->maxLength(), 32767);
+			text = QStringLiteral("12");
+			QCOMPARE(shown.trainField()->validator()->validate(text, at), QValidator::Acceptable);
 		}
 
 			// A copy gets the next order of its unit, identifier and train, in
@@ -1114,6 +1206,33 @@ class tst_elementtag : public QObject
 				// "serial" says the default
 			QVERIFY(!PidCodification::fromCsv(QStringLiteral(
 				"tag_option;instrument_numbering;serial\n")).parallel_numbering);
+
+				// 10-g-bis: the trains in letters, saved with the models
+			PidCodification trains = instruments();
+			QVERIFY(!trains.toXml(plain).hasAttribute(QStringLiteral("train_numbering")));
+			QVERIFY(!trains.presentationToCsv().contains(QStringLiteral("train_numbering")));
+			trains.train_letters = true;
+			QVERIFY(trains.hasTextSettings());
+			QDomDocument lettered;
+			QDomElement box = lettered.createElement(QStringLiteral("project"));
+			box.appendChild(trains.toXml(lettered));
+			QCOMPARE(box.firstChildElement().attribute(QStringLiteral("train_numbering")), QStringLiteral("letters"));
+			PidCodification again;
+			again.fromXml(box);
+			QVERIFY(again.train_letters);
+			QCOMPARE(again, trains);
+			QVERIFY(trains.presentationToCsv().contains(QStringLiteral("tag_option;train_numbering;letters")));
+			QCOMPARE(PidCodification::fromCsv(trains.toCsv()), trains);
+			skipped = -1;
+			QVERIFY(PidCodification::fromCsv(QStringLiteral(
+				"option_repere;train_numbering;lettres\n"), &skipped).train_letters);
+			QCOMPARE(skipped, 0);
+			QVERIFY(!PidCodification::fromCsv(QStringLiteral(
+				"tag_option;train_numbering;chiffres\n")).train_letters);
+			skipped = -1;
+			QVERIFY(!PidCodification::fromCsv(QStringLiteral(
+				"tag_option;train_numbering;roman\n"), &skipped).train_letters);
+			QCOMPARE(skipped, 1);
 		}
 
 			// An instrument has letters, typed in capitals, instead of the

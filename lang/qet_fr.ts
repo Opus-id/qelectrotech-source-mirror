@@ -9035,6 +9035,11 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <translation>Le numéro de file, 0 s&apos;il n&apos;y en a pas</translation>
     </message>
     <message>
+        <location filename="../sources/ui/elementtagwidget.cpp" line="585"/>
+        <source>The letter of the train, empty when there is none</source>
+        <translation>La lettre de la file, vide s&apos;il n&apos;y en a pas</translation>
+    </message>
+    <message>
         <location filename="../sources/ui/elementtagwidget.cpp" line="61"/>
         <source>Train:</source>
         <translation>File :</translation>
@@ -19044,6 +19049,31 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <translation>Ordre sur deux chiffres (05)</translation>
     </message>
     <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="705"/>
+        <source>Train after a dash, only when there is one</source>
+        <translation>File après un tiret, seulement s&apos;il y en a une</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="775"/>
+        <source>Numbers (1, 2...)</source>
+        <translation>Chiffres (1, 2...)</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="776"/>
+        <source>Letters (A, B...)</source>
+        <translation>Lettres (A, B...)</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="777"/>
+        <source>How the train of a tag is typed and written. In numbers, a model showing {train} writes 0 for a tag without train; in letters, a tag without train writes none, and a 0 typed before reads as none.</source>
+        <translation>Comment la file d&apos;un repère se saisit et s&apos;écrit. En chiffres, un modèle qui montre {train} écrit 0 pour un repère sans file ; en lettres, un repère sans file n&apos;en écrit aucune, et un 0 saisi auparavant vaut « pas de file ».</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="1124"/>
+        <source>Trains:</source>
+        <translation>Files :</translation>
+    </message>
+    <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="554"/>
         <source>New line</source>
         <translation>Nouvelle ligne de texte</translation>
@@ -19733,6 +19763,11 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <location filename="../sources/ui/pidselectiontagwidget.cpp" line="146"/>
         <source>The number of the train of the P&amp;ID symbols of the selection, 0 when there is none</source>
         <translation>Le numéro de file des symboles P&amp;ID de la sélection, 0 s&apos;il n&apos;y en a pas</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/pidselectiontagwidget.cpp" line="360"/>
+        <source>The letter of the train of the P&amp;ID symbols of the selection, empty when there is none</source>
+        <translation>La lettre de la file des symboles P&amp;ID de la sélection, vide s&apos;il n&apos;y en a pas</translation>
     </message>
     <message>
         <location filename="../sources/ui/pidselectiontagwidget.cpp" line="147"/>

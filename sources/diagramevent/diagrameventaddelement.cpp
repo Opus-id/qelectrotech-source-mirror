@@ -462,7 +462,7 @@ void DiagramEventAddElement::tagLike(const QList<Element *> &elements) const
 			continue;
 		}
 		QString train = m_like_train;
-		if (train.isEmpty() && PidTag::showsTrain(element->pidTagModel())) {
+		if (train.isEmpty() && PidTag::zeroForNoTrain(element)) {
 			train = QStringLiteral("0");
 		}
 		DiagramContext information = element->elementInformations();

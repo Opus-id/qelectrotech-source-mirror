@@ -88,8 +88,9 @@ ElementTagWidget::ElementTagWidget(Element *element, QWidget *parent) :
 				QRegularExpression(QStringLiteral("[0-9]*")), this);
 	m_train = new QLineEdit(this);
 	m_train->setObjectName(QStringLiteral("train"));
-	m_train->setValidator(digits);
-	m_train->setToolTip(tr("The number of the train, 0 when there is none"));	layout->addRow(tr("Train:"), m_train);
+		//Numbers or a letter, as the project writes trains (updateUi())
+	fitTrainField(m_train, false);
+	layout->addRow(tr("Train:"), m_train);
 
 	m_order = new QLineEdit(this);
 	m_order->setObjectName(QStringLiteral("order"));
@@ -382,6 +383,35 @@ QString ElementTagWidget::limitsOf(const QLineEdit *field)
 }
 
 /**
+	@brief ElementTagWidget::fitTrainField
+	Fits @p field to trains as @p letters says they are written: numbers, or
+	one letter. What is typed is put in capitals, the cursor staying where it
+	is; a field fitted again keeps a single validator and a single connection.
+*/
+void ElementTagWidget::fitTrainField(QLineEdit *field, bool letters)
+{
+	const QString validator_name = QStringLiteral("train_validator");
+	auto *validator = field->findChild<QRegularExpressionValidator *>(validator_name,
+																	   Qt::FindDirectChildrenOnly);
+	if (!validator) {
+		validator = new QRegularExpressionValidator(field);
+		validator->setObjectName(validator_name);
+		field->setValidator(validator);
+		QObject::connect(field, &QLineEdit::textEdited, field, [field](const QString &text) {
+			const QString upper = text.toUpper();
+			if (upper != text) {
+				const int cursor = field->cursorPosition();
+				field->setText(upper);
+				field->setCursorPosition(cursor);
+			}
+		});
+	}
+	validator->setRegularExpression(QRegularExpression(letters ? QStringLiteral("[A-Za-z]?")
+															   : QStringLiteral("[0-9]*")));
+	field->setMaxLength(letters ? 1 : 32767);
+}
+
+/**
 	@brief ElementTagWidget::fillLetters
 	The letters of the instruments of the project, offered while letters are
 	typed: those which begin as the text typed
@@ -486,7 +516,8 @@ DiagramContext ElementTagWidget::edited() const
 	const QString order = m_order->text().trimmed();
 	QString train = m_train->text().trimmed();
 		//A numbered tag whose model shows the train has one: 0 for none
-	if (train.isEmpty() && !order.isEmpty() && PidTag::showsTrain(m_element->pidTagModel())) {
+		//(not for {train:-} nor for letters, step 10-g-bis)
+	if (train.isEmpty() && !order.isEmpty() && PidTag::zeroForNoTrain(m_element)) {
 		train = QStringLiteral("0");
 	}
 	information.addValue(PidTag::unitKey(), unitCode());
@@ -547,6 +578,12 @@ void ElementTagWidget::updateUi()
 		return;
 	}
 	const DiagramContext information = m_element->elementInformations();
+		//The train as the project writes it: a letter, or a number (step 10-g-bis)
+	const bool train_letters = m_project && m_project->pidCodification().train_letters;
+	fitTrainField(m_train, train_letters);
+	m_train->setToolTip(PidToolTip::wrapped(train_letters
+		? tr("The letter of the train, empty when there is none")
+		: tr("The number of the train, 0 when there is none")));
 	{
 		const QSignalBlocker b1(m_unit), b2(m_train), b3(m_order), b4(m_letters),
 				b5(m_analysis), b6(m_limits_high), b7(m_limits_low), b8(m_component), b9(m_set_pressure);
@@ -578,7 +615,7 @@ void ElementTagWidget::updateUi()
 		} else {
 			m_unit->setEditText(unit);
 		}
-		m_train->setText(information.value(PidTag::trainKey()).toString());
+		m_train->setText(PidTag::trainText(information.value(PidTag::trainKey()).toString(), m_element.data()));
 		m_order->setText(information.value(PidTag::orderKey()).toString());
 	}
 	const QString identifier = m_element->getPrefix();
@@ -654,7 +691,7 @@ void ElementTagWidget::fillOrder(bool asked)
 													 PidTag::identifier(edited(), m_element->getPrefix()),
 													 m_train->text(), m_element, m_element->pidFamily()));
 	m_order->setText(m_auto_order);
-	if (m_train->text().trimmed().isEmpty() && PidTag::showsTrain(m_element->pidTagModel())) {
+	if (m_train->text().trimmed().isEmpty() && PidTag::zeroForNoTrain(m_element)) {
 		m_train->setText(QStringLiteral("0"));
 	}
 	showLabel(edited());

@@ -64,10 +64,11 @@ QString normalized(const QString &text)
 }
 
 	/// What numbers a tag: its unit, identifier and train; no train is
-	/// train 0, as a tag numbered before the train was required has it
+	/// train 0, as a tag numbered before the train was required has it; a
+	/// train of letters whatever their case ("a" is "A", step 10-g-bis)
 QString keyOf(const QString &unit, const QString &id, const QString &train)
 {
-	const QString train_number = normalized(train);
+	const QString train_number = normalized(train).toUpper();
 	return unit.trimmed() + QChar(0x1f) + id.trimmed() + QChar(0x1f)
 			+ (train_number.isEmpty() ? QStringLiteral("0") : train_number);
 }
@@ -100,11 +101,13 @@ QString sameTag(const QString &unit, const QString &id, const QString &train,
 			+ QChar(0x1f) + label.trimmed();
 }
 
-	/// The train a numbered tag of @p model is written with: 0 for none
-	/// when the model shows the train (ElementTagWidget::edited())
-QString trainWritten(const QString &model, const QString &train)
+	/// The train a numbered tag of @p model is written with in @p project:
+	/// 0 for none when PidTag::zeroForNoTrain() (ElementTagWidget::edited())
+QString trainWritten(const QETProject *project, const QString &model, const QString &train)
 {
-	return train.trimmed().isEmpty() && PidTag::showsTrain(model) ? QStringLiteral("0") : train;
+	const bool zero = project ? PidTag::zeroForNoTrain(model, project->pidCodification())
+							  : PidTag::zeroForNoTrain(model, PidCodification());
+	return train.trimmed().isEmpty() && zero ? QStringLiteral("0") : train;
 }
 
 	/// A P&ID symbol of a project (symbolsOf()); element is null on a
@@ -319,13 +322,47 @@ QString PidTag::identifier(const Element *element)
 
 bool PidTag::showsTrain(const QString &model)
 {
-	static const QRegularExpression train(QStringLiteral("\\{train(?::\\d{1,2})?\\}"));
+	static const QRegularExpression train(QStringLiteral("\\{train(?::[^{}]*)?\\}"));
 	return model.contains(train);
+}
+
+bool PidTag::zeroForNoTrain(const QString &model, const PidCodification &codification)
+{
+		//{train:-} writes nothing without a train: no 0 for it
+	static const QRegularExpression train(QStringLiteral("\\{train(?::\\d{1,2})?\\}"));
+	return !codification.train_letters && model.contains(train);
+}
+
+bool PidTag::zeroForNoTrain(const Element *element)
+{
+	if (!element) {
+		return false;
+	}
+	const Diagram *folio = element->diagram();
+	const QETProject *project = folio ? folio->project() : nullptr;
+	return project ? zeroForNoTrain(element->pidTagModel(), project->pidCodification())
+				   : zeroForNoTrain(element->pidTagModel(), PidCodification());
+}
+
+QString PidTag::trainText(const QString &train, const PidCodification &codification)
+{
+	if (!codification.train_letters) {
+		return train;
+	}
+	const QString text = train.trimmed().toUpper();
+	return normalized(text) == QLatin1String("0") ? QString() : text;
+}
+
+QString PidTag::trainText(const QString &train, const Element *element)
+{
+	const Diagram *folio = element ? element->diagram() : nullptr;
+	const QETProject *project = folio ? folio->project() : nullptr;
+	return project ? trainText(train, project->pidCodification()) : train;
 }
 
 bool PidTag::showsUnit(const QString &model)
 {
-	static const QRegularExpression unit(QStringLiteral("\\{unit(?::\\d{1,2})?\\}"));
+	static const QRegularExpression unit(QStringLiteral("\\{unit(?::[^{}]*)?\\}"));
 	return model.contains(unit);
 }
 
@@ -346,10 +383,12 @@ QString PidTag::label(const QString &model,
 					  const QString &order,
 					  const QHash<QString, QString> &more)
 {
+		//After the colon: a width (two digits at most), else a text written
+		//before the field when it is filled (step 10-g-bis)
 	static const QRegularExpression field(
-			QStringLiteral("\\{(unit|id|train|order|component|dn)(?::(\\d{1,2}))?\\}"));
+			QStringLiteral("\\{(unit|id|train|order|component|dn)(?::(\\d{1,2})|:([^{}]*))?\\}"));
 	static const QRegularExpression spaces(QStringLiteral(" {2,}"));
-	static const QRegularExpression order_field(QStringLiteral("\\{order(?::\\d{1,2})?\\}"));
+	static const QRegularExpression order_field(QStringLiteral("\\{order(?::[^{}]*)?\\}"));
 
 		//Not numbered yet: no tag, rather than a part of one
 	if (order.trimmed().isEmpty() && model.contains(order_field)) {
@@ -371,9 +410,16 @@ QString PidTag::label(const QString &model,
 					  : name == QLatin1String("order") ? order.trimmed()
 					  : more.value(name).trimmed();
 		bool number = false;
-		value.toInt(&number);
+		const int digits = value.toInt(&number);
+			//A train of 0 is none (keyOf()): {train:-} writes nothing for it
+		if (name == QLatin1String("train") && number && digits == 0 && match.hasCaptured(3)) {
+			value.clear();
+		}
 		if (number && !match.captured(2).isEmpty()) {
 			value = value.rightJustified(match.captured(2).toInt(), QLatin1Char('0'));
+		}
+		if (!value.isEmpty()) {
+			result += match.captured(3);
 		}
 		result += value;
 	}
@@ -388,13 +434,13 @@ QString PidTag::label(const QString &model,
 
 bool PidTag::showsValveFields(const QString &model)
 {
-	static const QRegularExpression fields(QStringLiteral("\\{(component|dn)(?::\\d{1,2})?\\}"));
+	static const QRegularExpression fields(QStringLiteral("\\{(component|dn)(?::[^{}]*)?\\}"));
 	return model.contains(fields);
 }
 
 bool PidTag::showsOrder(const QString &model)
 {
-	static const QRegularExpression order(QStringLiteral("\\{order(?::\\d{1,2})?\\}"));
+	static const QRegularExpression order(QStringLiteral("\\{order(?::[^{}]*)?\\}"));
 	return model.contains(order);
 }
 
@@ -403,7 +449,7 @@ QString PidTag::labelWithoutIdentifier(const QString &model,
 									   const QString &train,
 									   const QString &order)
 {
-	static const QRegularExpression id(QStringLiteral("\\{id(?::\\d{1,2})?\\}"));
+	static const QRegularExpression id(QStringLiteral("\\{id(?::[^{}]*)?\\}"));
 	static const QRegularExpression ends(QStringLiteral("^[-._/ ]+|[-._/ ]+$"));
 	QString without = model;
 	without.remove(id);
@@ -446,13 +492,16 @@ int PidTag::nextOrder(QETProject *project,
 		return next;
 	}
 	const QSet<QString> taken = takenTags(held_tags, {besides});
-	const QString written_train = trainWritten(model, train);
-		//Written with its train, and with 0 for none when the model shows it
-		//(ElementTagWidget::fillOrder() gives it)
+		//Written with its train as a tag writes it (trainText()), and with 0
+		//for none when the model shows it (ElementTagWidget::fillOrder() gives it)
+	static const PidCodification none;
+	const PidCodification &codification = project ? project->pidCodification() : none;
+	const QString written_train = trainText(trainWritten(project, model, train), codification);
+	const QString own_train = trainText(train, codification);
 	auto takenOrder = [&](int order) {
 		const QString text = QString::number(order);
 		return taken.contains(sameTag(unit, id, train, text, label(model, unit, id, written_train, text)))
-				|| taken.contains(sameTag(unit, id, train, text, label(model, unit, id, train, text)));
+				|| taken.contains(sameTag(unit, id, train, text, label(model, unit, id, own_train, text)));
 	};
 	while (takenOrder(next)) {
 		++next;
@@ -523,7 +572,7 @@ QHash<Element *, QString> ordersOf(QETProject *project, const QList<Element *> &
 		//it then (the one it holds may have been erased on copy): with its
 		//train, and with 0 for none when the model shows it, as "Number" and
 		//"Give the next number" write it (no train is train 0, keyOf())
-	auto tagsOf = [](const Element *element, const QString &order) {
+	auto tagsOf = [project](const Element *element, const QString &order) {
 		DiagramContext information = element->elementInformations();
 		information.addValue(PidTag::orderKey(), order);
 		const QString unit = information.value(PidTag::unitKey()).toString();
@@ -531,7 +580,7 @@ QHash<Element *, QString> ordersOf(QETProject *project, const QList<Element *> &
 		const QString train = information.value(PidTag::trainKey()).toString();
 		QSet<QString> tags{sameTag(unit, id, train, order,
 								   element->withPidLabel(information).value(QETInformation::ELMT_LABEL).toString())};
-		const QString written = trainWritten(element->pidTagModel(), train);
+		const QString written = trainWritten(project, element->pidTagModel(), train);
 		if (written != train) {
 			information.addValue(PidTag::trainKey(), written);
 			tags.insert(sameTag(unit, id, train, order,

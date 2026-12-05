@@ -1170,7 +1170,8 @@ DiagramContext Element::withPidLabel(const DiagramContext &information, const QS
 					PidTag::label(model,
 								  information.value(PidTag::unitKey()).toString(),
 								  PidTag::identifier(information, prefix),
-								  information.value(PidTag::trainKey()).toString(),
+									//Letters: in capitals, no 0 (step 10-g-bis)
+								  PidTag::trainText(information.value(PidTag::trainKey()).toString(), this),
 								  information.value(PidTag::orderKey()).toString(),
 								  more));
 		//A formula would make another label (actualLabel())
@@ -5507,7 +5508,7 @@ QString Element::pidTagPart(const QString &key)
 	}
 	return PidTag::labelWithoutIdentifier(model,
 										  m_data.m_informations.value(PidTag::unitKey()).toString(),
-										  m_data.m_informations.value(PidTag::trainKey()).toString(),
+										  PidTag::trainText(m_data.m_informations.value(PidTag::trainKey()).toString(), this),
 										  m_data.m_informations.value(PidTag::orderKey()).toString());
 }
 

@@ -702,6 +702,7 @@ void PidConfigPage::initWidgets()
 		{QStringLiteral("{unit}"), tr("Functional unit")},
 		{QStringLiteral("{id}"), tr("Identifier of the symbol (letters of an instrument)")},
 		{QStringLiteral("{train}"), tr("Train")},
+		{QStringLiteral("{train:-}"), tr("Train after a dash, only when there is one")},
 		{QStringLiteral("{order}"), tr("Order")},
 		{QStringLiteral("{order:2}"), tr("Order on two digits (05)")},
 		{QStringLiteral("\\n"), tr("New line")}};
@@ -768,6 +769,15 @@ void PidConfigPage::initWidgets()
 		preview->setTextFormat(Qt::PlainText);
 		m_model_previews.insert(family, preview);
 	}
+		//How the trains are written (step 10-g-bis)
+	m_train_numbering = new QComboBox(this);
+	m_train_numbering->setObjectName(QStringLiteral("train_numbering"));
+	m_train_numbering->addItem(tr("Numbers (1, 2...)"), false);
+	m_train_numbering->addItem(tr("Letters (A, B...)"), true);
+	m_train_numbering->setToolTip(wrapped(tr("How the train of a tag is typed and written. In numbers, a model "
+											 "showing {train} writes 0 for a tag without train; in letters, a tag "
+											 "without train writes none, and a 0 typed before reads as none.")));
+	connect(m_train_numbering, &QComboBox::currentIndexChanged, this, &PidConfigPage::readModelWidgets);
 	m_nozzle_texts_on_paper = new QCheckBox(tr("Print and export the names and DN of the nozzles"), this);
 	m_nozzle_texts_on_paper->setObjectName(QStringLiteral("nozzle_texts_on_paper"));
 	m_nozzle_texts_on_paper->setToolTip(wrapped(tr("How the box \"Draw the names and DN of the nozzles\" starts "
@@ -1114,6 +1124,10 @@ void PidConfigPage::initLayout()
 		models->addRow(model_names.at(i), row);
 		models->addRow(QString(), m_model_previews.value(families.at(i)));
 	}
+	auto *train_row = new QHBoxLayout();
+	train_row->addWidget(m_train_numbering);
+	train_row->addStretch(1);
+	models->addRow(tr("Trains:"), train_row);
 	models_layout->addLayout(models);
 	texts_layout->addWidget(models_box);
 	texts_layout->addStretch();
@@ -1441,6 +1455,10 @@ void PidConfigPage::showCodification(bool fill_codes, bool codes_from_project)
 	for (auto it = m_tag_models.cbegin() ; it != m_tag_models.cend() ; ++it) {
 		const QSignalBlocker blocker(it.value());
 		it.value()->setText(codification.tag_models.value(it.key()));
+	}
+	{
+		const QSignalBlocker blocker(m_train_numbering);
+		m_train_numbering->setCurrentIndex(codification.train_letters ? 1 : 0);
 	}
 	showModelPreviews();
 	showToolSymbols();
@@ -2197,6 +2215,7 @@ void PidConfigPage::adjustReadOnly()
 	for (QToolButton *insert : std::as_const(m_insert_fields)) {
 		insert->setEnabled(!read_only);
 	}
+	m_train_numbering->setEnabled(!read_only);
 	m_nozzle_texts_on_paper->setEnabled(!read_only);
 	for (QCheckBox *drawn : std::as_const(m_drawn_connections)) {
 		drawn->setEnabled(!read_only);
@@ -2380,13 +2399,14 @@ void PidConfigPage::readModelWidgets()
 			m_codification.tag_models.insert(it.key(), model);
 		}
 	}
+	m_codification.train_letters = m_train_numbering->currentData().toBool();
 	showModelPreviews();
 }
 
 /**
 	@brief PidConfigPage::showModelPreviews
 	What each model makes of an example: a tag of the first functional unit
-	of the project (else U01), train 1, order 5; a pipe of its first fluid
+	of the project (else U01), train 1 (A in letters), order 5; a pipe of its first fluid
 	and material (else W01 and ST), DN 100, line L100, class A1, PN 10, flow
 	50 m3/h. A new line of the model is shown as one.
 */
@@ -2429,7 +2449,8 @@ void PidConfigPage::showModelPreviews()
 				//A valve: an item code and a DN (step 10-f)
 			const QHash<QString, QString> more{{QStringLiteral("component"), QStringLiteral("66KL21")},
 											   {QStringLiteral("dn"), QStringLiteral("80")}};
-			example = PidTag::label(model, unit, id, QStringLiteral("1"), QStringLiteral("5"), more);
+			example = PidTag::label(model, unit, id, codes.train_letters ? QStringLiteral("A") : QStringLiteral("1"),
+									QStringLiteral("5"), more);
 		}
 		it.value()->setText(example.isEmpty() ? QString() : tr("Example: %1").arg(example));
 		it.value()->setVisible(!example.isEmpty());

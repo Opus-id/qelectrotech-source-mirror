@@ -71,7 +71,7 @@ void giveTrain(const Element *element, DiagramContext &information)
 {
 	if (information.value(PidTag::trainKey()).toString().trimmed().isEmpty()
 			&& !information.value(PidTag::orderKey()).toString().trimmed().isEmpty()
-			&& PidTag::showsTrain(element->pidTagModel())) {
+			&& PidTag::zeroForNoTrain(element)) {
 		information.addValue(PidTag::trainKey(), QStringLiteral("0"));
 	}
 }
@@ -140,9 +140,8 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 
 	m_train = new QLineEdit(group);
 	m_train->setObjectName(QStringLiteral("train"));
-	m_train->setValidator(new QRegularExpressionValidator(
-							  QRegularExpression(QStringLiteral("[0-9]*")), m_train));
-	m_train->setToolTip(PidToolTip::wrapped(tr("The number of the train of the P&ID symbols of the selection, 0 when there is none")));
+		//Numbers or a letter, as the project writes trains (readElements())
+	ElementTagWidget::fitTrainField(m_train, false);
 	form->addRow(tr("Train:"), m_train);
 
 	m_again = new QCheckBox(tr("Number again the symbols which already have a number"), group);
@@ -322,12 +321,18 @@ void PidSelectionTagWidget::fillUnits()
 void PidSelectionTagWidget::readElements()
 {
 	const QList<Element *> list = tagged();
-	auto shared = [&list](const QString &key, QString *initial, bool *mixed) {
+	static const PidCodification none;
+	const PidCodification &codification = m_project ? m_project->pidCodification() : none;
+		//A train as the project writes it: in letters, a 0 reads as none
+	auto shared = [&list, &codification](const QString &key, QString *initial, bool *mixed) {
 		initial->clear();
 		*mixed = false;
 		bool first = true;
 		for (Element *element : list) {
-			const QString value = element->elementInformations().value(key).toString();
+			QString value = element->elementInformations().value(key).toString();
+			if (key == PidTag::trainKey()) {
+				value = PidTag::trainText(value, codification);
+			}
 			if (first) {
 				*initial = value;
 				first = false;
@@ -343,6 +348,10 @@ void PidSelectionTagWidget::readElements()
 
 	m_updating = true;
 	fillUnits();
+	ElementTagWidget::fitTrainField(m_train, codification.train_letters);
+	m_train->setToolTip(PidToolTip::wrapped(codification.train_letters
+			? tr("The letter of the train of the P&ID symbols of the selection, empty when there is none")
+			: tr("The number of the train of the P&ID symbols of the selection, 0 when there is none")));
 	{
 		const QSignalBlocker b1(m_unit), b2(m_train);
 		int index = -1;

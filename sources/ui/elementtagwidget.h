@@ -58,8 +58,11 @@ class QETProject;
 	given the next one of its unit, identifier and train
 	(PidTag::nextOrder()) as soon as the unit is there, and follows them
 	while it is untouched; "Next number" gives it again on demand. An order
-	typed is never changed. When the model shows the train, a tag with an
-	order and no train gets train 0, so that all tags have as many digits.
+	typed is never changed. When the model shows the train ({train}, not
+	{train:-}) and trains are numbers, a tag with an order and no train gets
+	train 0, so that all tags have as many digits (PidTag::zeroForNoTrain()).
+	When the project writes trains in letters, the train is one letter, in
+	capitals, and a 0 written before reads as none (step 10-g-bis).
 */
 class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 {
@@ -81,6 +84,10 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 			/// The limits typed in @p field, in capitals, one space between
 			/// two
 		static QString limitsOf(const QLineEdit *field);
+			/// The field @p field of a train as @p letters says trains are
+			/// written (PidCodification::train_letters, step 10-g-bis):
+			/// numbers, or one letter, put in capitals as it is typed
+		static void fitTrainField(QLineEdit *field, bool letters);
 
 		void setElement(Element *element) override;
 		void apply() override;

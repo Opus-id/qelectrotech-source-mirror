@@ -185,7 +185,7 @@ namespace {
 	{
 		if (information.value(PidTag::trainKey()).toString().trimmed().isEmpty()
 				&& !information.value(PidTag::orderKey()).toString().trimmed().isEmpty()
-				&& PidTag::showsTrain(element->pidTagModel())) {
+				&& PidTag::zeroForNoTrain(element)) {
 			information.addValue(PidTag::trainKey(), QStringLiteral("0"));
 		}
 	}

@@ -179,6 +179,26 @@ class tst_pidselectiontag : public QObject
 			QCOMPARE(label(right), QStringLiteral("U02 AA 003"));
 		}
 
+			// 10-g-bis: trains in letters: a 0 written before is none, as no
+			// train; the field takes one letter; "Number" gives no 0
+		void trainsInLetters()
+		{
+			PidCodification letters = codification();
+			letters.train_letters = true;
+			m_project->setPidCodification(letters);
+			Element *zero = tag(place(m_a, 0), "U01", "0", "");
+			Element *none = tag(place(m_a, 100), "U01", "", "");
+			PidSelectionTagWidget panel({zero, none});
+			QCOMPARE(panel.trainText(), QString());
+			auto *train = panel.findChild<QLineEdit *>(QStringLiteral("train"));
+			QVERIFY(train);
+			QCOMPARE(train->maxLength(), 1);
+			QCOMPARE(panel.number(), 2);
+			QCOMPARE(label(zero), QStringLiteral("U01 AA 01"));
+			QCOMPARE(label(none), QStringLiteral("U01 AA 02"));
+			QVERIFY(none->elementInformations().value(PidTag::trainKey()).toString().isEmpty());
+		}
+
 			// By default only the symbols without an order get one, after the
 			// highest of the project; the numbered ones keep theirs
 		void onlyTheUnnumberedByDefault()

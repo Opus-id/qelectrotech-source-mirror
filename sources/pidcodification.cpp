@@ -126,6 +126,10 @@ namespace
 	const QString serial_word = QStringLiteral("serial");
 	const QString parallel_word = QStringLiteral("parallel");
 	const QString letters_word = QStringLiteral("letters");
+		/// How the trains of the tags are written (step 10-g-bis): an
+		/// attribute of the block, "letters" (letters_word) or none
+	const QString train_numbering_word = QStringLiteral("train_numbering");
+	const QString digits_word = QStringLiteral("digits");
 		/// What the analysers measure (step 9g): a child of the block, and
 		/// the kind of a line of a file
 	const QString analysis_tag = QStringLiteral("analysis_parameter");
@@ -2054,6 +2058,7 @@ PidCodification PidCodification::completedWith(const PidCodification &other) con
 		result.decimal = other.decimal;
 		result.tag_models = other.tag_models;
 		result.parallel_numbering = other.parallel_numbering;
+		result.train_letters = other.train_letters;
 		result.spare_text = other.spare_text;
 		result.two_speeds_text = other.two_speeds_text;
 		result.written_texts = other.written_texts;
@@ -2148,6 +2153,9 @@ QDomElement PidCodification::toXml(QDomDocument &document) const
 	}
 	if (parallel_numbering) {
 		block.setAttribute(numbering_word, parallel_word);
+	}
+	if (train_letters) {
+		block.setAttribute(train_numbering_word, letters_word);
 	}
 	writeColors(document, block, QStringLiteral("fluid_family"), fluid_family_colors);
 	writeColors(document, block, QStringLiteral("object"), object_colors);
@@ -2380,6 +2388,7 @@ void PidCodification::fromXml(const QDomElement &parent)
 		}
 	}
 	parallel_numbering = block.attribute(numbering_word) == parallel_word;
+	train_letters = block.attribute(train_numbering_word) == letters_word;
 	fluid_family_colors = readColors(block, QStringLiteral("fluid_family"));
 	object_colors = readColors(block, QStringLiteral("object"));
 	status_colors = readColors(block, QStringLiteral("status"));
@@ -2599,6 +2608,10 @@ QString PidCodification::presentationToCsv() const
 	if (parallel_numbering) {
 		text += tag_option_kind + QLatin1Char(';') + numbering_word + QLatin1Char(';')
 				+ parallel_word + QLatin1Char('\n');
+	}
+	if (train_letters) {
+		text += tag_option_kind + QLatin1Char(';') + train_numbering_word + QLatin1Char(';')
+				+ letters_word + QLatin1Char('\n');
 	}
 	for (auto it = tool_symbols.cbegin() ; it != tool_symbols.cend() ; ++it) {
 		text += tool_symbol_tag + QLatin1Char(';') + it.key() + QLatin1Char(';')
@@ -2968,7 +2981,16 @@ PidCodification PidCodification::fromCsv(const QString &text, int *skipped,
 			|| kind == QLatin1String("option_repere"))
 		{
 			const QString value = fields.value(2).trimmed().toLower();
-			if (fields.value(1).trimmed() != numbering_word) {
+			const QString option = fields.value(1).trimmed();
+			if (option == train_numbering_word) {
+				if (value == letters_word || value == QLatin1String("lettres")) {
+					codification.train_letters = true;
+				} else if (value == digits_word || value == QLatin1String("chiffres")) {
+					codification.train_letters = false;
+				} else {
+					++left_out;
+				}
+			} else if (option != numbering_word) {
 				++left_out;
 			} else if (value == parallel_word || value == QStringLiteral("parallèle")
 					   || value == QLatin1String("parallele")) {
@@ -3205,6 +3227,7 @@ bool PidCodification::operator==(const PidCodification &other) const
 			&& symbol_identifiers == other.symbol_identifiers
 			&& piping_classes == other.piping_classes
 			&& parallel_numbering == other.parallel_numbering
+			&& train_letters == other.train_letters
 			&& spare_text == other.spare_text
 			&& two_speeds_text == other.two_speeds_text
 			&& written_texts == other.written_texts

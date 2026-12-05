@@ -648,6 +648,11 @@ class PidCodification
 			/// and PIC 101 in the same loop); without, in series, one
 			/// sequence whatever the letters. Written only when it is true.
 		bool parallel_numbering = false;
+			/// The trains of the tags are letters (step 10-g-bis): one letter,
+			/// in capitals, none when empty, never 0; without, numbers, a
+			/// model writing {train} giving 0 for none (PidTag::zeroForNoTrain()).
+			/// Written only when it is true.
+		bool train_letters = false;
 			/// The colour of a family of fluids (Entry::family)
 		QMap<QString, QColor> fluid_family_colors;
 			/// The colour of a family of objects, see objectFamilies()
@@ -956,7 +961,7 @@ class PidCodification
 					|| vertical_texts != VerticalTexts::Computer || !nozzle_texts_on_paper
 					|| !show_nozzle_sizes || !nozzle_dn_prefix || !reducer_sizes || decimal != Decimal::Language || !tag_models.isEmpty()
 					|| insulation_stub != defaultInsulationStub()
-					|| parallel_numbering || !spare_text.isEmpty() || !two_speeds_text.isEmpty()
+					|| parallel_numbering || train_letters || !spare_text.isEmpty() || !two_speeds_text.isEmpty()
 					|| !written_texts.isEmpty() || fail_mark != FailMark::Arrow
 					|| !drawn_connections.isEmpty() || !drawsOnAllFamilies() || !tool_symbols.isEmpty()
 				|| !option_defaults.isEmpty() || line_kinds != isoLineKinds() || !line_weights.isEmpty();
@@ -1015,7 +1020,10 @@ class PidCodification
 			/// ("modele_repere"), of the line
 			/// "tag_option;instrument_numbering;parallel" ("option_repere";
 			/// "serial", the default, or "parallel", or their French words "série"
-			/// and "parallèle": parallel_numbering), and of lines
+			/// and "parallèle": parallel_numbering) and of the line
+			/// "tag_option;train_numbering;letters" ("digits", the default, or
+			/// "letters", or their French words "chiffres" and "lettres":
+			/// train_letters), and of lines
 			/// "kind;key;color", kind being "fluid_color", "object_color" or
 			/// "status_color" ("couleur_fluide", "couleur_objet",
 			/// "couleur_statut"), key a family or a status, of lines

@@ -336,6 +336,9 @@ class PidConfigPage : public ProjectConfigPage
 		QMap<QString, QLineEdit *> m_tag_models;
 		QMap<QString, QToolButton *> m_insert_fields;
 		QMap<QString, QLabel *> m_model_previews;
+			/// How the trains are written: numbers or letters
+			/// (PidCodification::train_letters, step 10-g-bis)
+		QComboBox *m_train_numbering = nullptr;
 		QCheckBox *m_nozzle_texts_on_paper = nullptr;
 			/// Whether the mark of each connection is drawn at the end of
 			/// the nozzles; a plain end has none

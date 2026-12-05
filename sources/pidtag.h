@@ -26,6 +26,7 @@
 
 class DiagramContext;
 class Element;
+class PidCodification;
 class QETProject;
 class QUndoCommand;
 
@@ -109,10 +110,26 @@ namespace PidTag
 		/// The identifier of the tag of @p element (identifier() above)
 	QString identifier(const Element *element);
 
-		/// @p model shows the train ({train} or {train:N}): then a tag with
-		/// an order always has a train, 0 when there is none, so that all
-		/// the tags of the project have as many digits
+		/// @p model shows the train ({train}, {train:N} or {train:text})
 	bool showsTrain(const QString &model);
+		/**
+			A numbered tag of @p model has the train 0 when it has none, so
+			that all the tags of the project have as many digits: when the
+			trains are numbers (PidCodification::train_letters) and @p model
+			writes {train} or {train:N}. Never for {train:text}, which writes
+			nothing without a train (step 10-g-bis), nor for letters.
+		*/
+	bool zeroForNoTrain(const QString &model, const PidCodification &codification);
+		/// zeroForNoTrain() for the model of @p element in its project
+	bool zeroForNoTrain(const Element *element);
+		/**
+			The train @p train as a tag writes it: with letters
+			(PidCodification::train_letters), in capitals, and none for 0,
+			which numbers wrote for none; with numbers, as it is.
+		*/
+	QString trainText(const QString &train, const PidCodification &codification);
+		/// trainText() in the project of @p element
+	QString trainText(const QString &train, const Element *element);
 		/// @p model shows the functional unit ({unit}): the label already
 		/// says the plant, which the reference designation of IEC 81346
 		/// would write a second time (Element::designationForDisplay())
@@ -121,7 +138,11 @@ namespace PidTag
 		/**
 			The label @p model gives: {unit}, {id}, {train} and {order} are
 			replaced by the fields, {order:N} by the order with N digits at
-			least (zeros in front, when it is a number), and "\n" (backslash
+			least (zeros in front, when it is a number), {train:text} (any
+			field, a text that is not a number after the colon) by the text
+			then the field when the field is filled, by nothing otherwise
+			(step 10-g-bis: "{order:2}{train:-}" gives "05-A" or "05"),
+			and "\n" (backslash
 			then n, as written in a file) starts a new line. In each line,
 			spaces in a row are made one and those at the ends go, so that a
 			missing field leaves no gap. An unknown {word} stays as it is.
