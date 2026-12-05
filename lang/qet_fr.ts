@@ -19545,6 +19545,14 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <source>Written right of the stem of a valve which stays where it is when the energy fails. English: F.L. (fail locked, fail last); French: RP (reste en position) or MP (maintien en position).</source>
         <translation>Texte écrit à droite de la tige d&apos;une vanne qui reste où elle est quand l&apos;énergie manque. Anglais : F.L. (fail locked, fail last) ; français : RP (reste en position) ou MP (maintien en position).</translation>
     </message>
+    <message>
+        <source>Line marks</source>
+        <translation>Marques de ligne</translation>
+    </message>
+    <message>
+        <source>Flow arrows, slopes, specification breaks, limits placed on a line. Without a colour, they are drawn in black, never in the colour of their pipe.</source>
+        <translation>Flèches de sens, pentes, ruptures de spécification, limites posées sur une ligne. Sans couleur, elles sont dessinées en noir, jamais de la couleur de leur tuyauterie.</translation>
+    </message>
 </context>
 <context>
     <name>SignalMark</name>

@@ -547,7 +547,8 @@ class Element : public QetGraphicsItem
 			/// the pipe it is connected to
 		bool followsPipes() const;
 			/// True when the colour of this symbol depends on its pipes: a
-			/// fitting (followsPipes()), or a valve or an instrument whose
+			/// fitting (followsPipes()) but a mark on the line (isLineMark(),
+			/// the colour of the line marks), or a valve or an instrument whose
 			/// project says so (PidCodification::symbols_follow_pipes, step
 			/// 8r-2); its drawing is taken again when one of them changes
 		bool takesPipeInk() const;

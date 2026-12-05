@@ -965,16 +965,20 @@ class tst_pidcolors : public QObject
 				auto *table = page.findChild<QTableWidget *>(QStringLiteral("color_table"));
 				QVERIFY(table);
 					// two families of fluid, five of object, the process
-					// connections (step 10-g), the stubs of an insulation and
-					// of a heat tracing (step 7d), the jacket of a double
-					// containment pipe (step 8r-1), two statuses
-				QCOMPARE(table->rowCount(), 13);
+					// connections and the line marks (step 10-g), the stubs of
+					// an insulation and of a heat tracing (step 7d), the jacket
+					// of a double containment pipe (step 8r-1), two statuses
+				QCOMPARE(table->rowCount(), 14);
 				QCOMPARE(table->item(7, 1)->text(), QStringLiteral("Process connections"));
 				QCOMPARE(table->item(7, 0)->data(Qt::UserRole + 1).toString(),
 						 PidCodification::processConnectionColorKey());
-				QCOMPARE(table->item(8, 1)->text(), QStringLiteral("Stubs of an insulation (hatches)"));
-				QCOMPARE(table->item(9, 1)->text(), QStringLiteral("Stubs of a heat tracing (dashes)"));
-				QCOMPARE(table->item(10, 1)->text(), QStringLiteral("Jacket of a double containment pipe"));
+				QCOMPARE(table->item(8, 1)->text(), QStringLiteral("Line marks"));
+				QCOMPARE(table->item(8, 0)->data(Qt::UserRole + 1).toString(),
+						 PidCodification::lineMarkColorKey());
+				QVERIFY(table->item(8, 1)->toolTip().contains(QStringLiteral("black")));
+				QCOMPARE(table->item(9, 1)->text(), QStringLiteral("Stubs of an insulation (hatches)"));
+				QCOMPARE(table->item(10, 1)->text(), QStringLiteral("Stubs of a heat tracing (dashes)"));
+				QCOMPARE(table->item(11, 1)->text(), QStringLiteral("Jacket of a double containment pipe"));
 
 				page.setColor(PidConfigPage::FluidFamily, QStringLiteral("E"), QColor(0, 0, 255));
 				page.setColor(PidConfigPage::ObjectFamily, QStringLiteral("pipe"), QColor(1, 1, 1));
@@ -989,16 +993,16 @@ class tst_pidcolors : public QObject
 				table->selectRow(0);
 				table->setSelectionMode(QAbstractItemView::MultiSelection);
 				table->selectRow(1);
-				table->selectRow(11);
+				table->selectRow(12);
 				page.setColorOfSelection(QColor(3, 3, 3));
 				QCOMPARE(table->item(0, 2)->text(), QColor(3, 3, 3).name());
 				QCOMPARE(table->item(1, 2)->text(), QColor(3, 3, 3).name());
-				QCOMPARE(table->item(11, 2)->text(), QColor(3, 3, 3).name());
+				QCOMPARE(table->item(12, 2)->text(), QColor(3, 3, 3).name());
 					// the selection stays, for what comes next
 				QCOMPARE(table->selectionModel()->selectedRows().size(), 3);
 				page.setColorOfSelection(QColor());
 				QVERIFY(table->item(0, 2)->text().isEmpty());
-				QVERIFY(table->item(11, 2)->text().isEmpty());
+				QVERIFY(table->item(12, 2)->text().isEmpty());
 				page.setColor(PidConfigPage::FluidFamily, QStringLiteral("E"), QColor(0, 0, 255));
 				page.setColor(PidConfigPage::Status, QStringLiteral("existing"), QColor(2, 2, 2));
 				page.applyProjectConf();

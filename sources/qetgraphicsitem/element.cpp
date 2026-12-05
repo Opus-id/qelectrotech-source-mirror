@@ -1208,7 +1208,8 @@ bool Element::followsPipes() const
 bool Element::takesPipeInk() const
 {
 	if (followsPipes()) {
-		return true;
+			//A mark on the line has a colour of its own (step 10-g)
+		return !isLineMark();
 	}
 	if (m_data.m_pid_family.isEmpty()) {
 		return false;
@@ -1331,8 +1332,9 @@ QColor Element::statusInk() const
 	@param options : the options of a symbol
 	@param family : its family of objects, see ElementData::m_pid_family
 	@return what to draw the symbol with: the options chosen, and the colour
-	the project sets for the status of works of this element, else that of
-	the pipe of a fitting (inkingPipe()), or of the pipes of a valve or of an
+	the project sets for the status of works of this element, else, for a mark
+	on the line (isLineMark()), that of the line marks or none (step 10-g),
+	else that of the pipe of a fitting (inkingPipe()), or of the pipes of a valve or of an
 	instrument which agree (agreedPipeColor(), when the project says so),
 	else that of @p family, unless the folio is drawn in black; and the line
 	weights of the project (ElementPictureFactory::weightsChoice())
@@ -1370,6 +1372,18 @@ ElementOptions::Choices Element::inkedChoices(const ElementOptions &options,
 		return choices;
 	}
 	QColor ink = codification.status_colors.value(m_option_choices.value(PidStatus::option()));
+		//A mark on the line (a flow arrow, a slope, a spec break, a limit):
+		//the colour of the line marks, else black as drawn, never that of
+		//its pipe (step 10-g)
+	if (family == QLatin1String("pipe") && isLineMark()) {
+		if (!ink.isValid()) {
+			ink = codification.object_colors.value(PidCodification::lineMarkColorKey());
+		}
+		if (ink.isValid()) {
+			choices.insert(ElementPictureFactory::inkChoice(), ink.name());
+		}
+		return choices;
+	}
 	if (!ink.isValid() && family == QLatin1String("pipe")) {
 		if (const Conductor *pipe = inkingPipe()) {
 			ink = pipe->pipeColor();

@@ -172,6 +172,11 @@ class tst_pipejunction : public QObject
 				{QStringLiteral("square_instrument.elmt"),
 				 symbol(QStringLiteral("7e11111c-1111-1111-1111-111111111111"),
 						QStringLiteral("pid_family=\"instrument\""), filledSquare())},
+					// a mark on the line, a flow arrow (step 10-g)
+				{QStringLiteral("square_mark.elmt"),
+				 symbol(QStringLiteral("7e11111d-1111-1111-1111-111111111111"),
+						QStringLiteral("pid_family=\"pipe\" pid_inline=\"true\" pid_role=\"flow_arrow\""),
+						filledSquare())},
 				{QStringLiteral("inlet.elmt"),
 				 lineEnd(QStringLiteral("7e111117-1111-1111-1111-111111111111"), QStringLiteral("e"))},
 					// drawn 40 east of its nozzle, beyond its frame
@@ -640,6 +645,51 @@ class tst_pipejunction : public QObject
 			const int equipment = inkedWidth(QStringLiteral("square_equipment.elmt"));
 			QVERIFY2(qAbs(fitting - qRound(side * 0.7)) <= 2, qPrintable(QString::number(fitting)));
 			QVERIFY2(qAbs(equipment - qRound(side * 0.87)) <= 2, qPrintable(QString::number(equipment)));
+		}
+
+			// ---- a mark on the line (step 10-g) ----
+			// A flow arrow, a slope, a spec break, a limit: the colour of the
+			// line marks, black without one, never that of its pipe; a status
+			// of works first. A fitting keeps that of its pipe
+		void aMarkOnTheLineTakesTheColourOfTheLineMarks()
+		{
+			Scene scene(QStringLiteral("square_mark.elmt"));
+			QVERIFY(scene.fitting);
+			Element *mark = scene.fitting;
+			QVERIFY(mark->isLineMark());
+			QVERIFY(!mark->takesPipeInk());
+			QVERIFY(scene.pipe("N1", PipeProperties::Main, Qt::blue));
+			QVERIFY(scene.pipe("N2", PipeProperties::Main, Qt::blue));
+				// no colour of the line marks: black, not the blue of its pipes
+				// nor the colour of the family of the pipes
+			PidCodification codification = scene.project.pidCodification();
+			codification.object_colors.insert(QStringLiteral("pipe"), QColor(Qt::green));
+			codification.status_colors.insert(QStringLiteral("demolished"), QColor(Qt::magenta));
+			scene.project.setPidCodification(codification);
+			QCOMPARE(mark->symbolInk(), QColor(Qt::black));
+			QCOMPARE(QColor(scene.render().pixel(30, 30)), QColor(Qt::black));
+				// one: drawn so
+			codification.object_colors.insert(PidCodification::lineMarkColorKey(), QColor(Qt::red));
+			scene.project.setPidCodification(codification);
+			QCOMPARE(mark->symbolInk(), QColor(Qt::red));
+			QCOMPARE(QColor(scene.render().pixel(30, 30)), QColor(Qt::red));
+				// a status of works comes first
+			mark->setOptionChoices({{PidStatus::option(), QStringLiteral("demolished")}});
+			QCOMPARE(mark->symbolInk(), QColor(Qt::magenta));
+			mark->setOptionChoices({});
+			QCOMPARE(mark->symbolInk(), QColor(Qt::red));
+				// a folio drawn in black
+			scene.folio->setDrawColoredConductors(false);
+			QCOMPARE(mark->symbolInk(), QColor(Qt::black));
+			scene.folio->setDrawColoredConductors(true);
+
+				// a fitting of no role keeps the colour of its pipe
+			Scene fitting(QStringLiteral("square_pipe.elmt"));
+			QVERIFY(fitting.fitting);
+			fitting.project.setPidCodification(codification);
+			QVERIFY(fitting.fitting->takesPipeInk());
+			QVERIFY(fitting.pipe("N1", PipeProperties::Main, Qt::blue));
+			QCOMPARE(fitting.fitting->symbolInk(), QColor(Qt::blue));
 		}
 
 			// ---- a valve, an instrument on a line (step 8r-2) ----

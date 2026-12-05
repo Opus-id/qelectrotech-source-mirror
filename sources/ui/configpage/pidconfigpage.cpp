@@ -2578,6 +2578,12 @@ void PidConfigPage::fillTable()
 		//of the instruments, else of the signal lines
 	add(ObjectFamily, tr("Family of objects"), PidCodification::processConnectionColorKey(),
 		tr("Process connections"));
+		//The marks on the lines (step 10-g): none, black, never the colour
+		//of their pipe
+	add(ObjectFamily, tr("Family of objects"), PidCodification::lineMarkColorKey(), tr("Line marks"));
+	m_table->item(m_table->rowCount() - 1, 1)->setToolTip(
+				wrapped(tr("Flow arrows, slopes, specification breaks, limits placed on a line. "
+						   "Without a colour, they are drawn in black, never in the colour of their pipe.")));
 		//The stubs of the insulated parts of the lines (step 7d)
 	add(ObjectFamily, tr("Insulation"), PidCodification::insulationColorKey(),
 		tr("Stubs of an insulation (hatches)"));
