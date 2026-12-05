@@ -18745,8 +18745,8 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="469"/>
-        <source>A reducer without a label of its own writes its two sizes there, in the order of the drawing: &quot;100 × 80&quot;, &quot;Ø 125 × 110&quot;. A label typed replaces them.</source>
-        <translation>Une réduction sans repère propre y écrit ses deux tailles, dans l&apos;ordre du dessin : « 100 × 80 », « Ø 125 × 110 ». Un repère tapé les remplace.</translation>
+        <source>A reducer without a label of its own writes its two sizes there, in the order of the drawing: &quot;100×80&quot;, &quot;Ø 125×110&quot;. A label typed replaces them.</source>
+        <translation>Une réduction sans repère propre y écrit ses deux tailles, dans l&apos;ordre du dessin : « 100×80 », « Ø 125×110 ». Un repère tapé les remplace.</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="159"/>
@@ -19508,6 +19508,14 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     <message>
         <source>Under a safety valve, before its pressure and its DN:</source>
         <translation>Sous une soupape, devant sa pression et son DN :</translation>
+    </message>
+    <message>
+        <source>Written between the two sizes of a reducer, without a space: &quot;80×50&quot;, &quot;80x50&quot; or &quot;80/50&quot;</source>
+        <translation>Écrit entre les deux tailles d&apos;une réduction, sans espace : « 80×50 », « 80x50 » ou « 80/50 »</translation>
+    </message>
+    <message>
+        <source>Between the two sizes of a reducer:</source>
+        <translation>Entre les deux tailles d&apos;une réduction :</translation>
     </message>
 </context>
 <context>

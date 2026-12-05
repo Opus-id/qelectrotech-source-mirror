@@ -621,6 +621,13 @@ class tst_pidvalvetag : public QObject
 			QCOMPARE(text->toPlainText(), QStringLiteral("P = 6 barg\nDN = 25/50"));
 				// Placed under the drawing and the tag
 			QVERIFY(text->pos().y() > 0);
+				// right under the tag, centred on it (step 10-f-3)
+			DynamicElementTextItem *tag = textShowing(safety, QETInformation::ELMT_LABEL);
+			QVERIFY(tag);
+			const QRectF tag_place = tag->mapRectToItem(safety, tag->boundingRect());
+			const QRectF block = text->mapRectToItem(safety, text->boundingRect());
+			QVERIFY(qAbs(block.top() - tag_place.bottom()) < 0.5);
+			QVERIFY(qAbs(block.center().x() - tag_place.center().x()) < 0.5);
 
 				// The DN follows the pipe
 			for (Conductor *pipe : terminal(safety, "N1")->conductors()) setPipeDn(pipe, 40);
@@ -649,6 +656,61 @@ class tst_pidvalvetag : public QObject
 			QVERIFY(!PidCodification::isDataName(QStringLiteral("fail_text")));
 		}
 
+			// Step 10-f-3: an angle safety valve (its pipes from below and from
+			// the right) has its tag left of it, kept by its right side; the
+			// set pressure and DN go right under the tag, on that side, even
+			// while the tag is empty, and stay under it when it is typed
+		void theAngleSafetyValveWritesUnderItsTag()
+		{
+			m_project->setPidCodification(PidCodification());
+			QDomDocument doc;
+			doc.setContent(QStringLiteral(
+				"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"valve\" "
+				"pid_class=\"safety_valve\" width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+				"<uuid uuid=\"{a1000000-0000-0000-0000-000000000007}\"/><names><name lang=\"en\">A</name></names>"
+				"<description>"
+				"<ellipse x=\"-5\" y=\"-5\" width=\"10\" height=\"10\" style=\"line-style:normal;"
+				"line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
+				"<dynamic_text x=\"-17\" y=\"-12.5\" z=\"100\" text_width=\"-1\" Halignment=\"AlignRight\" "
+				"Valignment=\"AlignVCenter\" frame=\"false\" rotation=\"0\" keep_visual_rotation=\"true\" "
+				"text_from=\"ElementInfo\" uuid=\"{a1000000-0000-0000-0000-000000000008}\" "
+				"font=\"Liberation Sans,9,-1,5,50,0,0,0,0,0,Regular\">"
+				"<text></text><info_name>label</info_name></dynamic_text>"
+				"<terminal name=\"N1\" x=\"0\" y=\"10\" orientation=\"s\" type=\"Generic\" medium=\"pipe\"/>"
+				"<terminal name=\"N2\" x=\"10\" y=\"0\" orientation=\"e\" type=\"Generic\" medium=\"pipe\"/>"
+				"</description></definition>"));
+			Element *safety = place(add(QStringLiteral("angle.elmt"), doc.documentElement()),
+									QPointF(200, m_next_y += 200));
+			QVERIFY(safety);
+			DynamicElementTextItem *tag = textShowing(safety, QETInformation::ELMT_LABEL);
+			QVERIFY(tag);
+			QVERIFY(tag->toPlainText().isEmpty());
+			const QRectF tag_place = tag->mapRectToItem(safety, tag->boundingRect());
+
+			ElementTagWidget tab(safety);
+			QVERIFY(tab.isSafetyValve());
+			tab.setPressureField()->setText(QStringLiteral("6 barg"));
+			QUndoCommand *undo = tab.associatedUndo();
+			QVERIFY(undo);
+			m_folio->undoStack().push(undo);
+			DynamicElementTextItem *text = textShowing(safety, QETInformation::PID_SAFETY_TEXT);
+			QVERIFY(text);
+			QVERIFY(text->alignment() & Qt::AlignRight);
+			QRectF block = text->mapRectToItem(safety, text->boundingRect());
+			QVERIFY(qAbs(block.top() - tag_place.bottom()) < 0.5);
+			QVERIFY(qAbs(block.right() - tag_place.right()) < 0.5);
+
+				// The tag typed grows to the left: the block stays under it
+			setInfo(safety, QETInformation::ELMT_LABEL, QStringLiteral("SV 104.01"));
+			QCOMPARE(tag->toPlainText(), QStringLiteral("SV 104.01"));
+			const QRectF filled = tag->mapRectToItem(safety, tag->boundingRect());
+			QVERIFY(filled.width() > tag_place.width());
+			QVERIFY(qAbs(filled.right() - tag_place.right()) < 0.5);
+			QVERIFY(qAbs(filled.bottom() - tag_place.bottom()) < 0.5);
+			block = text->mapRectToItem(safety, text->boundingRect());
+			QVERIFY(qAbs(block.right() - filled.right()) < 0.5);
+		}
+
 			// The fail position of a controlled valve: an arrow by default, a
 			// text right of the stem, both or none, a setting of the project
 			// which every valve follows at once (step 10-f-2)
@@ -673,6 +735,12 @@ class tst_pidvalvetag : public QObject
 			QCOMPARE(text->toPlainText(), QString());
 				// Right of the stem
 			QVERIFY(text->pos().x() + text->document()->documentMargin() > 0);
+				// taller than the arrow (from -30 to -20), the foot of its
+				// letters no lower than it: clear of the body (step 10-f-3)
+			QVERIFY(text->boundingRect().height() > 10);
+			QVERIFY2(text->pos().y() + text->boundingRect().height() - text->document()->documentMargin() <= -20 + 1,
+					 qPrintable(QStringLiteral("y %1 h %2 m %3").arg(text->pos().y()).arg(text->boundingRect().height())
+									.arg(text->document()->documentMargin())));
 				// and its arrow drawn: the top of the drawing is that of the arrow
 			QVERIFY(valve->drawingRect().top() < -25);
 
@@ -738,6 +806,12 @@ class tst_pidvalvetag : public QObject
 			QVERIFY(csv.contains(QStringLiteral("text_option;fail_open_text;NO")));
 			const PidCodification back = PidCodification::fromCsv(csv);
 			QVERIFY(back.fail_mark == PidCodification::FailMark::Both);
+				// and the separator of a reducer (step 10-f-3), "×" by default
+			QCOMPARE(back.writtenText(PidCodification::reducerSeparatorWord()), QStringLiteral("×"));
+			codification.written_texts.insert(PidCodification::reducerSeparatorWord(), QStringLiteral("/"));
+			QVERIFY(codification.presentationToCsv().contains(QStringLiteral("text_option;reducer_separator_text;/")));
+			QCOMPARE(PidCodification::fromCsv(codification.presentationToCsv())
+						 .writtenText(PidCodification::reducerSeparatorWord()), QStringLiteral("/"));
 			QCOMPARE(back.writtenText(PidCodification::failTextWord(QStringLiteral("open"))), QStringLiteral("NO"));
 			QCOMPARE(back.writtenText(PidCodification::failTextWord(QStringLiteral("closed"))), QStringLiteral("F.C."));
 

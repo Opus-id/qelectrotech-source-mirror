@@ -1479,7 +1479,8 @@ QString PidCodification::writtenText(const QString &word) const
 QStringList PidCodification::writtenTextWords()
 {
 	return {setPressureWord(), safetySizeWord(), failTextWord(QStringLiteral("closed")),
-			failTextWord(QStringLiteral("open")), failTextWord(QStringLiteral("locked"))};
+			failTextWord(QStringLiteral("open")), failTextWord(QStringLiteral("locked")),
+			reducerSeparatorWord()};
 }
 
 /**
@@ -1494,6 +1495,7 @@ QString PidCodification::writtenTextDefault(const QString &word)
 	if (word == failTextWord(QStringLiteral("open"))) return QStringLiteral("F.O.");
 	if (word == failTextWord(QStringLiteral("closed"))) return QStringLiteral("F.C.");
 	if (word == failTextWord(QStringLiteral("locked"))) return QStringLiteral("F.L.");
+	if (word == reducerSeparatorWord()) return QStringLiteral("×");
 	return QString();
 }
 

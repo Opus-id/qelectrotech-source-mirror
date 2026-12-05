@@ -429,18 +429,22 @@ class PidCodification
 			/// ("text_option;set_pressure_text;P ="): before the set
 			/// pressure of a safety valve (setPressureWord()), before the DN
 			/// of its nozzles (safetySizeWord()), and its fail position
-			/// (failTextWord()). One not set is its default (writtenText()).
-			/// Written only when set.
+			/// (failTextWord()); and between the two sizes of a reducer
+			/// (reducerSeparatorWord(), step 10-f-3). One not set is its
+			/// default (writtenText()). Written only when set.
 		QMap<QString, QString> written_texts;
 			/// The text of @p word: the one set, else its default
 		QString writtenText(const QString &word) const;
 			/// The words of written_texts, in the order they are offered
 		static QStringList writtenTextWords();
 			/// The default of the text of @p word: "P =", "DN =", "F.O.",
-			/// "F.C.", "F.L."; none for a word not known
+			/// "F.C.", "F.L.", "×"; none for a word not known
 		static QString writtenTextDefault(const QString &word);
 		static QString setPressureWord() { return QStringLiteral("set_pressure_text"); }
 		static QString safetySizeWord() { return QStringLiteral("safety_size_text"); }
+			/// Written between the two sizes of a reducer, without a space:
+			/// "80×50", "80x50", "80/50" (Element::reducerSizesText())
+		static QString reducerSeparatorWord() { return QStringLiteral("reducer_separator_text"); }
 			/// The word of the text of the fail position @p position of a
 			/// valve (failPositions()): "fail_closed_text"
 		static QString failTextWord(const QString &position) {

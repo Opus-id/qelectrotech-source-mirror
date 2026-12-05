@@ -5295,10 +5295,11 @@ QString Element::infoForDisplay(const QString &info_name, const Element *drawn_o
 }
 
 namespace {
-	/// "100 × 80" of "DN 100" and "DN 80"; "Ø 125 × 110" of "Ø 125" and
+	/// "100×80" of "DN 100" and "DN 80"; "Ø 125×110" of "Ø 125" and
 	/// "Ø 110": a sign the two sizes share is written once, "DN" never;
-	/// two sizes of different signs keep each its own ("Ø 110 × DN 80")
-	QString joinedSizes(const QString &first, const QString &second)
+	/// two sizes of different signs keep each its own ("Ø 110×DN 80").
+	/// @p times joins them as it is, without a space (step 10-f-3)
+	QString joinedSizes(const QString &first, const QString &second, const QString &times)
 	{
 		const auto signOf = [](const QString &text) {
 			qsizetype i = 0;
@@ -5308,7 +5309,6 @@ namespace {
 			return text.left(i);
 		};
 		const QString sign = signOf(first);
-		const QString times = QStringLiteral(" × ");
 		if (sign != signOf(second)) {
 			return first + times + second;
 		}
@@ -5327,9 +5327,13 @@ QString Element::reducerSizesText() const
 		return QString();
 	}
 	const Diagram *folio = diagram();
-	if (folio && folio->project() && !folio->project()->pidCodification().reducer_sizes) {
+	const QETProject *project = folio ? folio->project() : nullptr;
+	if (project && !project->pidCodification().reducer_sizes) {
 		return QString();
 	}
+	const QString times = project
+			? project->pidCodification().writtenText(PidCodification::reducerSeparatorWord())
+			: PidCodification::writtenTextDefault(PidCodification::reducerSeparatorWord());
 	QList<const Terminal *> sides;
 	for (const Terminal *terminal : m_terminals) {
 		if (terminal->medium() == TerminalData::Pipe) {
@@ -5354,7 +5358,7 @@ QString Element::reducerSizesText() const
 	if (first.isEmpty() || second.isEmpty()) {
 		return QString();
 	}
-	return joinedSizes(first, second);
+	return joinedSizes(first, second, times);
 }
 
 /**
@@ -5639,24 +5643,51 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 			//being left out here
 		QRectF arrow = ElementPictureFactory::instance()->optionPartsRect(
 				m_location, m_option_choices, {PidCodification::failPositionOption()});
-		if (arrow.isEmpty()) {
+			//An arrow drawn as a straight line on the stem has no width: it
+			//is there all the same (null only when nothing is drawn)
+		if (arrow.isNull()) {
 				//A symbol without the arrow: under its actuator, right of
 				//the stem (x = 0)
 			const QRectF actuator = ElementPictureFactory::instance()->optionPartsRect(
 					m_location, m_option_choices, {QStringLiteral("command")});
-			const qreal bottom = actuator.isEmpty() ? drawingRect().top() : actuator.bottom();
+			const qreal bottom = actuator.isNull() ? drawingRect().top() : actuator.bottom();
 			arrow = QRectF(-1, bottom, 2, room.height());
 		}
-		text->setPos(arrow.right() + 2 - margin, arrow.center().y() - room.height() / 2);
+			//Level with its middle, but the foot of the letters no lower
+			//than the lowest point of the arrow (step 10-f-3): a text taller
+			//than the arrow would bite into the body of the valve
+		const qreal top = qMin(arrow.center().y() - room.height() / 2,
+							   arrow.bottom() - room.height() + margin);
+		text->setPos(arrow.right() + 2 - margin, top);
 		return text;
 	}
 
-		//Under the drawing and the texts it shows now, its label among them
-	QRectF shown = boundingRect();
 	QList<DynamicElementTextItem *> texts = dynamicTextItems();
 	for (const ElementTextItemGroup *group : textGroups()) {
 		texts << group->texts();
 	}
+		//The set pressure and DN of a safety valve: right under its label,
+		//where it is, empty or not (step 10-f-3: an empty label is a box of
+		//one line already, at the place its text will take), on the edge it
+		//keeps when its text changes: its middle under a valve, its left
+		//side right of an angle valve, its right side left of it
+	for (DynamicElementTextItem *label : std::as_const(texts)) {
+		if (info_name != QETInformation::PID_SAFETY_TEXT
+			|| label->textFrom() != DynamicElementTextItem::ElementInfo
+			|| label->infoName() != QETInformation::ELMT_LABEL) {
+			continue;
+		}
+		const QRectF place = label->mapRectToItem(this, label->boundingRect());
+		const Qt::Alignment side = label->alignment() & (Qt::AlignLeft | Qt::AlignRight | Qt::AlignHCenter);
+		text->setAlignment((side ? side : Qt::AlignHCenter) | Qt::AlignTop);
+		const qreal x = side & Qt::AlignLeft ? place.left()
+					  : side & Qt::AlignRight ? place.right() - room.width()
+											  : place.center().x() - room.width() / 2;
+		text->setPos(x, place.bottom());
+		return text;
+	}
+		//A symbol without a label: under the drawing and the texts it shows now
+	QRectF shown = boundingRect();
 	for (DynamicElementTextItem *other : std::as_const(texts)) {
 		if (!other->toPlainText().trimmed().isEmpty()) {
 			shown |= other->mapRectToItem(this, other->boundingRect());

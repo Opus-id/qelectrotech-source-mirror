@@ -4546,35 +4546,35 @@ class tst_nozzlediameter : public QObject
 				// both: from the left, without "DN"
 			setDn(left, 100);
 			setDn(right, 80);
-			QCOMPARE(reducer->reducerSizesText(), QStringLiteral("100 × 80"));
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(reducer->reducerSizesText(), QStringLiteral("100×80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 			QVERIFY(reducer->actualLabel().isEmpty());
 			QVERIFY(reducer->elementInformations().value(QStringLiteral("label")).toString().isEmpty());
 				// a size changed later
 			setDn(right, 65);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 65"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×65"));
 			setDn(right, 80);
 				// half a turn: N1 and its DN 100 on the right
 			reducer->setRotation(180);
-			QCOMPARE(label->toPlainText(), QStringLiteral("80 × 100"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("80×100"));
 			reducer->setRotation(0);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 				// mirrored: the pipes pass to the nozzle across (5l-1h), the
 				// DN 100 stays on the left
 			MirrorSelectionCommand mirror({reducer}, Qt::Horizontal);
 			mirror.redo();
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 			mirror.undo();
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 				// standing, N1 at the top: from the bottom as the project reads,
 				// or from the top
 			reducer->setRotation(90);
-			QCOMPARE(label->toPlainText(), QStringLiteral("80 × 100"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("80×100"));
 			codification.vertical_texts = PidCodification::VerticalTexts::AsTurned;
 			project.setPidCodification(codification);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 			reducer->setRotation(0);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 
 				// a plastic named by its outside diameter: the sign once; a side
 				// of another kind keeps its own
@@ -4583,20 +4583,20 @@ class tst_nozzlediameter : public QObject
 			properties.m_pipe.nominal = PipeDiameter::nominal(100);
 			properties.m_pipe.outside = PipeDiameter::outside(110);
 			left->setProperties(properties);
-			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110 × DN 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×DN 80"));
 			properties = right->properties();
 			properties.m_pipe.material = QStringLiteral("M01");
 			properties.m_pipe.nominal = PipeDiameter::nominal(80);
 			properties.m_pipe.outside = PipeDiameter::outside(90);
 			right->setProperties(properties);
-			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110 × 90"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×90"));
 				// a size of its own on a side is written as it is
 			reducer->setNozzleDiameters({{QStringLiteral("N2"), PipeDiameter::nominal(65)}});
-			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110 × DN 65"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×DN 65"));
 			reducer->setNozzleDiameters(NozzleDiameters());
 			setDn(left, 100);
 			setDn(right, 80);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 
 				// a label typed replaces them; emptied, they come back
 			DiagramContext information = reducer->elementInformations();
@@ -4605,10 +4605,22 @@ class tst_nozzlediameter : public QObject
 			QCOMPARE(label->toPlainText(), QStringLiteral("R1"));
 			information.addValue(QStringLiteral("label"), QString());
 			reducer->setElementInformations(information);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 
 				// nothing of them in the file
-			QVERIFY(!project.toXml().toString().contains(QStringLiteral("100 × 80")));
+			QVERIFY(!project.toXml().toString().contains(QStringLiteral("100×80")));
+
+				// Step 10-f-3: the separator of the project, as it is typed,
+				// without a space; emptied, "×" again
+			codification.written_texts.insert(PidCodification::reducerSeparatorWord(), QStringLiteral(" / "));
+			project.setPidCodification(codification);
+			QCOMPARE(label->toPlainText(), QStringLiteral("100/80"));
+			codification.written_texts.insert(PidCodification::reducerSeparatorWord(), QStringLiteral("x"));
+			project.setPidCodification(codification);
+			QCOMPARE(label->toPlainText(), QStringLiteral("100x80"));
+			codification.written_texts.remove(PidCodification::reducerSeparatorWord());
+			project.setPidCodification(codification);
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 
 				// the project writes them not: nothing
 			codification.reducer_sizes = false;
@@ -4616,7 +4628,7 @@ class tst_nozzlediameter : public QObject
 			QVERIFY(label->toPlainText().isEmpty());
 			codification.reducer_sizes = true;
 			project.setPidCodification(codification);
-			QCOMPARE(label->toPlainText(), QStringLiteral("100 × 80"));
+			QCOMPARE(label->toPlainText(), QStringLiteral("100×80"));
 
 				// any other symbol: nothing
 			QVERIFY(a->reducerSizesText().isEmpty());

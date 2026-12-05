@@ -784,8 +784,8 @@ void PidConfigPage::initWidgets()
 	m_reducer_sizes = new QCheckBox(tr("Write the sizes of the reducers"), this);
 	m_reducer_sizes->setObjectName(QStringLiteral("reducer_sizes"));
 	m_reducer_sizes->setToolTip(wrapped(tr("A reducer without a label of its own writes its two sizes "
-										   "there, in the order of the drawing: \"100 × 80\", "
-										   "\"Ø 125 × 110\". A label typed replaces them.")));
+										   "there, in the order of the drawing: \"100×80\", "
+										   "\"Ø 125×110\". A label typed replaces them.")));
 	connect(m_reducer_sizes, &QCheckBox::toggled, this, &PidConfigPage::readTextWidgets);
 		//Of no use when the sizes are not shown
 	connect(m_show_nozzle_sizes, &QCheckBox::toggled, this, [this](bool shown) {
@@ -832,6 +832,9 @@ void PidConfigPage::initWidgets()
 	m_written_texts.value(PidCodification::safetySizeWord())->setToolTip(
 				wrapped(tr("Written before the DN of the nozzles of a safety valve, under its set pressure: "
 						   "\"DN = 25/50\", inlet then outlet")));
+	m_written_texts.value(PidCodification::reducerSeparatorWord())->setToolTip(
+				wrapped(tr("Written between the two sizes of a reducer, without a space: \"80×50\", "
+						   "\"80x50\" or \"80/50\"")));
 		//The stubs where the insulated part of a line begins and ends, and
 		//the mark in its middle (step 7d)
 	m_insulation_stub = new QDoubleSpinBox(this);
@@ -1069,6 +1072,11 @@ void PidConfigPage::initLayout()
 	safety_row->addWidget(m_written_texts.value(PidCodification::safetySizeWord()));
 	safety_row->addStretch(1);
 	decimal->addRow(tr("Under a safety valve, before its pressure and its DN:"), safety_row);
+		//Between the two sizes of a reducer (step 10-f-3)
+	auto *separator_row = new QHBoxLayout();
+	separator_row->addWidget(m_written_texts.value(PidCodification::reducerSeparatorWord()));
+	separator_row->addStretch(1);
+	decimal->addRow(tr("Between the two sizes of a reducer:"), separator_row);
 	texts_layout->addLayout(decimal);
 
 		//The models, each with its example under it

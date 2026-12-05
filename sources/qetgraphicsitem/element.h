@@ -297,9 +297,14 @@ class Element : public QetGraphicsItem
 				  right of its drawing, above and below its centre line,
 				  from which they grow when a limit is added (step 9g);
 				- PID_ANALYSIS, under its drawing, from the middle of its
-				  right half: clear of a line leaving its bottom.
-				The tag section of an instrument bubble places the last
-				three when they are first filled.
+				  right half: clear of a line leaving its bottom;
+				- PID_SAFETY_TEXT, right under the label of the safety
+				  valve, even empty, on the edge the label keeps (step
+				  10-f-3): centred, or from the side of an angle valve;
+				- PID_FAIL_TEXT, right of the arrow of the fail position,
+				  the foot of its letters no lower than the arrow.
+				The tag section of an instrument bubble places the limits
+				and PID_ANALYSIS when they are first filled.
 			*/
 		DynamicElementTextItem *newPidText(const QString &info_name);
 			/**
@@ -401,7 +406,9 @@ class Element : public QetGraphicsItem
 			/// (pid_large); none when the symbol says nothing of it
 		const QString &largeNozzle() const { return m_data.m_pid_large; }
 			/// The two sizes a reducer writes in its label while it has
-			/// none of its own (step 8r-3 e): "100 × 80", "Ø 125 × 110",
+			/// none of its own (step 8r-3 e): "100×80", "Ø 125×110", joined
+			/// by the separator of its project, without a space (step 10-f-3,
+			/// PidCodification::reducerSeparatorWord()),
 			/// in the order of the drawing (from the left; a reducer
 			/// standing, as its vertical texts read). Empty for any other
 			/// symbol, a side without a size, or a project which writes
