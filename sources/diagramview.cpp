@@ -194,7 +194,13 @@ DiagramView::DiagramView(Diagram *diagram, QWidget *parent) :
 	m_diagram -> undoStack().setClean();
 	setWindowIcon(QET::Icons::QETLogo);
 	setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
-	setResizeAnchor(QGraphicsView::AnchorUnderMouse);
+		// A resize keeps the top left corner of the drawing where it is.
+		// Anchored under the mouse, QGraphicsView moved the point of the
+		// last mouse move to the pointer, or, with the pointer out of the
+		// view, centered the view on its center at the last scroll: a dock
+		// widened by its content after a choice in a menu made the drawing
+		// jump.
+	setResizeAnchor(QGraphicsView::NoAnchor);
 	setAlignment(Qt::AlignLeft | Qt::AlignTop);
 	setSelectionMode();
 	adjustSceneRect();

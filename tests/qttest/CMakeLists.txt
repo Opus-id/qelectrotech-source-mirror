@@ -722,6 +722,9 @@ qet_add_app_test(tst_pipetool tst_pipetool.cpp)
 # grid along the line, at a bend, refusals, the pipe cut keeping its data,
 # one step to undo; wires never cut.
 qet_add_app_test(tst_pipetee tst_pipetee.cpp)
+# A resize of the folio view (a dock widened beside it) keeps the top left
+# corner of the drawing where it is.
+qet_add_app_test(tst_diagramviewresize tst_diagramviewresize.cpp)
 # A junction of pipes (a tee, a cross, an injection point): its lines drawn by
 # the folio as the pipes they go on, a free nozzle too; the arrow of an
 # injection point in the colour of its reagent; its thumbnail.
