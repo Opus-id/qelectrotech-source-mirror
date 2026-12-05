@@ -5643,13 +5643,13 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 			//being left out here
 		QRectF arrow = ElementPictureFactory::instance()->optionPartsRect(
 				m_location, m_option_choices, {PidCodification::failPositionOption()});
+		const QRectF actuator = ElementPictureFactory::instance()->optionPartsRect(
+				m_location, m_option_choices, {QStringLiteral("command")});
 			//An arrow drawn as a straight line on the stem has no width: it
 			//is there all the same (null only when nothing is drawn)
 		if (arrow.isNull()) {
 				//A symbol without the arrow: under its actuator, right of
 				//the stem (x = 0)
-			const QRectF actuator = ElementPictureFactory::instance()->optionPartsRect(
-					m_location, m_option_choices, {QStringLiteral("command")});
 			const qreal bottom = actuator.isNull() ? drawingRect().top() : actuator.bottom();
 			arrow = QRectF(-1, bottom, 2, room.height());
 		}
@@ -5658,7 +5658,13 @@ DynamicElementTextItem *Element::newPidText(const QString &info_name)
 			//than the arrow would bite into the body of the valve
 		const qreal top = qMin(arrow.center().y() - room.height() / 2,
 							   arrow.bottom() - room.height() + margin);
-		text->setPos(arrow.right() + 2 - margin, top);
+			//Its letters reaching up beside the actuator: right of the
+			//actuator rather than of the stem, or they would bite into it
+		qreal left = arrow.right();
+		if (!actuator.isNull() && top + margin < actuator.bottom()) {
+			left = qMax(left, actuator.right());
+		}
+		text->setPos(left + 2 - margin, top);
 		return text;
 	}
 

@@ -202,14 +202,21 @@ class tst_pidvalvetag : public QObject
 	}
 
 		// A valve with an actuator and a fail position, whose arrow (a line
-		// from -30 to -20 on its stem) the project may hide (step 10-f-2)
-	ElementsLocation failValve()
+		// from -30 to -20 on its stem) the project may hide (step 10-f-2);
+		// @p drawn_actuator: a motor drawn too, a circle of 20 right above
+		// the arrow (from -50 to -30)
+	ElementsLocation failValve(bool drawn_actuator = false)
 	{
+		const QString actuator = drawn_actuator
+				? QStringLiteral("<ellipse x=\"-10\" y=\"-50\" width=\"20\" height=\"20\" style=\"line-style:normal;"
+								 "line-weight:normal;filling:none;color:black\" antialias=\"false\" "
+								 "show_if=\"command=motor\"/>")
+				: QString();
 		QDomDocument doc;
 		doc.setContent(QStringLiteral(
 			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"valve\" "
 			"pid_class=\"control_valve\" prefix=\"V\" width=\"40\" height=\"60\" hotspot_x=\"20\" hotspot_y=\"40\">"
-			"<uuid uuid=\"{a1000000-0000-0000-0000-000000000006}\"/><names><name lang=\"en\">F</name></names>"
+			"<uuid uuid=\"{a1000000-0000-0000-0000-00000000000%2}\"/><names><name lang=\"en\">F</name></names>"
 			"<options><option name=\"command\" default=\"manual\"><names><name lang=\"en\">Actuator</name></names>"
 			"<value name=\"manual\"><names><name lang=\"en\">Manual</name></names></value>"
 			"<value name=\"motor\"><names><name lang=\"en\">Motor</name></names></value></option>"
@@ -224,8 +231,10 @@ class tst_pidvalvetag : public QObject
 			"<line x1=\"0\" y1=\"-30\" x2=\"0\" y2=\"-20\" length1=\"1.5\" length2=\"1.5\" end1=\"none\" "
 			"end2=\"none\" style=\"line-style:normal;line-weight:normal;filling:none;color:black\" "
 			"antialias=\"false\" show_if=\"fail_position=open,closed,locked;command=motor;__fail_mark=arrow,both\"/>"
-			"%1</description></definition>").arg(pipeNozzles()));
-		return add(QStringLiteral("fail.elmt"), doc.documentElement());
+			"%3%1</description></definition>")
+						   .arg(pipeNozzles(), drawn_actuator ? QStringLiteral("9") : QStringLiteral("6"), actuator));
+		return add(drawn_actuator ? QStringLiteral("fail_motor.elmt") : QStringLiteral("fail.elmt"),
+				   doc.documentElement());
 	}
 
 		// A controlled valve joined to the bubble PICSA 4712.02
@@ -785,6 +794,35 @@ class tst_pidvalvetag : public QObject
 			QVERIFY(ElementOptions::isShown(show_if, {{QStringLiteral("fail_position"), QStringLiteral("closed")}}));
 			QVERIFY(!ElementOptions::isShown(show_if, {{QStringLiteral("fail_position"), QStringLiteral("closed")},
 													   {ElementPictureFactory::failMarkChoice(), QStringLiteral("text")}}));
+		}
+
+			// A short stem (step 10-f-3, valves of 11_valves_short_stem): the
+			// fail text, taller than the arrow, reaches up beside the actuator,
+			// and goes right of it rather than bite into it
+		void theFailTextKeepsClearOfTheActuator()
+		{
+			PidCodification codification = m_project->pidCodification();
+			codification.fail_mark = PidCodification::FailMark::Text;
+			m_project->setPidCodification(codification);
+			Element *valve = place(failValve(true), QPointF(200, m_next_y += 200));
+			QVERIFY(valve);
+			QUndoCommand *undo = PidDataOptions::optionsCommand(
+						valve, {{QStringLiteral("command"), QStringLiteral("motor")},
+								{PidCodification::failPositionOption(), QStringLiteral("closed")}});
+			QVERIFY(undo);
+			m_folio->undoStack().push(undo);
+			DynamicElementTextItem *text = textShowing(valve, QETInformation::PID_FAIL_TEXT);
+			QVERIFY(text);
+			QCOMPARE(text->toPlainText(), QStringLiteral("F.C."));
+			const qreal margin = text->document()->documentMargin();
+				// Still clear of the body: the foot of its letters no lower
+				// than the arrow
+			QVERIFY(text->pos().y() + text->boundingRect().height() - margin <= -20 + 1);
+				// Its letters as high as the circle (bottom at -30): left of
+				// them right of the circle (right at 10)
+			QVERIFY(text->pos().y() + margin < -30);
+			QVERIFY2(text->pos().x() + margin >= 10,
+					 qPrintable(QStringLiteral("x %1 m %2").arg(text->pos().x()).arg(margin)));
 		}
 
 			// The words of the valves and the fail mark go through the CSV of
