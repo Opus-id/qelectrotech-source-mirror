@@ -18944,27 +18944,27 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="130"/>
         <source>Color of their symbol</source>
-        <translation>Couleur de leur symbole</translation>
+        <translation>Comme le symbole</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="130"/>
         <source>Color of their pipe</source>
-        <translation>Couleur de leur tuyauterie</translation>
+        <translation>Comme la tuyauterie</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="130"/>
         <source>Fixed color</source>
-        <translation>Couleur fixe</translation>
+        <translation>Fixe</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="130"/>
         <source>Color of the labels:</source>
-        <translation>Couleur des repères :</translation>
+        <translation>Couleur des repères des symboles :</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="130"/>
         <source>Color of the designations:</source>
-        <translation>Couleur des désignations :</translation>
+        <translation>Couleur des désignations des tuyauteries :</translation>
     </message>
     <message>
         <location filename="../sources/ui/configpage/pidconfigpage.cpp" line="130"/>
