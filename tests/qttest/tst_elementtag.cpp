@@ -1707,7 +1707,7 @@ class tst_elementtag : public QObject
 		}
 
 			// Step 10-g, C5: a slope symbol (pid_role="slope", the triangle of
-			// C01 a quarter of a step above the line) has its slope in its
+			// C01 half a step above the line) has its slope in its
 			// P&ID tab, a section of its own; filled the first time, its text
 			// is placed centred above the triangle, at the size of the texts
 			// of its family, in the same change; it grows away from the
@@ -1720,7 +1720,7 @@ class tst_elementtag : public QObject
 				"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"pipe\" "
 				"pid_inline=\"true\" pid_role=\"slope\" width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
 				"<uuid uuid=\"{eeeeeeee-0000-0000-0000-00000000000e}\"/><names><name lang=\"en\">S</name></names>"
-				"<description><polygon x1=\"-20\" y1=\"-2.5\" x2=\"-20\" y2=\"-12.5\" x3=\"20\" y3=\"-2.5\" "
+				"<description><polygon x1=\"-20\" y1=\"-5\" x2=\"-20\" y2=\"-15\" x3=\"20\" y3=\"-5\" "
 				"closed=\"true\" style=\"line-style:normal;line-weight:normal;filling:none;color:black\"/>"
 				"<terminal uuid=\"{%1}\" name=\"N1\" x=\"-20\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
 				"<terminal uuid=\"{%2}\" name=\"N2\" x=\"20\" y=\"0\" orientation=\"e\" type=\"Generic\" medium=\"pipe\"/>"
@@ -1775,8 +1775,8 @@ class tst_elementtag : public QObject
 			const QRectF first = place_of(text);
 				// centred on the triangle, above it, clear of it
 			QVERIFY2(qAbs(first.center().x()) < 1, qPrintable(QString::number(first.center().x())));
-			QVERIFY2(first.bottom() < -12.5, qPrintable(QString::number(first.bottom())));
-			QVERIFY2(first.bottom() > -20, qPrintable(QString::number(first.bottom())));
+			QVERIFY2(first.bottom() < -15, qPrintable(QString::number(first.bottom())));
+			QVERIFY2(first.bottom() > -22.5, qPrintable(QString::number(first.bottom())));
 
 				// longer: still centred, its foot where it was
 			section->slopeField()->setText(QStringLiteral("10 mm/m (min.)"));
