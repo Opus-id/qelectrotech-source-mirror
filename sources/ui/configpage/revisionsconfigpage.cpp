@@ -42,6 +42,18 @@
 #include <QTimer>
 #include <QVBoxLayout>
 
+namespace {
+	/**
+		@return today in the short format of the system (28/11/2026), as a
+		title block writes its date: the date of a revision added, started
+		or closed on this page
+	*/
+	QString today()
+	{
+		return QLocale::system().toString(QDate::currentDate(), QLocale::ShortFormat);
+	}
+}
+
 RevisionsConfigPage::RevisionsConfigPage(QETProject *project, QWidget *parent) :
 	ProjectConfigPage(project, parent)
 {
@@ -202,8 +214,7 @@ void RevisionsConfigPage::addRevision()
 	m_table->insertRow(row);
 	for (int column = 0 ; column < 5 ; ++column)
 		m_table->setItem(row, column, new QTableWidgetItem(
-			column == 1 ? QLocale::system().toString(QDate::currentDate(), QLocale::ShortFormat)
-						: QString()));
+			column == 1 ? today() : QString()));
 	showFolios(row, {});
 	showState(row, Revision::State::None);
 	m_table->setCurrentCell(row, 0);
@@ -473,7 +484,7 @@ void RevisionsConfigPage::closeRevision()
 	auto *form = new QFormLayout(&dialog);
 	auto *description = new QLineEdit(text(2), &dialog);
 	description->setObjectName(QStringLiteral("description"));
-	auto *date = new QLineEdit(QDate::currentDate().toString(Qt::ISODate), &dialog);
+	auto *date = new QLineEdit(today(), &dialog);
 	date->setObjectName(QStringLiteral("date"));
 	auto *approver = new QLineEdit(text(4), &dialog);
 	approver->setObjectName(QStringLiteral("approver"));

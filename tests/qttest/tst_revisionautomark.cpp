@@ -289,7 +289,9 @@ private slots:
 		start->click();
 		QCOMPARE(table->rowCount(), 3);
 		QCOMPARE(table->item(2, 0)->text(), QStringLiteral("C"));
-		QCOMPARE(table->item(2, 1)->text(), QDate::currentDate().toString(Qt::ISODate));
+			//Dated as a title block writes its date
+		QCOMPARE(table->item(2, 1)->text(),
+				 QLocale::system().toString(QDate::currentDate(), QLocale::ShortFormat));
 		QCOMPARE(table->item(2, 6)->text(), QStringLiteral("open"));
 			//One open at a time
 		QVERIFY(!start->isEnabled());

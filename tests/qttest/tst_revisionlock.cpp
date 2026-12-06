@@ -167,8 +167,9 @@ private slots:
 			QVERIFY(dialog);
 			QCOMPARE(dialog->findChild<QLineEdit *>(QStringLiteral("description"))->text(),
 					 QStringLiteral("Pump"));
+				//Dated as a title block writes its date
 			QCOMPARE(dialog->findChild<QLineEdit *>(QStringLiteral("date"))->text(),
-					 QDate::currentDate().toString(Qt::ISODate));
+					 QLocale::system().toString(QDate::currentDate(), QLocale::ShortFormat));
 			dialog->findChild<QLineEdit *>(QStringLiteral("description"))->setText(QStringLiteral("Pump P2 added"));
 			dialog->findChild<QLineEdit *>(QStringLiteral("approver"))->setText(QStringLiteral("JD"));
 			dialog->accept();
@@ -180,7 +181,8 @@ private slots:
 		page.applyConf();
 		QVERIFY(project.isRevisionLocked());
 		QCOMPARE(project.revisions().latest().approver, QStringLiteral("JD"));
-		QCOMPARE(project.revisions().latest().date, QDate::currentDate().toString(Qt::ISODate));
+		QCOMPARE(project.revisions().latest().date,
+				 QLocale::system().toString(QDate::currentDate(), QLocale::ShortFormat));
 
 			//Locked: the page still works, and Reopen unlocks
 		RevisionsConfigPage again(&project);
