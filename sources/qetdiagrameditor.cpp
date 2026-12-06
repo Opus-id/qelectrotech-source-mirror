@@ -75,6 +75,7 @@
 #include "diagramevent/diagrameventaddcable.h"
 #include "diagramevent/diagrameventaddbridge.h"
 #include "diagramevent/diagrameventaddpipe.h"
+#include "diagramevent/diagrameventadddesignation.h"
 #include "diagramevent/diagrameventfillet.h"
 #include "diagramevent/diagrameventaddstructurebox.h"
 #include "diagramevent/diagrameventaddrevisioncloud.h"
@@ -2284,6 +2285,8 @@ void QETDiagramEditor::setUpActions()
 	m_add_bridge	   = m_add_item_actions_group.addAction(QET::Icons::Bridge,     tr("Draw a bridge"));
 		//P&ID: a pipe from a free nozzle to another, caught near them
 	m_add_pipe		   = m_add_item_actions_group.addAction(QET::Icons::Pipe,       tr("Draw a pipe"));
+		//P&ID: the designation of a pipe written where clicked, or taken away
+	m_add_designation  = m_add_item_actions_group.addAction(QET::Icons::PipeDesignation, tr("Designation of a pipe"));
 
 	add_text     ->setStatusTip(tr("Adds a text field to the current sheet"));
 	add_image    ->setStatusTip(tr("Add an image to the current sheet"));
@@ -2304,6 +2307,7 @@ void QETDiagramEditor::setUpActions()
 	m_add_dimension_chain ->setStatusTip(tr("Adds a chain dimension to the current sheet"));
 	m_add_bridge    ->setStatusTip(tr("Draws a bridge over terminals: every terminal crossed becomes one of its connections"));
 	m_add_pipe      ->setStatusTip(tr("Draws pipes from a free nozzle to another, and signal lines from a signal terminal to another: a click near one is enough"));
+	m_add_designation->setStatusTip(tr("A click on a pipe writes its designation there; a click on a designation takes it away"));
 		//A frame with its own =plant +location: the symbols drawn inside it
 		//take them (see StructureBoxItem)
 	QAction *add_structure_box = m_add_item_actions_group.addAction(QET::Icons::StructureBox, tr("Add a structure box"));
@@ -2335,6 +2339,7 @@ void QETDiagramEditor::setUpActions()
 	m_add_dimension_chain ->setData(QStringLiteral("dimension_chain"));
 	m_add_bridge    ->setData(QStringLiteral("bridge"));
 	m_add_pipe      ->setData(QStringLiteral("pipe"));
+	m_add_designation->setData(QStringLiteral("pipe_designation"));
 	add_structure_box->setData(QStringLiteral("structure_box"));
 	add_revision_cloud->setData(QStringLiteral("revision_cloud"));
 	add_review_note->setData(QStringLiteral("review_note"));
@@ -2349,6 +2354,7 @@ void QETDiagramEditor::setUpActions()
 	m_add_cable->setCheckable(true);
 	m_add_bridge->setCheckable(true);
 	m_add_pipe->setCheckable(true);
+	m_add_designation->setCheckable(true);
 	add_fillet->setCheckable(true);
 	m_add_dimension_linear->setCheckable(true);
 	m_add_dimension_chain->setCheckable(true);
@@ -4311,6 +4317,10 @@ void QETDiagramEditor::addItemGroupTriggered(QAction *action)
 	else if (value == QLatin1String("pipe"))
 	{
 		diagram_event = new DiagramEventAddPipe(d);
+	}
+	else if (value == QLatin1String("pipe_designation"))
+	{
+		diagram_event = new DiagramEventAddDesignation(d);
 	}
 	else if (value == "fillet")
 		diagram_event = new DiagramEventFillet (d);

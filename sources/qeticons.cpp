@@ -40,6 +40,7 @@ namespace QET {
 		QIcon Cable;
 		QIcon Bridge;
 		QIcon Pipe;
+		QIcon PipeDesignation;
 		QIcon Cancel;
 		QIcon ChainBroken;
 		QIcon ChainLinked;
@@ -452,7 +453,8 @@ void QET::Icons::initIcons()
 	Cable               = QIcon::fromTheme("cable");
 	Bridge              = QIcon::fromTheme("bridge");
 	Pipe                = QIcon::fromTheme("pipe");
-	Cancel              = QIcon::fromTheme("item-cancel");
+	PipeDesignation     = QIcon::fromTheme("pipe-designation");
+	Cancel             = QIcon::fromTheme("item-cancel");
 	ChainBroken         = QIcon::fromTheme("chain-broken");
 	ChainLinked         = QIcon::fromTheme("chain-linked");
 	Company             = QIcon::fromTheme("go-company");

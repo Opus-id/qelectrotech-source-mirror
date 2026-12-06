@@ -783,6 +783,9 @@ qet_add_app_test(tst_pidinterfaceprofile tst_pidinterfaceprofile.cpp)
 # The designation of a pipe line: the model of the project puts the data of
 # a pipe together; shown on the pipes chosen, above or on the left of them.
 qet_add_app_test(tst_pipedesignation tst_pipedesignation.cpp)
+# Step 10-h, E1: the tool "Designation", a click on a pipe writes its
+# designation there, a click on it takes it away; one undo step per click.
+qet_add_app_test(tst_piddesignationtool tst_piddesignationtool.cpp)
 # The mirror of a P&ID symbol on its folio is about its hotspot, on the axis
 # of its line: a valve upside down stays on it. An electrical one keeps its
 # centre.

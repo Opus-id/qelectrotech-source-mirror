@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <defs id="defs3051">
+    <style type="text/css" id="current-color-scheme">
+      .ColorScheme-Text {
+        color:#4d4d4d;
+      }
+      </style>
+  </defs>
+  <path d="M 3 2 H 11 M 7 2 V 9" style="fill:none;stroke:currentColor;stroke-width:2" class="ColorScheme-Text"/>
+  <path d="M 0 13 H 16" style="fill:none;stroke:currentColor;stroke-width:2" class="ColorScheme-Text"/>
+</svg>

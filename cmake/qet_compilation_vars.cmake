@@ -652,6 +652,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagramevent/diagrameventaddbridge.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddpipe.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddpipe.h
+  ${QET_DIR}/sources/diagramevent/diagrameventadddesignation.cpp
+  ${QET_DIR}/sources/diagramevent/diagrameventadddesignation.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddrevisioncloud.cpp
@@ -1324,6 +1326,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/pidrunreattachcommand.h
   ${QET_DIR}/sources/undocommand/resetconductortextscommand.cpp
   ${QET_DIR}/sources/undocommand/resetconductortextscommand.h
+  ${QET_DIR}/sources/undocommand/pipedesignationcommand.cpp
+  ${QET_DIR}/sources/undocommand/pipedesignationcommand.h
   ${QET_DIR}/sources/undocommand/resetsymboltextscommand.cpp
   ${QET_DIR}/sources/undocommand/resetsymboltextscommand.h
   ${QET_DIR}/sources/undocommand/rotateselectioncommand.cpp

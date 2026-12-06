@@ -27829,6 +27829,14 @@ Déponter et/ou supprimer les niveaux des bornes concerné afin de pouvoir les s
         <source>Draws a cloud with a remark of a reviewer: printed only when asked</source>
         <translation>Dessine un nuage avec une remarque de relecture : imprimé seulement sur demande</translation>
     </message>
+    <message>
+        <source>Designation of a pipe</source>
+        <translation>Désignation d&apos;une tuyauterie</translation>
+    </message>
+    <message>
+        <source>A click on a pipe writes its designation there; a click on a designation takes it away</source>
+        <translation>Un clic sur une tuyauterie y écrit sa désignation ; un clic sur une désignation l&apos;enlève</translation>
+    </message>
 </context>
 <context>
     <name>QETElementEditor</name>
@@ -33393,6 +33401,16 @@ Comment voulez-vous les placer ?</translation>
     <message>
         <source>Slope</source>
         <translation>Pente</translation>
+    </message>
+    <message>
+        <source>Show the designation of a pipe</source>
+        <comment>undo caption</comment>
+        <translation>Montrer la désignation d&apos;une tuyauterie</translation>
+    </message>
+    <message>
+        <source>Take away the designation of a pipe</source>
+        <comment>undo caption</comment>
+        <translation>Enlever la désignation d&apos;une tuyauterie</translation>
     </message>
 </context>
 <context>
@@ -42702,6 +42720,29 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
     <message>
         <source>Apply the identifiers of the project</source>
         <translation>Appliquer les identifiants du projet</translation>
+    </message>
+</context>
+<context>
+    <name>DiagramEventAddDesignation</name>
+    <message>
+        <source>No pipe here: click on a pipe.</source>
+        <comment>designation tool</comment>
+        <translation>Pas de tuyauterie ici : cliquez sur une tuyauterie.</translation>
+    </message>
+    <message>
+        <source>A designation is written on a pipe only: not on a signal line nor on a wire.</source>
+        <comment>designation tool</comment>
+        <translation>Une désignation ne s&apos;écrit que sur une tuyauterie : ni sur une ligne de signal ni sur un fil.</translation>
+    </message>
+    <message>
+        <source>The project has no model of designation: nothing is written. The model is a line of the presentation of the project, as tag_model;line;{fluid} {size}.</source>
+        <comment>designation tool</comment>
+        <translation>Le projet n&apos;a pas de modèle de désignation : rien n&apos;est écrit. Le modèle est une ligne de la présentation du projet, comme tag_model;line;{fluid} {size}.</translation>
+    </message>
+    <message>
+        <source>Click on a pipe: its designation is written there; click on a designation: it is taken away; right click or Esc: quit the tool</source>
+        <comment>designation tool</comment>
+        <translation>Cliquez sur une tuyauterie : sa désignation s&apos;y écrit ; cliquez sur une désignation : elle est enlevée ; clic droit ou Échap : quitter l&apos;outil</translation>
     </message>
 </context>
 </TS>

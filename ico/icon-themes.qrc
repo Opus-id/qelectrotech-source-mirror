@@ -28,6 +28,7 @@
         <file alias="themes/qet/scalable/generic-device.svg">qet/scalable/generic-device.svg</file>
         <file alias="themes/qet/scalable/label.svg">qet/scalable/label.svg</file>
         <file alias="themes/qet/scalable/pdf-import.svg">qet/scalable/pdf-import.svg</file>
+        <file alias="themes/qet/scalable/pipe-designation.svg">qet/scalable/pipe-designation.svg</file>
         <file alias="themes/qet/scalable/review-note.svg">qet/scalable/review-note.svg</file>
         <file alias="themes/qet/scalable/revision-cloud.svg">qet/scalable/revision-cloud.svg</file>
         <file alias="themes/qet/scalable/select-by-criteria.svg">qet/scalable/select-by-criteria.svg</file>
@@ -2073,6 +2074,18 @@
         <file alias="themes/qet/24x24/pipe.svg">themes/generated/traced-24/pipe.svg</file>
         <file alias="themes/qet/24x24@2/pipe.svg">themes/generated/traced-large-24/pipe.svg</file>
         <file alias="themes/qet/scalable/pipe.svg">qet/traced/large22/pipe.svg</file>
+        <file alias="themes/qet/16x16/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/22x22/pipe-designation.svg">themes/generated/scalable-22/pipe-designation.svg</file>
+        <file alias="themes/qet/32x32/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/48x48/pipe-designation.svg">qet/scalable/pipe-designation.svg</file>
+        <file alias="themes/qet/64x64/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/128x128/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/16x16@2/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/22x22@2/pipe-designation.svg">themes/generated/scalable-22/pipe-designation.svg</file>
+        <file alias="themes/qet/32x32@2/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/48x48@2/pipe-designation.svg">qet/scalable/pipe-designation.svg</file>
+        <file alias="themes/qet/64x64@2/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
+        <file alias="themes/qet/128x128@2/pipe-designation.svg">qet/scalable/16/pipe-designation.svg</file>
         <file alias="themes/qet/16x16/plasmagik.svg">qet/traced/16/plasmagik.svg</file>
         <file alias="themes/qet/16x16@2/plasmagik.svg">qet/traced/large16/plasmagik.svg</file>
         <file alias="themes/qet/22x22/plasmagik.svg">qet/traced/22/plasmagik.svg</file>
@@ -2926,6 +2939,7 @@
         <file>themes/qet-dark/scalable/generic-device.svg</file>
         <file>themes/qet-dark/scalable/label.svg</file>
         <file>themes/qet-dark/scalable/pdf-import.svg</file>
+        <file>themes/qet-dark/scalable/pipe-designation.svg</file>
         <file>themes/qet-dark/scalable/review-note.svg</file>
         <file>themes/qet-dark/scalable/revision-cloud.svg</file>
         <file>themes/qet-dark/scalable/select-by-criteria.svg</file>
@@ -3482,6 +3496,8 @@
         <file>themes/qet-dark/traced/large22/pipe.svg</file>
         <file>themes/qet-dark/traced-large-24/pipe.svg</file>
         <file>themes/qet-dark/traced-24/pipe.svg</file>
+        <file>themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file>themes/qet-dark/scalable-22/pipe-designation.svg</file>
         <file>themes/qet-dark/breeze/16/draw-polygon.svg</file>
         <file>themes/qet-dark/breeze/22/draw-polygon.svg</file>
         <file>themes/qet-dark/breeze-24/draw-polygon.svg</file>
@@ -5552,6 +5568,18 @@
         <file alias="themes/qet-dark/24x24/pipe.svg">themes/qet-dark/traced-24/pipe.svg</file>
         <file alias="themes/qet-dark/24x24@2/pipe.svg">themes/qet-dark/traced-large-24/pipe.svg</file>
         <file alias="themes/qet-dark/scalable/pipe.svg">themes/qet-dark/traced/large22/pipe.svg</file>
+        <file alias="themes/qet-dark/16x16/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/22x22/pipe-designation.svg">themes/qet-dark/scalable-22/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/32x32/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/48x48/pipe-designation.svg">themes/qet-dark/scalable/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/64x64/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/128x128/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/16x16@2/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/22x22@2/pipe-designation.svg">themes/qet-dark/scalable-22/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/32x32@2/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/48x48@2/pipe-designation.svg">themes/qet-dark/scalable/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/64x64@2/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
+        <file alias="themes/qet-dark/128x128@2/pipe-designation.svg">themes/qet-dark/scalable-16/pipe-designation.svg</file>
         <file alias="themes/qet-dark/16x16/polygon.svg">themes/qet-dark/breeze/16/draw-polygon.svg</file>
         <file alias="themes/qet-dark/22x22/polygon.svg">themes/qet-dark/breeze/22/draw-polygon.svg</file>
         <file alias="themes/qet-dark/scalable/polygon.svg">themes/qet-dark/breeze-24/draw-polygon.svg</file>

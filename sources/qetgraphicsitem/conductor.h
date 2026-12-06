@@ -258,6 +258,16 @@ class Conductor : public QGraphicsObject
 			/// without @a whole
 		static void keepOneInsulationMark(const QList<Conductor *> &pieces,
 										  const Conductor *whole = nullptr);
+			/// Place the text of this pipe, its designation, at @p scene_pos
+			/// (step 10-h, E1, the tool "Designation"): on the segment nearest
+			/// to it, centred on the point of the segment nearest to it, above
+			/// a horizontal segment and on the left of a vertical one, read
+			/// from the bottom, as calculateTextItemPosition() places it in the
+			/// middle; kept inside the segment, in its middle when the
+			/// segment is shorter than the text. Then marked as moved and
+			/// turned by hand, so that it stays there, file included. Nothing
+			/// for a wire or a signal line
+			void placeDesignationAt(const QPointF &scene_pos);
 			/// Draw again the leader line which ties the text of this
 			/// conductor, moved away from it by hand, to it, as the project
 			/// says (QETProject::textLeaderDistance()); none else
@@ -483,6 +493,13 @@ class Conductor : public QGraphicsObject
 			/// The distance from @p point, on the folio, to the path of
 			/// @p piece (keepOneDesignation(), keepOneInsulationMark())
 		static qreal distanceToPiece(const Conductor *piece, const QPointF &point);
+			/// The text of this conductor at @p text_pos, a point of a segment
+			/// @p orientation: centred on it, on the side the alignments of
+			/// the conductor say (a pipe: above, on the left), turned the
+			/// same way when @p turn, then moved off the line until it no
+			/// longer touches it (calculateTextItemPosition(),
+			/// placeDesignationAt())
+		void placeText(QPointF text_pos, Qt::Orientations orientation, bool turn);
 			/// See insulationMark(): the mark of the part of this pipe drawn
 			/// from @p from to @p to along it; with @p both_sides,
 			/// @p text_rect holds every place its text may take along its

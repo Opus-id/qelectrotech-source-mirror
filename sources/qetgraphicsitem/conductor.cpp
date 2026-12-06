@@ -4243,92 +4243,156 @@ void Conductor::calculateTextItemPosition()
 	{
 			//Position and rotation of text is calculated.
 		Qt::Orientations rotation;
-		QPointF text_pos = posForText(rotation);
-			//The designation of a pipe stands above a horizontal pipe and on
-			//the left of a vertical one, read from the bottom, whatever the
-			//texts of the conductors of the folio do
-		const bool pipe = m_properties.m_medium == TerminalData::Pipe;
-		const Qt::Alignment horizontal_alignment = pipe ? Qt::AlignTop
-														: m_properties.m_horizontal_alignment;
-		const Qt::Alignment vertical_alignment = pipe ? Qt::AlignLeft
-													  : m_properties.m_vertical_alignment;
+		const QPointF text_pos = posForText(rotation);
+		placeText(text_pos, rotation, !m_text_item->wasRotatedByUser());
+	}
+}
 
-		if (!m_text_item -> wasRotatedByUser())
-		{
-			if (pipe)
-				m_text_item -> setRotation(rotation == Qt::Vertical ? 270 : 0);
-			else
-				rotation == Qt::Vertical ? m_text_item -> setRotation(m_properties.verti_rotate_text):
-										   m_text_item -> setRotation(m_properties.horiz_rotate_text);
-		}
+/**
+	@brief Conductor::placeText
+	See the declaration
+*/
+void Conductor::placeText(QPointF text_pos, Qt::Orientations rotation, bool turn)
+{
+		//The designation of a pipe stands above a horizontal pipe and on
+		//the left of a vertical one, read from the bottom, whatever the
+		//texts of the conductors of the folio do
+	const bool pipe = m_properties.m_medium == TerminalData::Pipe;
+	const Qt::Alignment horizontal_alignment = pipe ? Qt::AlignTop
+													: m_properties.m_horizontal_alignment;
+	const Qt::Alignment vertical_alignment = pipe ? Qt::AlignLeft
+												  : m_properties.m_vertical_alignment;
 
-			//Adjust the position of text if his rotation
-			//is 0° or 270°, to be exactly centered to the conductor
-		if (m_text_item -> rotation() == 0)
-		{
-			text_pos.rx() -= m_text_item -> boundingRect().width()/2;
-			if(horizontal_alignment == Qt::AlignTop)
-				text_pos.ry() -= m_text_item->boundingRect().height();
-		}
-		else if (m_text_item -> rotation() == 270)
-		{
-			text_pos.ry() += m_text_item -> boundingRect().width()/2;
-			if(vertical_alignment == Qt::AlignLeft)
-				text_pos.rx() -= m_text_item->boundingRect().height();
-		}
+	if (turn)
+	{
+		if (pipe)
+			m_text_item -> setRotation(rotation == Qt::Vertical ? 270 : 0);
+		else
+			rotation == Qt::Vertical ? m_text_item -> setRotation(m_properties.verti_rotate_text):
+									   m_text_item -> setRotation(m_properties.horiz_rotate_text);
+	}
 
-		m_text_item -> setPos(text_pos);
+		//Adjust the position of text if his rotation
+		//is 0° or 270°, to be exactly centered to the conductor
+	if (m_text_item -> rotation() == 0)
+	{
+		text_pos.rx() -= m_text_item -> boundingRect().width()/2;
+		if(horizontal_alignment == Qt::AlignTop)
+			text_pos.ry() -= m_text_item->boundingRect().height();
+	}
+	else if (m_text_item -> rotation() == 270)
+	{
+		text_pos.ry() += m_text_item -> boundingRect().width()/2;
+		if(vertical_alignment == Qt::AlignLeft)
+			text_pos.rx() -= m_text_item->boundingRect().height();
+	}
 
-			//Ensure text item does not collide with this conductor, nor
-			//with the lines of the jacket of a pipe drawn there (step 8r-1,
-			//hand test of 25/11: along the whole pipe, they went under it),
-			//nor with the stubs of its insulation (D2, 10-d-2: on a short
-			//segment by a nozzle, the designation lay over the hatches)
-		QPainterPath jacket_area;
-		jacket_area.setFillRule(Qt::WindingFill);
-		if (pipe) {
-			const QPainterPath jacket = jacketPath();
-			if (!jacket.isEmpty()) {
-				QPainterPathStroker stroker;
-				stroker.setWidth(lineWidth() / 2 + 2);
-				jacket_area.addPath(stroker.createStroke(jacket));
-			}
-			QPainterPath hatches, dashes;
-			insulationPaths(&hatches, &dashes, false);
-			hatches.addPath(dashes);
-			if (!hatches.isEmpty()) {
-				QPainterPathStroker stroker;
-				stroker.setWidth(2);
-				jacket_area.addPath(stroker.createStroke(hatches));
-			}
+	m_text_item -> setPos(text_pos);
+
+		//Ensure text item does not collide with this conductor, nor
+		//with the lines of the jacket of a pipe drawn there (step 8r-1,
+		//hand test of 25/11: along the whole pipe, they went under it),
+		//nor with the stubs of its insulation (D2, 10-d-2: on a short
+		//segment by a nozzle, the designation lay over the hatches)
+	QPainterPath jacket_area;
+	jacket_area.setFillRule(Qt::WindingFill);
+	if (pipe) {
+		const QPainterPath jacket = jacketPath();
+		if (!jacket.isEmpty()) {
+			QPainterPathStroker stroker;
+			stroker.setWidth(lineWidth() / 2 + 2);
+			jacket_area.addPath(stroker.createStroke(jacket));
 		}
-		auto collides = [&]() {
-			return m_text_item->collidesWithItem(this)
-					|| (!jacket_area.isEmpty()
-						&& m_text_item->collidesWithPath(m_text_item->mapFromItem(this, jacket_area)));
-		};
-		while (collides())
-		{
-			if(rotation == Qt::Vertical)
-			{
-				if(vertical_alignment == Qt::AlignRight)
-					m_text_item->setX(m_text_item->x()+1);
-				else if (vertical_alignment == Qt::AlignLeft)
-					m_text_item->setX(m_text_item->x()-1);
-				else
-					return; //avoid infinite loop
-			}
-			else if (rotation == Qt::Horizontal)
-			{
-				if(horizontal_alignment == Qt::AlignTop)
-					m_text_item->setY(m_text_item->y()-1);
-				else if (horizontal_alignment == Qt::AlignBottom)
-					m_text_item->setY(m_text_item->y()+1);
-				else
-					return; //avoid infinite loop
-			}
+		QPainterPath hatches, dashes;
+		insulationPaths(&hatches, &dashes, false);
+		hatches.addPath(dashes);
+		if (!hatches.isEmpty()) {
+			QPainterPathStroker stroker;
+			stroker.setWidth(2);
+			jacket_area.addPath(stroker.createStroke(hatches));
 		}
 	}
+	auto collides = [&]() {
+		return m_text_item->collidesWithItem(this)
+				|| (!jacket_area.isEmpty()
+					&& m_text_item->collidesWithPath(m_text_item->mapFromItem(this, jacket_area)));
+	};
+	while (collides())
+	{
+		if(rotation == Qt::Vertical)
+		{
+			if(vertical_alignment == Qt::AlignRight)
+				m_text_item->setX(m_text_item->x()+1);
+			else if (vertical_alignment == Qt::AlignLeft)
+				m_text_item->setX(m_text_item->x()-1);
+			else
+				return; //avoid infinite loop
+		}
+		else if (rotation == Qt::Horizontal)
+		{
+			if(horizontal_alignment == Qt::AlignTop)
+				m_text_item->setY(m_text_item->y()-1);
+			else if (horizontal_alignment == Qt::AlignBottom)
+				m_text_item->setY(m_text_item->y()+1);
+			else
+				return; //avoid infinite loop
+		}
+	}
+}
+
+/**
+	@brief Conductor::placeDesignationAt
+	See the declaration
+*/
+void Conductor::placeDesignationAt(const QPointF &scene_pos)
+{
+	if (m_properties.m_medium != TerminalData::Pipe || !m_text_item || !segments) {
+		return;
+	}
+	const QList<QPointF> points = segmentsToPoints();
+	if (points.size() < 2) {
+		return;
+	}
+		//The segment nearest to the click, and the point of it nearest
+	const QPointF click = mapFromScene(scene_pos);
+	int nearest = 0;
+	qreal nearest_distance = std::numeric_limits<qreal>::max();
+	qreal nearest_t = 0.5;
+	for (int i = 0 ; i + 1 < points.size() ; ++i) {
+		const QPointF a = points.at(i);
+		const QPointF along = points.at(i + 1) - a;
+		const qreal length2 = QPointF::dotProduct(along, along);
+		const qreal t = length2 > 0
+				? qBound(0.0, QPointF::dotProduct(click - a, along) / length2, 1.0)
+				: 0.0;
+		const qreal distance = QLineF(click, a + t * along).length();
+		if (distance < nearest_distance) {
+			nearest = i;
+			nearest_distance = distance;
+			nearest_t = t;
+		}
+	}
+	const QPointF a = points.at(nearest);
+	const QPointF b = points.at(nearest + 1);
+	const qreal length = QLineF(a, b).length();
+	const Qt::Orientations orientation = qAbs(b.x() - a.x()) >= qAbs(b.y() - a.y())
+			? Qt::Horizontal : Qt::Vertical;
+		//Turned first: its width, along the segment, says how far from the
+		//ends of the segment its middle may go
+	placeText(QPointF(), orientation, true);
+	const qreal half = m_text_item->boundingRect().width() / 2;
+	qreal along = nearest_t * length;
+	if (length <= 2 * half) {
+		along = length / 2;
+	} else {
+		along = qBound(half, along, length - half);
+	}
+	const QPointF at = length > 0 ? a + (b - a) * (along / length) : a;
+	placeText(at, orientation, true);
+	m_text_item->forceRotateByUser(true);
+	m_text_item->forceMovedByUser(true);
+	storeLayout();
+	updateLeader();
 }
 
 /**

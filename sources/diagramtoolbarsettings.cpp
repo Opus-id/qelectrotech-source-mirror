@@ -234,8 +234,9 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			QStringLiteral("diagrameditor.add_revision_cloud"),
 			QStringLiteral("diagrameditor.add_review_note"),
 			sep,
-				//P&ID: pipes drawn from nozzle to nozzle
-			QStringLiteral("diagrameditor.add_pipe")};
+				//P&ID: pipes drawn from nozzle to nozzle, their designations
+			QStringLiteral("diagrameditor.add_pipe"),
+			QStringLiteral("diagrameditor.add_pipe_designation")};
 	}
 	if (name == QLatin1String("connections")) {
 			//ConnectionSymbols::commandId() of each kind

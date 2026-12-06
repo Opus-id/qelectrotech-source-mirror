@@ -36,6 +36,7 @@
 #include "diagramcontent.h"
 #include "diagramevent/diagrameventaddcable.h"
 #include "diagramevent/diagrameventaddpipe.h"
+#include "diagramevent/diagrameventadddesignation.h"
 #include "diagramevent/diagrameventadddimension.h"
 #include "diagramevent/diagrameventaddelement.h"
 #include "diagramevent/diagrameventinterface.h"
@@ -1441,8 +1442,10 @@ bool Diagram::cableToolIsRunning() const
 	return m_event_interface
 	       && m_event_interface->isRunning()
 	       && (qobject_cast<DiagramEventAddCable *>(m_event_interface)
-		       //The pipe tool takes the right button the same way
-		   || qobject_cast<DiagramEventAddPipe *>(m_event_interface));
+		       //The pipe tool takes the right button the same way, and the
+		       //tool of the designations of the pipes
+		   || qobject_cast<DiagramEventAddPipe *>(m_event_interface)
+		   || qobject_cast<DiagramEventAddDesignation *>(m_event_interface));
 }
 
 /**
