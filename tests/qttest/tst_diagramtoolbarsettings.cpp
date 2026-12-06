@@ -165,7 +165,7 @@ private slots:
 			{"line", "rectangle", "ellipse", "arc", "polyline", "path", "fillet"},
 			{"terminal_strip", "generic_device"},
 			{"structure_box", "revision_cloud", "review_note"},
-			{"pipe"}};
+			{"pipe", "pipe_designation"}};
 		QCOMPARE(groups, expected);
 	}
 
