@@ -44,6 +44,7 @@
 #include "pidnozzlemagnet.h"
 #include "pidlinemagnet.h"
 #include "QPropertyUndoCommand/qpropertyundocommand.h"
+#include "dataBase/projectdatabase.h"
 
 /**
 	@brief ElementsMover::ElementsMover Constructor
@@ -63,6 +64,19 @@ ElementsMover::~ElementsMover(){}
 bool ElementsMover::isReady() const
 {
 	return(!m_movement_running);
+}
+
+/**
+	@brief forgetMoves
+	What a gesture moved is an edit of its folio once its command is
+	pushed; anything still noted when it ends was taken back or never
+	written, and an open revision must not tick it at the next edit
+	(#2069).
+*/
+static void forgetMoves(Diagram *diagram)
+{
+	if (diagram && diagram->project() && diagram->project()->dataBase())
+		diagram->project()->dataBase()->forgetEditedItems();
 }
 
 /**
@@ -722,6 +736,8 @@ void ElementsMover::endMovement()
 			m_diagram->undoStack().push(new BatchCommand(steps, text));
 	}
 
+	forgetMoves(m_diagram);
+
 		// There is no movement in progress now
 	m_movement_running = false;
 	m_moved_content.clear();
@@ -806,6 +822,7 @@ void ElementsMover::cancelMovement()
 	qDeleteAll(m_extra_commands);
 	m_extra_commands.clear();
 
+	forgetMoves(m_diagram);
 	m_current_movement -= m_current_movement;
 	m_movement_running = false;
 	m_moved_content.clear();
