@@ -7,6 +7,7 @@
 #include "ElementsCollection/xmlelementcollection.h"
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
+#include "pidnextpipe.h"
 #include "pidtee.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
@@ -17,6 +18,7 @@
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
 #include <QPointer>
+#include <QScopeGuard>
 #include <QSet>
 #include <QUndoStack>
 
@@ -568,6 +570,36 @@ class tst_pipetee : public QObject
 			m_folio->undoStack().undo();
 			QCOMPARE(elements(), before);
 			QVERIFY(joins(other.pipe, nozzle(other.a, "N2"), nozzle(other.b, "N1")));
+		}
+
+			// The pipe of a drag released on a pipe takes the "P&ID data"
+			// toolbar as a pipe drawn: its line first, what differs said
+			// (step 9b-2a)
+		void aBranchSaysWhatDiffersFromTheToolbar()
+		{
+			const Line l = line();
+			ConductorProperties data = l.pipe->properties();
+			data.m_pipe.material = QStringLiteral("ST");
+			l.pipe->setProperties(data);
+			PidNextPipe::Setting next;
+			next.material = QStringLiteral("PE");
+			next.nominal_pressure = QStringLiteral("16");
+			PidNextPipe::set(m_project, next);
+			const auto reset = qScopeGuard([this]() { PidNextPipe::set(m_project, PidNextPipe::Setting()); });
+
+			Element *c = place(m_vertical, QPointF(200, l.y + 200));
+			Terminal *from = nozzle(c, "N1");
+			QString refusal;
+			QStringList notes;
+			QVERIFY(PidTee::branchFrom(from, QPointF(200, l.y), &refusal, &notes));
+			QVERIFY2(refusal.isEmpty(), qPrintable(refusal));
+			Conductor *branch = pipeOn(from);
+			QVERIFY(branch);
+			QCOMPARE(branch->properties().m_pipe.material, QStringLiteral("ST"));
+			QCOMPARE(branch->properties().m_pipe.nominal_pressure, QStringLiteral("16"));
+			QCOMPARE(notes.size(), 1);
+			QVERIFY2(notes.first().contains(QStringLiteral("ST")) && notes.first().contains(QStringLiteral("PE")),
+					 qPrintable(notes.first()));
 		}
 
 			// Outside the tool, a nozzle already connected: refused, said

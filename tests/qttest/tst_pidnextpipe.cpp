@@ -19,6 +19,7 @@
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
 #include <QScopeGuard>
+#include <QSignalSpy>
 #include <QUndoStack>
 
 // Step 9b-2a: a pipe drawn takes what the "P&ID data" toolbar sets for the
@@ -371,6 +372,55 @@ class tst_pidnextpipe : public QObject
 			QCOMPARE(pipe->medium(), TerminalData::Pipe);
 			QCOMPARE(pipe->properties().m_pipe.fluid, QStringLiteral("EU"));
 			QCOMPARE(pipe->properties().m_pipe.material, QStringLiteral("ST"));
+		}
+
+			// The automatic connections, by their three ways, follow the
+			// rule of a pipe drawn: its line first, then the toolbar; what
+			// differs is said for the status bar (step 9b-2a)
+		void autoConnectionTakesTheToolbar_data() { autoConnectionKeepsTheLine_data(); }
+
+		void autoConnectionTakesTheToolbar()
+		{
+			QFETCH(int, way);
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			next.nominal_pressure = QStringLiteral("16");
+			next.nominal = PipeDiameter::nominal(80);
+			setNext(next);
+			QSignalSpy noted(&PidNextPipe::instance(), &PidNextPipe::noted);
+			Conductor *pipe = joinedTo(Joined(way));
+			QVERIFY(pipe);
+			const PipeProperties &p = pipe->properties().m_pipe;
+			QCOMPARE(p.fluid, QStringLiteral("EU"));
+			QCOMPARE(p.material, QStringLiteral("ST"));
+			QCOMPARE(p.nominal_pressure, QStringLiteral("16"));
+			QCOMPARE(p.nominal, PipeDiameter::nominal(80));
+			QCOMPARE(noted.count(), 1);
+			QCOMPARE(noted.first().at(0).value<QETProject *>(), &m_project);
+			const QString message = noted.first().at(1).toString();
+			QVERIFY2(message.contains(QStringLiteral("EU")) && message.contains(QStringLiteral("EB")),
+					 qPrintable(message));
+		}
+
+			// A wire joined automatically takes nothing of the toolbar, and
+			// nothing is said
+		void aWireJoinedAutomaticallyTakesNothing()
+		{
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			next.nominal = PipeDiameter::nominal(80);
+			setNext(next);
+			QSignalSpy noted(&PidNextPipe::instance(), &PidNextPipe::noted);
+			const QList<Element *> r = row({m_electrical, m_electrical});
+			auto *undo = new QUndoCommand();
+			QCOMPARE(AutoConnect::connectOnce(m_folio, {r.at(0)}, undo), 1);
+			m_folio->undoStack().push(undo);
+			const QList<Conductor *> made = nozzle(r.at(0), QStringLiteral("N2"))->conductors();
+			QCOMPARE(made.size(), 1);
+			QCOMPARE(made.first()->medium(), TerminalData::Electrical);
+			QVERIFY(made.first()->properties().m_pipe.fluid.isEmpty());
+			QVERIFY(!made.first()->properties().m_pipe.hasSize());
+			QCOMPARE(noted.count(), 0);
 		}
 
 			// A symbol placed takes the functional unit of the toolbar, when a

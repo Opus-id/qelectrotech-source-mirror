@@ -507,7 +507,8 @@ void PidTee::cut(Diagram *diagram, Conductor *pipe, const QList<Spot> &spots,
 	@brief PidTee::branchFrom
 	See the declaration
 */
-bool PidTee::branchFrom(Terminal *nozzle, const QPointF &scene_pos, QString *refusal)
+bool PidTee::branchFrom(Terminal *nozzle, const QPointF &scene_pos, QString *refusal,
+						QStringList *notes)
 {
 	Diagram *diagram = nozzle ? nozzle->diagram() : nullptr;
 	if (!diagram || diagram->isReadOnly() || !isSet(diagram)
@@ -542,8 +543,12 @@ bool PidTee::branchFrom(Terminal *nozzle, const QPointF &scene_pos, QString *ref
 	cut(diagram, spot.pipe, {spot}, {tee}, undo);
 	auto *pipe = new Conductor(nozzle, out);
 		//What the "P&ID data" toolbar sets, where its line leaves it
-		//without (step 9b-2a)
-	PidNextPipe::giveTo(pipe);
+		//without (step 9b-2a); what differs is said by the caller
+	QStringList said;
+	PidNextPipe::giveTo(pipe, &said);
+	if (notes) {
+		*notes << said;
+	}
 	auto *add_pipe = new AddGraphicsObjectCommand(pipe, diagram, QPointF(), undo);
 	undo->setText(add_pipe->text());
 	ConductorAutoNumerotation numbering(pipe, diagram, undo);

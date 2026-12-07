@@ -20,6 +20,7 @@
 #include "conductorautonumerotation.h"
 #include "diagram.h"
 #include "diagramcontent.h"
+#include "pidnextpipe.h"
 #include "qetproject.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
@@ -276,6 +277,9 @@ void makeWire(State &s, Terminal *a, Terminal *b, QUndoCommand *parent)
 		ConductorAutoNumerotation can(conductor, diagram, parent);
 		can.numerate();
 	}
+		//What the "P&ID data" toolbar sets, where its line leaves it
+		//without, as a pipe drawn (P&ID, step 9b-2a); nothing for a wire
+	PidNextPipe::giveTo(conductor);
 	conductor->takeNozzleDiameter();
 		//The size it took, given to the pipes without one of its line, in
 		//this step (step 10-h, E3)

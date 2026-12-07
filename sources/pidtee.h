@@ -26,6 +26,7 @@
 #include <QPointF>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 
 class Conductor;
 class Diagram;
@@ -116,8 +117,11 @@ class PidTee
 			/// pipe, a tee there and a pipe to it, in one undo step.
 			/// @return false when there is no pipe there or no tee in the
 			/// project (nothing done, nothing said); true otherwise, with
-			/// @p refusal set when nothing was done
-		static bool branchFrom(Terminal *nozzle, const QPointF &scene_pos, QString *refusal);
+			/// @p refusal set when nothing was done. What the pipe made has
+			/// other than the "P&ID data" toolbar is added to @p notes
+			/// (PidNextPipe::giveTo())
+		static bool branchFrom(Terminal *nozzle, const QPointF &scene_pos, QString *refusal,
+							   QStringList *notes = nullptr);
 
 			/// What is said when the symbol of tee of the project is not a tee
 		static QString notATee();

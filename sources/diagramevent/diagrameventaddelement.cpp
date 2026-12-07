@@ -714,6 +714,9 @@ void DiagramEventAddElement::addElement()
 			continue;
 
 		Conductor *conductor = new Conductor(pair.first, pair.second);
+			//What the "P&ID data" toolbar sets, where its line leaves it
+			//without, as a pipe drawn (P&ID, step 9b-2a); nothing for a wire
+		PidNextPipe::giveTo(conductor);
 		new AddGraphicsObjectCommand(conductor, m_diagram, QPointF(), undo_object);
 
 			//An empty side of a function separated terminal element takes

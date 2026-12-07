@@ -93,6 +93,8 @@ void PidNextPipe::giveTo(Conductor *pipe, QStringList *notes)
 	const QStringList said = pipe->takeChosen(chosen, setting.line_kind);
 	if (notes) {
 		*notes << said;
+	} else if (!said.isEmpty()) {
+		emit instance().noted(folio->project(), said.join(QLatin1Char(' ')));
 	}
 }
 

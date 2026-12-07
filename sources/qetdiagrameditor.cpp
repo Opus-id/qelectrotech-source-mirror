@@ -2456,6 +2456,13 @@ void QETDiagramEditor::setUpToolBar()
 	connect(m_pid_data_bar, &PidDataBar::said, this, [this](const QString &message) {
 		statusBar()->showMessage(message, 10000);
 	});
+		//What a pipe joined automatically has other than the toolbar
+	connect(&PidNextPipe::instance(), &PidNextPipe::noted, this,
+			[this](QETProject *project, const QString &message) {
+		if (project == currentProject()) {
+			statusBar()->showMessage(message, 10000);
+		}
+	});
 
 	addToolBar(Qt::TopToolBarArea, main_tool_bar);
 	addToolBar(Qt::TopToolBarArea, view_tool_bar);

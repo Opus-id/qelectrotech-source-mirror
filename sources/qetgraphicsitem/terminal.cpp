@@ -1279,8 +1279,15 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 			//A pipe released on a pipe: a tee there, when the project has
 			//one (PidTee); a wire, or a nozzle without, does nothing
 		QString refusal;
-		if (PidTee::branchFrom(this, e->scenePos(), &refusal) && !refusal.isEmpty()) {
-			QToolTip::showText(e->screenPos(), refusal);
+		QStringList notes;
+		if (PidTee::branchFrom(this, e->scenePos(), &refusal, &notes)) {
+			if (!refusal.isEmpty()) {
+				QToolTip::showText(e->screenPos(), refusal);
+			} else if (!notes.isEmpty()) {
+					//What the new pipe has other than the "P&ID data"
+					//toolbar, as a pipe dragged between two nozzles
+				QToolTip::showText(e->screenPos(), PidToolTip::wrapped(notes.join(QLatin1Char('\n'))));
+			}
 		}
 		return;
 	}

@@ -83,12 +83,16 @@ class PidNextPipe : public QObject
 			/// right after a gesture of drawing makes it, before it gives its
 			/// size to its line (FillUnsizedPipesCommand::fromNewPipe()); never
 			/// for a pipe read, pasted or cut in two. What its line or a nozzle
-			/// has other than the setting is added to @p notes. Nothing for a
-			/// wire or a signal line.
+			/// has other than the setting is added to @p notes; without
+			/// @p notes, for a pipe the automatic connections make, it is
+			/// said by noted(). Nothing for a wire or a signal line.
 		static void giveTo(Conductor *pipe, QStringList *notes = nullptr);
 
 	signals:
 		void changed(QETProject *project);
+			/// What a pipe of @p project made by a gesture which says
+			/// nothing itself has other than the setting, for the status bar
+		void noted(QETProject *project, const QString &message);
 
 	private:
 		PidNextPipe() = default;

@@ -44,6 +44,7 @@
 #include "undocommand/movegraphicsitemcommand.h"
 #include "pidnozzlemagnet.h"
 #include "pidlinemagnet.h"
+#include "pidnextpipe.h"
 #include "QPropertyUndoCommand/qpropertyundocommand.h"
 #include "dataBase/projectdatabase.h"
 
@@ -703,6 +704,10 @@ void ElementsMover::endMovement()
 					ConductorAutoNumerotation can  (conductor, m_diagram, undo_object);
 					can.numerate();
 				}
+					//What the "P&ID data" toolbar sets, where its line
+					//leaves it without, as a pipe drawn (P&ID, step
+					//9b-2a); nothing for a wire
+				PidNextPipe::giveTo(conductor);
 				conductor->takeNozzleDiameter();
 					//The size it took, given to the pipes without one of
 					//its line, in this step (step 10-h, E3)
