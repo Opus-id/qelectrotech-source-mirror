@@ -469,7 +469,8 @@ class QETDiagramEditor : public QETMainWindow
 		*m_add_item_tool_bar = nullptr,
 		*m_depth_tool_bar    = nullptr,
 		*m_connections_tool_bar = nullptr,	///< Symbols on the wires (ConnectionSymbols)
-		*m_scripts_tool_bar  = nullptr;	///< One button per stored script
+		*m_scripts_tool_bar  = nullptr,	///< One button per stored script
+		*m_pid_tool_bar      = nullptr;	///< P&ID tools (step 9b-2a)
 			/// Toolbars the user added (DiagramToolbarSettings)
 		QList<QToolBar *> m_custom_tool_bars;
 			/// The toolbar buttons that are widgets, by DiagramToolbarSettings id

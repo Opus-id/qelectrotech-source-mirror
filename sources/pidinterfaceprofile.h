@@ -150,6 +150,17 @@ class PidInterfaceProfile : public QObject
 			/// of 02/12/2026); otherwise as before
 		static bool newProjectProcessDefaults() { return current() == Pid; }
 
+			/// The object names of the toolbars of the P&ID (step 9b-2a)
+		static QStringList pidToolbars();
+			/// Whether the toolbars of the P&ID, born hidden, are to be shown
+			/// now: in the P&ID profile, the first time only. Answering true
+			/// writes it in the settings: from then on each is shown or hidden
+			/// by the user, as any toolbar (QMainWindow::saveState())
+		static bool showPidToolbarsOnce();
+			/// The key of the settings which says showPidToolbarsOnce() was
+			/// done: kept on this computer, as the state of the window
+		static QString pidToolbarsShownKey();
+
 	signals:
 			/// The profile has changed: the windows show and name their
 			/// commands again

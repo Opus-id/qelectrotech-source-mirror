@@ -59,7 +59,9 @@ QStringList DiagramToolbarSettings::builtInNames()
 		QStringLiteral("diagram"),
 		QStringLiteral("adding"),
 		QStringLiteral("connections"),
-		QStringLiteral("diagram_depth_toolbar")};
+		QStringLiteral("diagram_depth_toolbar"),
+			//P&ID fork (step 9b-2a): its tools
+		QStringLiteral("pid")};
 }
 
 QString DiagramToolbarSettings::builtInTitle(const QString &name)
@@ -76,6 +78,10 @@ QString DiagramToolbarSettings::builtInTitle(const QString &name)
 		return QCoreApplication::translate("QETDiagramEditor", "Connections", "toolbar title");
 	if (name == QLatin1String("diagram_depth_toolbar"))
 		return QCoreApplication::translate("QETDiagramEditor", "Depth", "toolbar title");
+		//Shown in a list, where "&" is no shortcut: the toolbar itself, whose
+		//title names it in a menu, has "P&&ID"
+	if (name == QLatin1String("pid"))
+		return QCoreApplication::translate("QETDiagramEditor", "P&ID", "toolbar title");
 	return QString();
 }
 
@@ -213,8 +219,8 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 	}
 	if (name == QLatin1String("adding")) {
 			//add_pdf is skipped when built without QtPdf, as before.
-			//Five groups: what is inserted, the shapes, the electrical
-			//tools, the notes drawn over a diagram, the P&ID tools.
+			//Four groups: what is inserted, the shapes, the electrical
+			//tools, the notes drawn over a diagram.
 		return {QStringLiteral("diagrameditor.add_text"),
 			QStringLiteral("diagrameditor.add_image"),
 			QStringLiteral("diagrameditor.add_pdf"),
@@ -232,11 +238,7 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			sep,
 			QStringLiteral("diagrameditor.add_structure_box"),
 			QStringLiteral("diagrameditor.add_revision_cloud"),
-			QStringLiteral("diagrameditor.add_review_note"),
-			sep,
-				//P&ID: pipes drawn from nozzle to nozzle, their designations
-			QStringLiteral("diagrameditor.add_pipe"),
-			QStringLiteral("diagrameditor.add_pipe_designation")};
+			QStringLiteral("diagrameditor.add_review_note")};
 	}
 	if (name == QLatin1String("connections")) {
 			//ConnectionSymbols::commandId() of each kind
@@ -254,6 +256,15 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			QStringLiteral("depth.raise"),
 			QStringLiteral("depth.lower"),
 			QStringLiteral("depth.backward")};
+	}
+	if (name == QLatin1String("pid")) {
+			//P&ID fork (step 9b-2a): pipes drawn from nozzle to nozzle and
+			//their designations; the selection of the pipes by size, of the
+			//symbols by family
+		return {QStringLiteral("diagrameditor.add_pipe"),
+			QStringLiteral("diagrameditor.add_pipe_designation"),
+			sep,
+			QStringLiteral("diagrameditor.select_by_criteria")};
 	}
 	return {};
 }

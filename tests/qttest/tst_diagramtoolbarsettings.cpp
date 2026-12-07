@@ -148,7 +148,8 @@ private slots:
 		QCOMPARE(ids.at(box - 2), QStringLiteral("diagrameditor.add_generic_device"));
 	}
 
-		/// The Add toolbar in five groups, one separator between two
+		/// The Add toolbar in four groups, one separator between two; the
+		/// P&ID tools are on a toolbar of their own (step 9b-2a)
 	void addToolbarInGroups()
 	{
 		const QString sep = DiagramToolbarSettings::separatorId();
@@ -164,9 +165,25 @@ private slots:
 			{"text", "image", "pdf"},
 			{"line", "rectangle", "ellipse", "arc", "polyline", "path", "fillet"},
 			{"terminal_strip", "generic_device"},
-			{"structure_box", "revision_cloud", "review_note"},
-			{"pipe", "pipe_designation"}};
+			{"structure_box", "revision_cloud", "review_note"}};
 		QCOMPARE(groups, expected);
+	}
+
+		/// The P&ID toolbar (step 9b-2a), the last built-in one: the pipe
+		/// and designation tools, then the selection by criteria; none of
+		/// its commands on the Add toolbar
+	void pidToolbar()
+	{
+		QCOMPARE(DiagramToolbarSettings::builtInNames().last(), QStringLiteral("pid"));
+		QCOMPARE(DiagramToolbarSettings::builtInTitle(QStringLiteral("pid")), QStringLiteral("P&ID"));
+		const QStringList ids = DiagramToolbarSettings::defaultIds(QStringLiteral("pid"));
+		QCOMPARE(ids, (QStringList{QStringLiteral("diagrameditor.add_pipe"),
+					   QStringLiteral("diagrameditor.add_pipe_designation"),
+					   DiagramToolbarSettings::separatorId(),
+					   QStringLiteral("diagrameditor.select_by_criteria")}));
+		const QStringList adding = DiagramToolbarSettings::defaultIds(QStringLiteral("adding"));
+		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe")));
+		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_designation")));
 	}
 
 		/// The revision cloud and the review note are drawn like the

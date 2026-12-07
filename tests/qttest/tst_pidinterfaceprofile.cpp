@@ -324,6 +324,36 @@ class tst_pidinterfaceprofile : public QObject
 			bar->hide();
 		}
 
+			// The P&ID toolbar (step 9b-2a), born hidden, is shown the first
+			// time the P&ID profile is on, then left as the user leaves it; it
+			// is in the menu of the toolbars in every profile; what says it was
+			// shown stays on this computer, as the state of the window
+		void thePidToolbarIsShownOnce()
+		{
+			const QString key = PidInterfaceProfile::pidToolbarsShownKey();
+			QSettings().remove(key);
+			QETDiagramEditor *editor = QetAppTest::editor();
+			auto *bar = editor->findChild<QToolBar *>(QStringLiteral("pid"), Qt::FindDirectChildrenOnly);
+			QVERIFY(bar);
+			auto restore = qScopeGuard([bar, key] { bar->hide(); QSettings().remove(key); });
+			bar->hide();
+			QVERIFY(!PidInterfaceProfile::showPidToolbarsOnce());
+			QVERIFY(!QSettings().contains(key));
+
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Pid);
+			QVERIFY(bar->isVisible());
+			QVERIFY(bar->toggleViewAction()->isVisible());
+			QVERIFY(QSettings().value(key).toBool());
+			QVERIFY(ConfigProfile::isLocalKey(key));
+
+				//Hidden by the user: the profile does not show it again
+			bar->hide();
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Electric);
+			QVERIFY(bar->toggleViewAction()->isVisible());
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Pid);
+			QVERIFY(!bar->isVisible());
+		}
+
 			// The labels which stand for the wires: those of QElectroTech,
 			// pipes and lines, lines and conductors
 		void theLabelsFollowTheProfile()

@@ -97,6 +97,32 @@ void PidInterfaceProfile::reload()
 	}
 }
 
+QStringList PidInterfaceProfile::pidToolbars()
+{
+	return {QStringLiteral("pid")};
+}
+
+QString PidInterfaceProfile::pidToolbarsShownKey()
+{
+		//Ends with "/state": kept on this computer with the state of the
+		//window it goes with, out of a configuration file
+		//(ConfigProfile::isLocalKey())
+	return QStringLiteral("diagrameditor/pid_toolbars/state");
+}
+
+bool PidInterfaceProfile::showPidToolbarsOnce()
+{
+	if (!hidesElectric()) {
+		return false;
+	}
+	QSettings settings;
+	if (settings.value(pidToolbarsShownKey(), false).toBool()) {
+		return false;
+	}
+	settings.setValue(pidToolbarsShownKey(), true);
+	return true;
+}
+
 QList<PidInterfaceProfile::Family> PidInterfaceProfile::families()
 {
 	return {TerminalStrips, Cables, Devices, Wires, Relays, Designation,

@@ -2456,6 +2456,12 @@ void QETDiagramEditor::setUpToolBar()
 		//the window looks as before for everyone
 	m_connections_tool_bar->hide();
 	addToolBar(Qt::TopToolBarArea, m_depth_tool_bar);
+		//P&ID fork (step 9b-2a): hidden as "Connections", shown once by the
+		//P&ID profile (applyInterfaceProfile())
+	m_pid_tool_bar = new QToolBar(tr("P&&ID", "toolbar title"), this);
+	m_pid_tool_bar->setObjectName(QStringLiteral("pid"));
+	addToolBar(Qt::TopToolBarArea, m_pid_tool_bar);
+	m_pid_tool_bar->hide();
 
 	DiagramToolbarSettings::markWindow(this);
 	rebuildToolBars();
@@ -2516,7 +2522,8 @@ void QETDiagramEditor::rebuildToolBars()
 		return ShortcutManager::instance().action(id, this);
 	};
 	const QList<QToolBar *> built_in {main_tool_bar, view_tool_bar, diagram_tool_bar,
-					   m_add_item_tool_bar, m_connections_tool_bar, m_depth_tool_bar};
+					   m_add_item_tool_bar, m_connections_tool_bar, m_depth_tool_bar,
+					   m_pid_tool_bar};
 	for (QToolBar *toolbar : built_in + m_custom_tool_bars) {
 		DiagramToolbarSettings::fill(toolbar, DiagramToolbarSettings::ids(toolbar->objectName()), resolve);
 			//A click places the symbol, the arrow beside it chooses it
@@ -7145,6 +7152,15 @@ void QETDiagramEditor::applyInterfaceProfile()
 			tr("Keep texts clear of pipes and lines..."), tr("Keep texts clear of lines and conductors..."),
 			tr("Move the texts that sit on a pipe or a line off it, in one undo step", "status bar tip"),
 			tr("Move the texts that sit on a line or a conductor off it, in one undo step", "status bar tip"));
+		//The toolbars of the P&ID, born hidden: shown the first time the
+		//P&ID profile is on, then left as the user leaves them (step 9b-2a)
+	if (PidInterfaceProfile::showPidToolbarsOnce()) {
+		for (const QString &name : PidInterfaceProfile::pidToolbars()) {
+			if (auto *bar = findChild<QToolBar *>(name, Qt::FindDirectChildrenOnly)) {
+				bar->show();
+			}
+		}
+	}
 	updateSelectionFilterButton();
 }
 
