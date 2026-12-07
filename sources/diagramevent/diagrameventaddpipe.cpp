@@ -23,6 +23,7 @@
 #include "../pidcodification.h"
 #include "../piddataoptions.h"
 #include "../pidfreeend.h"
+#include "../pidnextpipe.h"
 #include "../pidprocessconnection.h"
 #include "../pipeconnection.h"
 #include "../qetapp.h"
@@ -1116,13 +1117,16 @@ void DiagramEventAddPipe::drawPipe(Terminal *start, const QPointF &start_point,
 		return;
 	}
 	auto *pipe = new Conductor(from, to);
+		//What the "P&ID data" toolbar sets, where its line leaves it
+		//without (step 9b-2a)
+	QStringList notes;
+	PidNextPipe::giveTo(pipe, &notes);
 	auto *add_pipe = new AddGraphicsObjectCommand(pipe, m_diagram, QPointF(), undo);
 	undo->setText(add_pipe->text());
 	ConductorAutoNumerotation numbering(pipe, m_diagram, undo);
 	numbering.numerate();
 		//The size it took, given to the pipes without one of its line, in
 		//this step (step 10-h, E3)
-	QStringList notes;
 	FillUnsizedPipesCommand::fromNewPipe(pipe, undo, &notes);
 	m_diagram->undoStack().push(undo);
 	if (!notes.isEmpty()) {

@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "qetapptest.h"
+
+#include "ElementsCollection/xmlelementcollection.h"
+#include "diagram.h"
+#include "factory/elementfactory.h"
+#include "pidcodification.h"
+#include "pidnextpipe.h"
+#include "qetgraphicsitem/conductor.h"
+#include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/terminal.h"
+#include "qetproject.h"
+
+#include <QDomDocument>
+#include <QUndoStack>
+
+// Step 9b-2a: a pipe drawn takes what the "P&ID data" toolbar sets for the
+// next pipe, where its line leaves it without (plan\conception-10h-9b2.md,
+// § 1): its line first, then the size of a nozzle, then the toolbar; what
+// the line or a nozzle has other than the toolbar is said, never changed.
+// The kind of line only for a pipe which carries on no line. The DN of the
+// toolbar goes on to the pipes without a size of its line, in the same undo
+// step. Nothing for a wire, a signal line, a pipe made otherwise than drawn.
+class tst_pidnextpipe : public QObject
+{
+	Q_OBJECT
+
+	static QDomElement definition(QDomDocument &doc, const QString &uuid, const QString &medium,
+								  const QString &extra = QString())
+	{
+		const QString attr = medium.isEmpty() ? QString()
+											  : QStringLiteral(" medium=\"%1\"").arg(medium);
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" %3"
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{%1}\"/><names><name lang=\"en\">S</name></names>"
+			"<description>"
+			"<line x1=\"-10\" y1=\"0\" x2=\"10\" y2=\"0\" end1=\"none\" end2=\"none\" "
+			"length1=\"1.5\" length2=\"1.5\" style=\"line-style:normal;line-weight:normal;"
+			"filling:none;color:black\" antialias=\"false\"/>"
+			"<terminal name=\"N1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\"%2/>"
+			"<terminal name=\"N2\" x=\"10\" y=\"0\" orientation=\"e\" type=\"Generic\"%2/>"
+			"</description></definition>")
+			.arg(uuid, attr, extra));
+		return doc.documentElement();
+	}
+
+	QETProject m_project;
+	Diagram *m_folio = nullptr;
+	ElementsLocation m_tank, m_valve, m_electrical, m_instrument;
+	qreal m_next_y = 0;
+
+	ElementsLocation add(const QString &file, const QDomElement &definition)
+	{
+		m_project.embeddedElementCollection()->addElementDefinition(
+					QStringLiteral("import/next"), file, definition);
+		return ElementsLocation(QStringLiteral("embed://import/next/") + file, &m_project);
+	}
+
+		// The symbols @p locations on a row of their own, 200 apart
+	QList<Element *> row(const QList<ElementsLocation> &locations)
+	{
+		m_next_y += 200;
+		QList<Element *> elements;
+		qreal x = 0;
+		for (const ElementsLocation &location : locations) {
+			int state = 0;
+			Element *element = ElementFactory::Instance()->createElement(location, nullptr, &state);
+			if (!element || state) return {};
+			m_folio->addItem(element);
+			element->setPos(x, m_next_y);
+			elements << element;
+			x += 200;
+		}
+		return elements;
+	}
+
+	static Terminal *nozzle(const Element *element, const QString &name)
+	{
+		for (Terminal *t : element->terminals()) {
+			if (t->baseName() == name) return t;
+		}
+		return nullptr;
+	}
+
+		// What the pipe drawn from N2 of @p a to N1 of @p b says
+	static Conductor *draw(const Element *a, const Element *b, QStringList *notes = nullptr)
+	{
+		QStringList said;
+		Conductor *pipe = nozzle(a, QStringLiteral("N2"))->connectTo(nozzle(b, QStringLiteral("N1")), &said);
+		if (notes) *notes = said;
+		return pipe;
+	}
+
+	void setNext(const PidNextPipe::Setting &setting) { PidNextPipe::set(&m_project, setting); }
+
+	private slots:
+		void initTestCase()
+		{
+			m_folio = m_project.addNewDiagram();
+			m_project.embeddedElementCollection()->createDir(
+						QStringLiteral("import"), QStringLiteral("next"), NamesList());
+			QDomDocument a, b, c, d;
+			m_tank = add(QStringLiteral("tank.elmt"),
+						 definition(a, "e9111111-1111-1111-1111-111111111111", "pipe",
+									"pid_family=\"equipment\" "));
+			m_valve = add(QStringLiteral("valve.elmt"),
+						  definition(b, "e9222222-2222-2222-2222-222222222222", "pipe",
+									 "pid_inline=\"true\" "));
+			m_electrical = add(QStringLiteral("electrical.elmt"),
+							   definition(c, "e9333333-3333-3333-3333-333333333333", ""));
+			m_instrument = add(QStringLiteral("instrument.elmt"),
+							   definition(d, "e9444444-4444-4444-4444-444444444444", "signal"));
+
+			PidCodification codes = m_project.pidCodification();
+			PidCodification::Entry steel;
+			steel.code = QStringLiteral("ST");
+			steel.addSize(0, 25);
+			steel.addSize(0, 50);
+			steel.addSize(0, 80);
+			codes.materials << steel;
+			PidCodification::PipingClass a10;
+			a10.code = QStringLiteral("A10");
+			a10.material = QStringLiteral("ST");
+			a10.nominal_pressure = QStringLiteral("10");
+			codes.piping_classes << a10;
+			m_project.setPidCodification(codes);
+		}
+
+		void cleanup() { setNext(PidNextPipe::Setting()); }
+
+			// Nothing set: the pipe drawn as before
+		void nothingSetNothingGiven()
+		{
+			const QList<Element *> r = row({m_tank, m_tank});
+			Conductor *pipe = draw(r.at(0), r.at(1));
+			QVERIFY(pipe);
+			QVERIFY(pipe->properties().m_pipe.fluid.isEmpty());
+			QVERIFY(!pipe->properties().m_pipe.hasSize());
+		}
+
+			// A pipe on its own takes it all
+		void aPipeOnItsOwnTakesTheToolbar()
+		{
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			next.material = QStringLiteral("ST");
+			next.nominal_pressure = QStringLiteral("16");
+			next.nominal = PipeDiameter::nominal(80);
+			next.line_kind = QStringLiteral("secondary");
+			setNext(next);
+			const QList<Element *> r = row({m_tank, m_tank});
+			QStringList notes;
+			Conductor *pipe = draw(r.at(0), r.at(1), &notes);
+			const PipeProperties &p = pipe->properties().m_pipe;
+			QCOMPARE(p.fluid, QStringLiteral("EB"));
+			QCOMPARE(p.material, QStringLiteral("ST"));
+			QCOMPARE(p.nominal_pressure, QStringLiteral("16"));
+			QCOMPARE(p.nominal, PipeDiameter::nominal(80));
+			QCOMPARE(PipeProperties::lineKindToString(p.line_kind), QStringLiteral("secondary"));
+			QVERIFY(notes.isEmpty());
+		}
+
+			// A class of the project chosen gives its material and its PN
+		void aClassChosen()
+		{
+			setNext(PidNextPipe::withClass(PidNextPipe::Setting(), QStringLiteral("A10"),
+										   m_project.pidCodification()));
+			const QList<Element *> r = row({m_tank, m_tank});
+			const PipeProperties &p = draw(r.at(0), r.at(1))->properties().m_pipe;
+			QCOMPARE(p.piping_class, QStringLiteral("A10"));
+			QCOMPARE(p.material, QStringLiteral("ST"));
+			QCOMPARE(p.nominal_pressure, QStringLiteral("10"));
+		}
+
+			// The line wins; the toolbar fills what it leaves empty, and
+			// what differs is said
+		void theLineWins()
+		{
+			const QList<Element *> r = row({m_tank, m_valve, m_tank});
+			Conductor *first = draw(r.at(0), r.at(1));
+			ConductorProperties line = first->properties();
+			line.m_pipe.fluid = QStringLiteral("EU");
+			line.m_pipe.material = QStringLiteral("ST");
+			first->setProperties(line);
+
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			next.nominal_pressure = QStringLiteral("16");
+			next.line_kind = QStringLiteral("secondary");
+			setNext(next);
+			QStringList notes;
+			const PipeProperties &p = draw(r.at(1), r.at(2), &notes)->properties().m_pipe;
+			QCOMPARE(p.fluid, QStringLiteral("EU"));
+			QCOMPARE(p.material, QStringLiteral("ST"));
+			QCOMPARE(p.nominal_pressure, QStringLiteral("16"));
+				//It carries on a line: the kind of its line
+			QCOMPARE(PipeProperties::lineKindToString(p.line_kind),
+					 PipeProperties::lineKindToString(first->properties().m_pipe.line_kind));
+			QCOMPARE(notes.size(), 1);
+			QVERIFY2(notes.first().contains(QStringLiteral("EU")) && notes.first().contains(QStringLiteral("EB")),
+					 qPrintable(notes.first()));
+		}
+
+			// The size of a nozzle goes before the DN of the toolbar, said
+		void aNozzleSizeWins()
+		{
+			const QList<Element *> r = row({m_tank, m_tank});
+			r.at(0)->setNozzleDiameters({{QStringLiteral("N2"), PipeDiameter::nominal(50)}});
+			PidNextPipe::Setting next;
+			next.nominal = PipeDiameter::nominal(80);
+			setNext(next);
+			QStringList notes;
+			const PipeProperties &p = draw(r.at(0), r.at(1), &notes)->properties().m_pipe;
+			QCOMPARE(p.nominal, PipeDiameter::nominal(50));
+			QCOMPARE(notes.size(), 1);
+			QVERIFY2(notes.first().contains(QStringLiteral("50")), qPrintable(notes.first()));
+		}
+
+			// The DN of the toolbar goes on to the pipes without a size of
+			// its line, in the step of the pipe drawn, undone with it
+		void theDnGoesOnToTheLine()
+		{
+			const QList<Element *> r = row({m_tank, m_valve, m_tank});
+			Conductor *first = draw(r.at(0), r.at(1));
+			QVERIFY(!first->properties().m_pipe.hasSize());
+			PidNextPipe::Setting next;
+			next.nominal = PipeDiameter::nominal(80);
+			setNext(next);
+			const int before = m_folio->undoStack().count();
+			QStringList notes;
+			Conductor *second = draw(r.at(1), r.at(2), &notes);
+			QCOMPARE(second->properties().m_pipe.nominal, PipeDiameter::nominal(80));
+			QCOMPARE(first->properties().m_pipe.nominal, PipeDiameter::nominal(80));
+			QCOMPARE(m_folio->undoStack().count(), before + 1);
+			QVERIFY(!notes.isEmpty());
+			m_folio->undoStack().undo();
+			QVERIFY(!first->properties().m_pipe.hasSize());
+		}
+
+			// A wire and a signal line take nothing
+		void wiresAndSignalLinesTakeNothing()
+		{
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			next.nominal = PipeDiameter::nominal(80);
+			next.line_kind = QStringLiteral("secondary");
+			setNext(next);
+			for (const ElementsLocation &kind : {m_electrical, m_instrument}) {
+				const QList<Element *> r = row({kind, kind});
+				Conductor *line = draw(r.at(0), r.at(1));
+				QVERIFY(line);
+				QVERIFY(line->properties().m_pipe.fluid.isEmpty());
+				QVERIFY(!line->properties().m_pipe.hasSize());
+			}
+		}
+
+			// A pipe made otherwise than drawn (read from a file, pasted, cut
+			// in two) takes nothing from the toolbar
+		void aPipeNotDrawnTakesNothing()
+		{
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			next.nominal = PipeDiameter::nominal(80);
+			setNext(next);
+			const QList<Element *> r = row({m_tank, m_tank});
+			auto *pipe = new Conductor(nozzle(r.at(0), QStringLiteral("N2")), nozzle(r.at(1), QStringLiteral("N1")));
+			m_folio->addItem(pipe);
+			QVERIFY(pipe->properties().m_pipe.fluid.isEmpty());
+			QVERIFY(!pipe->properties().m_pipe.hasSize());
+		}
+};
+
+QET_APP_TEST_MAIN(tst_pidnextpipe)
+#include "tst_pidnextpipe.moc"

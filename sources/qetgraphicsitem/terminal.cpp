@@ -36,6 +36,7 @@
 #include <pidtooltip.h>
 #include <pidtee.h>
 #include <pidfreeend.h>
+#include <pidnextpipe.h>
 #include <pidprocessconnection.h>
 #include <pidtag.h>
 #include <qetinformation.h>
@@ -1373,6 +1374,9 @@ Conductor *Terminal::connectTo(Terminal *other_terminal, QStringList *notes)
 
 	//Create conductor
 	Conductor *new_conductor = new Conductor(this, other_terminal);
+		//P&ID: what the "P&ID data" toolbar sets fills what its line leaves
+		//empty, before its size goes to its line (step 9b-2a)
+	PidNextPipe::giveTo(new_conductor, notes);
 		//To or from the signal terminal of a closure: a process connection,
 		//whatever the type the line would take (P&ID, 6b-3c2)
 	if (new_conductor->medium() == TerminalData::Signal) {

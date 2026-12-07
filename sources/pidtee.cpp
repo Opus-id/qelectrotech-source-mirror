@@ -22,6 +22,7 @@
 #include "diagramcontent.h"
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
+#include "pidnextpipe.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
@@ -540,6 +541,9 @@ bool PidTee::branchFrom(Terminal *nozzle, const QPointF &scene_pos, QString *ref
 	auto *undo = new QUndoCommand();
 	cut(diagram, spot.pipe, {spot}, {tee}, undo);
 	auto *pipe = new Conductor(nozzle, out);
+		//What the "P&ID data" toolbar sets, where its line leaves it
+		//without (step 9b-2a)
+	PidNextPipe::giveTo(pipe);
 	auto *add_pipe = new AddGraphicsObjectCommand(pipe, diagram, QPointF(), undo);
 	undo->setText(add_pipe->text());
 	ConductorAutoNumerotation numbering(pipe, diagram, undo);

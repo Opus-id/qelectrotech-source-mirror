@@ -427,8 +427,10 @@ void Conductor::takeLineSpec()
 	becomes its DN of the fixed table (1"1/2, DN 40). Done once, when it is
 	connected: from then on each side keeps its value, and a difference is
 	marked. Read back from a file, a pipe has the size saved there.
+	@param chosen : the DN chosen in the "P&ID data" toolbar, taken when no
+	nozzle gives a size, before the one of the line of a tee (step 9b-2a)
 */
-void Conductor::takeNozzleDiameter()
+void Conductor::takeNozzleDiameter(const PipeDiameter &chosen)
 {
 	if (m_properties.m_medium != TerminalData::Pipe) {
 		return;
@@ -440,13 +442,17 @@ void Conductor::takeNozzleDiameter()
 		//The size an end has for sure goes before the one the branch of a
 		//tee only has by default, that of its line (Terminal::pipeDiameter()):
 		//drawn from the branch of a tee on a DN 50 line to a DN 25 nozzle,
-		//a pipe is DN 25; to a nozzle without a size, DN 50 (step 6b-1c)
+		//a pipe is DN 25; to a nozzle without a size, DN 50 (step 6b-1c).
+		//The DN chosen in the toolbar goes between them (step 9b-2a)
 	PipeDiameter taken;
 	for (const bool with_default : {false, true}) {
 		for (const Terminal *end : {terminal1, terminal2}) {
 			if (end && !taken.isSet()) {
 				taken = end->diameter(with_default);
 			}
+		}
+		if (!with_default && !taken.isSet()) {
+			taken = chosen;
 		}
 	}
 		//A pipe of no length, between two symbols placed against each
@@ -469,6 +475,87 @@ void Conductor::takeNozzleDiameter()
 															: PidCodification();
 	giveNozzleSize(pipe.m_pipe, taken, codes);
 	setProperties(pipe);
+}
+
+/**
+	@brief Conductor::takeChosen
+	See the declaration. The line gave the pipe its spec in the constructor
+	(takeLineSpec()) and its nozzles their size (takeNozzleDiameter()):
+	what @p chosen gives comes after them, and the size is taken again,
+	the DN chosen between the nozzles and a tee, the outside diameter
+	being that of the material the pipe now has.
+*/
+QStringList Conductor::takeChosen(const PipeProperties &chosen, const QString &chosen_kind)
+{
+	QStringList notes;
+	if (m_properties.m_medium != TerminalData::Pipe) {
+		return notes;
+	}
+	ConductorProperties pipe = properties();
+	PipeProperties &data = pipe.m_pipe;
+	const QList<QPair<QString PipeProperties::*, QString>> fields {
+		{&PipeProperties::fluid, tr("Fluid", "a pipe, what the P&ID data toolbar gives")},
+		{&PipeProperties::piping_class, tr("Piping class", "a pipe, what the P&ID data toolbar gives")},
+		{&PipeProperties::material, tr("Material", "a pipe, what the P&ID data toolbar gives")},
+		{&PipeProperties::nominal_pressure, tr("PN", "a pipe, what the P&ID data toolbar gives")}};
+	bool given = false;
+	for (const auto &field : fields)
+	{
+		const QString &theirs = chosen.*(field.first);
+		QString &own = data.*(field.first);
+		if (theirs.isEmpty()) {
+			continue;
+		}
+		if (own.isEmpty()) {
+			own = theirs;
+			given = true;
+		} else if (own != theirs) {
+			notes << tr("%1 of the line: %2; the toolbar says %3.",
+						"a new pipe, its line against the P&ID data toolbar")
+					 .arg(field.second, own, theirs);
+		}
+	}
+		//The kind of line of a pipe which carries on none
+	if (!chosen_kind.isEmpty())
+	{
+		bool carries_on = false;
+		for (Terminal *end : {terminal1, terminal2}) {
+			if (!end) continue;
+			for (const Conductor *other : runFrom({end}, LineReach::LineNumber)) {
+				if (other != this && other->m_properties.m_medium == TerminalData::Pipe) {
+					carries_on = true;
+				}
+			}
+		}
+		if (!carries_on) {
+			data.line_kind = PipeProperties::lineKindFromString(chosen_kind);
+			given = true;
+		}
+	}
+	if (!given && !chosen.nominal.isSet()) {
+		return notes;
+	}
+		//The size taken again: the DN chosen after a nozzle, the outside
+		//diameter of the material now known
+	data.nominal = PipeDiameter();
+	data.outside = PipeDiameter();
+	setProperties(pipe);
+	takeNozzleDiameter(chosen.nominal);
+	const PipeProperties &now = m_properties.m_pipe;
+	if (chosen.nominal.isSet() && now.nominal.isSet())
+	{
+		const Diagram *folio = terminal1 && terminal1->diagram() ? terminal1->diagram()
+																 : (terminal2 ? terminal2->diagram() : nullptr);
+		const PidCodification codes = folio && folio->project() ? folio->project()->pidCodification()
+																: PidCodification();
+		if (!codes.sameNominal(now.nominal.tenths() / 10, chosen.nominal.tenths() / 10)) {
+			notes << tr("Size of its nozzle: %1; the toolbar says %2.",
+						"a new pipe, its nozzle against the P&ID data toolbar")
+					 .arg(codes.text(now.nominal, now.material),
+						  codes.text(chosen.nominal, now.material));
+		}
+	}
+	return notes;
 }
 
 /**

@@ -23,7 +23,9 @@
 #include <QHash>
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
+class Conductor;
 class PidCodification;
 class QETProject;
 
@@ -76,6 +78,14 @@ class PidNextPipe : public QObject
 			/// class it has not, or none, changes the class only
 		static Setting withClass(Setting setting, const QString &code,
 								 const PidCodification &codes);
+			/// Give the new pipe @p pipe the setting of its project where its
+			/// line leaves it without (Conductor::takeChosen()). To call once,
+			/// right after a gesture of drawing makes it, before it gives its
+			/// size to its line (FillUnsizedPipesCommand::fromNewPipe()); never
+			/// for a pipe read, pasted or cut in two. What its line or a nozzle
+			/// has other than the setting is added to @p notes. Nothing for a
+			/// wire or a signal line.
+		static void giveTo(Conductor *pipe, QStringList *notes = nullptr);
 
 	signals:
 		void changed(QETProject *project);

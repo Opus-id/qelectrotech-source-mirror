@@ -343,8 +343,21 @@ class Conductor : public QGraphicsObject
 			/// its colour (Element::followsPipes())
 		void updateFittings() const;
 			/// See the definition; to call again on a new pipe after giving
-			/// it other properties
-		void takeNozzleDiameter();
+			/// it other properties. @p chosen, the DN chosen in the "P&ID
+			/// data" toolbar, goes after the size of a nozzle and before the
+			/// one the branch of a tee has by default (step 9b-2a)
+		void takeNozzleDiameter(const PipeDiameter &chosen = PipeDiameter());
+			/// What the "P&ID data" toolbar sets for the next pipe given to
+			/// this new pipe where its line leaves it without (step 9b-2a,
+			/// plan\conception-10h-9b2.md, § 1): the fluid, piping class,
+			/// material and nominal pressure of @p chosen; its DN, after the
+			/// size of a nozzle (takeNozzleDiameter()); the kind of line
+			/// @p chosen_kind (none when empty) only when it carries on no
+			/// line. Nothing written is replaced. To call once, right after
+			/// the pipe is made by a gesture of drawing (PidNextPipe::giveTo()).
+			/// @return what the line or a nozzle has other than @p chosen,
+			/// one note each
+		QStringList takeChosen(const PipeProperties &chosen, const QString &chosen_kind);
 			/// Give @p data the size @p taken of a nozzle, as a new pipe
 			/// takes it (takeNozzleDiameter()): a DN as the material of the
 			/// pipe has it (DN 65 → DN 60), with its only outside diameter or

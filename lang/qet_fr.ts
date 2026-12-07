@@ -3167,6 +3167,31 @@ Voulez-vous les renuméroter aussi ?</numerusform>
         <comment>undo caption</comment>
         <translation>Modifier les propriétés de plusieurs conducteurs</translation>
     </message>
+    <message>
+        <source>Fluid</source>
+        <comment>a pipe, what the P&amp;ID data toolbar gives</comment>
+        <translation>Fluide</translation>
+    </message>
+    <message>
+        <source>Piping class</source>
+        <comment>a pipe, what the P&amp;ID data toolbar gives</comment>
+        <translation>Classe de tuyauterie</translation>
+    </message>
+    <message>
+        <source>Material</source>
+        <comment>a pipe, what the P&amp;ID data toolbar gives</comment>
+        <translation>Matériau</translation>
+    </message>
+    <message>
+        <source>%1 of the line: %2; the toolbar says %3.</source>
+        <comment>a new pipe, its line against the P&amp;ID data toolbar</comment>
+        <translation>%1 de la ligne : %2 ; la barre dit %3.</translation>
+    </message>
+    <message>
+        <source>Size of its nozzle: %1; the toolbar says %2.</source>
+        <comment>a new pipe, its nozzle against the P&amp;ID data toolbar</comment>
+        <translation>Taille de son piquage : %1 ; la barre dit %2.</translation>
+    </message>
 </context>
 <context>
     <name>ConductorColorToolButton</name>

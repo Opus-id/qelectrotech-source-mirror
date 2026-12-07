@@ -17,7 +17,10 @@
 */
 #include "pidnextpipe.h"
 
+#include "diagram.h"
 #include "pidcodification.h"
+#include "qetgraphicsitem/conductor.h"
+#include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 
 bool PidNextPipe::Setting::isEmpty() const
@@ -64,6 +67,33 @@ void PidNextPipe::set(QETProject *project, const Setting &setting)
 	}
 	next.m_settings.insert(project, setting);
 	emit next.changed(project);
+}
+
+void PidNextPipe::giveTo(Conductor *pipe, QStringList *notes)
+{
+	if (!pipe || pipe->medium() != TerminalData::Pipe) {
+		return;
+	}
+	const Diagram *folio = pipe->terminal1 && pipe->terminal1->diagram()
+						   ? pipe->terminal1->diagram()
+						   : (pipe->terminal2 ? pipe->terminal2->diagram() : nullptr);
+	if (!folio || !folio->project()) {
+		return;
+	}
+	const Setting setting = of(folio->project());
+	if (setting.isEmpty()) {
+		return;
+	}
+	PipeProperties chosen;
+	chosen.fluid = setting.fluid;
+	chosen.piping_class = setting.piping_class;
+	chosen.material = setting.material;
+	chosen.nominal_pressure = setting.nominal_pressure;
+	chosen.nominal = setting.nominal;
+	const QStringList said = pipe->takeChosen(chosen, setting.line_kind);
+	if (notes) {
+		*notes << said;
+	}
 }
 
 PidNextPipe::Setting PidNextPipe::withClass(Setting setting, const QString &code,

@@ -797,6 +797,9 @@ qet_add_app_test(tst_elementlinewidget tst_elementlinewidget.cpp)
 # Step 9b-2a: the "P&ID data" toolbar, the setting of the next pipe of each
 # project open, its lists filled from the codification.
 qet_add_app_test(tst_piddatabar tst_piddatabar.cpp)
+# Step 9b-2a: a pipe drawn takes the setting of the toolbar where its line
+# leaves it without; the line and the nozzles win, a difference is said.
+qet_add_app_test(tst_pidnextpipe tst_pidnextpipe.cpp)
 # The mirror of a P&ID symbol on its folio is about its hotspot, on the axis
 # of its line: a valve upside down stays on it. An electrical one keeps its
 # centre.
