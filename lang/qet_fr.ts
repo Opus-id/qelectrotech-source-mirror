@@ -42745,4 +42745,24 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <translation>Cliquez sur une tuyauterie : sa désignation s&apos;y écrit ; cliquez sur une désignation : elle est enlevée ; clic droit ou Échap : quitter l&apos;outil</translation>
     </message>
 </context>
+<context>
+    <name>ElementLineWidget</name>
+    <message>
+        <source>Line</source>
+        <comment>section of the P&amp;ID tab of an inline symbol</comment>
+        <translation>Ligne</translation>
+    </message>
+    <message>
+        <source>Written on the pipe lines either side of the symbol, and on along their line as from the page of a pipe line.</source>
+        <translation>S&apos;écrit sur les tuyauteries de part et d&apos;autre du symbole, et le long de leur ligne comme depuis la page d&apos;une tuyauterie.</translation>
+    </message>
+    <message>
+        <source>The two sizes of the reducer, the large side first: they are typed in its section Nozzles.</source>
+        <translation>Les deux tailles de la réduction, le grand côté d&apos;abord : elles se saisissent dans sa section Piquages.</translation>
+    </message>
+    <message>
+        <source>Either side of a spec break, its own: typed on a pipe line of that side.</source>
+        <translation>De chaque côté d&apos;une rupture de spécification, la sienne : elle se saisit sur une tuyauterie de ce côté.</translation>
+    </message>
+</context>
 </TS>

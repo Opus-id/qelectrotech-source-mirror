@@ -42,6 +42,7 @@
 #include "elementtagwidget.h"
 #include "elementdatawidget.h"
 #include "elementcommentwidget.h"
+#include "elementlinewidget.h"
 #include "linksingleelementwidget.h"
 #include "masterpropertieswidget.h"
 #include "plclinkwidget.h"
@@ -164,6 +165,8 @@ void ElementPropertiesWidget::setElement(Element *element)
 				== ElementNozzlesWidget::hasNozzles(m_element)
 		   && ElementTagWidget::isWanted(previous_element)
 				== ElementTagWidget::isWanted(m_element)
+		   && ElementLineWidget::isWanted(previous_element)
+				== ElementLineWidget::isWanted(m_element)
 				//the comment section, and its line for the other side
 		   && ElementCommentWidget::isWanted(previous_element)
 				== ElementCommentWidget::isWanted(m_element)
@@ -448,6 +451,10 @@ void ElementPropertiesWidget::updateUi()
 		//...the tag, made of fields, whose identifier follows the type...
 	if (ElementTagWidget::isWanted(m_element))
 		pid_sections << new ElementTagWidget(m_element, this);
+		//...the line it stands on, whose data go on its pipes (step 10-h,
+		//E2)...
+	if (ElementLineWidget::isWanted(m_element))
+		pid_sections << new ElementLineWidget(m_element, this);
 		//...the data its project asks of the symbols of its class...
 	if (ElementDataWidget::isWanted(m_element))
 		pid_sections << new ElementDataWidget(m_element, this);

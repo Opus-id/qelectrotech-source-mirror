@@ -1156,6 +1156,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/elementdatawidget.h
   ${QET_DIR}/sources/ui/elementcommentwidget.cpp
   ${QET_DIR}/sources/ui/elementcommentwidget.h
+  ${QET_DIR}/sources/ui/elementlinewidget.cpp
+  ${QET_DIR}/sources/ui/elementlinewidget.h
   ${QET_DIR}/sources/ui/elementterminalswidget.cpp
   ${QET_DIR}/sources/ui/elementterminalswidget.h
   ${QET_DIR}/sources/ui/multielementinfowidget.cpp

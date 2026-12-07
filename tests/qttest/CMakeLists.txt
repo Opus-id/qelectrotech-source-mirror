@@ -786,6 +786,9 @@ qet_add_app_test(tst_pipedesignation tst_pipedesignation.cpp)
 # Step 10-h, E1: the tool "Designation", a click on a pipe writes its
 # designation there, a click on it takes it away; one undo step per click.
 qet_add_app_test(tst_piddesignationtool tst_piddesignationtool.cpp)
+# Step 10-h, E2: the section Line of the P&ID tab of an inline symbol, the
+# fields of the line written on the pipes either side of it.
+qet_add_app_test(tst_elementlinewidget tst_elementlinewidget.cpp)
 # The mirror of a P&ID symbol on its folio is about its hotspot, on the axis
 # of its line: a valve upside down stays on it. An electrical one keeps its
 # centre.

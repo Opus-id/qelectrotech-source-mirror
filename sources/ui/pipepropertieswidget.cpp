@@ -84,11 +84,82 @@ QString sizeKey(const QString &code, const PipeDiameter &dn)
 	@param parent
 */
 PipePropertiesWidget::PipePropertiesWidget(const QList<Conductor *> &pipes, QWidget *parent) :
-	PropertiesEditorWidget(parent)
+	PipePropertiesWidget(pipes, Fields::All, parent)
+{}
+
+/**
+	@brief PipePropertiesWidget::PipePropertiesWidget
+	@param pipes : the pipes to edit
+	@param fields : all their data, or those of their line only
+	@param parent
+*/
+PipePropertiesWidget::PipePropertiesWidget(const QList<Conductor *> &pipes, Fields fields,
+										   QWidget *parent) :
+	PropertiesEditorWidget(parent),
+	m_fields(fields)
 {
 	m_live_edit = true;
 	buildUi();
 	setPipes(pipes);
+}
+
+/**
+	@brief PipePropertiesWidget::setFixed
+	See the declaration
+*/
+void PipePropertiesWidget::setFixed(LineField field, const std::function<QString()> &text,
+									const QString &tip)
+{
+	QWidget *widget = fieldWidget(field);
+	const auto it = m_fixed.find(field);
+	if (!text) {
+		if (it != m_fixed.end()) {
+			widget->setToolTip(it->own_tip);
+			m_fixed.erase(it);
+			widget->setEnabled(true);
+			updateUi();
+		}
+		return;
+	}
+	const QString own_tip = it != m_fixed.end() ? it->own_tip : widget->toolTip();
+	m_fixed.insert(field, Fixed{text, own_tip});
+	widget->setToolTip(tip.isEmpty() ? own_tip : PidToolTip::wrapped(tip));
+	updateUi();
+}
+
+/**
+	@brief PipePropertiesWidget::showFixed
+	See the declaration
+*/
+void PipePropertiesWidget::showFixed()
+{
+	for (auto it = m_fixed.cbegin() ; it != m_fixed.cend() ; ++it)
+	{
+			//The list and its field, or the field alone
+		QWidget *widget = fieldWidget(it.key());
+		auto *list = qobject_cast<QComboBox *>(widget);
+		QLineEdit *edit = list ? list->lineEdit() : static_cast<QLineEdit *>(widget);
+		const QSignalBlocker blocker(edit);
+		edit->setText(it->text());
+		edit->setPlaceholderText(QString());
+		edit->setModified(false);
+		widget->setEnabled(false);
+	}
+}
+
+/**
+	@brief PipePropertiesWidget::fieldWidget
+	See the declaration
+*/
+QWidget *PipePropertiesWidget::fieldWidget(LineField field) const
+{
+	switch (field) {
+		case LineField::Diameter:    return m_diameter;
+		case LineField::PipingClass: return m_piping_class;
+		case LineField::Material:    return m_material;
+		case LineField::NominalPressure: break;
+	}
+	return m_nominal_pressure;
 }
 
 /**
@@ -165,7 +236,11 @@ void PipePropertiesWidget::buildUi()
 	m_count = new QLabel(this);
 	layout->addRow(m_count);
 
-	layout->addRow(PidSection::title(tr("Designation", "section of the page of a pipe"), this));
+		//The fields of the line only: under the title of the section which
+		//holds them
+	if (m_fields == Fields::All) {
+		layout->addRow(PidSection::title(tr("Designation", "section of the page of a pipe"), this));
+	}
 		//The same number on the whole line, through spec breaks too, straight
 		//on through a tee, never into its branch (step 5l-1k)
 	addTextField(QStringLiteral("line_number"), tr("Line number:"),
@@ -228,9 +303,12 @@ void PipePropertiesWidget::buildUi()
 
 		//The spec of the line: on through valves, tees and reducers, up to
 		//the spec breaks, as the material
-	addTextField(QStringLiteral("nominal_pressure"), tr("Nominal pressure:"),
+	m_nominal_pressure = addTextField(QStringLiteral("nominal_pressure"), tr("Nominal pressure:"),
 				 [](const PipeProperties &p) { return p.nominal_pressure; },
 				 [](PipeProperties &p, const QString &t) { p.nominal_pressure = t; }, Reach::Spec);
+	if (m_fields == Fields::Line) {
+		return;
+	}
 
 		//The designation written along the pipe, which the model of the
 		//project makes of these data: on the pipes one chooses, none by
@@ -1279,7 +1357,9 @@ void PipePropertiesWidget::fillLists()
 	};
 	fill(m_fluid, codification.fluids, PipeProperties::defaultFluids());
 	fill(m_material, codification.materials, QStringList());
-	fill(m_jacket_material, codification.materials, QStringList());
+	if (m_jacket_material) {
+		fill(m_jacket_material, codification.materials, QStringList());
+	}
 }
 
 /**
@@ -1578,7 +1658,8 @@ void PipePropertiesWidget::updateUi()
 {
 	const QList<Conductor *> list = pipes();
 	m_count->setText(tr("%n pipe line(s) selected", "", int(list.size())));
-	m_count->setVisible(list.size() > 1);
+		//The pipes either side of a symbol are not a selection
+	m_count->setVisible(list.size() > 1 && m_fields == Fields::All);
 	setEnabled(!list.isEmpty());
 	if (list.isEmpty()) {
 		return;
@@ -1588,8 +1669,10 @@ void PipePropertiesWidget::updateUi()
 		showText(field.first, field.second);
 	}
 		//Each pipe has its own ends: one pipe only
-	m_flow_direction->setText(list.size() == 1 ? PidFlow::text(list.first())
-											   : tr("(several values)"));
+	if (m_flow_direction) {
+		m_flow_direction->setText(list.size() == 1 ? PidFlow::text(list.first())
+												   : tr("(several values)"));
+	}
 		//A code shown with its name, as the list offers it; no code, nothing
 	auto shown = [](const QComboBox *list, const QString &code) {
 		if (code.isEmpty()) {
@@ -1680,6 +1763,10 @@ void PipePropertiesWidget::updateUi()
 	const QString message = lines.join(QLatin1Char('\n'));
 	m_diameter_message->setText(message);
 	m_diameter_message->setVisible(!message.isEmpty());
+	showFixed();
+	if (m_fields == Fields::Line) {
+		return;
+	}
 
 	const QSignalBlocker blocker(m_kind);
 	const PipeProperties::LineKind kind = PipeProperties::lineKindToString(

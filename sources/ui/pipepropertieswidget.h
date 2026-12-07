@@ -23,6 +23,7 @@
 #include "../pipeproperties.h"
 
 #include <QList>
+#include <QMap>
 #include <QPointer>
 #include <functional>
 
@@ -61,10 +62,26 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 {
 		Q_OBJECT
 	public:
+			/// What the page shows: all the data of the pipes; or the six of
+			/// their line only (line number, fluid, piping class, material,
+			/// diameter, nominal pressure), for the section Line of the P&ID
+			/// tab of an inline symbol (ElementLineWidget, step 10-h E2)
+		enum class Fields { All, Line };
+			/// A field of the line a symbol may break by nature: shown read
+			/// only (setFixed())
+		enum class LineField { Diameter, PipingClass, Material, NominalPressure };
+
 		explicit PipePropertiesWidget(const QList<Conductor *> &pipes, QWidget *parent = nullptr);
+		PipePropertiesWidget(const QList<Conductor *> &pipes, Fields fields, QWidget *parent = nullptr);
 
 		void setPipes(const QList<Conductor *> &pipes);
 		QList<Conductor *> pipes() const;
+			/// Show the field @p field read only, with what @p text gives each
+			/// time the page is shown again, and the tool tip @p tip: what a
+			/// symbol breaks by nature (the two DN of a reducer, the two specs
+			/// of a spec break). A null @p text makes it editable again.
+		void setFixed(LineField field, const std::function<QString()> &text,
+					  const QString &tip = QString());
 
 		QString title() const override;
 		void updateUi() override;
@@ -87,6 +104,10 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 		enum class Reach { Selection, Size, Spec, Fluid, LineNumber, LineKind, Flow, Insulation, Jacket };
 
 		void buildUi();
+			/// The fields set by setFixed() shown, read only
+		void showFixed();
+			/// The list or the field of @p field
+		QWidget *fieldWidget(LineField field) const;
 		QLineEdit *addTextField(const QString &name, const QString &label,
 								const std::function<QString(const PipeProperties &)> &get,
 								const std::function<void(PipeProperties &, const QString &)> &set,
@@ -262,7 +283,16 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 		}
 
 	private:
+		Fields m_fields = Fields::All;
+			/// The fields shown read only, what they show, and the tool tip
+			/// each had before (setFixed())
+		struct Fixed {
+			std::function<QString()> text;
+			QString own_tip;
+		};
+		QMap<LineField, Fixed> m_fixed;
 		QComboBox *m_diameter = nullptr;
+		QLineEdit *m_nominal_pressure = nullptr;
 		QLabel *m_diameter_message = nullptr;
 			/// A value typed and refused, said until the next change
 		QString m_refused;
