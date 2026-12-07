@@ -404,6 +404,16 @@ QString PidTag::neighbourUnit(const Element *element, const Element **neighbour)
 				if ((!pipe && !process) || (pipe && !step.all && !run.contains(terminal->baseName()))) {
 					continue;
 				}
+					//A symbol placed against this nozzle, no pipe between
+					//them: as near as one beyond a pipe
+				if (pipe) {
+					const Terminal *against = terminal->contactNozzle();
+					const Element *reached = against ? against->parentElement() : nullptr;
+					if (reached && !seen.contains(reached) && reached->diagram() == folio) {
+						seen << reached;
+						next << Step {reached, false};
+					}
+				}
 				for (Conductor *line : terminal->conductors())
 				{
 					Terminal *other = line->terminal1 == terminal ? line->terminal2 : line->terminal1;

@@ -137,8 +137,9 @@ namespace PidTag
 		/**
 			The functional unit of the nearest symbol of the line of @p
 			element which has one (step 10-h, E3): the walk goes along the
-			pipes of its nozzles, through the symbols a line runs through
-			(Element::pipeRun(): valves, tees, reducers), up to the
+			pipes of its nozzles and across the symbols placed against them
+			(Terminal::contactNozzle()), through the symbols a line runs
+			through (Element::pipeRun(): valves, tees, reducers), up to the
 			equipment at its ends, nearest first (counted in pipes); a
 			bubble starts by its process connections (a signal line to a
 			nozzle). Its folio only, built: no other folio is built. Only

@@ -672,16 +672,22 @@ class tst_elementtag : public QObject
 			emit tab.trainField()->textEdited(QStringLiteral("b"));
 			QCOMPARE(tab.trainField()->text(), QStringLiteral("B"));
 			emit tab.trainField()->editingFinished();
-			tab.unitField()->setCurrentIndex(2);
-			emit tab.unitField()->activated(2);
+				// U02 by its code: the symbols here are stacked, so a unit of
+				// a neighbour may come first in the list (10-h E3)
+			const int u02 = tab.unitField()->findData(QStringLiteral("U02"));
+			QVERIFY(u02 > 0);
+			tab.unitField()->setCurrentIndex(u02);
+			emit tab.unitField()->activated(u02);
 			QCOMPARE(a->elementInformations().value(PidTag::trainKey()).toString(), QStringLiteral("B"));
 			QCOMPARE(shownLabel(a), QStringLiteral("U02 AA B01"));
 
 			Element *none = place(m_folio, m_a);
 			ElementTagWidget other(none);
 			other.setLiveEdit(true);
-			other.unitField()->setCurrentIndex(2);
-			emit other.unitField()->activated(2);
+			const int other_u02 = other.unitField()->findData(QStringLiteral("U02"));
+			QVERIFY(other_u02 > 0);
+			other.unitField()->setCurrentIndex(other_u02);
+			emit other.unitField()->activated(other_u02);
 			QCOMPARE(other.orderField()->text(), QStringLiteral("8"));
 			QVERIFY(other.trainField()->text().isEmpty());
 			QCOMPARE(shownLabel(none), QStringLiteral("U02 AA 08"));
@@ -1202,6 +1208,14 @@ class tst_elementtag : public QObject
 			m_folio->addItem(process);
 			QCOMPARE(PidTag::neighbourUnit(bubble, &from), QStringLiteral("U10"));
 			QCOMPARE(from, a);
+				// a valve placed against an equipment, no pipe between them
+			Element *d = at(m_a, QStringLiteral("U40"));
+			Element *v4 = at(valve_location);
+			d->setPos(0, 400);
+			v4->setPos(20, 400);
+			QCOMPARE(nozzle(v4, QStringLiteral("N1"))->contactNozzle(), nozzle(d, QStringLiteral("N2")));
+			QCOMPARE(PidTag::neighbourUnit(v4, &from), QStringLiteral("U40"));
+			QCOMPARE(from, d);
 
 				// the tab offers it first, says where it comes from, writes nothing
 			ElementTagWidget tab(v2);
