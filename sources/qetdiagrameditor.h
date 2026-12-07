@@ -41,6 +41,7 @@ class QETProject;
 class QETResult;
 class ProjectView;
 class ConductorColorToolButton;
+class PidDataBar;
 class CustomElement;
 class DiagramBgColorToolButton;
 class Diagram;
@@ -470,7 +471,10 @@ class QETDiagramEditor : public QETMainWindow
 		*m_depth_tool_bar    = nullptr,
 		*m_connections_tool_bar = nullptr,	///< Symbols on the wires (ConnectionSymbols)
 		*m_scripts_tool_bar  = nullptr,	///< One button per stored script
-		*m_pid_tool_bar      = nullptr;	///< P&ID tools (step 9b-2a)
+		*m_pid_tool_bar      = nullptr,	///< P&ID tools (step 9b-2a)
+		*m_pid_data_tool_bar = nullptr;	///< The data of the next pipe (step 9b-2a)
+			/// The widgets of m_pid_data_tool_bar
+		PidDataBar *m_pid_data_bar = nullptr;
 			/// Toolbars the user added (DiagramToolbarSettings)
 		QList<QToolBar *> m_custom_tool_bars;
 			/// The toolbar buttons that are widgets, by DiagramToolbarSettings id

@@ -6948,6 +6948,38 @@ Maintenir Maj et faire glisser pour déplacer ce texte seul</translation>
         <source>Grid step</source>
         <translation>Pas de la grille</translation>
     </message>
+    <message>
+        <source>P&amp;ID data: what they set</source>
+        <translation>Données P&amp;ID : ce qu&apos;elles règlent</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: fluid</source>
+        <translation>Données P&amp;ID : fluide</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: piping class</source>
+        <translation>Données P&amp;ID : classe de tuyauterie</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: material</source>
+        <translation>Données P&amp;ID : matériau</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: nominal pressure</source>
+        <translation>Données P&amp;ID : pression nominale</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: DN</source>
+        <translation>Données P&amp;ID : DN</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: kind of line</source>
+        <translation>Données P&amp;ID : type de ligne</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data: functional unit</source>
+        <translation>Données P&amp;ID : unité fonctionnelle</translation>
+    </message>
 </context>
 <context>
     <name>DiagramView</name>
@@ -27862,6 +27894,16 @@ Déponter et/ou supprimer les niveaux des bornes concerné afin de pouvoir les s
         <source>A click on a pipe writes its designation there; a click on a designation takes it away</source>
         <translation>Un clic sur une tuyauterie y écrit sa désignation ; un clic sur une désignation l&apos;enlève</translation>
     </message>
+    <message>
+        <source>P&amp;&amp;ID data</source>
+        <comment>toolbar title</comment>
+        <translation>Données P&amp;&amp;ID</translation>
+    </message>
+    <message>
+        <source>P&amp;ID data</source>
+        <comment>toolbar title</comment>
+        <translation>Données P&amp;ID</translation>
+    </message>
 </context>
 <context>
     <name>QETElementEditor</name>
@@ -42788,6 +42830,88 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
     <message>
         <source>Either side of a spec break, its own: typed on a pipe line of that side.</source>
         <translation>De chaque côté d&apos;une rupture de spécification, la sienne : elle se saisit sur une tuyauterie de ce côté.</translation>
+    </message>
+</context>
+<context>
+    <name>PidDataBar</name>
+    <message>
+        <source>Next pipe</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Prochaine tuyauterie</translation>
+    </message>
+    <message>
+        <source>The lists set what the next pipe drawn and the next symbol placed in this project take, for the time of the session. A pipe takes first what its line gives it: the lists fill what is left empty.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Les listes règlent ce que prennent la prochaine tuyauterie tracée et le prochain symbole posé dans ce projet, le temps de la séance. Une tuyauterie prend d&apos;abord ce que sa ligne lui donne : les listes remplissent ce qui reste vide.</translation>
+    </message>
+    <message>
+        <source>Fluid</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Fluide</translation>
+    </message>
+    <message>
+        <source>Class</source>
+        <comment>P&amp;ID data toolbar, piping class</comment>
+        <translation>Classe</translation>
+    </message>
+    <message>
+        <source>Material</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Matériau</translation>
+    </message>
+    <message>
+        <source>Line</source>
+        <comment>P&amp;ID data toolbar, kind of line</comment>
+        <translation>Ligne</translation>
+    </message>
+    <message>
+        <source>Unit</source>
+        <comment>P&amp;ID data toolbar, functional unit</comment>
+        <translation>Unité</translation>
+    </message>
+    <message>
+        <source>(None)</source>
+        <translation>(Aucun)</translation>
+    </message>
+    <message>
+        <source>%1 (not in the project)</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>%1 (absent du projet)</translation>
+    </message>
+    <message>
+        <source>The fluid of the next pipe drawn, when its line gives it none.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Le fluide de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas.</translation>
+    </message>
+    <message>
+        <source>The piping class of the next pipe drawn, when its line gives it none. A class of the project gives its material and its PN.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>La classe de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas. Une classe du projet donne son matériau et sa PN.</translation>
+    </message>
+    <message>
+        <source>The material of the next pipe drawn, when its line gives it none.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Le matériau de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas.</translation>
+    </message>
+    <message>
+        <source>The nominal pressure of the next pipe drawn, when its line gives it none.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>La pression nominale de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas.</translation>
+    </message>
+    <message>
+        <source>The DN of the next pipe drawn, when its nozzles give it none: those of its material, in the range of its class.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Le DN de la prochaine tuyauterie tracée, quand ses piquages ne lui en donnent pas : ceux de son matériau, dans la plage de sa classe.</translation>
+    </message>
+    <message>
+        <source>The kind of line of the next pipe drawn, when it carries on no line.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Le type de ligne de la prochaine tuyauterie tracée, quand elle ne prolonge aucune ligne.</translation>
+    </message>
+    <message>
+        <source>The functional unit written on the next symbol placed which has a tag; the numbers come with Number.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>L&apos;unité fonctionnelle écrite sur le prochain symbole posé qui a un repère ; les numéros viennent avec Numéroter.</translation>
     </message>
 </context>
 </TS>

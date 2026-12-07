@@ -121,6 +121,7 @@
 #include "terminallist/terminalexportdialog.h"
 #include "ui/bomexportdialog.h"
 #include "ui/conductorcolortoolbutton.h"
+#include "ui/piddatabar.h"
 #include "ui/diagrambgcolorbutton.h"
 #include "ui/duplicatelabelsdialog.h"
 #include "ui/devicetypecheckdialog.h"
@@ -2446,6 +2447,11 @@ void QETDiagramEditor::setUpToolBar()
 		//the selected conductors and sets the colour of the next one drawn.
 	m_conductor_color_button = new ConductorColorToolButton(this, this);
 	add_widget(QStringLiteral("widget:conductor_color"), m_conductor_color_button);
+		//P&ID fork (step 9b-2a): the data of the next pipe
+	m_pid_data_bar = new PidDataBar(this);
+	for (const QString &id : PidDataBar::widgetIds()) {
+		add_widget(id, m_pid_data_bar->widget(id));
+	}
 
 	addToolBar(Qt::TopToolBarArea, main_tool_bar);
 	addToolBar(Qt::TopToolBarArea, view_tool_bar);
@@ -2462,6 +2468,10 @@ void QETDiagramEditor::setUpToolBar()
 	m_pid_tool_bar->setObjectName(QStringLiteral("pid"));
 	addToolBar(Qt::TopToolBarArea, m_pid_tool_bar);
 	m_pid_tool_bar->hide();
+	m_pid_data_tool_bar = new QToolBar(tr("P&&ID data", "toolbar title"), this);
+	m_pid_data_tool_bar->setObjectName(QStringLiteral("pid_data"));
+	addToolBar(Qt::TopToolBarArea, m_pid_data_tool_bar);
+	m_pid_data_tool_bar->hide();
 
 	DiagramToolbarSettings::markWindow(this);
 	rebuildToolBars();
@@ -2523,7 +2533,7 @@ void QETDiagramEditor::rebuildToolBars()
 	};
 	const QList<QToolBar *> built_in {main_tool_bar, view_tool_bar, diagram_tool_bar,
 					   m_add_item_tool_bar, m_connections_tool_bar, m_depth_tool_bar,
-					   m_pid_tool_bar};
+					   m_pid_tool_bar, m_pid_data_tool_bar};
 	for (QToolBar *toolbar : built_in + m_custom_tool_bars) {
 		DiagramToolbarSettings::fill(toolbar, DiagramToolbarSettings::ids(toolbar->objectName()), resolve);
 			//A click places the symbol, the arrow beside it chooses it
@@ -5127,6 +5137,10 @@ void QETDiagramEditor::slot_updateModeActions()
 
 	if (m_conductor_color_button) {
 		m_conductor_color_button->updateEnabledState();
+	}
+		//P&ID fork (step 9b-2a): the setting of the project shown
+	if (m_pid_data_bar) {
+		m_pid_data_bar->setProject(currentProject());
 	}
 }
 

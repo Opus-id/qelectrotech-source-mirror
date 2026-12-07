@@ -1,0 +1,82 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#include "pidnextpipe.h"
+
+#include "pidcodification.h"
+#include "qetproject.h"
+
+bool PidNextPipe::Setting::isEmpty() const
+{
+	return fluid.isEmpty() && piping_class.isEmpty() && material.isEmpty()
+			&& nominal_pressure.isEmpty() && !nominal.isSet() && line_kind.isEmpty()
+			&& unit.isEmpty();
+}
+
+bool PidNextPipe::Setting::operator==(const Setting &other) const
+{
+	return fluid == other.fluid && piping_class == other.piping_class
+			&& material == other.material && nominal_pressure == other.nominal_pressure
+			&& nominal == other.nominal && line_kind == other.line_kind && unit == other.unit;
+}
+
+PidNextPipe &PidNextPipe::instance()
+{
+	static PidNextPipe next;
+	return next;
+}
+
+PidNextPipe::Setting PidNextPipe::of(const QETProject *project)
+{
+	return instance().m_settings.value(project);
+}
+
+void PidNextPipe::set(QETProject *project, const Setting &setting)
+{
+	if (!project) {
+		return;
+	}
+	PidNextPipe &next = instance();
+	const bool known = next.m_settings.contains(project);
+	if (known && next.m_settings.value(project) == setting) {
+		return;
+	}
+	if (!known) {
+			//Forgotten with the project: another one may be given its address
+		const QETProject *key = project;
+		connect(project, &QObject::destroyed, &next, [key]() {
+			instance().m_settings.remove(key);
+		});
+	}
+	next.m_settings.insert(project, setting);
+	emit next.changed(project);
+}
+
+PidNextPipe::Setting PidNextPipe::withClass(Setting setting, const QString &code,
+											const PidCodification &codes)
+{
+	setting.piping_class = code;
+	if (const PidCodification::PipingClass *piping_class = codes.pipingClass(code)) {
+		if (!piping_class->material.isEmpty()) {
+			setting.material = piping_class->material;
+		}
+		if (!piping_class->nominal_pressure.isEmpty()) {
+			setting.nominal_pressure = piping_class->nominal_pressure;
+		}
+	}
+	return setting;
+}

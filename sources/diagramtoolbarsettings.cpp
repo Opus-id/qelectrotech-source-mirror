@@ -24,6 +24,7 @@
 
 #include <QApplication>
 #include <QCoreApplication>
+#include <QHash>
 #include <QSettings>
 #include <QToolBar>
 
@@ -60,8 +61,9 @@ QStringList DiagramToolbarSettings::builtInNames()
 		QStringLiteral("adding"),
 		QStringLiteral("connections"),
 		QStringLiteral("diagram_depth_toolbar"),
-			//P&ID fork (step 9b-2a): its tools
-		QStringLiteral("pid")};
+			//P&ID fork (step 9b-2a): its tools, the data of the next pipe
+		QStringLiteral("pid"),
+		QStringLiteral("pid_data")};
 }
 
 QString DiagramToolbarSettings::builtInTitle(const QString &name)
@@ -82,6 +84,8 @@ QString DiagramToolbarSettings::builtInTitle(const QString &name)
 		//title names it in a menu, has "P&&ID"
 	if (name == QLatin1String("pid"))
 		return QCoreApplication::translate("QETDiagramEditor", "P&ID", "toolbar title");
+	if (name == QLatin1String("pid_data"))
+		return QCoreApplication::translate("QETDiagramEditor", "P&ID data", "toolbar title");
 	return QString();
 }
 
@@ -266,6 +270,19 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			sep,
 			QStringLiteral("diagrameditor.select_by_criteria")};
 	}
+	if (name == QLatin1String("pid_data")) {
+			//P&ID fork (step 9b-2a): what the lists set (PidDataBar), the
+			//data of the pipe, then the unit of the symbols
+		return {QStringLiteral("widget:pid_data_title"),
+			QStringLiteral("widget:pid_fluid"),
+			QStringLiteral("widget:pid_class"),
+			QStringLiteral("widget:pid_material"),
+			QStringLiteral("widget:pid_pn"),
+			QStringLiteral("widget:pid_dn"),
+			QStringLiteral("widget:pid_line_kind"),
+			sep,
+			QStringLiteral("widget:pid_unit")};
+	}
 	return {};
 }
 
@@ -303,7 +320,16 @@ QStringList DiagramToolbarSettings::widgetIds()
 		QStringLiteral("widget:grid_step"),
 		QStringLiteral("widget:text_grid"),
 		QStringLiteral("widget:background_color"),
-		QStringLiteral("widget:conductor_color")};
+		QStringLiteral("widget:conductor_color"),
+			//P&ID fork (step 9b-2a): the "P&ID data" toolbar (PidDataBar)
+		QStringLiteral("widget:pid_data_title"),
+		QStringLiteral("widget:pid_fluid"),
+		QStringLiteral("widget:pid_class"),
+		QStringLiteral("widget:pid_material"),
+		QStringLiteral("widget:pid_pn"),
+		QStringLiteral("widget:pid_dn"),
+		QStringLiteral("widget:pid_line_kind"),
+		QStringLiteral("widget:pid_unit")};
 }
 
 bool DiagramToolbarSettings::isWidget(const QString &id)
@@ -323,6 +349,18 @@ QString DiagramToolbarSettings::widgetTitle(const QString &id)
 		return QCoreApplication::translate("DiagramToolbarSettings", "Sheet background color");
 	if (id == QLatin1String("widget:conductor_color"))
 		return QCoreApplication::translate("DiagramToolbarSettings", "Conductor color");
+		//P&ID fork (step 9b-2a)
+	const QHash<QString, const char *> pid {
+		{QStringLiteral("widget:pid_data_title"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: what they set")},
+		{QStringLiteral("widget:pid_fluid"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: fluid")},
+		{QStringLiteral("widget:pid_class"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: piping class")},
+		{QStringLiteral("widget:pid_material"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: material")},
+		{QStringLiteral("widget:pid_pn"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: nominal pressure")},
+		{QStringLiteral("widget:pid_dn"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: DN")},
+		{QStringLiteral("widget:pid_line_kind"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: kind of line")},
+		{QStringLiteral("widget:pid_unit"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: functional unit")}};
+	if (pid.contains(id))
+		return QCoreApplication::translate("DiagramToolbarSettings", pid.value(id));
 	return id;
 }
 

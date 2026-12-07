@@ -99,7 +99,7 @@ void PidInterfaceProfile::reload()
 
 QStringList PidInterfaceProfile::pidToolbars()
 {
-	return {QStringLiteral("pid")};
+	return {QStringLiteral("pid"), QStringLiteral("pid_data")};
 }
 
 QString PidInterfaceProfile::pidToolbarsShownKey()

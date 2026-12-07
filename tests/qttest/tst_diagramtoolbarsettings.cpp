@@ -169,12 +169,13 @@ private slots:
 		QCOMPARE(groups, expected);
 	}
 
-		/// The P&ID toolbar (step 9b-2a), the last built-in one: the pipe
+		/// The P&ID toolbars (step 9b-2a), the last built-in ones: the pipe
 		/// and designation tools, then the selection by criteria; none of
-		/// its commands on the Add toolbar
+		/// its commands on the Add toolbar. Then the "P&ID data" toolbar
 	void pidToolbar()
 	{
-		QCOMPARE(DiagramToolbarSettings::builtInNames().last(), QStringLiteral("pid"));
+		QCOMPARE(DiagramToolbarSettings::builtInNames().mid(DiagramToolbarSettings::builtInNames().size() - 2),
+			 (QStringList{QStringLiteral("pid"), QStringLiteral("pid_data")}));
 		QCOMPARE(DiagramToolbarSettings::builtInTitle(QStringLiteral("pid")), QStringLiteral("P&ID"));
 		const QStringList ids = DiagramToolbarSettings::defaultIds(QStringLiteral("pid"));
 		QCOMPARE(ids, (QStringList{QStringLiteral("diagrameditor.add_pipe"),

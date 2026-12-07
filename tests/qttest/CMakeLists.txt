@@ -794,6 +794,9 @@ qet_add_app_test(tst_piddesignationtool tst_piddesignationtool.cpp)
 # Step 10-h, E2: the section Line of the P&ID tab of an inline symbol, the
 # fields of the line written on the pipes either side of it.
 qet_add_app_test(tst_elementlinewidget tst_elementlinewidget.cpp)
+# Step 9b-2a: the "P&ID data" toolbar, the setting of the next pipe of each
+# project open, its lists filled from the codification.
+qet_add_app_test(tst_piddatabar tst_piddatabar.cpp)
 # The mirror of a P&ID symbol on its folio is about its hotspot, on the axis
 # of its line: a valve upside down stays on it. An electrical one keeps its
 # centre.

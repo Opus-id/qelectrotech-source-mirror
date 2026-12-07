@@ -360,6 +360,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/pidtag.h
   ${QET_DIR}/sources/pidvalvetag.cpp
   ${QET_DIR}/sources/pidvalvetag.h
+  ${QET_DIR}/sources/pidnextpipe.cpp
+  ${QET_DIR}/sources/pidnextpipe.h
   ${QET_DIR}/sources/piddataoptions.cpp
   ${QET_DIR}/sources/piddataoptions.h
   ${QET_DIR}/sources/pidduplicatetags.cpp
@@ -1162,6 +1164,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/elementterminalswidget.h
   ${QET_DIR}/sources/ui/multielementinfowidget.cpp
   ${QET_DIR}/sources/ui/multielementinfowidget.h
+  ${QET_DIR}/sources/ui/piddatabar.cpp
+  ${QET_DIR}/sources/ui/piddatabar.h
   ${QET_DIR}/sources/ui/pidselectiontagwidget.cpp
   ${QET_DIR}/sources/ui/pidselectiontagwidget.h
   ${QET_DIR}/sources/ui/pipepropertieswidget.cpp

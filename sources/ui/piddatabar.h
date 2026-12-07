@@ -1,0 +1,107 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#ifndef PIDDATABAR_H
+#define PIDDATABAR_H
+
+#include "pidnextpipe.h"
+
+#include <QComboBox>
+#include <QHash>
+#include <QObject>
+#include <QPointer>
+
+class QETProject;
+class QLabel;
+
+/**
+	@brief The PidCodeList class
+	A list of the "P&ID data" toolbar: closed, it shows the code alone
+	(Qt::UserRole + 1 of the item, its text without it), so that seven lists
+	hold on one toolbar; open, the code and the name, as the panel of a pipe
+	(decision of the user, 07/12/2026).
+*/
+class PidCodeList : public QComboBox
+{
+		Q_OBJECT
+
+	public:
+			/// The role of the text shown by the list closed
+		static constexpr int shortRole() { return Qt::UserRole + 1; }
+
+		explicit PidCodeList(QWidget *parent = nullptr);
+			/// The text the list shows closed
+		QString shownText() const;
+			/// The list open as wide as its longest item
+		void showPopup() override;
+
+	protected:
+		void paintEvent(QPaintEvent *event) override;
+};
+
+/**
+	@brief The PidDataBar class
+	The widgets of the "P&ID data" toolbar (step 9b-2a of the P&ID fork), as
+	Revit shows the properties of what comes next: a title, then seven lists,
+	Fluid, Piping class, Material, PN, DN, Kind of line and Unit, each with
+	its short title. They show and set what the next pipe drawn and the next
+	symbol placed in the project shown take (PidNextPipe): the codes of the
+	codification of the project, an empty entry first, which gives nothing.
+	A piping class of the project chosen gives its material and its PN; the
+	DN offered are those of the material, in the range of the class.
+	Each widget is one of the toolbar widgets of the window
+	(DiagramToolbarSettings::widgetIds()).
+*/
+class PidDataBar : public QObject
+{
+		Q_OBJECT
+
+	public:
+		enum Field { Fluid, PipingClass, Material, NominalPressure, Nominal, LineKind, Unit };
+
+		explicit PidDataBar(QWidget *parent);
+
+			/// The ids of its widgets, in their order: the title, then the
+			/// lists, in the order of Field
+		static QStringList widgetIds();
+			/// The id of the widget of the list @p field
+		static QString widgetId(Field field);
+		QWidget *widget(const QString &id) const { return m_widgets.value(id); }
+
+			/// Show the setting of @p project, nothing without one
+		void setProject(QETProject *project);
+		QETProject *project() const { return m_project; }
+
+			/// The list of @p field, and the title
+		QComboBox *list(Field field) const { return m_lists.value(field); }
+		QLabel *title() const { return m_title; }
+
+	private:
+		void fill();
+		void picked(Field field);
+		QString codeOf(Field field) const;
+		void select(QComboBox *list, const QVariant &data, const QString &text);
+		void showTip(Field field);
+
+		QPointer<QETProject> m_project;
+		QHash<QString, QWidget *> m_widgets;
+		QHash<Field, QComboBox *> m_lists;
+		QLabel *m_title = nullptr;
+		bool m_filling = false;
+};
+
+#endif // PIDDATABAR_H
