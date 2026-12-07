@@ -170,8 +170,9 @@ private slots:
 	}
 
 		/// The P&ID toolbars (step 9b-2a), the last built-in ones: the pipe
-		/// and designation tools, then the selection by criteria; none of
-		/// its commands on the Add toolbar. Then the "P&ID data" toolbar
+		/// and designation tools, Match and Apply (step 9b-2b), then the
+		/// selection by criteria; none of its commands on the Add toolbar.
+		/// Then the "P&ID data" toolbar
 	void pidToolbar()
 	{
 		QCOMPARE(DiagramToolbarSettings::builtInNames().mid(DiagramToolbarSettings::builtInNames().size() - 2),
@@ -181,10 +182,15 @@ private slots:
 		QCOMPARE(ids, (QStringList{QStringLiteral("diagrameditor.add_pipe"),
 					   QStringLiteral("diagrameditor.add_pipe_designation"),
 					   DiagramToolbarSettings::separatorId(),
+					   QStringLiteral("diagrameditor.add_pipe_match"),
+					   QStringLiteral("diagrameditor.add_pipe_apply"),
+					   DiagramToolbarSettings::separatorId(),
 					   QStringLiteral("diagrameditor.select_by_criteria")}));
 		const QStringList adding = DiagramToolbarSettings::defaultIds(QStringLiteral("adding"));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe")));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_designation")));
+		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_match")));
+		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_apply")));
 	}
 
 		/// The revision cloud and the review note are drawn like the
