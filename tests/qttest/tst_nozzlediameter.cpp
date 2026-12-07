@@ -4662,9 +4662,29 @@ class tst_nozzlediameter : public QObject
 			properties.m_pipe.outside = PipeDiameter::outside(90);
 			right->setProperties(properties);
 			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×90"));
-				// a size of its own on a side is written as it is
+				// a DN of its own on a side whose material has no such size:
+				// written as it is
 			reducer->setNozzleDiameters({{QStringLiteral("N2"), PipeDiameter::nominal(65)}});
 			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×DN 65"));
+				// a DN of its own, that of its pipe: the outside diameter of
+				// the pipe; another DN of the material: its outside diameter
+				// (decision of the user, 07/12/2026)
+			reducer->setNozzleDiameters({{QStringLiteral("N2"), PipeDiameter::nominal(80)}});
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×90"));
+			reducer->setNozzleDiameters({{QStringLiteral("N1"), PipeDiameter::nominal(100)},
+										 {QStringLiteral("N2"), PipeDiameter::nominal(80)}});
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×90"));
+				// an outside diameter of its own stays as it is
+			reducer->setNozzleDiameters({{QStringLiteral("N2"), PipeDiameter::outside(110)}});
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×110"));
+				// a DN of its own of several outside diameters, none by
+				// default: the first one, the smallest
+			PidCodification wider = codification;
+			wider.materials = {plasticOf(QStringLiteral("M01"), {{900, 80}, {1250, 100}, {1100, 100}})};
+			project.setPidCodification(wider);
+			reducer->setNozzleDiameters({{QStringLiteral("N2"), PipeDiameter::nominal(100)}});
+			QCOMPARE(label->toPlainText(), QStringLiteral("Ø 110×110"));
+			project.setPidCodification(codification);
 			reducer->setNozzleDiameters(NozzleDiameters());
 			setDn(left, 100);
 			setDn(right, 80);

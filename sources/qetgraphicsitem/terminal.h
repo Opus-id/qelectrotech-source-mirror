@@ -303,8 +303,13 @@ class Terminal : public QGraphicsObject
 			/// The size of this nozzle as its pipe names it: diameterText(),
 			/// but the outside diameter of a pipe whose material names its
 			/// pipes so ("Ø 125" for a PE of DN 100,
-			/// PipeProperties::writtenSize()). A size of its own stays as
-			/// it is. What a reducer writes (Element::reducerSizesText())
+			/// PipeProperties::writtenSize()). An outside diameter or a
+			/// thread of its own stays as it is; a DN of its own on such a
+			/// pipe is written by its outside diameter: that of the pipe
+			/// when it has this DN, else the one of the material
+			/// (PidCodification::outsideOf()), else the first of its outside
+			/// diameters of this DN, else the DN. What a reducer
+			/// writes (Element::reducerSizesText())
 		QString writtenSizeText() const;
 			/// The text shown at this terminal: its name, and the DN of a nozzle
 		QString labelText() const;

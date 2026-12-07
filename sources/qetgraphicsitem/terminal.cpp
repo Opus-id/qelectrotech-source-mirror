@@ -2896,24 +2896,45 @@ QString Terminal::diameterText() const
 
 QString Terminal::writtenSizeText() const
 {
-	if (!ownDiameter().isSet())
+		//An outside diameter or a thread of its own: as it is
+	const PipeDiameter own = ownDiameter();
+	if (own.isSet() && !own.isNominal()) {
+		return diameterText();
+	}
+	const Conductor *pipe = nullptr;
+	if (!pipeDiameter(&pipe).isSet() || !pipe) {
+		return diameterText();
+	}
+	static const PidCodification none;
+	const Diagram *folio = diagram();
+	const PidCodification &codification = folio && folio->project()
+			? folio->project()->pidCodification() : none;
+	const PipeProperties properties = pipe->properties().m_pipe;
+	const bool by_outside = codification.outsideDiameterFor(properties.material);
+	if (!own.isSet())
 	{
-		const Conductor *pipe = nullptr;
-		if (pipeDiameter(&pipe).isSet() && pipe)
-		{
-			static const PidCodification none;
-			const Diagram *folio = diagram();
-			const PidCodification &codification = folio && folio->project()
-					? folio->project()->pidCodification() : none;
-			const PipeProperties properties = pipe->properties().m_pipe;
-			const PipeDiameter written = properties.writtenSize(
-						codification.outsideDiameterFor(properties.material));
-			if (written.isOutside()) {
-				return codification.text(written, properties.material);
-			}
+		const PipeDiameter written = properties.writtenSize(by_outside);
+		return written.isOutside() ? codification.text(written, properties.material)
+								   : diameterText();
+	}
+		//A DN of its own on a pipe named by its outside diameter: written by
+		//an outside diameter in every case (decision of the user,
+		//07/12/2026): that of the pipe when it has this DN, else the one the
+		//material gives this DN without a question, else the first of its
+		//outside diameters of this DN; the DN only when the material has none
+	if (!by_outside) {
+		return diameterText();
+	}
+	PipeDiameter outside = properties.nominal == own && properties.outside.isOutside()
+						   ? properties.outside
+						   : codification.outsideOf(own, properties.material);
+	if (!outside.isOutside()) {
+		const QList<PipeDiameter> outsides = codification.outsidesOf(own, properties.material);
+		if (!outsides.isEmpty()) {
+			outside = outsides.first();
 		}
 	}
-	return diameterText();
+	return outside.isOutside() ? codification.text(outside, properties.material) : diameterText();
 }
 
 QLocale Terminal::sizeLocale() const
