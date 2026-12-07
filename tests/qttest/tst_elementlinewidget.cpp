@@ -328,6 +328,19 @@ class tst_elementlinewidget : public QObject
 			QCOMPARE(b->properties().m_pipe.nominal, PipeDiameter::nominal(100));
 			QCOMPARE(diameter->lineEdit()->text(), QStringLiteral("DN 100 / DN 80"));
 			QVERIFY(!diameter->isEnabled());
+
+				// written as its section Nozzles writes them: DN 65, not the
+				// "DN 60/65" of a pipe without material of a project which
+				// says them equal
+			const PidCodification before = m_project.pidCodification();
+			PidCodification codes = before;
+			QVERIFY(codes.addEqualNominals(60, 65));
+			m_project.setPidCodification(codes);
+			sizes.insert(QStringLiteral("N2"), PipeDiameter::nominal(65));
+			e[1]->setNozzleDiameters(sizes);
+			section.updateUi();
+			QCOMPARE(diameter->lineEdit()->text(), QStringLiteral("DN 65 / DN 80"));
+			m_project.setPidCodification(before);
 		}
 
 			// A spec break: the piping class, material and nominal pressure of

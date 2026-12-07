@@ -171,12 +171,12 @@ void ElementLineWidget::fixFields()
 
 	if (reducer) {
 		m_page->setFixed(Field::Diameter, [symbol, codes]() {
-			const PidCodification codification = codes();
-			return bySide(sides(symbol), [&codification](const Terminal *side, const Conductor *pipe) {
+				//As its section Nozzles writes them: "DN 65", never the
+				//equal DN of a pipe without material, "DN 60/65"
+			const QLocale locale = codes().locale();
+			return bySide(sides(symbol), [&locale](const Terminal *side, const Conductor *) {
 				const PipeDiameter size = side->diameter(false);
-				return size.isSet() ? codification.text(size, pipe ? pipe->properties().m_pipe.material
-																	: QString())
-									: QString();
+				return size.isSet() ? size.text(locale) : QString();
 			});
 		}, tr("The two sizes of the reducer, the large side first: they are typed in its section "
 			  "Nozzles."));
