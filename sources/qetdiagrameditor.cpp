@@ -2452,6 +2452,10 @@ void QETDiagramEditor::setUpToolBar()
 	for (const QString &id : PidDataBar::widgetIds()) {
 		add_widget(id, m_pid_data_bar->widget(id));
 	}
+		//What a change of the selection says, as its panel would
+	connect(m_pid_data_bar, &PidDataBar::said, this, [this](const QString &message) {
+		statusBar()->showMessage(message, 10000);
+	});
 
 	addToolBar(Qt::TopToolBarArea, main_tool_bar);
 	addToolBar(Qt::TopToolBarArea, view_tool_bar);
@@ -5138,9 +5142,12 @@ void QETDiagramEditor::slot_updateModeActions()
 	if (m_conductor_color_button) {
 		m_conductor_color_button->updateEnabledState();
 	}
-		//P&ID fork (step 9b-2a): the setting of the project shown
+		//P&ID fork (step 9b-2a): the setting of the project shown, and the
+		//selection of its folio shown
 	if (m_pid_data_bar) {
 		m_pid_data_bar->setProject(currentProject());
+		DiagramView *view = currentDiagramView();
+		m_pid_data_bar->setDiagram(view ? view->diagram() : nullptr);
 	}
 }
 
@@ -5285,6 +5292,11 @@ void QETDiagramEditor::addProjectView(ProjectView *project_view)
 
 	//Highlight the current page
 	connect(project_view, &ProjectView::diagramActivated, this, [this](DiagramView *dv) {
+			//P&ID fork (step 9b-2a): the selection of the folio shown
+		if (m_pid_data_bar && dv && dv->diagram()
+			&& dv->diagram()->project() == m_pid_data_bar->project()) {
+			m_pid_data_bar->setDiagram(dv->diagram());
+		}
 		if (dv && dv->diagram() && pa) {
 			// 1. Find the item in the tree that corresponds to this diagram
 			QTreeWidgetItem *item = pa->elementsPanel().getItemForDiagram(dv->diagram());

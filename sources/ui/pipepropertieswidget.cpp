@@ -1099,6 +1099,76 @@ bool PipePropertiesWidget::giveClassIn(const QString &code, QUndoCommand *parent
 }
 
 /**
+	@brief PipePropertiesWidget::saidIn
+	See the declaration
+*/
+bool PipePropertiesWidget::saidIn(const QString &note, const QUndoCommand *parent, int before)
+{
+	m_refused = note;
+		//What the change does, not what is wrong before it, which the
+		//pipes still say until the step is pushed
+	m_diameter_message->setText(m_refused);
+	return parent && parent->childCount() > before;
+}
+
+/**
+	@brief PipePropertiesWidget::giveFluidIn
+	See the declaration. As a fluid chosen in its list.
+*/
+bool PipePropertiesWidget::giveFluidIn(const QString &value, QUndoCommand *parent)
+{
+	const int before = parent ? parent->childCount() : 0;
+	const QString note = lineNote([](const PipeProperties &p) { return p.fluid; }, value, Reach::Fluid);
+	applyChange([value](PipeProperties &p) { p.fluid = value; }, Reach::Fluid, parent);
+	return saidIn(note, parent, before);
+}
+
+/**
+	@brief PipePropertiesWidget::giveMaterialIn
+	See the declaration. As materialEdited().
+*/
+bool PipePropertiesWidget::giveMaterialIn(const QString &value, QUndoCommand *parent)
+{
+	const int before = parent ? parent->childCount() : 0;
+	QStringList notes;
+	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, value);
+	changeSpec(value, true, nullptr, notes, parent);
+	if (!line_note.isEmpty()) {
+		notes << line_note;
+	}
+	return saidIn(notes.join(QLatin1Char('\n')), parent, before);
+}
+
+/**
+	@brief PipePropertiesWidget::givePressureIn
+	See the declaration. As the nominal pressure typed in its field.
+*/
+bool PipePropertiesWidget::givePressureIn(const QString &value, QUndoCommand *parent)
+{
+	const int before = parent ? parent->childCount() : 0;
+	const QString text = value.trimmed();
+	const QString note = lineNote([](const PipeProperties &p) { return p.nominal_pressure; },
+								  text, Reach::Spec);
+	applyChange([text](PipeProperties &p) { p.nominal_pressure = text; }, Reach::Spec, parent);
+	return saidIn(note, parent, before);
+}
+
+/**
+	@brief PipePropertiesWidget::giveLineKindIn
+	See the declaration. As a kind chosen in its list.
+*/
+bool PipePropertiesWidget::giveLineKindIn(const QString &value, QUndoCommand *parent)
+{
+	const int before = parent ? parent->childCount() : 0;
+	const PipeProperties::LineKind kind = PipeProperties::lineKindFromString(value);
+	const QString note = lineNote(
+				[](const PipeProperties &p) { return PipeProperties::lineKindToString(p.line_kind); },
+				PipeProperties::lineKindToString(kind), Reach::LineKind);
+	applyChange([kind](PipeProperties &p) { p.line_kind = kind; }, Reach::LineKind, parent);
+	return saidIn(note, parent, before);
+}
+
+/**
 	@brief PipePropertiesWidget::changeSpec
 	See the declaration
 */

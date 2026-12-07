@@ -25,6 +25,9 @@
 #include <QObject>
 #include <QPointer>
 
+class Conductor;
+class Diagram;
+class Element;
 class QETProject;
 class QLabel;
 
@@ -65,6 +68,20 @@ class PidCodeList : public QComboBox
 	DN offered are those of the material, in the range of the class.
 	Each widget is one of the toolbar widgets of the window
 	(DiagramToolbarSettings::widgetIds()).
+
+	With something selected on the folio shown, as the Properties palette of
+	Revit (decision of 06/12/2026): the lists show what the selection has in
+	common, none for a field which differs, and a choice changes it only, by
+	the functions of its panels: the pipes selected, and the line of an
+	inline symbol selected (ElementLineWidget::linePipes()), as the page of a
+	pipe line does (PipePropertiesWidget), their line following; the symbols
+	which have a tag, their unit, as the page of a selection does
+	(PidSelectionTagWidget), nothing numbered. The setting of the next pipe
+	is left as it is, and shown again once nothing is selected. A list which
+	means nothing for the selection is greyed, the empty entry changes
+	nothing (decisions of 07/12/2026); so are the DN for a reducer, and the
+	class, material and PN for a spec break, which the symbol breaks by
+	nature. Nothing for a wire or an electrical symbol.
 */
 class PidDataBar : public QObject
 {
@@ -85,10 +102,24 @@ class PidDataBar : public QObject
 			/// Show the setting of @p project, nothing without one
 		void setProject(QETProject *project);
 		QETProject *project() const { return m_project; }
+			/// Follow the selection of @p diagram, the folio shown, a folio
+			/// of the project shown (setProject())
+		void setDiagram(Diagram *diagram);
 
 			/// The list of @p field, and the title
 		QComboBox *list(Field field) const { return m_lists.value(field); }
 		QLabel *title() const { return m_title; }
+
+			/// Something is selected: the lists show it and change it
+		bool editsSelection() const { return m_editing; }
+			/// The pipes a choice changes, with their line, and the symbols
+			/// whose unit it changes
+		QList<Conductor *> editedPipes() const;
+		QList<Element *> editedSymbols() const;
+
+	signals:
+			/// What a change of the selection says, as its panel would
+		void said(const QString &message);
 
 	private:
 		void fill();
@@ -96,12 +127,36 @@ class PidDataBar : public QObject
 		QString codeOf(Field field) const;
 		void select(QComboBox *list, const QVariant &data, const QString &text);
 		void showTip(Field field);
+		bool fieldEnabled(Field field) const;
+			/// What is selected read again: the pipes and symbols edited,
+			/// what they share
+		void readSelection();
+			/// readSelection() once what changes them is done
+		void readLater();
+			/// A choice in the list of @p field given to the selection
+		void changeSelection(Field field);
 
 		QPointer<QETProject> m_project;
 		QHash<QString, QWidget *> m_widgets;
 		QHash<Field, QComboBox *> m_lists;
 		QLabel *m_title = nullptr;
 		bool m_filling = false;
+
+		QWidget *m_window = nullptr;
+		QPointer<Diagram> m_diagram;
+		bool m_editing = false;
+		QList<QPointer<Conductor>> m_pipes;
+		QList<QPointer<Element>> m_symbols;
+			/// The pipes and the symbols selected, which the title counts
+		int m_pipes_selected = 0;
+		int m_symbols_selected = 0;
+			/// A reducer, a spec break among the symbols selected
+		bool m_reducer = false;
+		bool m_spec_break = false;
+			/// What the selection shares, and the fields where it differs
+		PidNextPipe::Setting m_shared;
+		QList<Field> m_mixed;
+		bool m_read_pending = false;
 };
 
 #endif // PIDDATABAR_H

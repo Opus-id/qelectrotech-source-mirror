@@ -42938,5 +42938,76 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <comment>P&amp;ID data toolbar</comment>
         <translation>L&apos;unité fonctionnelle écrite sur le prochain symbole posé qui a un repère ; les numéros viennent avec Numéroter.</translation>
     </message>
+    <message numerus="yes">
+        <source>%n pipe(s)</source>
+        <comment>P&amp;ID data toolbar, selection</comment>
+        <translation>
+            <numerusform>%n tuyauterie</numerusform>
+            <numerusform>%n tuyauteries</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n symbol(s)</source>
+        <comment>P&amp;ID data toolbar, selection</comment>
+        <translation>
+            <numerusform>%n symbole</numerusform>
+            <numerusform>%n symboles</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>Selection: nothing to change here</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Sélection : rien à modifier ici</translation>
+    </message>
+    <message>
+        <source>Selection: %1</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Sélection : %1</translation>
+    </message>
+    <message>
+        <source>The lists show what the selection has in common, none where it differs, and a choice changes it as its panel would: the pipe lines with their line, the symbols their unit, nothing numbered. The next pipe keeps its setting, shown again once nothing is selected.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Les listes montrent ce que la sélection a en commun, rien là où elle diffère, et un choix la modifie comme son panneau le ferait : les tuyauteries avec leur ligne, les symboles leur unité, sans rien numéroter. La prochaine tuyauterie garde son réglage, montré de nouveau quand rien n&apos;est sélectionné.</translation>
+    </message>
+    <message>
+        <source>No symbol of the selection has a tag.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Aucun symbole de la sélection n&apos;a de repère.</translation>
+    </message>
+    <message>
+        <source>The functional unit of the symbols selected which have a tag; nothing is numbered.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>L&apos;unité fonctionnelle des symboles sélectionnés qui ont un repère ; rien n&apos;est numéroté.</translation>
+    </message>
+    <message>
+        <source>No pipe line in the selection, nor any inline symbol on one.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Aucune tuyauterie dans la sélection, ni aucun symbole en ligne sur une tuyauterie.</translation>
+    </message>
+    <message>
+        <source>A reducer is selected: its two DN are typed in its section Nozzles.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Une réduction est sélectionnée : ses deux DN se saisissent dans sa section Piquages.</translation>
+    </message>
+    <message>
+        <source>A spec break is selected: either side of it has its own, typed on a pipe line of that side.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Une rupture de spécification est sélectionnée : chaque côté a la sienne, saisie sur une tuyauterie de ce côté.</translation>
+    </message>
+    <message>
+        <source>Given to the pipe lines selected and to their line, as from their panel; the empty entry changes nothing.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Donné aux tuyauteries sélectionnées et à leur ligne, comme depuis leur panneau ; l&apos;entrée vide ne change rien.</translation>
+    </message>
+    <message>
+        <source>The selection has several values.</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>La sélection a plusieurs valeurs.</translation>
+    </message>
+    <message>
+        <source>Change the properties of a pipe line</source>
+        <comment>P&amp;ID data toolbar</comment>
+        <translation>Modifier les propriétés d&apos;une tuyauterie</translation>
+    </message>
 </context>
 </TS>

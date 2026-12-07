@@ -265,6 +265,21 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// added to it, nothing is pushed. What is said of it is then in
 			/// diameterMessage(). @return false when nothing changed.
 		bool giveClassIn(const QString &code, QUndoCommand *parent);
+			/// Give the line of the pipes edited the fluid, the material, the
+			/// nominal pressure or the kind of line (a word of
+			/// PipeProperties::LineKind) @p value, as when it is chosen or
+			/// typed in its field (the same reach, the same questions), in
+			/// the step @p parent: the commands are added to it, nothing is
+			/// pushed. What is said of it is then in diameterMessage().
+			/// @return false when nothing changed (the "P&ID data" toolbar on
+			/// a selection, step 9b-2a)
+		bool giveFluidIn(const QString &value, QUndoCommand *parent);
+		bool giveMaterialIn(const QString &value, QUndoCommand *parent);
+		bool givePressureIn(const QString &value, QUndoCommand *parent);
+		bool giveLineKindIn(const QString &value, QUndoCommand *parent);
+			/// What the last of these changes said, its notes or why it was
+			/// refused, without what was wrong before it
+		QString lastNote() const { return m_refused; }
 			/// The text under the field of the diameter: a value refused, or
 			/// one which is not in the lists of the project or which does not
 			/// suit the material
@@ -283,6 +298,11 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 		}
 
 	private:
+			/// What the give...In() functions end with: @p note said under
+			/// the field of the diameter; whether commands were added to
+			/// @p parent since it had @p before
+		bool saidIn(const QString &note, const QUndoCommand *parent, int before);
+
 		Fields m_fields = Fields::All;
 			/// The fields shown read only, what they show, and the tool tip
 			/// each had before (setFixed())

@@ -17,10 +17,17 @@
 */
 #include "piddatabar.h"
 
+#include "../diagram.h"
 #include "../pidcodification.h"
+#include "../pidtag.h"
 #include "../pidtooltip.h"
 #include "../pipeproperties.h"
+#include "../qetgraphicsitem/conductor.h"
+#include "../qetgraphicsitem/element.h"
 #include "../qetproject.h"
+#include "elementlinewidget.h"
+#include "pidselectiontagwidget.h"
+#include "pipepropertieswidget.h"
 
 #include <QAbstractItemView>
 #include <QHBoxLayout>
@@ -29,6 +36,11 @@
 #include <QStyle>
 #include <QStyleOptionComboBox>
 #include <QStylePainter>
+#include <QTimer>
+#include <QUndoCommand>
+#include <QUndoStack>
+
+#include <functional>
 
 PidCodeList::PidCodeList(QWidget *parent) :
 	QComboBox(parent)
@@ -74,15 +86,12 @@ void PidCodeList::paintEvent(QPaintEvent *event)
 }
 
 PidDataBar::PidDataBar(QWidget *parent) :
-	QObject(parent)
+	QObject(parent),
+	m_window(parent)
 {
 	m_title = new QLabel(tr("Next pipe", "P&ID data toolbar"), parent);
 	m_title->setObjectName(QStringLiteral("pid_data_title"));
 	m_title->setContentsMargins(4, 0, 4, 0);
-	m_title->setToolTip(PidToolTip::wrapped(
-		tr("The lists set what the next pipe drawn and the next symbol placed in this "
-		   "project take, for the time of the session. A pipe takes first what its line "
-		   "gives it: the lists fill what is left empty.", "P&ID data toolbar")));
 	m_widgets.insert(widgetIds().first(), m_title);
 
 	const QList<QPair<Field, QString>> titles {
@@ -163,7 +172,175 @@ void PidDataBar::setProject(QETProject *project)
 	if (m_project) {
 		connect(m_project, &QETProject::pidCodificationChanged, this, &PidDataBar::fill);
 	}
+		//A folio of another project is not followed
+	readSelection();
+}
+
+/**
+	@brief PidDataBar::setDiagram
+	See the declaration
+*/
+void PidDataBar::setDiagram(Diagram *diagram)
+{
+	if (diagram == m_diagram) {
+		return;
+	}
+	if (m_diagram) {
+		disconnect(m_diagram, &QGraphicsScene::selectionChanged, this, nullptr);
+	}
+	m_diagram = diagram;
+	if (m_diagram) {
+		connect(m_diagram, &QGraphicsScene::selectionChanged, this, &PidDataBar::readSelection);
+	}
+	readSelection();
+}
+
+QList<Conductor *> PidDataBar::editedPipes() const
+{
+	QList<Conductor *> pipes;
+	for (const QPointer<Conductor> &pipe : m_pipes) {
+		if (pipe) pipes << pipe;
+	}
+	return pipes;
+}
+
+QList<Element *> PidDataBar::editedSymbols() const
+{
+	QList<Element *> symbols;
+	for (const QPointer<Element> &symbol : m_symbols) {
+		if (symbol) symbols << symbol;
+	}
+	return symbols;
+}
+
+/**
+	@brief PidDataBar::readSelection
+	See the declaration. Only the folio shown: no other folio is built.
+*/
+void PidDataBar::readSelection()
+{
+	m_read_pending = false;
+	for (const QPointer<Conductor> &pipe : std::as_const(m_pipes)) {
+		if (pipe) disconnect(pipe, nullptr, this, nullptr);
+	}
+	for (const QPointer<Element> &symbol : std::as_const(m_symbols)) {
+		if (symbol) disconnect(symbol, nullptr, this, nullptr);
+	}
+	m_pipes.clear();
+	m_symbols.clear();
+	m_pipes_selected = m_symbols_selected = 0;
+	m_reducer = m_spec_break = false;
+	m_shared = PidNextPipe::Setting();
+	m_mixed.clear();
+
+	const QList<QGraphicsItem *> items = m_diagram && m_project && m_diagram->project() == m_project
+										 ? m_diagram->selectedItems() : QList<QGraphicsItem *>();
+	m_editing = !items.isEmpty();
+	QList<Conductor *> pipes;
+	auto addPipe = [&pipes](Conductor *pipe) {
+		if (!pipes.contains(pipe)) pipes << pipe;
+	};
+	QList<Element *> symbols;
+	for (QGraphicsItem *item : items)
+	{
+		if (item->type() == Conductor::Type) {
+			auto *conductor = static_cast<Conductor *>(item);
+			if (conductor->medium() == TerminalData::Pipe) {
+				++m_pipes_selected;
+				addPipe(conductor);
+			}
+			continue;
+		}
+		if (item->type() != Element::Type) {
+			continue;
+		}
+		auto *element = static_cast<Element *>(item);
+			//An inline symbol for its line, a symbol which has a tag for
+			//its unit
+		const QList<Conductor *> line = ElementLineWidget::linePipes(element);
+		const bool tagged = !PidSelectionTagWidget::taggedElements({element}).isEmpty();
+		if (line.isEmpty() && !tagged) {
+			continue;
+		}
+		++m_symbols_selected;
+		if (tagged) {
+			symbols << element;
+		}
+		for (Conductor *pipe : line) {
+			addPipe(pipe);
+		}
+		if (!line.isEmpty()) {
+			m_reducer = m_reducer || element->isReducer();
+			m_spec_break = m_spec_break || element->isSpecBreak();
+		}
+	}
+
+		//What they share, none where they differ
+	auto shared = [this, &pipes](Field field, const std::function<QString(const PipeProperties &)> &get) {
+		QString value;
+		for (int i = 0 ; i < pipes.size() ; ++i) {
+			const QString own = get(pipes.at(i)->properties().m_pipe);
+			if (i == 0) {
+				value = own;
+			} else if (own != value) {
+				m_mixed << field;
+				return QString();
+			}
+		}
+		return value;
+	};
+	m_shared.fluid = shared(Fluid, [](const PipeProperties &p) { return p.fluid; });
+	m_shared.piping_class = shared(PipingClass, [](const PipeProperties &p) { return p.piping_class; });
+	m_shared.material = shared(Material, [](const PipeProperties &p) { return p.material; });
+	m_shared.nominal_pressure = shared(NominalPressure,
+									   [](const PipeProperties &p) { return p.nominal_pressure; });
+	const QString nominal = shared(Nominal, [](const PipeProperties &p) {
+		return p.nominal.isSet() ? QString::number(p.nominal.tenths()) : QString();
+	});
+	if (!nominal.isEmpty()) {
+		m_shared.nominal = PipeDiameter::fromTenths(PipeDiameter::Nominal, nominal.toInt());
+	}
+	m_shared.line_kind = shared(LineKind, [](const PipeProperties &p) {
+		return PipeProperties::lineKindToString(p.line_kind);
+	});
+	for (int i = 0 ; i < symbols.size() ; ++i) {
+		const QString own = symbols.at(i)->elementInformations().value(PidTag::unitKey()).toString();
+		if (i == 0) {
+			m_shared.unit = own;
+		} else if (own != m_shared.unit) {
+			m_mixed << Unit;
+			m_shared.unit.clear();
+			break;
+		}
+	}
+
+		//Undone, redone, changed by a panel: shown again
+	for (Conductor *pipe : std::as_const(pipes)) {
+		m_pipes << pipe;
+		connect(pipe, &Conductor::propertiesChange, this, &PidDataBar::readLater);
+	}
+	for (Element *symbol : std::as_const(symbols)) {
+		m_symbols << symbol;
+		connect(symbol, &Element::elementInfoChange, this, &PidDataBar::readLater);
+	}
 	fill();
+}
+
+/**
+	@brief PidDataBar::readLater
+	See the declaration
+*/
+void PidDataBar::readLater()
+{
+	if (m_read_pending) {
+		return;
+	}
+	m_read_pending = true;
+	QTimer::singleShot(0, this, [this]() {
+		if (m_read_pending) {
+			readSelection();
+		}
+	});
 }
 
 /**
@@ -190,7 +367,8 @@ void PidDataBar::fill()
 {
 	m_filling = true;
 	const PidCodification codes = m_project ? m_project->pidCodification() : PidCodification();
-	const PidNextPipe::Setting setting = PidNextPipe::of(m_project);
+		//What the selection shares, or the setting of the next pipe
+	const PidNextPipe::Setting setting = m_editing ? m_shared : PidNextPipe::of(m_project);
 	const QString none = tr("(None)");
 	const auto addEntries = [](QComboBox *list, const QList<PidCodification::Entry> &entries) {
 		for (const PidCodification::Entry &entry : entries) {
@@ -283,6 +461,15 @@ void PidDataBar::fill()
 	addEntries(units, codes.functional_units);
 	select(units, setting.unit, notInProject(setting.unit));
 
+		//A field which differs in the selection shows none
+	for (Field field : std::as_const(m_mixed)) {
+		QComboBox *list = m_lists.value(field);
+		list->setCurrentIndex(-1);
+		if (list->isEditable()) {
+			list->setEditText(QString());
+		}
+	}
+
 	int widest = 0;
 	for (auto it = m_lists.cbegin() ; it != m_lists.cend() ; ++it)
 	{
@@ -291,13 +478,63 @@ void PidDataBar::fill()
 			widest = qMax(widest, list->itemData(i, PidCodeList::shortRole()).toString().size());
 		}
 		list->setMinimumContentsLength(qMax(4, widest));
-		list->setEnabled(!m_project.isNull());
+		list->setEnabled(fieldEnabled(it.key()));
 		showTip(it.key());
 		widest = 0;
 		list->blockSignals(false);
 	}
+
 	m_title->setEnabled(!m_project.isNull());
+	if (!m_editing) {
+		m_title->setText(tr("Next pipe", "P&ID data toolbar"));
+		m_title->setToolTip(PidToolTip::wrapped(
+			tr("The lists set what the next pipe drawn and the next symbol placed in this "
+			   "project take, for the time of the session. A pipe takes first what its line "
+			   "gives it: the lists fill what is left empty.", "P&ID data toolbar")));
+	} else {
+		QStringList counted;
+		if (m_pipes_selected) {
+			counted << tr("%n pipe(s)", "P&ID data toolbar, selection", m_pipes_selected);
+		}
+		if (m_symbols_selected) {
+			counted << tr("%n symbol(s)", "P&ID data toolbar, selection", m_symbols_selected);
+		}
+		m_title->setText(counted.isEmpty()
+						 ? tr("Selection: nothing to change here", "P&ID data toolbar")
+						 : tr("Selection: %1", "P&ID data toolbar").arg(counted.join(QStringLiteral(", "))));
+		m_title->setToolTip(PidToolTip::wrapped(
+			tr("The lists show what the selection has in common, none where it differs, and a "
+			   "choice changes it as its panel would: the pipe lines with their line, the symbols "
+			   "their unit, nothing numbered. The next pipe keeps its setting, shown again once "
+			   "nothing is selected.", "P&ID data toolbar")));
+	}
 	m_filling = false;
+}
+
+/**
+	@brief PidDataBar::fieldEnabled
+	@return whether the list of @p field may be used: with a project; with a
+	selection, when it means something for it
+*/
+bool PidDataBar::fieldEnabled(Field field) const
+{
+	if (!m_project) {
+		return false;
+	}
+	if (!m_editing) {
+		return true;
+	}
+	switch (field) {
+		case Unit: return !m_symbols.isEmpty();
+			//What a symbol selected breaks by nature
+		case Nominal: return !m_pipes.isEmpty() && !m_reducer;
+		case PipingClass:
+		case Material:
+		case NominalPressure: return !m_pipes.isEmpty() && !m_spec_break;
+		case Fluid:
+		case LineKind: return !m_pipes.isEmpty();
+	}
+	return false;
 }
 
 /**
@@ -322,6 +559,10 @@ void PidDataBar::picked(Field field)
 	if (m_filling || !m_project) {
 		return;
 	}
+	if (m_editing) {
+		changeSelection(field);
+		return;
+	}
 	PidNextPipe::Setting setting = PidNextPipe::of(m_project);
 	const QString code = codeOf(field);
 	switch (field) {
@@ -342,6 +583,72 @@ void PidDataBar::picked(Field field)
 	PidNextPipe::set(m_project, setting);
 		//Shown again even when nothing changed: a code typed and cleared
 	fill();
+}
+
+/**
+	@brief PidDataBar::changeSelection
+	See the declaration. One undo step, as the panel makes; what it says goes
+	to said(). The empty entry, or a field left without a value, changes
+	nothing: the panel clears a value (decision of 07/12/2026).
+*/
+void PidDataBar::changeSelection(Field field)
+{
+	QComboBox *list = m_lists.value(field);
+	const QString code = codeOf(field);
+	if (code.isEmpty() || !fieldEnabled(field)) {
+		fill();
+		return;
+	}
+
+	if (field == Unit)
+	{
+		const QList<Element *> symbols = editedSymbols();
+		Diagram *diagram = symbols.isEmpty() ? nullptr : symbols.first()->diagram();
+		if (diagram) {
+			PidSelectionTagWidget page(symbols, 0, m_window);
+			page.setUnitText(code);
+			if (QUndoCommand *undo = page.associatedUndo()) {
+				diagram->undoStack().push(undo);
+			}
+		}
+		readSelection();
+		return;
+	}
+
+	const QList<Conductor *> pipes = editedPipes();
+	Diagram *diagram = pipes.isEmpty() ? nullptr : pipes.first()->diagram();
+	if (!diagram) {
+		fill();
+		return;
+	}
+		//Never shown: the page of the pipes, for its rules and its questions
+	PipePropertiesWidget page(pipes, m_window);
+	page.hide();
+	auto *undo = new QUndoCommand(tr("Change the properties of a pipe line", "P&ID data toolbar"));
+	bool changed = false;
+	switch (field) {
+		case Fluid: changed = page.giveFluidIn(code, undo); break;
+		case PipingClass: changed = page.giveClassIn(code, undo); break;
+		case Material: changed = page.giveMaterialIn(code, undo); break;
+		case NominalPressure: changed = page.givePressureIn(code, undo); break;
+			//As the list writes it, for the material of the selection
+		case Nominal:
+			changed = page.sizeLineIn(list->currentData(PidCodeList::shortRole()).toString(), undo);
+			break;
+		case LineKind: changed = page.giveLineKindIn(code, undo); break;
+		case Unit: break;
+	}
+		//Before the step is pushed, which makes the page read the pipes again
+	const QString message = page.lastNote();
+	if (changed && undo->childCount()) {
+		diagram->undoStack().push(undo);
+	} else {
+		delete undo;
+	}
+	if (!message.isEmpty()) {
+		emit said(message.split(QLatin1Char('\n')).join(QLatin1Char(' ')));
+	}
+	readSelection();
 }
 
 /**
@@ -379,6 +686,29 @@ void PidDataBar::showTip(Field field)
 			what = tr("The functional unit written on the next symbol placed which has a tag; "
 					  "the numbers come with Number.", "P&ID data toolbar");
 			break;
+	}
+		//On a selection, what a choice does to it, or why it does nothing
+	if (m_editing) {
+		if (field == Unit) {
+			what = m_symbols.isEmpty()
+				   ? tr("No symbol of the selection has a tag.", "P&ID data toolbar")
+				   : tr("The functional unit of the symbols selected which have a tag; nothing "
+						"is numbered.", "P&ID data toolbar");
+		} else if (m_pipes.isEmpty()) {
+			what = tr("No pipe line in the selection, nor any inline symbol on one.", "P&ID data toolbar");
+		} else if (field == Nominal && m_reducer) {
+			what = tr("A reducer is selected: its two DN are typed in its section Nozzles.",
+					  "P&ID data toolbar");
+		} else if (m_spec_break && (field == PipingClass || field == Material || field == NominalPressure)) {
+			what = tr("A spec break is selected: either side of it has its own, typed on a pipe "
+					  "line of that side.", "P&ID data toolbar");
+		} else {
+			what = tr("Given to the pipe lines selected and to their line, as from their panel; "
+					  "the empty entry changes nothing.", "P&ID data toolbar");
+		}
+		if (m_mixed.contains(field)) {
+			what = tr("The selection has several values.", "P&ID data toolbar") + QLatin1Char('\n') + what;
+		}
 	}
 	QComboBox *list = m_lists.value(field);
 	const QString chosen = list->isEditable() || list->currentIndex() <= 0
