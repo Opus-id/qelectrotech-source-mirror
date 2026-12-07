@@ -1055,14 +1055,22 @@ namespace {
 		if (nozzle) PidFreeEnd::conceal(nozzle, true);
 	}
 
-		/// Whether a drag from @p from released on @p to takes up the line
-		/// at its free end: from a free nozzle of a pipe only, never from a
-		/// free end (a drag from a nozzle already connected is kept for
-		/// moving the end of its pipe)
+		/// Whether a drag from @p from released on @p to takes up a line at
+		/// its free end (PidFreeEnd::mayJoin()), as the tool "Draw a pipe"
+		/// does: from a free nozzle to a free end, from a free end to a free
+		/// nozzle, which moves the end of its pipe there, from a free end to
+		/// another, which makes two lines one (step 10-h E3, choices of the
+		/// user of 07/12)
 	bool takesUp(const Terminal *from, const Terminal *to)
 	{
-		return from && from->medium() == TerminalData::Pipe && !PidFreeEnd::pipeOf(from)
-				&& PidFreeEnd::pipeOf(to) && PidFreeEnd::mayJoin(from, to);
+		return from && from->medium() == TerminalData::Pipe && PidFreeEnd::mayJoin(from, to);
+	}
+
+		/// The free end a drag which takes up a line hides (takesUp()): the
+		/// one it is released on, else the one it starts from
+	Terminal *freeEndOf(Terminal *from, Terminal *to)
+	{
+		return PidFreeEnd::pipeOf(to) ? to : from;
 	}
 
 	/**
@@ -1167,7 +1175,7 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 
 		//A free end taken up: allowed, hidden, the route on along the line
 	if (takesUp(this, other_terminal)) {
-		concealForDrag(other_terminal);
+		concealForDrag(freeEndOf(this, other_terminal));
 		other_terminal->m_hovered_color = allowedColor;
 		other_terminal->m_hovered = true;
 		other_terminal->update();
@@ -1257,7 +1265,12 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 		other_terminal->m_hovered_color = neutralColor;
 		other_terminal->m_hovered = false;
 		other_terminal->update();
-		PidFreeEnd::carryOn(this, other_terminal);
+			//What was set aside, and the size given to the pipes without one
+			//of the line (step 10-h E3)
+		QString message;
+		if (PidFreeEnd::carryOn(this, other_terminal, &message) && !message.isEmpty()) {
+			QToolTip::showText(e->screenPos(), PidToolTip::wrapped(message));
+		}
 		return;
 	}
 	if (!other_terminal)
@@ -1561,9 +1574,13 @@ Terminal *Terminal::magnetTarget(const QPointF &scene_pos, qreal radius)
 		Terminal *terminal = qgraphicsitem_cast<Terminal *>(item);
 			//Not the other nozzles of its own symbol: released just off the
 			//nozzle it starts from, a pipe would loop back to its symbol
+			//From a free end, which holds its pipe: the nozzles it may take
+			//its line on to (takesUp(), step 10-h E3)
 		if (!terminal || terminal == this
 				|| terminal->parentElement() == parentElement()
-				|| !sameMediumAs(terminal) || !canBeLinkedTo(terminal)) {
+				|| !sameMediumAs(terminal)
+				|| !(canBeLinkedTo(terminal)
+					 || (PidFreeEnd::pipeOf(this) && takesUp(this, terminal)))) {
 			continue;
 		}
 		const qreal distance = QLineF(scene_pos, terminal->dockConductor()).length();

@@ -25,7 +25,8 @@
 // the line goes on as one pipe, with the route already drawn and the data of
 // the line; from a free end to another, two lines become one, the line drawn
 // from winning. One undo step; with the tool, and at the release of a drag
-// from a free nozzle; a wire never takes anything up.
+// between a free nozzle and a free end, either way (10-h E3); a wire never takes
+// anything up.
 class tst_pipefreeend : public QObject
 {
 	Q_OBJECT
@@ -114,11 +115,29 @@ class tst_pipefreeend : public QObject
 		QCoreApplication::sendEvent(m_folio, &event);
 	}
 
+		// A point of @p terminal where it is the topmost item: the pipe it
+		// holds is drawn over its middle (a free end); its middle if none
+	QPointF pressPoint(Terminal *terminal) const
+	{
+		const QRectF area = terminal->sceneBoundingRect();
+		const QPointF middle = terminal->mapToScene(terminal->shape().boundingRect().center());
+		QList<QPointF> points {middle};
+		for (int i = 0 ; i <= 8 ; ++i) {
+			for (int j = 0 ; j <= 8 ; ++j) {
+				points << QPointF(area.left() + area.width() * i / 8, area.top() + area.height() * j / 8);
+			}
+		}
+		for (const QPointF &point : std::as_const(points)) {
+			const QList<QGraphicsItem *> under = m_folio->items(point);
+			if (!under.isEmpty() && under.first() == terminal) return point;
+		}
+		return middle;
+	}
+
 		// Outside the tool: the mouse pressed on @p from, released at @p at
 	void dragFrom(Terminal *from, const QPointF &at)
 	{
-		mouse(QEvent::GraphicsSceneMousePress, from->mapToScene(from->shape().boundingRect().center()),
-			  Qt::LeftButton, Qt::LeftButton);
+		mouse(QEvent::GraphicsSceneMousePress, pressPoint(from), Qt::LeftButton, Qt::LeftButton);
 		mouse(QEvent::GraphicsSceneMouseMove, at, Qt::NoButton, Qt::LeftButton);
 		mouse(QEvent::GraphicsSceneMouseRelease, at, Qt::LeftButton, Qt::NoButton);
 	}
@@ -523,8 +542,11 @@ class tst_pipefreeend : public QObject
 			QVERIFY(m_folio->conductorRoute().isEmpty());
 		}
 
-			// Outside the tool: a drag from a free nozzle released on a free
-			// end takes it up; a drag from a free end draws nothing (5l-1h)
+			// Outside the tool, as with it: a drag from a free nozzle released
+			// on a free end takes it up, and so does a drag from a free end
+			// released on a free nozzle, or on another free end (two lines
+			// become one, the line dragged from winning); one undo step (10-h
+			// E3, choices of the user of 07/12)
 		void aDragEndsOnAFreeEnd()
 		{
 			Element *a = place(m_pipe, QPointF(0, m_next_y));
@@ -532,20 +554,45 @@ class tst_pipefreeend : public QObject
 			const QPointF end = Diagram::snapToGrid(QPointF(200, m_next_y));
 			Element *free_end = lineTo(from, end, data("L3", "EP", 0));
 			QVERIFY(free_end);
+			Element *a2 = place(m_pipe, QPointF(0, m_next_y + 400));
+			Terminal *from2 = a2->terminals().at(1);
+			const QPointF end2 = Diagram::snapToGrid(QPointF(200, m_next_y + 400));
+			Element *free_end2 = lineTo(from2, end2, data("L4", "EP", 0));
+			QVERIFY(free_end2);
+			Element *a3 = place(m_pipe, QPointF(0, m_next_y + 800));
+			Terminal *from3 = a3->terminals().at(1);
+			const QPointF end3 = Diagram::snapToGrid(QPointF(400, m_next_y + 800));
+			Element *free_end3 = lineTo(from3, end3, data("L5", "EP", 0));
+			QVERIFY(free_end3);
 			stopTool();
 
 			Element *b = place(m_pipe, QPointF(500, m_next_y));
 			Element *c = place(m_pipe, QPointF(500, m_next_y + 200));
-				// from the free end: nothing
-			dragFrom(nozzleOf(free_end), nearBelow(c->terminals().at(0)));
-			QVERIFY(freeEndAt(end));
-			QVERIFY(c->terminals().at(0)->conductors().isEmpty());
 				// to the free end, near its nozzle
 			Terminal *start = b->terminals().at(0);
 			dragFrom(start, nozzleOf(free_end)->dockConductor() + QPointF(0, 5));
 			QVERIFY(!freeEndAt(end));
 			QVERIFY(start->isLinkedTo(from));
 			QCOMPARE(start->conductors().first()->properties().m_pipe.line_number, QStringLiteral("L3"));
+				// from the free end, released near a free nozzle: the end of
+				// the line moves there
+			Terminal *target = c->terminals().at(0);
+			const int steps = m_folio->undoStack().count();
+			dragFrom(nozzleOf(free_end2), target->dockConductor() + QPointF(0, 5));
+			QVERIFY(!freeEndAt(end2));
+			QVERIFY(target->isLinkedTo(from2));
+			QCOMPARE(target->conductors().first()->properties().m_pipe.line_number, QStringLiteral("L4"));
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+			m_folio->undoStack().undo();
+			QVERIFY(freeEndAt(end2));
+			QVERIFY(target->conductors().isEmpty());
+				// from a free end to another, near its nozzle: one line, the
+				// data of the line dragged from
+			dragFrom(nozzleOf(freeEndAt(end2)), nozzleOf(free_end3)->dockConductor() + QPointF(0, 5));
+			QVERIFY(!freeEndAt(end2));
+			QVERIFY(!freeEndAt(end3));
+			QVERIFY(from2->isLinkedTo(from3));
+			QCOMPARE(from2->conductors().first()->properties().m_pipe.line_number, QStringLiteral("L4"));
 		}
 
 			// Wires: a drag from a terminal near a free end does as before
