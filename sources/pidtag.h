@@ -134,6 +134,19 @@ namespace PidTag
 		/// says the plant, which the reference designation of IEC 81346
 		/// would write a second time (Element::designationForDisplay())
 	bool showsUnit(const QString &model);
+		/**
+			The functional unit of the nearest symbol of the line of @p
+			element which has one (step 10-h, E3): the walk goes along the
+			pipes of its nozzles, through the symbols a line runs through
+			(Element::pipeRun(): valves, tees, reducers), up to the
+			equipment at its ends, nearest first (counted in pipes); a
+			bubble starts by its process connections (a signal line to a
+			nozzle). Its folio only, built: no other folio is built. Only
+			offered to the user (ElementTagWidget), never written by
+			itself. @p neighbour, if given, receives the symbol it comes
+			from. @return none when no symbol of the line has a unit
+		*/
+	QString neighbourUnit(const Element *element, const Element **neighbour = nullptr);
 
 		/**
 			The label @p model gives: {unit}, {id}, {train} and {order} are

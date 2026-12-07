@@ -10,8 +10,10 @@
 #include "pidtag.h"
 #include "placecopy.h"
 #include "placerename.h"
+#include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/terminal.h"
 #include "qetgraphicsitem/structureboxitem.h"
 #include "qetinformation.h"
 #include "qetproject.h"
@@ -1123,6 +1125,90 @@ class tst_elementtag : public QObject
 			valve->setPos(300, 0);
 			ElementTagWidget tab(valve);
 			QVERIFY(!codes(tab).contains(QStringLiteral("W01")));
+		}
+
+			// The unit of the nearest symbol of the line which has one, walked
+			// along the pipes through the valves, never beyond an equipment;
+			// a bubble by its process connection; offered first in the list
+			// of the Tag tab, never written (step 10-h, E3)
+		void theNeighbourUnitIsOfferedFirst()
+		{
+			QDomDocument dv, di;
+			const ElementsLocation valve_location = add(*m_project, "v.elmt",
+					definition(dv, "77777777-7777-7777-7777-777777777777", "V",
+							   QStringLiteral("pid_family=\"valve\" pid_inline=\"true\" prefix=\"VBO\"")));
+			di.setContent(QStringLiteral(
+				"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"instrument\" "
+				"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+				"<uuid uuid=\"{88888888-8888-8888-8888-888888888888}\"/><names><name lang=\"en\">Bubble</name></names>"
+				"<description><ellipse x=\"-10\" y=\"-10\" width=\"20\" height=\"20\" style=\"line-style:normal;"
+				"line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
+				"<terminal uuid=\"{88888888-0000-0000-0000-000000000001}\" name=\"S1\" x=\"0\" y=\"10\" "
+				"orientation=\"s\" type=\"Generic\" medium=\"signal\"/>"
+				"</description></definition>"));
+			const ElementsLocation bubble_location = add(*m_project, "bubble.elmt", di.documentElement());
+			QVERIFY(valve_location.exist() && bubble_location.exist());
+
+			int x = 0;
+			auto at = [this, &x](const ElementsLocation &location, const QString &unit = QString()) {
+				Element *element = place(m_folio, location);
+				element->setPos(x, 0);
+				x += 200;
+				if (!unit.isEmpty()) {
+					DiagramContext information = element->elementInformations();
+					information.addValue(PidTag::unitKey(), unit);
+					element->setElementInformations(information);
+				}
+				return element;
+			};
+			auto nozzle = [](const Element *element, const QString &name) -> Terminal * {
+				for (Terminal *terminal : element->terminals()) {
+					if (terminal->baseName() == name) return terminal;
+				}
+				return nullptr;
+			};
+			auto pipe = [this, &nozzle](const Element *a, const Element *b) {
+				auto *line = new Conductor(nozzle(a, QStringLiteral("N2")), nozzle(b, QStringLiteral("N1")));
+				m_folio->addItem(line);
+				return line;
+			};
+
+				// A (U10) - v1 - v2 - B (U20): the nearest, counted in pipes
+			Element *a = at(m_a, QStringLiteral("U10"));
+			Element *v1 = at(valve_location);
+			Element *v2 = at(valve_location);
+			Element *b = at(m_b, QStringLiteral("U20"));
+			pipe(a, v1);
+			pipe(v1, v2);
+			pipe(v2, b);
+			const Element *from = nullptr;
+			QCOMPARE(PidTag::neighbourUnit(v1, &from), QStringLiteral("U10"));
+			QCOMPARE(from, a);
+			QCOMPARE(PidTag::neighbourUnit(v2, &from), QStringLiteral("U20"));
+			QCOMPARE(from, b);
+				// an equipment without a unit stops the walk: none beyond it
+			Element *v3 = at(valve_location);
+			Element *n = at(m_n);
+			Element *c = at(m_a, QStringLiteral("U30"));
+			pipe(v3, n);
+			pipe(n, c);
+			QCOMPARE(PidTag::neighbourUnit(v3, &from), QString());
+			QVERIFY(!from);
+				// a valve against nothing: none
+			QCOMPARE(PidTag::neighbourUnit(at(valve_location)), QString());
+				// a bubble, by its process connection to a free nozzle of A
+			Element *bubble = at(bubble_location);
+			auto *process = new Conductor(nozzle(bubble, QStringLiteral("S1")), nozzle(a, QStringLiteral("N1")));
+			m_folio->addItem(process);
+			QCOMPARE(PidTag::neighbourUnit(bubble, &from), QStringLiteral("U10"));
+			QCOMPARE(from, a);
+
+				// the tab offers it first, says where it comes from, writes nothing
+			ElementTagWidget tab(v2);
+			QVERIFY(tab.unitField()->count() > 1);
+			QCOMPARE(tab.unitField()->itemData(1).toString(), QStringLiteral("U20"));
+			QVERIFY(!tab.unitField()->itemData(1, Qt::ToolTipRole).toString().isEmpty());
+			QVERIFY(v2->elementInformations().value(PidTag::unitKey()).toString().isEmpty());
 		}
 
 		// The panel shows the Tag tab for a P&ID equipment only

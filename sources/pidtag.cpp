@@ -23,8 +23,10 @@
 #include "diagramcontext.h"
 #include "pidcodification.h"
 #include "qet.h"
+#include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/terminal.h"
 #include "qetgraphicsitem/elementtextitemgroup.h"
 #include "qetinformation.h"
 #include "qetproject.h"
@@ -364,6 +366,85 @@ bool PidTag::showsUnit(const QString &model)
 {
 	static const QRegularExpression unit(QStringLiteral("\\{unit(?::[^{}]*)?\\}"));
 	return model.contains(unit);
+}
+
+QString PidTag::neighbourUnit(const Element *element, const Element **neighbour)
+{
+	if (neighbour) {
+		*neighbour = nullptr;
+	}
+	if (!element) {
+		return QString();
+	}
+	const Diagram *folio = element->diagram();
+	const bool bubble = element->pidFamily() == instrumentFamily();
+	auto unitOf = [](const Element *symbol) {
+		return symbol->elementInformations().value(unitKey()).toString().trimmed();
+	};
+		//A symbol reached, and whether the walk goes on by all its nozzles
+		//(the element, the symbol a process connection reaches) or by those
+		//a line runs through only
+	struct Step {
+		const Element *symbol;
+		bool all;
+	};
+	QList<const Element *> seen {element};
+	QList<Step> layer {{element, true}};
+	while (!layer.isEmpty())
+	{
+		QList<Step> next;
+		for (const Step &step : std::as_const(layer))
+		{
+			const QStringList run = step.symbol->pipeRun();
+			for (Terminal *terminal : step.symbol->terminals())
+			{
+				const bool pipe = terminal->medium() == TerminalData::Pipe;
+				const bool process = !pipe && bubble && step.symbol == element
+						&& terminal->medium() == TerminalData::Signal;
+				if ((!pipe && !process) || (pipe && !step.all && !run.contains(terminal->baseName()))) {
+					continue;
+				}
+				for (Conductor *line : terminal->conductors())
+				{
+					Terminal *other = line->terminal1 == terminal ? line->terminal2 : line->terminal1;
+					if (!other) {
+						continue;
+					}
+						//Along a pipe; from a bubble, its process connections:
+						//a signal line to a nozzle
+					if (pipe ? line->medium() != TerminalData::Pipe
+							 : other->medium() != TerminalData::Pipe) {
+						continue;
+					}
+					const Element *reached = other->parentElement();
+					if (!reached || seen.contains(reached) || reached->diagram() != folio) {
+						continue;
+					}
+					seen << reached;
+					next << Step {reached, process};
+				}
+			}
+		}
+			//The nearest: the first of the nearest ones
+		for (const Step &step : std::as_const(next)) {
+			const QString unit = unitOf(step.symbol);
+			if (!unit.isEmpty()) {
+				if (neighbour) {
+					*neighbour = step.symbol;
+				}
+				return unit;
+			}
+		}
+			//On through the symbols a line runs through only: the walk stops
+			//at equipment
+		layer.clear();
+		for (const Step &step : std::as_const(next)) {
+			if (step.all || !step.symbol->pipeRun().isEmpty()) {
+				layer << step;
+			}
+		}
+	}
+	return QString();
 }
 
 bool PidTag::hasFields(const DiagramContext &information)

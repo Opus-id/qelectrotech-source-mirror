@@ -449,9 +449,11 @@ QString ElementTagWidget::lettersCode() const
 
 /**
 	@brief ElementTagWidget::fillUnits
-	The functional units offered, each once: first the plant the structure
-	box around the element or its folio gives (only offered: the tag never
-	reads it by itself), then the units of the codification of the project,
+	The functional units offered, each once: first the unit of the nearest
+	symbol of its line which has one (PidTag::neighbourUnit(), step 10-h E3;
+	its entry says where it comes from), then the plant the structure box
+	around the element or its folio gives (only offered: the tag never reads
+	either by itself), then the units of the codification of the project,
 	then the other plants of the project. A valve has its unit, as any
 	symbol.
 */
@@ -478,6 +480,15 @@ void ElementTagWidget::fillUnits()
 		m_unit->addItem(name.isEmpty() ? code : QStringLiteral("%1 – %2").arg(code, name), code);
 	};
 	if (m_element->diagram()) {
+		const Element *neighbour = nullptr;
+		const QString unit = PidTag::neighbourUnit(m_element, &neighbour);
+		if (!unit.isEmpty() && neighbour) {
+			offer(unit);
+			const QString label = neighbour->actualLabel().trimmed();
+			m_unit->setItemData(m_unit->count() - 1, PidToolTip::wrapped(
+				tr("The unit of %1, the nearest symbol of the line which has one")
+					.arg(label.isEmpty() ? neighbour->name() : label)), Qt::ToolTipRole);
+		}
 		offer(StructureBoxItem::referencePlace(m_element).plant.trimmed());
 	}
 	for (const PidCodification::Entry &unit : codification.functional_units) {

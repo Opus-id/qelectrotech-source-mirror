@@ -9151,6 +9151,10 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <source>Set pressure:</source>
         <translation>Pression de tarage :</translation>
     </message>
+    <message>
+        <source>The unit of %1, the nearest symbol of the line which has one</source>
+        <translation>L&apos;unité de %1, le symbole le plus proche sur la ligne qui en a une</translation>
+    </message>
 </context>
 <context>
     <name>ElementOptionsWidget</name>
