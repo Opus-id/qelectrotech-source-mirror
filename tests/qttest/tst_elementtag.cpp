@@ -1208,6 +1208,29 @@ class tst_elementtag : public QObject
 			m_folio->addItem(process);
 			QCOMPARE(PidTag::neighbourUnit(bubble, &from), QStringLiteral("U10"));
 			QCOMPARE(from, a);
+				// a bubble joined to the blind flange a free end took: on
+				// along the line the flange holds
+			QDomDocument dc;
+			dc.setContent(QStringLiteral(
+				"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" pid_family=\"pipe\" "
+				"pid_role=\"closure\" width=\"20\" height=\"20\" hotspot_x=\"10\" hotspot_y=\"10\">"
+				"<uuid uuid=\"{99999999-9999-9999-9999-999999999999}\"/><names><name lang=\"en\">Flange</name></names>"
+				"<description><line x1=\"0\" y1=\"-5\" x2=\"0\" y2=\"5\" end1=\"none\" end2=\"none\" length1=\"1.5\" "
+				"length2=\"1.5\" antialias=\"false\" style=\"line-style:normal;line-weight:normal;filling:none;color:black\"/>"
+				"<terminal uuid=\"{99999999-0000-0000-0000-000000000001}\" name=\"N1\" x=\"0\" y=\"0\" "
+				"orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"
+				"<terminal uuid=\"{99999999-0000-0000-0000-000000000002}\" name=\"S1\" x=\"0\" y=\"-5\" "
+				"orientation=\"n\" type=\"Generic\" medium=\"signal\"/>"
+				"</description></definition>"));
+			const ElementsLocation flange_location = add(*m_project, "flange.elmt", dc.documentElement());
+			Element *e = at(m_b, QStringLiteral("U50"));
+			Element *flange = at(flange_location);
+			QVERIFY(flange->isClosure());
+			m_folio->addItem(new Conductor(nozzle(e, QStringLiteral("N2")), nozzle(flange, QStringLiteral("N1"))));
+			Element *bubble2 = at(bubble_location);
+			m_folio->addItem(new Conductor(nozzle(bubble2, QStringLiteral("S1")), nozzle(flange, QStringLiteral("S1"))));
+			QCOMPARE(PidTag::neighbourUnit(bubble2, &from), QStringLiteral("U50"));
+			QCOMPARE(from, e);
 				// a valve placed against an equipment, no pipe between them
 			Element *d = at(m_a, QStringLiteral("U40"));
 			Element *v4 = at(valve_location);

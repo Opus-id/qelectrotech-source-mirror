@@ -142,7 +142,8 @@ namespace PidTag
 			through (Element::pipeRun(): valves, tees, reducers), up to the
 			equipment at its ends, nearest first (counted in pipes); a
 			bubble starts by its process connections (a signal line to a
-			nozzle). Its folio only, built: no other folio is built. Only
+			nozzle, or to the signal terminal of a closure, which holds
+			its line). Its folio only, built: no other folio is built. Only
 			offered to the user (ElementTagWidget), never written by
 			itself. @p neighbour, if given, receives the symbol it comes
 			from. @return none when no symbol of the line has a unit

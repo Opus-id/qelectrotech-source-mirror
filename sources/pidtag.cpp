@@ -22,6 +22,7 @@
 #include "diagram.h"
 #include "diagramcontext.h"
 #include "pidcodification.h"
+#include "pidprocessconnection.h"
 #include "qet.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
@@ -421,9 +422,12 @@ QString PidTag::neighbourUnit(const Element *element, const Element **neighbour)
 						continue;
 					}
 						//Along a pipe; from a bubble, its process connections:
-						//a signal line to a nozzle
+						//a signal line to a nozzle, or to the signal terminal of
+						//the closure (blind flange) a free end took, which
+						//holds the line
 					if (pipe ? line->medium() != TerminalData::Pipe
-							 : other->medium() != TerminalData::Pipe) {
+							 : other->medium() != TerminalData::Pipe
+							   && !PidProcessConnection::isClosureSignal(other)) {
 						continue;
 					}
 					const Element *reached = other->parentElement();
