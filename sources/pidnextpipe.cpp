@@ -23,6 +23,8 @@
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 
+#include <QStatusBar>
+
 bool PidNextPipe::Setting::isEmpty() const
 {
 	return fluid.isEmpty() && piping_class.isEmpty() && material.isEmpty()
@@ -94,8 +96,16 @@ void PidNextPipe::giveTo(Conductor *pipe, QStringList *notes)
 	if (notes) {
 		*notes << said;
 	} else if (!said.isEmpty()) {
-		emit instance().noted(folio->project(), said.join(QLatin1Char(' ')));
+		const QString message = said.join(QLatin1Char(' '));
+		instance().m_last_note = message;
+		emit instance().noted(folio->project(), message);
 	}
+}
+
+bool PidNextPipe::noteShownIn(const QStatusBar *bar)
+{
+	const QString &note = instance().m_last_note;
+	return bar && !note.isEmpty() && bar->currentMessage() == note;
 }
 
 PidNextPipe::Setting PidNextPipe::withClass(Setting setting, const QString &code,

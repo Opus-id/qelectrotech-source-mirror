@@ -103,7 +103,8 @@ DiagramEventAddElement::~DiagramEventAddElement()
 		m_element->deleteLater();
 	}
 
-	if (m_status_bar) {
+		//Not what was said of a pipe joined automatically (step 9b-2a)
+	if (m_status_bar && !PidNextPipe::noteShownIn(m_status_bar)) {
 		m_status_bar->clearMessage();
 	}
 
@@ -205,6 +206,11 @@ void DiagramEventAddElement::follow(const QPointF &scene_pos, qreal radius)
 void DiagramEventAddElement::showPlacingHint() const
 {
 	if (!m_status_bar || !m_element) {
+		return;
+	}
+		//What was said of a pipe the last symbol placed joined stays for
+		//its time (step 9b-2a)
+	if (PidNextPipe::noteShownIn(m_status_bar)) {
 		return;
 	}
 	const QPointF pos_ = m_element->pos();

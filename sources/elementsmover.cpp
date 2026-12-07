@@ -763,8 +763,9 @@ void ElementsMover::endMovement()
 		part->setRefused(false);
 	}
 
-		//Keep saying why a held group did not move
-	if (m_status_bar && !m_driver_held) {
+		//Keep saying why a held group did not move, or what was said of a
+		//pipe joined automatically (step 9b-2a)
+	if (m_status_bar && !m_driver_held && !PidNextPipe::noteShownIn(m_status_bar)) {
 		m_status_bar->clearMessage();
 	}
 }

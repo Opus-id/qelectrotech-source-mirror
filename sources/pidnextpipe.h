@@ -28,6 +28,7 @@
 class Conductor;
 class PidCodification;
 class QETProject;
+class QStatusBar;
 
 /**
 	@brief The PidNextPipe class
@@ -87,6 +88,10 @@ class PidNextPipe : public QObject
 			/// @p notes, for a pipe the automatic connections make, it is
 			/// said by noted(). Nothing for a wire or a signal line.
 		static void giveTo(Conductor *pipe, QStringList *notes = nullptr);
+			/// True while @p bar shows the last message of noted(): the
+			/// hints of a symbol placed or moved leave it there for its time,
+			/// or the user would never see it
+		static bool noteShownIn(const QStatusBar *bar);
 
 	signals:
 		void changed(QETProject *project);
@@ -97,6 +102,8 @@ class PidNextPipe : public QObject
 	private:
 		PidNextPipe() = default;
 		QHash<const QETProject *, Setting> m_settings;
+			/// The last message of noted()
+		QString m_last_note;
 };
 
 #endif // PIDNEXTPIPE_H

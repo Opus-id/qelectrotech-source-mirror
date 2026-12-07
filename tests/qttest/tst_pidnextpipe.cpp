@@ -20,6 +20,7 @@
 #include <QGraphicsSceneMouseEvent>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QStatusBar>
 #include <QUndoStack>
 
 // Step 9b-2a: a pipe drawn takes what the "P&ID data" toolbar sets for the
@@ -400,6 +401,26 @@ class tst_pidnextpipe : public QObject
 			const QString message = noted.first().at(1).toString();
 			QVERIFY2(message.contains(QStringLiteral("EU")) && message.contains(QStringLiteral("EB")),
 					 qPrintable(message));
+		}
+
+			// What is said stays in the status bar for its time: the hints
+			// of a symbol placed or moved do not take its place while the bar
+			// shows it, and do once it is gone (step 9b-2a)
+		void aNoteStaysInTheStatusBar()
+		{
+			PidNextPipe::Setting next;
+			next.fluid = QStringLiteral("EB");
+			setNext(next);
+			QSignalSpy noted(&PidNextPipe::instance(), &PidNextPipe::noted);
+			QVERIFY(joinedTo(ByAutoConnect));
+			QCOMPARE(noted.count(), 1);
+			QStatusBar bar;
+			QVERIFY(!PidNextPipe::noteShownIn(&bar));
+			bar.showMessage(noted.first().at(1).toString(), 10000);
+			QVERIFY(PidNextPipe::noteShownIn(&bar));
+			bar.showMessage(QStringLiteral("x 10 : y 20"));
+			QVERIFY(!PidNextPipe::noteShownIn(&bar));
+			QVERIFY(!PidNextPipe::noteShownIn(nullptr));
 		}
 
 			// A wire joined automatically takes nothing of the toolbar, and
