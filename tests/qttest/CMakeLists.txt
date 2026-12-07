@@ -800,6 +800,10 @@ qet_add_app_test(tst_piddatabar tst_piddatabar.cpp)
 # Step 9b-2a: a pipe drawn takes the setting of the toolbar where its line
 # leaves it without; the line and the nozzles win, a difference is said.
 qet_add_app_test(tst_pidnextpipe tst_pidnextpipe.cpp)
+# Step 9b-2b: the tools Match and Apply of the "P&ID" toolbar, and Alt+click
+# in the tool Pipe: the data of what is clicked taken for the next pipe, or
+# the values of the toolbar given to it, its line following.
+qet_add_app_test(tst_pidmatchapply tst_pidmatchapply.cpp)
 # The mirror of a P&ID symbol on its folio is about its hotspot, on the axis
 # of its line: a valve upside down stays on it. An electrical one keeps its
 # centre.

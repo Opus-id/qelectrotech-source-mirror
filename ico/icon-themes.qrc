@@ -341,6 +341,19 @@
         <file alias="themes/qet/24x24/circle.svg">themes/generated/traced-24/circle.svg</file>
         <file alias="themes/qet/24x24@2/circle.svg">themes/generated/traced-large-24/circle.svg</file>
         <file alias="themes/qet/scalable/circle.svg">qet/traced/large22/circle.svg</file>
+        <file alias="themes/qet/16x16/color-picker.svg">breeze/16/color-picker.svg</file>
+        <file alias="themes/qet/22x22/color-picker.svg">breeze/22/color-picker.svg</file>
+        <file alias="themes/qet/scalable/color-picker.svg">themes/generated/breeze-24/color-picker.svg</file>
+        <file alias="themes/qet/32x32/color-picker.svg">breeze/32/color-picker.svg</file>
+        <file alias="themes/qet/48x48/color-picker.svg">themes/generated/breeze-24/color-picker.svg</file>
+        <file alias="themes/qet/64x64/color-picker.svg">breeze/32/color-picker.svg</file>
+        <file alias="themes/qet/128x128/color-picker.svg">breeze/32/color-picker.svg</file>
+        <file alias="themes/qet/16x16@2/color-picker.svg">breeze/32/color-picker.svg</file>
+        <file alias="themes/qet/22x22@2/color-picker.svg">breeze/22/color-picker.svg</file>
+        <file alias="themes/qet/32x32@2/color-picker.svg">breeze/32/color-picker.svg</file>
+        <file alias="themes/qet/48x48@2/color-picker.svg">themes/generated/breeze-24/color-picker.svg</file>
+        <file alias="themes/qet/64x64@2/color-picker.svg">breeze/32/color-picker.svg</file>
+        <file alias="themes/qet/128x128@2/color-picker.svg">breeze/32/color-picker.svg</file>
         <file alias="themes/qet/16x16/conductor.svg">qet/traced/16/conductor.svg</file>
         <file alias="themes/qet/16x16@2/conductor.svg">qet/traced/large16/conductor.svg</file>
         <file alias="themes/qet/22x22/conductor.svg">qet/traced/22/conductor.svg</file>
@@ -1212,6 +1225,19 @@
         <file alias="themes/qet/24x24/export-csv.svg">themes/generated/traced-24/export-csv.svg</file>
         <file alias="themes/qet/24x24@2/export-csv.svg">themes/generated/traced-large-24/export-csv.svg</file>
         <file alias="themes/qet/scalable/export-csv.svg">qet/traced/large22/export-csv.svg</file>
+        <file alias="themes/qet/16x16/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/22x22/fill-color.svg">breeze/22/fill-color.svg</file>
+        <file alias="themes/qet/scalable/fill-color.svg">themes/generated/breeze-24/fill-color.svg</file>
+        <file alias="themes/qet/32x32/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/48x48/fill-color.svg">themes/generated/breeze-24/fill-color.svg</file>
+        <file alias="themes/qet/64x64/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/128x128/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/16x16@2/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/22x22@2/fill-color.svg">breeze/22/fill-color.svg</file>
+        <file alias="themes/qet/32x32@2/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/48x48@2/fill-color.svg">themes/generated/breeze-24/fill-color.svg</file>
+        <file alias="themes/qet/64x64@2/fill-color.svg">breeze/16/fill-color.svg</file>
+        <file alias="themes/qet/128x128@2/fill-color.svg">breeze/16/fill-color.svg</file>
         <file alias="themes/qet/16x16/flag.svg">breeze/16/flag.svg</file>
         <file alias="themes/qet/22x22/flag.svg">breeze/22/flag.svg</file>
         <file alias="themes/qet/scalable/flag.svg">themes/generated/breeze-24/flag.svg</file>
@@ -3034,6 +3060,10 @@
         <file>themes/qet-dark/traced/large22/circle.svg</file>
         <file>themes/qet-dark/traced-large-24/circle.svg</file>
         <file>themes/qet-dark/traced-24/circle.svg</file>
+        <file>themes/qet-dark/breeze/16/color-picker.svg</file>
+        <file>themes/qet-dark/breeze/22/color-picker.svg</file>
+        <file>themes/qet-dark/breeze-24/color-picker.svg</file>
+        <file>themes/qet-dark/breeze/32/color-picker.svg</file>
         <file>themes/qet-dark/traced/16/conductor.svg</file>
         <file>themes/qet-dark/traced/large16/conductor.svg</file>
         <file>themes/qet-dark/traced/22/conductor.svg</file>
@@ -3287,6 +3317,9 @@
         <file>themes/qet-dark/traced/large22/export-csv.svg</file>
         <file>themes/qet-dark/traced-large-24/export-csv.svg</file>
         <file>themes/qet-dark/traced-24/export-csv.svg</file>
+        <file>themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file>themes/qet-dark/breeze/22/fill-color.svg</file>
+        <file>themes/qet-dark/breeze-24/fill-color.svg</file>
         <file>themes/qet-dark/breeze/16/flag.svg</file>
         <file>themes/qet-dark/breeze/22/flag.svg</file>
         <file>themes/qet-dark/breeze-24/flag.svg</file>
@@ -3962,6 +3995,19 @@
         <file alias="themes/qet-dark/24x24/circle.svg">themes/qet-dark/traced-24/circle.svg</file>
         <file alias="themes/qet-dark/24x24@2/circle.svg">themes/qet-dark/traced-large-24/circle.svg</file>
         <file alias="themes/qet-dark/scalable/circle.svg">themes/qet-dark/traced/large22/circle.svg</file>
+        <file alias="themes/qet-dark/16x16/color-picker.svg">themes/qet-dark/breeze/16/color-picker.svg</file>
+        <file alias="themes/qet-dark/22x22/color-picker.svg">themes/qet-dark/breeze/22/color-picker.svg</file>
+        <file alias="themes/qet-dark/scalable/color-picker.svg">themes/qet-dark/breeze-24/color-picker.svg</file>
+        <file alias="themes/qet-dark/32x32/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
+        <file alias="themes/qet-dark/48x48/color-picker.svg">themes/qet-dark/breeze-24/color-picker.svg</file>
+        <file alias="themes/qet-dark/64x64/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
+        <file alias="themes/qet-dark/128x128/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
+        <file alias="themes/qet-dark/16x16@2/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
+        <file alias="themes/qet-dark/22x22@2/color-picker.svg">themes/qet-dark/breeze/22/color-picker.svg</file>
+        <file alias="themes/qet-dark/32x32@2/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
+        <file alias="themes/qet-dark/48x48@2/color-picker.svg">themes/qet-dark/breeze-24/color-picker.svg</file>
+        <file alias="themes/qet-dark/64x64@2/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
+        <file alias="themes/qet-dark/128x128@2/color-picker.svg">themes/qet-dark/breeze/32/color-picker.svg</file>
         <file alias="themes/qet-dark/16x16/conductor.svg">themes/qet-dark/traced/16/conductor.svg</file>
         <file alias="themes/qet-dark/16x16@2/conductor.svg">themes/qet-dark/traced/large16/conductor.svg</file>
         <file alias="themes/qet-dark/22x22/conductor.svg">themes/qet-dark/traced/22/conductor.svg</file>
@@ -4792,6 +4838,19 @@
         <file alias="themes/qet-dark/24x24/export-csv.svg">themes/qet-dark/traced-24/export-csv.svg</file>
         <file alias="themes/qet-dark/24x24@2/export-csv.svg">themes/qet-dark/traced-large-24/export-csv.svg</file>
         <file alias="themes/qet-dark/scalable/export-csv.svg">themes/qet-dark/traced/large22/export-csv.svg</file>
+        <file alias="themes/qet-dark/16x16/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/22x22/fill-color.svg">themes/qet-dark/breeze/22/fill-color.svg</file>
+        <file alias="themes/qet-dark/scalable/fill-color.svg">themes/qet-dark/breeze-24/fill-color.svg</file>
+        <file alias="themes/qet-dark/32x32/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/48x48/fill-color.svg">themes/qet-dark/breeze-24/fill-color.svg</file>
+        <file alias="themes/qet-dark/64x64/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/128x128/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/16x16@2/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/22x22@2/fill-color.svg">themes/qet-dark/breeze/22/fill-color.svg</file>
+        <file alias="themes/qet-dark/32x32@2/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/48x48@2/fill-color.svg">themes/qet-dark/breeze-24/fill-color.svg</file>
+        <file alias="themes/qet-dark/64x64@2/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
+        <file alias="themes/qet-dark/128x128@2/fill-color.svg">themes/qet-dark/breeze/16/fill-color.svg</file>
         <file alias="themes/qet-dark/16x16/flag.svg">themes/qet-dark/breeze/16/flag.svg</file>
         <file alias="themes/qet-dark/22x22/flag.svg">themes/qet-dark/breeze/22/flag.svg</file>
         <file alias="themes/qet-dark/scalable/flag.svg">themes/qet-dark/breeze-24/flag.svg</file>

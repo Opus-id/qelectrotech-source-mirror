@@ -316,6 +316,10 @@ class DiagramEventAddPipe : public DiagramEventInterface
 		qreal m_tee_arm = -1;
 			/// A route in S rather than in L (sShape())
 		bool m_s_shape = false;
+			/// The last press was an Alt+click, which takes the data of
+			/// what it is on (DiagramEventMatchApply::matchAt()): its
+			/// release neither ends nor starts a pipe
+		bool m_matching = false;
 			/// The pipe between two empty places leaves along the shorter way
 		bool m_other_axis = false;
 			/// The last preview went from an empty place to another: Space

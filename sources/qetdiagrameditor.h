@@ -280,7 +280,9 @@ class QETDiagramEditor : public QETMainWindow
 		*m_select_same_symbols = nullptr,	///< Select the symbols of the same kind as a selected one
 		*m_select_by_criteria = nullptr,	///< Keep in the selection the categories checked in a tree
 		*m_add_pipe = nullptr,		///< Draw pipes from nozzle to nozzle (P&ID)
-		*m_add_designation = nullptr;	///< Show or take away the designation of a pipe where clicked (P&ID)
+		*m_add_designation = nullptr,	///< Show or take away the designation of a pipe where clicked (P&ID)
+		*m_match_pipe = nullptr,	///< Take the data of what is clicked for the next pipe (P&ID)
+		*m_apply_pipe = nullptr;	///< Give what is clicked the data of the next pipe (P&ID)
 		
 		QActionGroup
 		m_row_column_actions_group, /// Action related to add/remove rows/column in diagram

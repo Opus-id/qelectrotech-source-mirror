@@ -76,6 +76,7 @@
 #include "diagramevent/diagrameventaddbridge.h"
 #include "diagramevent/diagrameventaddpipe.h"
 #include "diagramevent/diagrameventadddesignation.h"
+#include "diagramevent/diagrameventmatchapply.h"
 #include "diagramevent/diagrameventfillet.h"
 #include "diagramevent/diagrameventaddstructurebox.h"
 #include "diagramevent/diagrameventaddrevisioncloud.h"
@@ -2288,6 +2289,10 @@ void QETDiagramEditor::setUpActions()
 	m_add_pipe		   = m_add_item_actions_group.addAction(QET::Icons::Pipe,       tr("Draw a pipe"));
 		//P&ID: the designation of a pipe written where clicked, or taken away
 	m_add_designation  = m_add_item_actions_group.addAction(QET::Icons::PipeDesignation, tr("Designation of a pipe"));
+		//P&ID: the data of a pipe taken for the next one, or given to it
+		//(the "P&ID data" toolbar)
+	m_match_pipe       = m_add_item_actions_group.addAction(QET::Icons::PipeMatch, tr("Match the P&ID data"));
+	m_apply_pipe       = m_add_item_actions_group.addAction(QET::Icons::PipeApply, tr("Apply the P&ID data"));
 
 	add_text     ->setStatusTip(tr("Adds a text field to the current sheet"));
 	add_image    ->setStatusTip(tr("Add an image to the current sheet"));
@@ -2309,6 +2314,8 @@ void QETDiagramEditor::setUpActions()
 	m_add_bridge    ->setStatusTip(tr("Draws a bridge over terminals: every terminal crossed becomes one of its connections"));
 	m_add_pipe      ->setStatusTip(tr("Draws pipes from a free nozzle to another, and signal lines from a signal terminal to another: a click near one is enough"));
 	m_add_designation->setStatusTip(tr("A click on a pipe writes its designation there; a click on a designation takes it away"));
+	m_match_pipe    ->setStatusTip(tr("A click on a pipe or a symbol: its data become those of the next pipe, in the P&ID data toolbar"));
+	m_apply_pipe    ->setStatusTip(tr("Each click on a pipe or a symbol gives it the values chosen in the P&ID data toolbar, its line following"));
 		//A frame with its own =plant +location: the symbols drawn inside it
 		//take them (see StructureBoxItem)
 	QAction *add_structure_box = m_add_item_actions_group.addAction(QET::Icons::StructureBox, tr("Add a structure box"));
@@ -2341,6 +2348,8 @@ void QETDiagramEditor::setUpActions()
 	m_add_bridge    ->setData(QStringLiteral("bridge"));
 	m_add_pipe      ->setData(QStringLiteral("pipe"));
 	m_add_designation->setData(QStringLiteral("pipe_designation"));
+	m_match_pipe    ->setData(QStringLiteral("pipe_match"));
+	m_apply_pipe    ->setData(QStringLiteral("pipe_apply"));
 	add_structure_box->setData(QStringLiteral("structure_box"));
 	add_revision_cloud->setData(QStringLiteral("revision_cloud"));
 	add_review_note->setData(QStringLiteral("review_note"));
@@ -2356,6 +2365,8 @@ void QETDiagramEditor::setUpActions()
 	m_add_bridge->setCheckable(true);
 	m_add_pipe->setCheckable(true);
 	m_add_designation->setCheckable(true);
+	m_match_pipe->setCheckable(true);
+	m_apply_pipe->setCheckable(true);
 	add_fillet->setCheckable(true);
 	m_add_dimension_linear->setCheckable(true);
 	m_add_dimension_chain->setCheckable(true);
@@ -4349,6 +4360,14 @@ void QETDiagramEditor::addItemGroupTriggered(QAction *action)
 	else if (value == QLatin1String("pipe_designation"))
 	{
 		diagram_event = new DiagramEventAddDesignation(d);
+	}
+	else if (value == QLatin1String("pipe_match"))
+	{
+		diagram_event = new DiagramEventMatchApply(d, DiagramEventMatchApply::Mode::Match);
+	}
+	else if (value == QLatin1String("pipe_apply"))
+	{
+		diagram_event = new DiagramEventMatchApply(d, DiagramEventMatchApply::Mode::Apply);
 	}
 	else if (value == "fillet")
 		diagram_event = new DiagramEventFillet (d);

@@ -264,9 +264,13 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 	if (name == QLatin1String("pid")) {
 			//P&ID fork (step 9b-2a): pipes drawn from nozzle to nozzle and
 			//their designations; the selection of the pipes by size, of the
-			//symbols by family
+			//symbols by family; the data of the next pipe taken from a pipe,
+			//or given to one (step 9b-2b)
 		return {QStringLiteral("diagrameditor.add_pipe"),
 			QStringLiteral("diagrameditor.add_pipe_designation"),
+			sep,
+			QStringLiteral("diagrameditor.add_pipe_match"),
+			QStringLiteral("diagrameditor.add_pipe_apply"),
 			sep,
 			QStringLiteral("diagrameditor.select_by_criteria")};
 	}

@@ -5941,6 +5941,11 @@ Continuer ?</translation>
         <comment>pipe drawing tool</comment>
         <translation>Cliquez près d&apos;un piquage libre ou d&apos;une extrémité libre (sa ligne continue), ou sur une tuyauterie (Té) : commencer une tuyauterie ; clic droit ou Échap : quitter l&apos;outil</translation>
     </message>
+    <message>
+        <source>Alt+click: take the data of a pipe or a symbol</source>
+        <comment>pipe drawing tool</comment>
+        <translation>Alt+clic : prendre les données d&apos;une tuyauterie ou d&apos;un symbole</translation>
+    </message>
 </context>
 <context>
     <name>PidFlow</name>
@@ -27929,6 +27934,22 @@ Déponter et/ou supprimer les niveaux des bornes concerné afin de pouvoir les s
         <comment>toolbar title</comment>
         <translation>Données P&amp;ID</translation>
     </message>
+    <message>
+        <source>Match the P&amp;ID data</source>
+        <translation>Accorder les données P&amp;ID</translation>
+    </message>
+    <message>
+        <source>Apply the P&amp;ID data</source>
+        <translation>Appliquer les données P&amp;ID</translation>
+    </message>
+    <message>
+        <source>A click on a pipe or a symbol: its data become those of the next pipe, in the P&amp;ID data toolbar</source>
+        <translation>Un clic sur une tuyauterie ou un symbole : ses données deviennent celles de la prochaine tuyauterie, dans la barre Données P&amp;ID</translation>
+    </message>
+    <message>
+        <source>Each click on a pipe or a symbol gives it the values chosen in the P&amp;ID data toolbar, its line following</source>
+        <translation>Chaque clic sur une tuyauterie ou un symbole lui donne les valeurs choisies dans la barre Données P&amp;ID, sa ligne suit</translation>
+    </message>
 </context>
 <context>
     <name>QETElementEditor</name>
@@ -43008,6 +43029,84 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>Change the properties of a pipe line</source>
         <comment>P&amp;ID data toolbar</comment>
         <translation>Modifier les propriétés d&apos;une tuyauterie</translation>
+    </message>
+</context>
+<context>
+    <name>DiagramEventMatchApply</name>
+    <message>
+        <source>Only a pipe line gives or takes the P&amp;ID data: not a signal line nor a wire.</source>
+        <comment>match and apply tools</comment>
+        <translation>Seule une tuyauterie donne ou prend les données P&amp;ID : pas une ligne de signal ni un fil.</translation>
+    </message>
+    <message>
+        <source>Nothing here: click on a pipe or a symbol.</source>
+        <comment>match and apply tools</comment>
+        <translation>Rien ici : cliquer sur une tuyauterie ou un symbole.</translation>
+    </message>
+    <message>
+        <source>This symbol is on no pipe line and has no tag: nothing to take.</source>
+        <comment>match tool</comment>
+        <translation>Ce symbole n&apos;est sur aucune tuyauterie et n&apos;a pas de repère : rien à prendre.</translation>
+    </message>
+    <message>
+        <source>PN %1</source>
+        <comment>match tool</comment>
+        <translation>PN %1</translation>
+    </message>
+    <message>
+        <source>Taken for the next pipe: %1.</source>
+        <comment>match tool</comment>
+        <translation>Pris pour la prochaine tuyauterie : %1.</translation>
+    </message>
+    <message>
+        <source>Unit taken: none, this symbol has no unit.</source>
+        <comment>match tool</comment>
+        <translation>Unité prise : aucune, ce symbole n&apos;a pas d&apos;unité.</translation>
+    </message>
+    <message>
+        <source>Unit taken: %1.</source>
+        <comment>match tool</comment>
+        <translation>Unité prise : %1.</translation>
+    </message>
+    <message>
+        <source>This symbol is on no pipe line and has no tag: nothing to give.</source>
+        <comment>apply tool</comment>
+        <translation>Ce symbole n&apos;est sur aucune tuyauterie et n&apos;a pas de repère : rien à donner.</translation>
+    </message>
+    <message>
+        <source>The lists of the P&amp;ID data toolbar give nothing here: choose a value in them first.</source>
+        <comment>apply tool</comment>
+        <translation>Les listes de la barre Données P&amp;ID ne donnent rien ici : y choisir d&apos;abord une valeur.</translation>
+    </message>
+    <message>
+        <source>Apply the P&amp;ID data toolbar</source>
+        <comment>apply tool</comment>
+        <translation>Appliquer la barre Données P&amp;ID</translation>
+    </message>
+    <message>
+        <source>unit %1</source>
+        <comment>apply tool</comment>
+        <translation>unité %1</translation>
+    </message>
+    <message>
+        <source>Given: %1.</source>
+        <comment>apply tool</comment>
+        <translation>Donné : %1.</translation>
+    </message>
+    <message>
+        <source>Nothing changed: it has the data of the toolbar already.</source>
+        <comment>apply tool</comment>
+        <translation>Rien de changé : il a déjà les données de la barre.</translation>
+    </message>
+    <message>
+        <source>Click on a pipe or a symbol: its data become those of the next pipe, in the P&amp;ID data toolbar; right click or Esc: quit the tool</source>
+        <comment>match tool</comment>
+        <translation>Clic sur une tuyauterie ou un symbole : ses données deviennent celles de la prochaine tuyauterie, dans la barre Données P&amp;ID ; clic droit ou Échap : quitter l&apos;outil</translation>
+    </message>
+    <message>
+        <source>Click on a pipe or a symbol: it takes the values chosen in the P&amp;ID data toolbar, its line following; Alt+click: take the data of a pipe or a symbol; right click or Esc: quit the tool</source>
+        <comment>apply tool</comment>
+        <translation>Clic sur une tuyauterie ou un symbole : il prend les valeurs choisies dans la barre Données P&amp;ID, sa ligne suit ; Alt+clic : prendre les données d&apos;une tuyauterie ou d&apos;un symbole ; clic droit ou Échap : quitter l&apos;outil</translation>
     </message>
 </context>
 </TS>

@@ -16,6 +16,7 @@
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "diagrameventaddpipe.h"
+#include "diagrameventmatchapply.h"
 
 #include "../conductorautonumerotation.h"
 #include "../diagram.h"
@@ -457,6 +458,16 @@ void DiagramEventAddPipe::mousePressEvent(QGraphicsSceneMouseEvent *event)
 		return;
 	}
 	if (event->button() != Qt::LeftButton) return;
+
+		//Alt+click: the data of the pipe or the symbol clicked become those
+		//of the next pipe (step 9b-2b); the pipe being drawn goes on
+	m_matching = event->modifiers() & Qt::AltModifier;
+	if (m_matching) {
+		QString message;
+		DiagramEventMatchApply::matchAt(m_diagram, event->scenePos(), &message);
+		showHint(message);
+		return;
+	}
 
 	const qreal radius = Terminal::magnetSceneRadius(event);
 	const QPointF pos = event->scenePos();
@@ -1416,6 +1427,10 @@ void DiagramEventAddPipe::mouseReleaseEvent(QGraphicsSceneMouseEvent *event)
 {
 	if (!m_diagram) return;
 	event->setAccepted(true);
+	if (event->button() == Qt::LeftButton && m_matching) {
+		m_matching = false;
+		return;
+	}
 	if (event->button() != Qt::LeftButton || !hasStart()) return;
 
 	const qreal radius = Terminal::magnetSceneRadius(event);
@@ -1737,6 +1752,11 @@ void DiagramEventAddPipe::showHint(const QString &message) const
 		//A folio with signal terminals: the tool draws the signal lines too
 	if (message.isEmpty() && !hasStart() && m_signal_marks > 0) {
 		text += QStringLiteral("; ") + tr("near a signal terminal: start a signal line",
+										  "pipe drawing tool");
+	}
+		//The data of the next pipe taken from what is clicked (9b-2b)
+	if (message.isEmpty() && !drawsSignalLine()) {
+		text += QStringLiteral("; ") + tr("Alt+click: take the data of a pipe or a symbol",
 										  "pipe drawing tool");
 	}
 	editor->statusBar()->showMessage(text);

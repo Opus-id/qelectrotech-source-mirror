@@ -48,6 +48,8 @@ namespace QET {
 		extern QIcon Bridge;
 		extern QIcon Pipe;
 		extern QIcon PipeDesignation;
+		extern QIcon PipeMatch;
+		extern QIcon PipeApply;
 		extern QIcon Cancel;
 		extern QIcon ChainBroken;
 		extern QIcon ChainLinked;

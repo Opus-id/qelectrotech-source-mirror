@@ -656,6 +656,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagramevent/diagrameventaddpipe.h
   ${QET_DIR}/sources/diagramevent/diagrameventadddesignation.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventadddesignation.h
+  ${QET_DIR}/sources/diagramevent/diagrameventmatchapply.cpp
+  ${QET_DIR}/sources/diagramevent/diagrameventmatchapply.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddrevisioncloud.cpp
