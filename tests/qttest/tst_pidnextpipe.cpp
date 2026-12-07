@@ -2,8 +2,10 @@
 #include "qetapptest.h"
 
 #include "ElementsCollection/xmlelementcollection.h"
+#include "autoconnect.h"
 #include "diagram.h"
 #include "diagramevent/diagrameventaddelement.h"
+#include "elementsmover.h"
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
 #include "pidnextpipe.h"
@@ -98,6 +100,82 @@ class tst_pidnextpipe : public QObject
 	}
 
 	void setNext(const PidNextPipe::Setting &setting) { PidNextPipe::set(&m_project, setting); }
+
+		// The ways a pipe is made by the automatic connections
+	enum Joined { ByAutoConnect, ByPlacing, ByMoving };
+
+		// A tank, a valve, a tank on a row, the pipe from the valve to the
+		// second tank of fluid EU and material ST; the first tank joined to
+		// the valve by @p way: the automatic connections (makeWire()), the
+		// tank placed in line with the project's "auto conductor"
+		// (DiagramEventAddElement::addElement()), or moved in line with it
+		// (ElementsMover). @return the pipe made, nullptr for none
+	Conductor *joinedTo(Joined way)
+	{
+		const QList<Element *> r = row({m_tank, m_valve, m_tank});
+		if (r.size() != 3) return nullptr;
+		Conductor *line = draw(r.at(1), r.at(2));
+		ConductorProperties data = line->properties();
+		data.m_pipe.fluid = QStringLiteral("EU");
+		data.m_pipe.material = QStringLiteral("ST");
+		line->setProperties(data);
+		const qreal y = r.at(0)->pos().y();
+
+		const bool auto_conductor = m_project.autoConductor();
+		const bool auto_break = m_project.autoBreakConductor();
+		const bool live = m_project.liveAutoConnect();
+		m_project.setAutoConductor(way != ByAutoConnect);
+		m_project.setAutoBreakConductor(false);
+		m_project.setLiveAutoConnect(false);
+		const auto restore = qScopeGuard([&]() {
+			m_project.setAutoConductor(auto_conductor);
+			m_project.setAutoBreakConductor(auto_break);
+			m_project.setLiveAutoConnect(live);
+		});
+
+		Element *tank = r.at(0);
+		if (way == ByAutoConnect) {
+			auto *undo = new QUndoCommand();
+			AutoConnect::connectOnce(m_folio, {tank}, undo);
+			m_folio->undoStack().push(undo);
+		} else if (way == ByMoving) {
+			tank->setPos(0, y + 100);
+			m_folio->clearSelection();
+			tank->setSelected(true);
+			ElementsMover &mover = m_folio->elementsMover();
+			mover.beginMovement(m_folio);
+			mover.continueMovement(QPointF(0, -100));
+			mover.endMovement();
+			m_folio->clearSelection();
+		} else {
+				// placed where the first tank stood: known by the
+				// application, the tool places the symbol by its project
+			m_folio->removeItem(tank);
+			delete tank;
+			QETApp::registerProject(&m_project);
+			const auto registered = qScopeGuard([this]() { QETApp::unregisterProject(&m_project); });
+			DiagramEventAddElement tool(m_tank, m_folio);
+			if (!tool.pendingElement()) return nullptr;
+			const QList<Element *> before = m_folio->elements();
+			for (QEvent::Type type : {QEvent::GraphicsSceneMouseMove, QEvent::GraphicsSceneMousePress,
+									  QEvent::GraphicsSceneMouseRelease}) {
+				QGraphicsSceneMouseEvent event(type);
+				event.setButton(Qt::LeftButton);
+				event.setButtons(type == QEvent::GraphicsSceneMousePress ? Qt::LeftButton : Qt::NoButton);
+				event.setScenePos(QPointF(0, y));
+				if (type == QEvent::GraphicsSceneMouseMove) tool.mouseMoveEvent(&event);
+				else if (type == QEvent::GraphicsSceneMousePress) tool.mousePressEvent(&event);
+				else tool.mouseReleaseEvent(&event);
+			}
+			tank = nullptr;
+			for (Element *element : m_folio->elements()) {
+				if (!before.contains(element) && element != tool.pendingElement()) tank = element;
+			}
+			if (!tank) return nullptr;
+		}
+		const QList<Conductor *> made = nozzle(tank, QStringLiteral("N2"))->conductors();
+		return made.isEmpty() ? nullptr : made.first();
+	}
 
 	private slots:
 		void initTestCase()
@@ -273,6 +351,26 @@ class tst_pidnextpipe : public QObject
 			m_folio->addItem(pipe);
 			QVERIFY(pipe->properties().m_pipe.fluid.isEmpty());
 			QVERIFY(!pipe->properties().m_pipe.hasSize());
+		}
+
+			// A pipe the automatic connections make keeps the data of its
+			// line, as one drawn: nothing put it back to the defaults
+		void autoConnectionKeepsTheLine_data()
+		{
+			QTest::addColumn<int>("way");
+			QTest::newRow("automatic connections") << int(ByAutoConnect);
+			QTest::newRow("placed in line") << int(ByPlacing);
+			QTest::newRow("moved in line") << int(ByMoving);
+		}
+
+		void autoConnectionKeepsTheLine()
+		{
+			QFETCH(int, way);
+			Conductor *pipe = joinedTo(Joined(way));
+			QVERIFY(pipe);
+			QCOMPARE(pipe->medium(), TerminalData::Pipe);
+			QCOMPARE(pipe->properties().m_pipe.fluid, QStringLiteral("EU"));
+			QCOMPARE(pipe->properties().m_pipe.material, QStringLiteral("ST"));
 		}
 
 			// A symbol placed takes the functional unit of the toolbar, when a

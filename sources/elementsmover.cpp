@@ -688,8 +688,12 @@ void ElementsMover::endMovement()
 					conductor->setProperties(others_properties.withoutBlock());
 				else
 				{
-					conductor -> setProperties(ConductorProperties::defaultsFor(
-						conductor -> medium(), m_diagram -> defaultConductorProperties));
+						//A pipe, which has no potential, keeps what its
+						//constructor gave it, the defaults and the data of
+						//its line (P&ID)
+					if (conductor->medium() != TerminalData::Pipe)
+						conductor -> setProperties(ConductorProperties::defaultsFor(
+							conductor -> medium(), m_diagram -> defaultConductorProperties));
 						//An empty side of a function separated terminal
 						//element takes what the separation lets through
 						//from its other side (@see Conductor::
