@@ -8946,6 +8946,20 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <source>Nozzles</source>
         <translation>Piquages</translation>
     </message>
+    <message>
+        <source>Large side:</source>
+        <comment>a nozzle of a reducer</comment>
+        <translation>Grand côté :</translation>
+    </message>
+    <message>
+        <source>Small side:</source>
+        <comment>a nozzle of a reducer</comment>
+        <translation>Petit côté :</translation>
+    </message>
+    <message>
+        <source>Nozzle %1 of the reducer, on the large or small side of its drawing.</source>
+        <translation>Piquage %1 de la réduction, du côté large ou étroit de son dessin.</translation>
+    </message>
 </context>
 <context>
     <name>ElementCommentWidget</name>

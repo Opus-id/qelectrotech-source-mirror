@@ -278,8 +278,17 @@ void ElementNozzlesWidget::buildFields()
 		list->installEventFilter(this);
 		edit->installEventFilter(this);
 			//In columns under the headers
-		m_layout->addWidget(new QLabel(tr("%1:", "label of the DN of a nozzle").arg(name), this),
-							row, 0);
+			//A reducer which says its large side: the sides, which say
+			//something, its names in the tool tip (step 10-h, E2)
+		auto *label = new QLabel(tr("%1:", "label of the DN of a nozzle").arg(name), this);
+		label->setObjectName(QStringLiteral("nozzle_name"));
+		if (const Terminal *large = terminal->reducerLargeSide()) {
+			label->setText(large == terminal ? tr("Large side:", "a nozzle of a reducer")
+											 : tr("Small side:", "a nozzle of a reducer"));
+			label->setToolTip(PidToolTip::wrapped(
+				tr("Nozzle %1 of the reducer, on the large or small side of its drawing.").arg(name)));
+		}
+		m_layout->addWidget(label, row, 0);
 		m_layout->addWidget(connection, row, 1);
 		m_layout->addWidget(list, row, 2);
 		m_layout->addWidget(mark, row, 3);

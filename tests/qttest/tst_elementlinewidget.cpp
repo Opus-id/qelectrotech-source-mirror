@@ -10,6 +10,7 @@
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 #include "ui/elementlinewidget.h"
+#include "ui/elementnozzleswidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/pipepropertieswidget.h"
 
@@ -341,6 +342,26 @@ class tst_elementlinewidget : public QObject
 			section.updateUi();
 			QCOMPARE(diameter->lineEdit()->text(), QStringLiteral("DN 65 / DN 80"));
 			m_project.setPidCodification(before);
+
+				// its section Nozzles names its sides, not N1 and N2, which
+				// are in the tool tip
+			ElementNozzlesWidget nozzles(e[1]);
+			QStringList names, tips;
+			for (const QLabel *label : nozzles.findChildren<QLabel *>(QStringLiteral("nozzle_name"))) {
+				names << label->text();
+				tips << label->toolTip();
+			}
+			QCOMPARE(names, (QStringList{QStringLiteral("Small side:"), QStringLiteral("Large side:")}));
+			QVERIFY2(tips.first().contains(QLatin1String("N1")) && tips.last().contains(QLatin1String("N2")),
+					 qPrintable(tips.join(QStringLiteral(" | "))));
+				// a valve keeps the names of its nozzles
+			const QList<Element *> v = row({m_tank, m_valve, m_tank});
+			ElementNozzlesWidget valve_nozzles(v[1]);
+			names.clear();
+			for (const QLabel *label : valve_nozzles.findChildren<QLabel *>(QStringLiteral("nozzle_name"))) {
+				names << label->text();
+			}
+			QCOMPARE(names, (QStringList{QStringLiteral("N1:"), QStringLiteral("N2:")}));
 		}
 
 			// A spec break: the piping class, material and nominal pressure of
