@@ -78,6 +78,9 @@ class DiagramEventAddElement : public DiagramEventInterface
 		void endDrag();
 		void addElements(const QList<QPointF> &positions);
 		void tagLike(const QList<Element *> &elements) const;
+			/// The functional unit set in the "P&ID data" toolbar given to
+			/// @p elements just placed (step 9b-2a): see the definition
+		void giveNextUnit(const QList<Element *> &elements) const;
 			/// The mirror on the folio a key gives the symbol being placed:
 			/// 0 none, 1 horizontal (M), 2 vertical (F); none for a symbol
 			/// which is not of a P&ID

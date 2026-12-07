@@ -3,15 +3,20 @@
 
 #include "ElementsCollection/xmlelementcollection.h"
 #include "diagram.h"
+#include "diagramevent/diagrameventaddelement.h"
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
 #include "pidnextpipe.h"
+#include "pidtag.h"
+#include "qetapp.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 
 #include <QDomDocument>
+#include <QGraphicsSceneMouseEvent>
+#include <QScopeGuard>
 #include <QUndoStack>
 
 // Step 9b-2a: a pipe drawn takes what the "P&ID data" toolbar sets for the
@@ -268,6 +273,92 @@ class tst_pidnextpipe : public QObject
 			m_folio->addItem(pipe);
 			QVERIFY(pipe->properties().m_pipe.fluid.isEmpty());
 			QVERIFY(!pipe->properties().m_pipe.hasSize());
+		}
+
+			// A symbol placed takes the functional unit of the toolbar, when a
+			// model of tag of its project labels it; nothing numbered. Not an
+			// electrical symbol, not without a unit set, not a "Create
+			// similar" (its copies take the unit of their model)
+		void aSymbolPlacedTakesTheUnit()
+		{
+			QETProject project;
+				// known by the application: the tool places the symbol by the
+				// path of the project
+			QETApp::registerProject(&project);
+			const auto registered = qScopeGuard([&project]() { QETApp::unregisterProject(&project); });
+			Diagram *folio = project.addNewDiagram();
+			project.embeddedElementCollection()->createDir(
+						QStringLiteral("import"), QStringLiteral("unit"), NamesList());
+			auto add = [&project](const QString &file, const QDomElement &definition) {
+				project.embeddedElementCollection()->addElementDefinition(
+							QStringLiteral("import/unit"), file, definition);
+				return ElementsLocation(QStringLiteral("embed://import/unit/") + file, &project);
+			};
+			QDomDocument a, b;
+			const ElementsLocation tank = add(QStringLiteral("tank.elmt"),
+											  definition(a, "e9555555-5555-5555-5555-555555555555", "pipe",
+														 "pid_family=\"equipment\" prefix=\"TK\" "));
+			const ElementsLocation electrical = add(QStringLiteral("electrical.elmt"),
+													definition(b, "e9666666-6666-6666-6666-666666666666", ""));
+			PidCodification codes = project.pidCodification();
+			codes.tag_models.insert(QStringLiteral("equipment"), QStringLiteral("{unit}-{id}{order:2}"));
+			project.setPidCodification(codes);
+
+			auto placed = [folio](ElementsLocation location, const QPointF &at,
+								  const Element *like = nullptr) -> Element * {
+				DiagramEventAddElement tool(location, folio);
+				if (!tool.pendingElement()) return nullptr;
+				if (like) tool.setLike(like);
+				const QList<Element *> before = folio->elements();
+				for (QEvent::Type type : {QEvent::GraphicsSceneMouseMove, QEvent::GraphicsSceneMousePress,
+										  QEvent::GraphicsSceneMouseRelease}) {
+					QGraphicsSceneMouseEvent event(type);
+					event.setButton(Qt::LeftButton);
+					event.setButtons(type == QEvent::GraphicsSceneMousePress ? Qt::LeftButton : Qt::NoButton);
+					event.setScenePos(at);
+					if (type == QEvent::GraphicsSceneMouseMove) tool.mouseMoveEvent(&event);
+					else if (type == QEvent::GraphicsSceneMousePress) tool.mousePressEvent(&event);
+					else tool.mouseReleaseEvent(&event);
+				}
+				for (Element *element : folio->elements()) {
+					if (!before.contains(element) && element != tool.pendingElement()) return element;
+				}
+				return nullptr;
+			};
+			auto unitOf = [](const Element *element) {
+				return element->elementInformations().value(PidTag::unitKey()).toString();
+			};
+
+				// no unit set: as before
+			Element *first = placed(tank, QPointF(100, 100));
+			QVERIFY(first);
+			QVERIFY(unitOf(first).isEmpty());
+
+			PidNextPipe::Setting next;
+			next.unit = QStringLiteral("U02");
+			PidNextPipe::set(&project, next);
+			Element *second = placed(tank, QPointF(300, 100));
+			QVERIFY(second);
+			QCOMPARE(unitOf(second), QStringLiteral("U02"));
+				// nothing numbered: no tag yet, rather than a part of one
+				// (PidTag::label())
+			QVERIFY(second->elementInformations().value(PidTag::orderKey()).toString().isEmpty());
+			QVERIFY2(second->elementInformations().value(QStringLiteral("label")).toString().isEmpty(),
+					 qPrintable(second->elementInformations().value(QStringLiteral("label")).toString()));
+				// undone with the symbol, in one step
+			folio->undoStack().undo();
+			QVERIFY(!folio->elements().contains(second));
+
+				// an electrical symbol: nothing
+			Element *relay = placed(electrical, QPointF(500, 100));
+			QVERIFY(relay);
+			QVERIFY(unitOf(relay).isEmpty());
+
+				// a "Create similar" of a symbol without a unit: its copies
+				// are like it, the toolbar gives nothing
+			Element *similar = placed(tank, QPointF(700, 100), first);
+			QVERIFY(similar);
+			QVERIFY(unitOf(similar).isEmpty());
 		}
 };
 

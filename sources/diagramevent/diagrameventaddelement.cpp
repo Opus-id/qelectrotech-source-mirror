@@ -37,6 +37,7 @@
 #include <diagramcontent.h>
 #include <autoconnect.h>
 #include <pidtag.h>
+#include <pidnextpipe.h>
 #include <piddataoptions.h>
 #include <pidnozzlemagnet.h>
 #include <pidlinemagnet.h>
@@ -480,6 +481,36 @@ void DiagramEventAddElement::tagLike(const QList<Element *> &elements) const
 }
 
 /**
+	@brief DiagramEventAddElement::giveNextUnit
+	Give @p elements, just dropped on the folio, the functional unit set in
+	the "P&ID data" toolbar for their project (PidNextPipe, step 9b-2a):
+	those a model of tag of their project labels, and which have no unit of
+	their own; their label made again, as the panel does, nothing numbered
+	(the numbers come with "Number"). Not for a "Create similar", whose
+	copies take the unit of their model (tagLike()); never for a paste.
+*/
+void DiagramEventAddElement::giveNextUnit(const QList<Element *> &elements) const
+{
+	if (m_like || !m_diagram || !m_diagram->project()) {
+		return;
+	}
+	const QString unit = PidNextPipe::of(m_diagram->project()).unit;
+	if (unit.isEmpty()) {
+		return;
+	}
+	for (Element *element : elements)
+	{
+		if (!element || element->pidTagModel().isEmpty()
+			|| !element->elementInformations().value(PidTag::unitKey()).toString().trimmed().isEmpty()) {
+			continue;
+		}
+		DiagramContext information = element->elementInformations();
+		information.addValue(PidTag::unitKey(), unit);
+		element->setElementInformations(element->withPidLabel(information));
+	}
+}
+
+/**
 	@brief DiagramEventAddElement::buildElement
 	Build the element, if the element is build successfully, we return true, otherwise false
 */
@@ -714,8 +745,10 @@ void DiagramEventAddElement::addElement()
 	else
 		element->setUpFormula(true, undo_object);
 		//After the numbering of QElectroTech: a P&ID tag makes the label
-		//(a "Create similar" only: nothing without a model)
+		//(a "Create similar" only: nothing without a model); otherwise the
+		//unit set in the "P&ID data" toolbar (step 9b-2a)
 	tagLike({element});
+	giveNextUnit({element});
 
 	m_diagram -> undoStack().push(undo_object);
 	element->freezeNewAddedElement();
@@ -895,8 +928,10 @@ void DiagramEventAddElement::addElements(const QList<QPointF> &positions)
 
 	for (Element *element : std::as_const(added))
 		element->setUpFormula(true, undo_object);
-		//P&ID tags from left to right, then from top to bottom
+		//P&ID tags from left to right, then from top to bottom; otherwise
+		//the unit set in the "P&ID data" toolbar (step 9b-2a)
 	tagLike(added);
+	giveNextUnit(added);
 	m_diagram->undoStack().push(undo_object);
 	for (Element *element : std::as_const(added))
 		element->freezeNewAddedElement();
