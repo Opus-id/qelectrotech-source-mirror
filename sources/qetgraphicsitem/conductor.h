@@ -370,6 +370,11 @@ class Conductor : public QGraphicsObject
 			/// which has a size stops the walk as a reducer or equipment do.
 			/// None when this pipe has a size or is not a pipe (step 5l-1aa)
 		QList<Conductor *> unsizedRun();
+			/// The pipes without a size the size of this pipe passes to
+			/// (LineReach::Size), not this one: a pipe which has a size
+			/// stops the walk as a reducer or equipment do. None when this
+			/// pipe has no size or is not a pipe (step 10-h, E3)
+		QList<Conductor *> unsizedRunBeyond();
 		void drawDiameterGaps(QPainter *painter) const;
 			/// What is wrong with the size of this pipe: a DN, or an outside
 			/// diameter, which is not one of the sizes of its material (a DN

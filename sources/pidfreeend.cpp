@@ -29,6 +29,7 @@
 #include "qetgraphicsitem/terminal.h"
 #include "undocommand/addgraphicsobjectcommand.h"
 #include "undocommand/deleteqgraphicsitemcommand.h"
+#include "undocommand/fillunsizedpipescommand.h"
 
 #include <QLineF>
 #include <QPainterPath>
@@ -334,11 +335,19 @@ Conductor *PidFreeEnd::join(Diagram *diagram, Terminal *from, Terminal *to, QUnd
 	if (parent->text().isEmpty()) {
 		parent->setText(add->text());
 	}
+		//The size it took, given to the pipes without one of its line, in this
+		//step; the lines taken up are gone (step 10-h, E3)
+	QStringList notes;
+	if (!dropped.isEmpty()) {
+		notes << tr("Lines joined: the data of the line drawn from are kept; set aside from "
+					"the other one: %1.").arg(dropped.join(QStringLiteral(", ")));
+	}
+	QList<Conductor *> gone;
+	if (first) gone << first;
+	if (second) gone << second;
+	FillUnsizedPipesCommand::fromNewPipe(pipe, parent, &notes, gone);
 	if (message) {
-		*message = dropped.isEmpty()
-				? QString()
-				: tr("Lines joined: the data of the line drawn from are kept; set aside from "
-					 "the other one: %1.").arg(dropped.join(QStringLiteral(", ")));
+		*message = notes.join(QLatin1Char(' '));
 	}
 	return pipe;
 }
@@ -395,6 +404,9 @@ Conductor *PidFreeEnd::close(Diagram *diagram, Terminal *nozzle, Terminal *closu
 	if (parent->text().isEmpty()) {
 		parent->setText(add->text());
 	}
+		//The size of the nozzle it closes on, given to the pipes without one
+		//of its line (step 10-h, E3)
+	FillUnsizedPipesCommand::fromNewPipe(pipe, parent, nullptr, {held});
 	return pipe;
 }
 

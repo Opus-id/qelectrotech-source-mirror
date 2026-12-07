@@ -33,6 +33,7 @@
 #include "../qetproject.h"
 #include "../signalmark.h"
 #include "../undocommand/addgraphicsobjectcommand.h"
+#include "../undocommand/fillunsizedpipescommand.h"
 
 #include <QGraphicsEllipseItem>
 #include <QGraphicsPathItem>
@@ -950,7 +951,13 @@ void DiagramEventAddPipe::drawPipe(Terminal *start, const QPointF &start_point,
 				showHint(message);
 			}
 		} else {
-			Conductor *line = start->connectTo(target);
+			QStringList notes;
+			Conductor *line = start->connectTo(target, &notes);
+				//The size it took, given to the pipes without one of its line
+				//(step 10-h, E3)
+			if (!notes.isEmpty()) {
+				showHint(notes.join(QLatin1Char(' ')));
+			}
 				//A signal line takes the type of signal of the tool; to or from
 				//a closure, a process connection (Terminal::connectTo())
 			if (line && line->medium() == TerminalData::Signal
@@ -1113,7 +1120,14 @@ void DiagramEventAddPipe::drawPipe(Terminal *start, const QPointF &start_point,
 	undo->setText(add_pipe->text());
 	ConductorAutoNumerotation numbering(pipe, m_diagram, undo);
 	numbering.numerate();
+		//The size it took, given to the pipes without one of its line, in
+		//this step (step 10-h, E3)
+	QStringList notes;
+	FillUnsizedPipesCommand::fromNewPipe(pipe, undo, &notes);
 	m_diagram->undoStack().push(undo);
+	if (!notes.isEmpty()) {
+		showHint(notes.join(QLatin1Char(' ')));
+	}
 }
 
 /**

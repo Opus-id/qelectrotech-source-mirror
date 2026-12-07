@@ -11836,6 +11836,13 @@ Written to %4</source>
         <source>Give the size of a nozzle to its line</source>
         <translation>Donner la taille d&apos;un piquage à sa ligne</translation>
     </message>
+    <message numerus="yes">
+        <source>%n other pipe line(s) of the line, without a size, took its size: %1.</source>
+        <translation>
+            <numerusform>%n autre tuyauterie de la ligne, sans taille, a pris sa taille : %1.</numerusform>
+            <numerusform>%n autres tuyauteries de la ligne, sans taille, ont pris sa taille : %1.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>FindPartDialog</name>

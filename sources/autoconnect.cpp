@@ -26,6 +26,7 @@
 #include "qetgraphicsitem/terminal.h"
 #include "undocommand/addgraphicsobjectcommand.h"
 #include "undocommand/deleteqgraphicsitemcommand.h"
+#include "undocommand/fillunsizedpipescommand.h"
 
 #include <QSettings>
 
@@ -273,6 +274,9 @@ void makeWire(State &s, Terminal *a, Terminal *b, QUndoCommand *parent)
 		can.numerate();
 	}
 	conductor->takeNozzleDiameter();
+		//The size it took, given to the pipes without one of its line, in
+		//this step (step 10-h, E3)
+	FillUnsizedPipesCommand::fromNewPipe(conductor, parent);
 	if (diagram->freezeNewConductors() || diagram->project()->isFreezeNewConductors())
 		conductor->setFreezeLabel(true);
 

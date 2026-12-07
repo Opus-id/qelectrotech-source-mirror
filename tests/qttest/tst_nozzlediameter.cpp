@@ -3623,6 +3623,78 @@ class tst_nozzlediameter : public QObject
 					== (QSet<Conductor *>{before, after}));
 		}
 
+			// A new pipe which takes the size of its nozzle as it is drawn
+			// gives it to the pipes without a size of its line, in the step
+			// of its gesture, undone with it; a size written stays; a pipe
+			// made by reading a file (its constructor alone) gives nothing;
+			// a wire nothing (step 10-h, E3)
+		void aNewPipeGivesItsSizeToItsLine()
+		{
+			QETProject project;
+			Diagram *folio = project.addNewDiagram();
+			const ElementsLocation tank = addTank(project);
+			Element *left = place(folio, tank);
+			Element *valve = place(folio, addValve(project));
+			Element *right = place(folio, tank);
+			QVERIFY(left && valve && right);
+			left->setPos(0, 200);
+			valve->setPos(400, 200);
+			right->setPos(800, 200);
+				// drawn first, without a size: N2 of the tank has none
+			Conductor *first = connect(folio, left, QStringLiteral("N2"), valve, QStringLiteral("N1"));
+			QVERIFY(first);
+			QCOMPARE(dn(first), 0);
+
+				// a pipe made as a file is read: nothing given
+			Conductor *read = connect(folio, valve, QStringLiteral("N2"), right, QStringLiteral("N1"));
+			QVERIFY(read);
+			QCOMPARE(dn(read), 80);
+			QCOMPARE(dn(first), 0);
+			delete read;
+			QCOMPARE(dn(first), 0);
+
+				// drawn by the user up to N1, DN 80: the line takes it, one step
+			const int steps = folio->undoStack().count();
+			QStringList notes;
+			Conductor *drawn = terminal(valve, QStringLiteral("N2"))->connectTo(
+						terminal(right, QStringLiteral("N1")), &notes);
+			QVERIFY(drawn);
+			QCOMPARE(dn(drawn), 80);
+			QCOMPARE(dn(first), 80);
+			QCOMPARE(folio->undoStack().count(), steps + 1);
+			QCOMPARE(notes.size(), 1);
+			QVERIFY2(notes.first().contains(QStringLiteral("80")), qPrintable(notes.first()));
+			folio->undoStack().undo();
+			QCOMPARE(dn(first), 0);
+			folio->undoStack().redo();
+			QCOMPARE(dn(first), 80);
+			folio->undoStack().undo();
+
+				// a size written stays; the new pipe takes the size of the
+				// line through the valve (step 5l-1j), not the one of N1
+			setDn(first, 50);
+			notes.clear();
+			drawn = terminal(valve, QStringLiteral("N2"))->connectTo(
+						terminal(right, QStringLiteral("N1")), &notes);
+			QVERIFY(drawn);
+			QCOMPARE(dn(drawn), 50);
+			QCOMPARE(dn(first), 50);
+			QVERIFY(notes.isEmpty());
+			folio->undoStack().undo();
+
+				// a wire: nothing, not even a step of its own
+			Element *other = place(folio, tank);
+			QVERIFY(other);
+			other->setPos(400, 600);
+			auto *wire = new Conductor(terminal(valve, QStringLiteral("E1")), terminal(other, QStringLiteral("E1")));
+			folio->addItem(wire);
+			QCOMPARE(wire->medium(), TerminalData::Electrical);
+			QUndoCommand parent;
+			QVERIFY(!FillUnsizedPipesCommand::fromNewPipe(wire, &parent));
+			QCOMPARE(parent.childCount(), 0);
+			QVERIFY(wire->unsizedRunBeyond().isEmpty());
+		}
+
 			// The P&ID tab, the Nozzles section with the others, is never
 			// wider than the Information tab of the properties of an
 			// element, which sets the width of the panel: it would narrow

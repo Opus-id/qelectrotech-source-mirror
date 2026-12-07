@@ -5485,6 +5485,20 @@ QList<Conductor *> Conductor::unsizedRun()
 }
 
 /**
+	@brief Conductor::unsizedRunBeyond
+	See the declaration
+*/
+QList<Conductor *> Conductor::unsizedRunBeyond()
+{
+	if (m_properties.m_medium != TerminalData::Pipe || !m_properties.m_pipe.hasSize()) {
+		return {};
+	}
+	QList<Conductor *> run = runFrom({terminal1, terminal2}, LineReach::Size, true);
+	run.removeAll(this);
+	return run;
+}
+
+/**
 	@brief Conductor::runFrom
 	See the declaration: the walk of inlineRun(), breadth first, so that the
 	pipes come nearest first (takeLineSpec() relies on it)

@@ -25,6 +25,7 @@
 #include <diagram.h>
 #include <diagramview.h>
 #include <undocommand/addgraphicsobjectcommand.h>
+#include <undocommand/fillunsizedpipescommand.h>
 #include <properties/terminaldata.h>
 #include <qetgraphicsitem/conductor.h>
 #include <qetgraphicsitem/dynamicelementtextitem.h>
@@ -1330,7 +1331,13 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 						   .arg(mediumName(medium()), mediumName(other_terminal->medium())));
 	}
 
-	connectTo(other_terminal);
+		//A pipe which gave its size to the pipes without one of its line
+		//says so (P&ID, step 10-h E3)
+	QStringList notes;
+	connectTo(other_terminal, &notes);
+	if (!notes.isEmpty() && sameMediumAs(other_terminal)) {
+		QToolTip::showText(e->screenPos(), PidToolTip::wrapped(notes.join(QLatin1Char('\n'))));
+	}
 }
 
 /**
@@ -1340,9 +1347,12 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 	of its potential or a number of its own, in one undo step. Shared by
 	the drag of the folio and the pipe drawing tool.
 	@param other_terminal : where the conductor ends
+	@param notes : receives what is said of a pipe which gave the size it
+	took to the pipes without one of its line, in the same step (P&ID, step
+	10-h E3, FillUnsizedPipesCommand::fromNewPipe())
 	@return the new conductor, nullptr when they may not be linked
 */
-Conductor *Terminal::connectTo(Terminal *other_terminal)
+Conductor *Terminal::connectTo(Terminal *other_terminal, QStringList *notes)
 {
 	if (!diagram() || !other_terminal || !canBeLinkedTo(other_terminal)) {
 		return nullptr;
@@ -1408,6 +1418,9 @@ Conductor *Terminal::connectTo(Terminal *other_terminal)
 		ConductorAutoNumerotation can (new_conductor, diagram(), undo);
 		can.numerate();
 	}
+		//A pipe which took a size gives it to the pipes without one of its
+		//line, in this step (P&ID; nothing for a wire)
+	FillUnsizedPipesCommand::fromNewPipe(new_conductor, undo, notes);
 	//Add undo command to the parent diagram
 	diagram() -> undoStack().push(undo);
 	if (use_properties)

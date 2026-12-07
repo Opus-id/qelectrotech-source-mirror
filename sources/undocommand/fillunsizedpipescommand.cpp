@@ -26,10 +26,75 @@
 
 #include <QCoreApplication>
 
+#include <functional>
+
 namespace {
 QString translated(const char *text, int n = -1)
 {
 	return QCoreApplication::translate("FillUnsizedPipesCommand", text, nullptr, n);
+}
+
+	/// The codification of the project of @p terminal, an empty one without
+PidCodification codificationOf(const Terminal *terminal)
+{
+	const Diagram *folio = terminal ? terminal->diagram() : nullptr;
+	return folio && folio->project() ? folio->project()->pidCodification() : PidCodification();
+}
+
+	/// The pipes of @p line given @p size as a new pipe takes the size of
+	/// its nozzle (Conductor::giveNozzleSize()), added to @p fills; each pipe
+	/// once, kept in @p reached; what their material made of the size said
+	/// by @p say. @return how many changed
+int fillLine(const QList<Conductor *> &line, const PipeDiameter &size, const PidCodification &codes,
+			 QList<FillUnsizedPipesCommand::Fill> &fills, QList<Conductor *> &reached,
+			 const std::function<void(const QString &)> &say)
+{
+	const QLocale locale = codes.locale();
+	PipeDiameter given = size;
+	if (given.isThread()) {
+		given = given.threadNominal();
+	}
+	int filled = 0;
+	for (Conductor *pipe : line)
+	{
+		if (reached.contains(pipe)) {
+			continue;
+		}
+		reached << pipe;
+		FillUnsizedPipesCommand::Fill fill;
+		fill.pipe = pipe;
+		fill.before = pipe->properties();
+		fill.after = fill.before;
+		PipeProperties &data = fill.after.m_pipe;
+		Conductor::giveNozzleSize(data, size, codes);
+		if (fill.after == fill.before) {
+			continue;
+		}
+		fills << fill;
+		++filled;
+			//What its material made of the size
+		const QString code = data.material;
+		if (!codes.material(code)) {
+			continue;
+		}
+		if (!given.isOutside() && data.nominal.isSet() && data.nominal != given) {
+			say(translated("%1 → %2: the same size of line, as the material %3 has it.")
+				.arg(given.text(locale), data.nominal.text(locale), code));
+		}
+		if (!codes.outsideDiameterFor(code) || !data.nominal.isSet()) {
+			continue;
+		}
+		if (!data.outside.isSet()) {
+			say(translated("%1: the material %2 has several outside diameters and no default "
+						   "one for it; give it on the pipe line.")
+				.arg(data.nominal.text(locale), code));
+		} else if (!given.isOutside() && data.outside == codes.defaultOutside(data.nominal, code)
+				   && codes.outsidesOf(data.nominal, code).size() > 1) {
+			say(translated("%1 → %2: the default outside diameter of the material %3.")
+				.arg(data.nominal.text(locale), data.outside.text(locale), code));
+		}
+	}
+	return filled;
 }
 }
 
@@ -53,66 +118,72 @@ QList<FillUnsizedPipesCommand::Fill> FillUnsizedPipesCommand::plan(
 		if (!nozzle || nozzle->medium() != TerminalData::Pipe || !size.second.isSet()) {
 			continue;
 		}
-		const Diagram *folio = nozzle->diagram();
-		const PidCodification codes = folio && folio->project()
-				? folio->project()->pidCodification() : PidCodification();
-		const QLocale locale = codes.locale();
-		PipeDiameter given = size.second;
-		if (given.isThread()) {
-			given = given.threadNominal();
-		}
 			//Its own pipe, or the first ones beyond the valves placed against it
 		QList<Conductor *> line;
 		for (Conductor *pipe : nozzle->nearestPipes()) {
 			for (Conductor *next : pipe->unsizedRun()) {
-				if (!line.contains(next) && !reached.contains(next)) {
+				if (!line.contains(next)) {
 					line << next;
 				}
 			}
 		}
-		int filled = 0;
-		for (Conductor *pipe : std::as_const(line))
-		{
-			reached << pipe;
-			Fill fill;
-			fill.pipe = pipe;
-			fill.before = pipe->properties();
-			fill.after = fill.before;
-			PipeProperties &data = fill.after.m_pipe;
-			Conductor::giveNozzleSize(data, size.second, codes);
-			if (fill.after == fill.before) {
-				continue;
-			}
-			fills << fill;
-			++filled;
-				//What its material made of the size
-			const QString code = data.material;
-			if (!codes.material(code)) {
-				continue;
-			}
-			if (!given.isOutside() && data.nominal.isSet() && data.nominal != given) {
-				say(translated("%1 → %2: the same size of line, as the material %3 has it.")
-					.arg(given.text(locale), data.nominal.text(locale), code));
-			}
-			if (!codes.outsideDiameterFor(code) || !data.nominal.isSet()) {
-				continue;
-			}
-			if (!data.outside.isSet()) {
-				say(translated("%1: the material %2 has several outside diameters and no default "
-							   "one for it; give it on the pipe line.")
-					.arg(data.nominal.text(locale), code));
-			} else if (!given.isOutside() && data.outside == codes.defaultOutside(data.nominal, code)
-					   && codes.outsidesOf(data.nominal, code).size() > 1) {
-				say(translated("%1 → %2: the default outside diameter of the material %3.")
-					.arg(data.nominal.text(locale), data.outside.text(locale), code));
-			}
-		}
+		const int filled = fillLine(line, size.second, codificationOf(nozzle), fills, reached, say);
 		if (filled) {
 			say(translated("%n pipe line(s) without a size took the size of %1.", filled)
 				.arg(nozzle->name()));
 		}
 	}
 	return fills;
+}
+
+/**
+	@brief FillUnsizedPipesCommand::fromNewPipe
+	See the declaration
+*/
+bool FillUnsizedPipesCommand::fromNewPipe(Conductor *pipe, QUndoCommand *parent, QStringList *notes,
+										  const QList<Conductor *> &gone)
+{
+	if (!pipe || !parent || pipe->medium() != TerminalData::Pipe) {
+		return false;
+	}
+	const PipeProperties own = pipe->properties().m_pipe;
+		//The size of the line: its DN; else, for a material named by it, its
+		//outside diameter
+	const PipeDiameter size = own.nominal.isSet() ? own.nominal : own.outside;
+	if (!size.isSet()) {
+		return false;
+	}
+	QList<Conductor *> line = pipe->unsizedRunBeyond();
+	for (Conductor *removed : gone) {
+		line.removeAll(removed);
+	}
+	if (line.isEmpty()) {
+		return false;
+	}
+	const PidCodification codes = codificationOf(pipe->terminal1 ? pipe->terminal1 : pipe->terminal2);
+	QStringList said;
+	auto say = [&said](const QString &note) {
+		if (!said.contains(note)) {
+			said << note;
+		}
+	};
+	QList<Fill> fills;
+	QList<Conductor *> reached;
+	const int filled = fillLine(line, size, codes, fills, reached, say);
+	if (!filled) {
+		return false;
+	}
+	new FillUnsizedPipesCommand(fills, parent);
+	if (notes) {
+		*notes << translated("%n other pipe line(s) of the line, without a size, took its size: %1.", filled)
+				  .arg(size.text(codes.locale()));
+		for (const QString &note : std::as_const(said)) {
+			if (!notes->contains(note)) {
+				*notes << note;
+			}
+		}
+	}
+	return true;
 }
 
 FillUnsizedPipesCommand::FillUnsizedPipesCommand(const QList<Fill> &fills,

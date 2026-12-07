@@ -39,7 +39,9 @@ class Terminal;
 	placed symbols (Conductor::unsizedRun()), up to a reducer, equipment or
 	a pipe which has a size. A size is never replaced. Each pipe takes it as
 	a new pipe takes the size of its nozzle (Conductor::giveNozzleSize()):
-	never a question (step 5l-1aa). Undone with the step it is a child of.
+	never a question (step 5l-1aa). So does the size a new pipe takes as it
+	is drawn (fromNewPipe(), step 10-h E3). Undone with the step it is a
+	child of.
 */
 class FillUnsizedPipesCommand : public QUndoCommand
 {
@@ -57,6 +59,17 @@ class FillUnsizedPipesCommand : public QUndoCommand
 			/// how many pipes took a size, a DN or an outside diameter
 			/// changed by their material
 		static QList<Fill> plan(const QList<NozzleSize> &sizes, QStringList *notes = nullptr);
+			/// A new pipe drawn by the user, which took a size as it was
+			/// made (Conductor::takeNozzleDiameter()), gives it to the pipes
+			/// without a size of its line (Conductor::unsizedRunBeyond()),
+			/// in the step @p parent of its gesture: a command added to it
+			/// (step 10-h, E3). Never in the constructor of a pipe, which
+			/// also reads a file, pastes and cuts. @p notes, if given,
+			/// receives what is to be said; @p gone, the pipes the same step
+			/// removes, which it replaces (free ends, PidFreeEnd). @return
+			/// false when no pipe took it: nothing was added
+		static bool fromNewPipe(Conductor *pipe, QUndoCommand *parent, QStringList *notes = nullptr,
+								const QList<Conductor *> &gone = {});
 			/// Give the pipes of @p fills what plan() found
 		explicit FillUnsizedPipesCommand(const QList<Fill> &fills,
 										 QUndoCommand *parent = nullptr);

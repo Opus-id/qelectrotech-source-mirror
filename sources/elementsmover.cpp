@@ -38,6 +38,7 @@
 #include "qetgraphicsitem/independenttextitem.h"
 #include "qetgraphicsitem/terminal.h"
 #include "undocommand/addgraphicsobjectcommand.h"
+#include "undocommand/fillunsizedpipescommand.h"
 #include "qetapp.h"
 #include "qetdiagrameditor.h"
 #include "undocommand/movegraphicsitemcommand.h"
@@ -699,6 +700,9 @@ void ElementsMover::endMovement()
 					can.numerate();
 				}
 				conductor->takeNozzleDiameter();
+					//The size it took, given to the pipes without one of
+					//its line, in this step (step 10-h, E3)
+				FillUnsizedPipesCommand::fromNewPipe(conductor, undo_object);
 			}
 		}
 	}

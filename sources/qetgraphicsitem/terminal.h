@@ -380,8 +380,10 @@ class Terminal : public QGraphicsObject
 			/// the event comes from
 		static qreal magnetSceneRadius(const QGraphicsSceneMouseEvent *e);
 			/// Draw a conductor from this terminal to @p other, as a release
-			/// of the mouse on @p other does, in one undo step
-		Conductor *connectTo(Terminal *other);
+			/// of the mouse on @p other does, in one undo step; @p notes
+			/// receives what is said of a pipe which gave its size to its
+			/// line (P&ID, step 10-h E3)
+		Conductor *connectTo(Terminal *other, QStringList *notes = nullptr);
 			/// The hover effect, given from outside (a tool of the folio)
 		void showHover(bool hovered, const QColor &color = Terminal::neutralColor);
 
