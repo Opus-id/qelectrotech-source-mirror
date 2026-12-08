@@ -60,6 +60,7 @@ ProjectPropertiesDialog::ProjectPropertiesDialog(QETProject *project, QWidget *p
 	connect(mainPage, &ProjectMainConfigPage::paperPxPerMmChanged, newDiagramPage, &NewDiagramPage::setPaperPxPerMm);
 		//The sizes of the P&ID texts are shown as heights in mm (10-e-1)
 	connect(mainPage, &ProjectMainConfigPage::paperPxPerMmChanged, pid_page, &PidConfigPage::setPaperPxPerMm);
+	connect(mainPage, &ProjectMainConfigPage::drawingStandardChosen, newDiagramPage, &NewDiagramPage::setDrawingStandard);
 	connect(projectAutoNumConfigPage, qOverload<QString>(&ProjectAutoNumConfigPage::setAutoNum), newDiagramPage, &NewDiagramPage::setFolioAutonum);
 	connect(projectAutoNumConfigPage, &ProjectAutoNumConfigPage::saveCurrentTbp, newDiagramPage, &NewDiagramPage::saveCurrentTbp);
 	connect(projectAutoNumConfigPage, &ProjectAutoNumConfigPage::loadSavedTbp, newDiagramPage, &NewDiagramPage::loadSavedTbp);

@@ -482,6 +482,17 @@ Element *DynamicElementTextItem::parentElement() const
 }
 
 /**
+	@brief DynamicElementTextItem::seenFrom
+	@return the folio this text is drawn on, where a cross reference or
+	a report written with %sf or %sF leaves the folio out when it points
+	at a place on that same folio
+*/
+Diagram *DynamicElementTextItem::seenFrom() const
+{
+	return m_parent_element ? m_parent_element->diagram() : nullptr;
+}
+
+/**
 	@brief DynamicElementTextItem::parentGroup
 	@return The group where this text belong, if this item
 	is note in a group, return nullptr.
@@ -1797,7 +1808,7 @@ void DynamicElementTextItem::setConnectionForReportFormula(const QString &formul
 		return;
 	
 	Element *other_elmt = m_other_report.data();
-	QString string = formula;
+	QString string = autonum::AssignVariables::withPlainFolio(formula);
 	Diagram *other_diagram = m_other_report.data()->diagram();
 	
 		//Because the variable %F is a reference to another text which can contain variables,
@@ -1831,7 +1842,7 @@ void DynamicElementTextItem::removeConnectionForReportFormula(const QString &for
 		return;
 	
 	Element *other_element = m_other_report.data();
-	QString string = formula;
+	QString string = autonum::AssignVariables::withPlainFolio(formula);
 	Diagram *other_diagram = m_other_report.data()->diagram();
 	
 		//Because the variable %F is a reference to another text which can contain variables,
@@ -1884,7 +1895,8 @@ void DynamicElementTextItem::setupFormulaConnection()
 			return;
 		
 		Diagram *diagram = element->diagram();
-		QString formula = element->elementInformations().value("formula").toString();
+		QString formula = autonum::AssignVariables::withPlainFolio(
+					element->elementInformations().value("formula").toString());
 
 			//Label is frozen, so we don't update it.
 		if (element->isFreezeLabel())
@@ -1958,7 +1970,7 @@ void DynamicElementTextItem::updateReportText()
 				Element *elmt = m_other_report.data();
 				QString label = m_report_formula;
 				autonum::sequentialNumbers seq_copy = elmt->sequenceStruct();
-				label = autonum::AssignVariables::formulaToLabel(label, seq_copy, elmt->diagram(), elmt);
+				label = autonum::AssignVariables::formulaToLabel(label, seq_copy, elmt->diagram(), elmt, nullptr, seenFrom());
 				setPlainText(label);
 			}
 			else
@@ -1980,7 +1992,7 @@ void DynamicElementTextItem::updateReportText()
 				Element *elmt = m_other_report.data();
 				QString xref_str = m_report_formula;
 				autonum::sequentialNumbers seq_copy = elmt->sequenceStruct();
-				xref_str = autonum::AssignVariables::formulaToLabel(xref_str, seq_copy, elmt->diagram(), elmt);
+				xref_str = autonum::AssignVariables::formulaToLabel(xref_str, seq_copy, elmt->diagram(), elmt, nullptr, seenFrom());
 				setPlainText(xref_str);
 			} else {
 				setPlainText("");
@@ -1990,7 +2002,7 @@ void DynamicElementTextItem::updateReportText()
 				Element *elmt = m_other_report.data();
 				QString xref_str = m_report_formula;
 				autonum::sequentialNumbers seq_copy = elmt->sequenceStruct();
-				xref_str = autonum::AssignVariables::formulaToLabel(xref_str, seq_copy, elmt->diagram(), elmt);
+				xref_str = autonum::AssignVariables::formulaToLabel(xref_str, seq_copy, elmt->diagram(), elmt, nullptr, seenFrom());
 				QString lbl = m_parent_element ? m_parent_element.data()->actualLabel() : "";
 				if (!lbl.isEmpty() && !xref_str.isEmpty()) {
 					if (m_parent_element && m_parent_element.data()->linkType() == Element::PreviousReport) {
@@ -2382,7 +2394,7 @@ QString DynamicElementTextItem::reportReplacedCompositeText() const
 			Element *elmt = m_other_report.data();
 			QString label = m_report_formula;
 			autonum::sequentialNumbers seq_copy = elmt->sequenceStruct();
-			label = autonum::AssignVariables::formulaToLabel(label, seq_copy, elmt->diagram(), elmt);
+			label = autonum::AssignVariables::formulaToLabel(label, seq_copy, elmt->diagram(), elmt, nullptr, seenFrom());
 			string.replace("%{label}", label);
 		}
 			// if element is not linked, replace an empty string
@@ -2615,7 +2627,7 @@ void DynamicElementTextItem::updateXref()
 					{
 						QString xref_label = xrp.slaveLabel();
 						autonum::sequentialNumbers seq_copy = master_elmt->sequenceStruct();
-						xref_label = autonum::AssignVariables::formulaToLabel(xref_label, seq_copy, master_elmt->diagram(), master_elmt);
+						xref_label = autonum::AssignVariables::formulaToLabel(xref_label, seq_copy, master_elmt->diagram(), master_elmt, nullptr, seenFrom());
 
 						DiagramContext dc = m_parent_element->elementInformations();
 						if(dc.value("xref").toString() != xref_label)
@@ -2646,7 +2658,7 @@ void DynamicElementTextItem::updateXref()
 				{
 					QString xref_label = xrp.slaveLabel();
 					autonum::sequentialNumbers seq_copy = master_elmt->sequenceStruct();
-					xref_label = autonum::AssignVariables::formulaToLabel(xref_label, seq_copy, master_elmt->diagram(), master_elmt);
+					xref_label = autonum::AssignVariables::formulaToLabel(xref_label, seq_copy, master_elmt->diagram(), master_elmt, nullptr, seenFrom());
 					
 					if(!m_slave_Xref_item)
 					{
@@ -2711,7 +2723,7 @@ void DynamicElementTextItem::updateXref()
 				{
 					QString xref_label = xrp.slaveLabel();
 					autonum::sequentialNumbers seq_copy = master_elmt->sequenceStruct();
-					xref_label = autonum::AssignVariables::formulaToLabel(xref_label, seq_copy, master_elmt->diagram(), master_elmt);
+					xref_label = autonum::AssignVariables::formulaToLabel(xref_label, seq_copy, master_elmt->diagram(), master_elmt, nullptr, seenFrom());
 
 					DiagramContext dc = m_parent_element->elementInformations();
 					if(dc.value("xref").toString() != xref_label)

@@ -188,6 +188,7 @@ class ConductorProperties
 		void fromSettings(QSettings &, const QString & = QString());
 		static QString typeToString(ConductorType);
 		void applyForEqualAttributes(QList<ConductorProperties> list);
+		bool followDrawingStandard(bool iec);
 		void applyChanges(const ConductorProperties &before,
 				  const ConductorProperties &after);
 		void applyTensionProtocolChange(const ConductorProperties &before,

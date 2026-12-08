@@ -16,6 +16,7 @@
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
 #include "diagrameventaddelement.h"
+#include "../projectcheck/designationside.h"
 #include "../devicetype/devicetypeplacement.h"
 #include "../ui/devicetypechooser.h"
 #include "../ui/elementtagwidget.h"
@@ -1030,6 +1031,11 @@ void DiagramEventAddElement::addElement()
 	carryTag({element});
 	tagLike({element});
 
+		//IEC 61082-1 7.1.6.1, when the project asks for it: the
+		//designation to the left of the symbol, or above it, in the same
+		//undo step as the placing
+	DesignationSide::onPlacing(element, undo_object);
+
 	m_diagram -> undoStack().push(undo_object);
 	element->freezeNewAddedElement();
 
@@ -1212,6 +1218,10 @@ void DiagramEventAddElement::addElements(const QList<QPointF> &positions)
 		//9b-2e); then P&ID tags from left to right, then from top to bottom
 	carryTag(added);
 	tagLike(added);
+		//As addElement(): the designation to the left of the symbol, or
+		//above it, when the project asks for it, once it is written
+	for (Element *element : std::as_const(added))
+		DesignationSide::onPlacing(element, undo_object);
 	m_diagram->undoStack().push(undo_object);
 	for (Element *element : std::as_const(added))
 		element->freezeNewAddedElement();

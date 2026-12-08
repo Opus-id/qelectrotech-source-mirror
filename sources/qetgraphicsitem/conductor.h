@@ -32,6 +32,8 @@
 #include <QSet>
 #include <QUuid>
 
+#include <optional>
+
 class ConductorProfile;
 class ConductorSegmentProfile;
 class Diagram;
@@ -46,6 +48,7 @@ class NumerotationContext;
 class PidCodification;
 class QetGraphicsHandlerItem;
 class QGraphicsPathItem;
+class QUndoCommand;
 
 typedef QPair<QPointF, Qt::Corner> ConductorBend;
 typedef QHash<Qt::Corner, ConductorProfile> ConductorProfilesGroup;
@@ -181,6 +184,8 @@ class Conductor : public QGraphicsObject
 		static bool valideXml (QDomElement &);
 		static bool outlinesLightWires();
 		static void setOutlinesLightWires(bool outline);
+		static QUndoCommand *followDrawingStandard(
+				const QList<Conductor *> &conductors, bool iec);
 		bool fromXml (QDomElement &);
 		QDomElement toXml (
 				QDomDocument &,
@@ -514,6 +519,11 @@ class Conductor : public QGraphicsObject
 		static constexpr qreal min_click_width = 4.0;
 
 	private:
+		bool textCrossesOtherWires(
+				std::optional<QSet<Conductor *>> &potential);
+		void placeTextsCrossed();
+		void slideTextOffOtherWires(const QPointF &anchor,
+									Qt::Orientations orientation);
 		void setUpConnectionForFormula(
 				QString old_formula, QString new_formula);
 			/// The distance from @p point, on the folio, to the path of
