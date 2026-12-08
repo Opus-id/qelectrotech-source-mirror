@@ -37,11 +37,15 @@ PipeProperties PidNextPipe::Setting::pipe(const PidCodification &codes) const
 	PipeProperties data;
 	data.fluid = fluid;
 	data.piping_class = piping_class;
-	data.material = material;
-	data.nominal_pressure = nominal_pressure;
+		//What a class of the project gives wins: its lists show it greyed
+		//(step 9f-c), even once the class is changed in the codification
+	const QString class_material = codes.classMaterial(piping_class);
+	const QString class_pressure = codes.classPressure(piping_class);
+	data.material = class_material.isEmpty() ? material : class_material;
+	data.nominal_pressure = class_pressure.isEmpty() ? nominal_pressure : class_pressure;
 	data.nominal = nominal;
 	if (nominal.isSet()) {
-		data.outside = codes.outsideOf(nominal, material);
+		data.outside = codes.outsideOf(nominal, data.material);
 	}
 	if (!line_kind.isEmpty()) {
 		data.line_kind = PipeProperties::lineKindFromString(line_kind);
@@ -109,10 +113,17 @@ void PidNextPipe::giveTo(Conductor *pipe, QStringList *notes)
 	if (notes) {
 		*notes << said;
 	} else if (!said.isEmpty()) {
-		const QString message = said.join(QLatin1Char(' '));
-		instance().m_last_note = message;
-		emit instance().noted(folio->project(), message);
+		say(folio->project(), said.join(QLatin1Char(' ')));
 	}
+}
+
+void PidNextPipe::say(QETProject *project, const QString &message)
+{
+	if (!project || message.isEmpty()) {
+		return;
+	}
+	instance().m_last_note = message;
+	emit instance().noted(project, message);
 }
 
 bool PidNextPipe::noteShownIn(const QStatusBar *bar)

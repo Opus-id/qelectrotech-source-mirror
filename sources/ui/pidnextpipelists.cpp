@@ -112,10 +112,7 @@ void PidNextPipeLists::fill(QComboBox *list, Field field, const PidCodification 
 		case Nominal:
 		{
 				//The DN of the material, in the range of the class
-			QList<PipeDiameter> dn = codes.lineSizes(setting.material);
-			if (!setting.piping_class.isEmpty()) {
-				dn = codes.classSizes(dn, setting.piping_class, setting.material);
-			}
+			const QList<PipeDiameter> dn = offeredNominals(setting, codes);
 				//Each DN as the pipe drawn writes its size, as the page of a
 				//pipe does: for a material named by its outside diameter, the
 				//one it gives this DN without a question ("Ø 90"), else the DN
@@ -171,13 +168,28 @@ QString PidNextPipeLists::codeOf(const QComboBox *list)
 	See the declaration
 */
 PidNextPipe::Setting PidNextPipeLists::picked(PidNextPipe::Setting setting, Field field,
-											  const QString &code, const PidCodification &codes)
+											  const QString &code, const PidCodification &codes,
+											  QString *note)
 {
+	if (note) {
+		note->clear();
+	}
+		//What its class gives, as its lists show it
+	setting = shown(setting, codes);
 	switch (field) {
 		case Fluid: setting.fluid = code; break;
 		case PipingClass: setting = PidNextPipe::withClass(setting, code, codes); break;
-		case Material: setting.material = code; break;
-		case NominalPressure: setting.nominal_pressure = code; break;
+			//Greyed while its class gives it
+		case Material:
+			if (givenByClass(Material, codes, setting.piping_class).isEmpty()) {
+				setting.material = code;
+			}
+			break;
+		case NominalPressure:
+			if (givenByClass(NominalPressure, codes, setting.piping_class).isEmpty()) {
+				setting.nominal_pressure = code;
+			}
+			break;
 		case Nominal:
 			setting.nominal = code.isEmpty()
 							  ? PipeDiameter()
@@ -186,7 +198,86 @@ PidNextPipe::Setting PidNextPipeLists::picked(PidNextPipe::Setting setting, Fiel
 		case LineKind: setting.line_kind = code; break;
 		case Unit: setting.unit = code; break;
 	}
+
+		//A DN the material or the class no longer offers: taken away, said
+	if (setting.nominal.isSet()) {
+		const int dn = setting.nominal.tenths() / 10;
+		auto offers = [&codes, dn](const QList<PipeDiameter> &sizes) {
+			for (const PipeDiameter &size : sizes) {
+				if (size.isNominal() && codes.sameNominal(size.tenths() / 10, dn)) {
+					return true;
+				}
+			}
+			return false;
+		};
+		if (!offers(offeredNominals(setting, codes))) {
+			const QString text = setting.nominal.text(codes.locale());
+			const PidCodification::PipingClass *piping_class = codes.pipingClass(setting.piping_class);
+			if (note) {
+				*note = offers(codes.lineSizes(setting.material)) && piping_class
+						? tr("%1 taken away from the next pipe: out of the range of the class %2 (%3).",
+							 "lists of the next pipe")
+						  .arg(text, setting.piping_class, PidCodification::rangeText(*piping_class))
+						: tr("%1 taken away from the next pipe: not a size of the material %2.",
+							 "lists of the next pipe")
+						  .arg(text, setting.material);
+			}
+			setting.nominal = PipeDiameter();
+		}
+	}
 	return setting;
+}
+
+/**
+	@brief PidNextPipeLists::shown
+	See the declaration
+*/
+PidNextPipe::Setting PidNextPipeLists::shown(const PidNextPipe::Setting &setting,
+											 const PidCodification &codes)
+{
+	return PidNextPipe::withClass(setting, setting.piping_class, codes);
+}
+
+/**
+	@brief PidNextPipeLists::offeredNominals
+	See the declaration
+*/
+QList<PipeDiameter> PidNextPipeLists::offeredNominals(const PidNextPipe::Setting &setting,
+													  const PidCodification &codes)
+{
+	QList<PipeDiameter> dn = codes.lineSizes(setting.material);
+	if (!setting.piping_class.isEmpty()) {
+		dn = codes.classSizes(dn, setting.piping_class, setting.material);
+	}
+	return dn;
+}
+
+/**
+	@brief PidNextPipeLists::givenByClass
+	See the declaration
+*/
+QString PidNextPipeLists::givenByClass(Field field, const PidCodification &codes,
+									   const QString &class_code)
+{
+	switch (field) {
+		case Material: return codes.classMaterial(class_code);
+		case NominalPressure: return codes.classPressure(class_code);
+		default: break;
+	}
+	return QString();
+}
+
+/**
+	@brief PidNextPipeLists::givenByClassTip
+	See the declaration
+*/
+QString PidNextPipeLists::givenByClassTip(const PidCodification &codes, const QString &class_code)
+{
+	const PidCodification::PipingClass *piping_class = codes.pipingClass(class_code.trimmed());
+	const QString name = !piping_class || piping_class->name.isEmpty()
+			? class_code.trimmed() : piping_class->code + QStringLiteral(" – ") + piping_class->name;
+	return tr("Given by the piping class %1: to change it, choose another class or none.",
+			  "lists of the next pipe").arg(name);
 }
 
 /**

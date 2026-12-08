@@ -162,6 +162,11 @@ class PidDataBar : public QObject
 			/// A reducer, a spec break among the symbols selected
 		bool m_reducer = false;
 		bool m_spec_break = false;
+			/// The fields, material or PN, which the piping class of every
+			/// pipe edited gives, greyed (step 9f-c); the class of the first
+			/// one, for the tool tip
+		QList<Field> m_by_class;
+		QString m_class_code;
 			/// What the selection shares, and the fields where it differs
 		PidNextPipe::Setting m_shared;
 		QList<Field> m_mixed;

@@ -230,6 +230,8 @@ void PidDataBar::readSelection()
 	m_symbols.clear();
 	m_pipes_selected = m_symbols_selected = 0;
 	m_reducer = m_spec_break = false;
+	m_by_class.clear();
+	m_class_code.clear();
 	m_shared = PidNextPipe::Setting();
 	m_mixed.clear();
 
@@ -289,6 +291,22 @@ void PidDataBar::readSelection()
 		}
 		return value;
 	};
+		//The material and the PN the class of every pipe gives: greyed
+		//(step 9f-c); on some of them only, a choice changes the others
+	if (!pipes.isEmpty() && m_project) {
+		const PidCodification codes = m_project->pidCodification();
+		m_class_code = pipes.first()->properties().m_pipe.piping_class;
+		for (Field field : {Material, NominalPressure}) {
+			bool all = true;
+			for (const Conductor *pipe : std::as_const(pipes)) {
+				all = all && !PidNextPipeLists::givenByClass(field, codes,
+															 pipe->properties().m_pipe.piping_class).isEmpty();
+			}
+			if (all) {
+				m_by_class << field;
+			}
+		}
+	}
 	m_shared.fluid = shared(Fluid, [](const PipeProperties &p) { return p.fluid; });
 	m_shared.piping_class = shared(PipingClass, [](const PipeProperties &p) { return p.piping_class; });
 	m_shared.material = shared(Material, [](const PipeProperties &p) { return p.material; });
@@ -353,7 +371,8 @@ void PidDataBar::fill()
 	m_filling = true;
 	const PidCodification codes = m_project ? m_project->pidCodification() : PidCodification();
 		//What the selection shares, or the setting of the next pipe
-	const PidNextPipe::Setting setting = m_editing ? m_shared : PidNextPipe::of(m_project);
+	const PidNextPipe::Setting setting = m_editing ? m_shared
+												   : PidNextPipeLists::shown(PidNextPipe::of(m_project), codes);
 	for (auto it = m_lists.cbegin() ; it != m_lists.cend() ; ++it) {
 		it.value()->blockSignals(true);
 		PidNextPipeLists::fill(it.value(), it.key(), codes, setting);
@@ -417,15 +436,19 @@ bool PidDataBar::fieldEnabled(Field field) const
 		return false;
 	}
 	if (!m_editing) {
-		return true;
+			//What the class of the next pipe gives (step 9f-c)
+		const PidCodification codes = m_project->pidCodification();
+		return PidNextPipeLists::givenByClass(
+					field, codes, PidNextPipeLists::shown(PidNextPipe::of(m_project), codes).piping_class).isEmpty();
 	}
 	switch (field) {
 		case Unit: return !m_symbols.isEmpty();
 			//What a symbol selected breaks by nature
 		case Nominal: return !m_pipes.isEmpty() && !m_reducer;
-		case PipingClass:
+		case PipingClass: return !m_pipes.isEmpty() && !m_spec_break;
+			//What their piping class gives them, too (step 9f-c)
 		case Material:
-		case NominalPressure: return !m_pipes.isEmpty() && !m_spec_break;
+		case NominalPressure: return !m_pipes.isEmpty() && !m_spec_break && !m_by_class.contains(field);
 		case Fluid:
 		case LineKind: return !m_pipes.isEmpty();
 	}
@@ -454,8 +477,11 @@ void PidDataBar::picked(Field field)
 		changeSelection(field);
 		return;
 	}
+	QString note;
 	PidNextPipe::set(m_project, PidNextPipeLists::picked(PidNextPipe::of(m_project), field,
-														 codeOf(field), m_project->pidCodification()));
+														 codeOf(field), m_project->pidCodification(), &note));
+		//A DN taken away, said in the status bar
+	PidNextPipe::say(m_project, note);
 		//Shown again even when nothing changed: a code typed and cleared
 	fill();
 }
@@ -534,6 +560,14 @@ void PidDataBar::changeSelection(Field field)
 void PidDataBar::showTip(Field field)
 {
 	QString what = PidNextPipeLists::whatItSets(field);
+		//The next pipe: what its class gives is greyed (step 9f-c)
+	if (!m_editing && m_project) {
+		const PidCodification codes = m_project->pidCodification();
+		const QString class_code = PidNextPipeLists::shown(PidNextPipe::of(m_project), codes).piping_class;
+		if (!PidNextPipeLists::givenByClass(field, codes, class_code).isEmpty()) {
+			what = PidNextPipeLists::givenByClassTip(codes, class_code);
+		}
+	}
 		//On a selection, what a choice does to it, or why it does nothing
 	if (m_editing) {
 		if (field == Unit) {
@@ -549,6 +583,8 @@ void PidDataBar::showTip(Field field)
 		} else if (m_spec_break && (field == PipingClass || field == Material || field == NominalPressure)) {
 			what = tr("A spec break is selected: either side of it has its own, typed on a pipe "
 					  "line of that side.", "P&ID data toolbar");
+		} else if (m_by_class.contains(field)) {
+			what = PidNextPipeLists::givenByClassTip(m_project->pidCodification(), m_class_code);
 		} else {
 			what = tr("Given to the pipe lines selected and to their line, as from their panel; "
 					  "the empty entry changes nothing.", "P&ID data toolbar");

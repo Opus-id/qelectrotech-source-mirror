@@ -20524,6 +20524,24 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <source>The line as the folio draws it, and its designation, written on the folio when the box below is checked. Neither its insulation nor its jacket is shown.</source>
         <translation>La ligne telle que le folio la dessine, et sa désignation, écrite sur le folio quand la case ci-dessous est cochée. Ni son calorifuge ni sa gaine ne sont montrés.</translation>
     </message>
+    <message>
+        <source>A pipe line goes against its class: Correct &gt; Apply the class again.</source>
+        <translation>Une tuyauterie contredit sa classe : Corriger &gt; Reprendre la classe.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%n pipe line(s) keep the material of their piping class.</source>
+        <translation>
+            <numerusform>%n tuyauterie garde le matériau de sa classe.</numerusform>
+            <numerusform>%n tuyauteries gardent le matériau de leur classe.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n pipe line(s) keep the nominal pressure of their piping class.</source>
+        <translation>
+            <numerusform>%n tuyauterie garde la pression nominale de sa classe.</numerusform>
+            <numerusform>%n tuyauteries gardent la pression nominale de leur classe.</numerusform>
+        </translation>
+    </message>
 </context>
 <context>
     <name>PlaceCopy</name>
@@ -43220,6 +43238,21 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>The lists set what the next pipe drawn and the next symbol placed in this project take, for the time of the session. A pipe takes first what its line gives it: the lists fill what is left empty.</source>
         <comment>lists of the next pipe</comment>
         <translation>Les listes règlent ce que prennent la prochaine tuyauterie tracée et le prochain symbole posé dans ce projet, le temps de la séance. Une tuyauterie prend d&apos;abord ce que sa ligne lui donne : les listes remplissent ce qui reste vide.</translation>
+    </message>
+    <message>
+        <source>%1 taken away from the next pipe: out of the range of the class %2 (%3).</source>
+        <comment>lists of the next pipe</comment>
+        <translation>%1 retiré de la prochaine tuyauterie : hors de la plage de la classe %2 (%3).</translation>
+    </message>
+    <message>
+        <source>%1 taken away from the next pipe: not a size of the material %2.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>%1 retiré de la prochaine tuyauterie : ce n&apos;est pas une taille du matériau %2.</translation>
+    </message>
+    <message>
+        <source>Given by the piping class %1: to change it, choose another class or none.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Donné par la classe de tuyauterie %1 : pour en changer, choisir une autre classe ou aucune.</translation>
     </message>
 </context>
 <context>

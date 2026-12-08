@@ -1891,6 +1891,20 @@ bool PidCodification::differsFromClass(const PipeProperties &p) const
 					&& p.nominal_pressure.trimmed() != piping_class->nominal_pressure));
 }
 
+QString PidCodification::classMaterial(const QString &class_code) const
+{
+	const QString code = class_code.trimmed();
+	const PipingClass *piping_class = code.isEmpty() ? nullptr : pipingClass(code);
+	return piping_class ? piping_class->material : QString();
+}
+
+QString PidCodification::classPressure(const QString &class_code) const
+{
+	const QString code = class_code.trimmed();
+	const PipingClass *piping_class = code.isEmpty() ? nullptr : pipingClass(code);
+	return piping_class ? piping_class->nominal_pressure : QString();
+}
+
 /**
 	@brief PidCodification::giveClass
 	See the declaration

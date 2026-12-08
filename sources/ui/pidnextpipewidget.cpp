@@ -142,14 +142,19 @@ void PidNextPipeWidget::fill()
 {
 	m_filling = true;
 	const PidCodification codes = m_project ? m_project->pidCodification() : PidCodification();
-	const PidNextPipe::Setting setting = PidNextPipe::of(m_project);
+	const PidNextPipe::Setting setting = PidNextPipeLists::shown(PidNextPipe::of(m_project), codes);
 	for (auto it = m_lists.cbegin() ; it != m_lists.cend() ; ++it)
 	{
 		QComboBox *list = it.value();
 		list->blockSignals(true);
 		PidNextPipeLists::fill(list, it.key(), codes, setting);
-		list->setEnabled(!m_project.isNull());
-		list->setToolTip(PidNextPipeLists::tipOf(list, PidNextPipeLists::whatItSets(it.key())));
+			//The material and the PN a class of the project gives: greyed
+			//(step 9f-c)
+		const bool by_class = !PidNextPipeLists::givenByClass(it.key(), codes, setting.piping_class).isEmpty();
+		list->setEnabled(!m_project.isNull() && !by_class);
+		list->setToolTip(PidNextPipeLists::tipOf(
+			list, by_class ? PidNextPipeLists::givenByClassTip(codes, setting.piping_class)
+						   : PidNextPipeLists::whatItSets(it.key())));
 		list->blockSignals(false);
 	}
 	m_preview->setLook(PidPipePreview::ofNextPipe(m_project));
@@ -165,9 +170,12 @@ void PidNextPipeWidget::picked(PidNextPipeLists::Field field)
 	if (m_filling || !m_project) {
 		return;
 	}
+	QString note;
 	PidNextPipe::set(m_project, PidNextPipeLists::picked(PidNextPipe::of(m_project), field,
 														 PidNextPipeLists::codeOf(m_lists.value(field)),
-														 m_project->pidCodification()));
+														 m_project->pidCodification(), &note));
+		//A DN taken away, said in the status bar
+	PidNextPipe::say(m_project, note);
 		//Shown again even when nothing changed: a code typed and cleared
 	fill();
 }

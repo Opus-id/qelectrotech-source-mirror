@@ -293,7 +293,8 @@ class tst_piddatabar : public QObject
 		}
 
 			// A class of the project chosen gives the selection its material
-			// and its PN, as the panel does; the PN typed, the material
+			// and its PN, as the panel does, which are then greyed (step
+			// 9f-c); without class, the PN typed, the material
 		void theSpecOfASelection()
 		{
 			QList<Conductor *> pipes;
@@ -308,8 +309,23 @@ class tst_piddatabar : public QObject
 			QCOMPARE(p.material, QStringLiteral("ST"));
 			QCOMPARE(p.nominal_pressure, QStringLiteral("10"));
 			QCOMPARE(bar.list(PidDataBar::NominalPressure)->currentText(), QStringLiteral("10"));
-
 			QComboBox *pn = bar.list(PidDataBar::NominalPressure);
+			QVERIFY(!pn->isEnabled());
+			QVERIFY(!bar.list(PidDataBar::Material)->isEnabled());
+			QVERIFY2(bar.list(PidDataBar::Material)->toolTip().contains(QStringLiteral("A10")),
+					 qPrintable(bar.list(PidDataBar::Material)->toolTip()));
+			QVERIFY(bar.list(PidDataBar::PipingClass)->isEnabled());
+				//Nothing changes them
+			pn->lineEdit()->setText(QStringLiteral("16"));
+			emit pn->lineEdit()->editingFinished();
+			QCOMPARE(pipes.at(0)->properties().m_pipe.nominal_pressure, QStringLiteral("10"));
+
+				//No class (taken away in the panel): editable
+			ConductorProperties without = pipes.at(0)->properties();
+			without.m_pipe.piping_class.clear();
+			pipes.at(0)->setProperties(without);
+			QCoreApplication::processEvents();
+			QVERIFY(pn->isEnabled());
 			pn->lineEdit()->setText(QStringLiteral("16"));
 			emit pn->lineEdit()->editingFinished();
 			QCOMPARE(pipes.at(0)->properties().m_pipe.nominal_pressure, QStringLiteral("16"));
@@ -317,6 +333,35 @@ class tst_piddatabar : public QObject
 			pick(bar.list(PidDataBar::Material), QStringLiteral("PE"));
 			QCOMPARE(pipes.at(0)->properties().m_pipe.material, QStringLiteral("PE"));
 			QVERIFY(PidNextPipe::of(&m_project).isEmpty());
+		}
+
+			// Step 9f-c (questionnaire of 08/12/2026): a material given to a
+			// selection where some pipes have a class which gives one: they
+			// keep it, the others change, it is said; the list stays usable
+		void aMixedSelectionKeepsTheClass()
+		{
+			QList<Conductor *> pipes;
+			row({m_tank, m_tank}, &pipes);
+			row({m_tank, m_tank}, &pipes);
+			ConductorProperties classed = pipes.at(0)->properties();
+			classed.m_pipe.piping_class = QStringLiteral("A10");
+			classed.m_pipe.material = QStringLiteral("ST");
+			classed.m_pipe.nominal_pressure = QStringLiteral("10");
+			pipes.at(0)->setProperties(classed);
+			PidDataBar bar(&m_window);
+			bar.setProject(&m_project);
+			bar.setDiagram(m_folio);
+			QSignalSpy said(&bar, &PidDataBar::said);
+			selectOnly({pipes.at(0), pipes.at(1)});
+			QVERIFY(bar.list(PidDataBar::Material)->isEnabled());
+			pick(bar.list(PidDataBar::Material), QStringLiteral("PE"));
+			QCOMPARE(pipes.at(0)->properties().m_pipe.material, QStringLiteral("ST"));
+			QCOMPARE(pipes.at(1)->properties().m_pipe.material, QStringLiteral("PE"));
+			QVERIFY(pipes.at(0)->classNotes().isEmpty());
+			QCOMPARE(said.count(), 1);
+			QVERIFY2(said.first().at(0).toString().contains(
+						 QStringLiteral("1 pipe line(s) keep the material of their piping class.")),
+					 qPrintable(said.first().at(0).toString()));
 		}
 
 			// An inline symbol selected counts for its line; a symbol which
@@ -480,11 +525,14 @@ class tst_piddatabar : public QObject
 			QCOMPARE(setting.nominal_pressure, QStringLiteral("10"));
 			QCOMPARE(bar.list(PidDataBar::Material)->currentData().toString(), QStringLiteral("ST"));
 			QCOMPARE(bar.list(PidDataBar::NominalPressure)->currentText(), QStringLiteral("10"));
-				//DN 25 to 50; the DN 80 chosen before is kept, said apart
-			const QStringList dn = codesOf(bar.list(PidDataBar::Nominal));
-			QVERIFY(dn.contains(QStringLiteral("250")) && dn.contains(QStringLiteral("500")));
-			QCOMPARE(bar.list(PidDataBar::Nominal)->currentData().toString(), QStringLiteral("800"));
-			QCOMPARE(setting.nominal, PipeDiameter::nominal(80));
+				//Greyed while the class gives them (step 9f-c)
+			QVERIFY(!bar.list(PidDataBar::Material)->isEnabled());
+			QVERIFY(!bar.list(PidDataBar::NominalPressure)->isEnabled());
+				//DN 25 to 50; the DN 80 chosen before taken away (step 9f-c)
+			QCOMPARE(codesOf(bar.list(PidDataBar::Nominal)),
+					 (QStringList{QString(), QStringLiteral("250"), QStringLiteral("500")}));
+			QCOMPARE(bar.list(PidDataBar::Nominal)->currentIndex(), 0);
+			QVERIFY(!setting.nominal.isSet());
 
 				//Polyethylene: its DN
 			pick(bar.list(PidDataBar::PipingClass), QString());

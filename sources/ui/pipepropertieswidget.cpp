@@ -31,6 +31,7 @@
 #include "../qetproject.h"
 #include "../undocommand/changepidcodificationcommand.h"
 #include "diameterlist.h"
+#include "pidnextpipelists.h"
 #include "pidpipepreview.h"
 
 #include <QCheckBox>
@@ -145,6 +146,60 @@ void PipePropertiesWidget::showFixed()
 		edit->setPlaceholderText(QString());
 		edit->setModified(false);
 		widget->setEnabled(false);
+	}
+}
+
+/**
+	@brief PipePropertiesWidget::showByClass
+	See the declaration
+*/
+void PipePropertiesWidget::showByClass()
+{
+	const PidCodification codes = codification();
+	const QList<Conductor *> list = pipes();
+	for (LineField field : {LineField::Material, LineField::NominalPressure})
+	{
+		QWidget *widget = fieldWidget(field);
+		auto *combo = qobject_cast<QComboBox *>(widget);
+		QLineEdit *edit = combo ? combo->lineEdit() : static_cast<QLineEdit *>(widget);
+		edit->setPalette(QPalette());
+			//What a symbol breaks by nature goes first
+		if (m_fixed.contains(field)) {
+			continue;
+		}
+		const bool pressure = field == LineField::NominalPressure;
+		bool all = !list.isEmpty();
+		bool against = false;
+		QString class_code;
+		for (Conductor *pipe : list)
+		{
+			const PipeProperties &p = pipe->properties().m_pipe;
+			const QString given = givenByClass(field, p, codes);
+			if (given.isEmpty()) {
+				all = false;
+				break;
+			}
+			if (class_code.isEmpty()) {
+				class_code = p.piping_class;
+			}
+			against = against || (pressure ? p.nominal_pressure.trimmed() : p.material) != given;
+		}
+		widget->setEnabled(!all);
+		if (!all) {
+			widget->setToolTip(m_own_tips.value(field));
+			continue;
+		}
+			//Its own value, in orange when it goes against its class: pasted,
+			//its class changed in the codification
+		QString tip = PidNextPipeLists::givenByClassTip(codes, class_code);
+		if (against) {
+			QPalette orange = edit->palette();
+			orange.setColor(QPalette::Disabled, QPalette::Text, QColor(0xc0, 0x50, 0x00));
+			edit->setPalette(orange);
+			tip += QLatin1Char('\n')
+				   + tr("A pipe line goes against its class: Correct > Apply the class again.");
+		}
+		widget->setToolTip(PidToolTip::wrapped(tip));
 	}
 }
 
@@ -311,9 +366,24 @@ void PipePropertiesWidget::buildUi()
 
 		//The spec of the line: on through valves, tees and reducers, up to
 		//the spec breaks, as the material
-	m_nominal_pressure = addTextField(QStringLiteral("nominal_pressure"), tr("Nominal pressure:"),
-				 [](const PipeProperties &p) { return p.nominal_pressure; },
-				 [](PipeProperties &p, const QString &t) { p.nominal_pressure = t; }, Reach::Spec);
+		//(the pipes whose class gives one keep it, step 9f-c)
+	m_nominal_pressure = new QLineEdit(this);
+	m_nominal_pressure->setObjectName(QStringLiteral("nominal_pressure"));
+	layout->addRow(tr("Nominal pressure:"), m_nominal_pressure);
+	m_text_fields.append({m_nominal_pressure, [](const PipeProperties &p) { return p.nominal_pressure; }});
+	connect(m_nominal_pressure, &QLineEdit::editingFinished, this, [this]() {
+		if (!m_nominal_pressure->isModified()) {
+			return;
+		}
+		m_nominal_pressure->setModified(false);
+		const QString note = givePressure(m_nominal_pressure->text(), nullptr);
+			//Said after the change, which clears what was said
+		m_refused = note;
+		updateUi();
+	});
+		//Their tool tips when their class does not grey them
+	m_own_tips.insert(LineField::Material, m_material->toolTip());
+	m_own_tips.insert(LineField::NominalPressure, m_nominal_pressure->toolTip());
 	if (m_fields == Fields::Line) {
 		return;
 	}
@@ -1037,11 +1107,21 @@ void PipePropertiesWidget::materialEdited(const QString &code)
 		//What is said of it: a default outside diameter remembered, a DN
 		//found, an outside diameter replaced
 	QStringList notes;
-		//Said last, of the line as it is before the change
-	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, code);
-	changeSpec(code, true, nullptr, notes);
+		//Said last, of the line as it is before the change; the pipes whose
+		//class gives a material keep it (step 9f-c)
+	const PidCodification codes = codification();
+	auto kept = [&codes](const PipeProperties &p) {
+		return !givenByClass(LineField::Material, p, codes).isEmpty();
+	};
+	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, code,
+									   Reach::Spec, kept);
+	const QString kept_note = keptByClass(LineField::Material, code);
+	changeSpec(code, true, nullptr, notes, nullptr, true);
 	if (!line_note.isEmpty()) {
 		notes << line_note;
+	}
+	if (!kept_note.isEmpty()) {
+		notes << kept_note;
 	}
 		//Said after the change, which clears what was said
 	m_refused = notes.join(QLatin1Char('\n'));
@@ -1139,10 +1219,20 @@ bool PipePropertiesWidget::giveMaterialIn(const QString &value, QUndoCommand *pa
 {
 	const int before = parent ? parent->childCount() : 0;
 	QStringList notes;
-	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, value);
-	changeSpec(value, true, nullptr, notes, parent);
+		//The pipes whose class gives a material keep it (step 9f-c)
+	const PidCodification codes = codification();
+	auto kept = [&codes](const PipeProperties &p) {
+		return !givenByClass(LineField::Material, p, codes).isEmpty();
+	};
+	const QString line_note = lineNote([](const PipeProperties &p) { return p.material; }, value,
+									   Reach::Spec, kept);
+	const QString kept_note = keptByClass(LineField::Material, value);
+	changeSpec(value, true, nullptr, notes, parent, true);
 	if (!line_note.isEmpty()) {
 		notes << line_note;
+	}
+	if (!kept_note.isEmpty()) {
+		notes << kept_note;
 	}
 	return saidIn(notes.join(QLatin1Char('\n')), parent, before);
 }
@@ -1154,11 +1244,69 @@ bool PipePropertiesWidget::giveMaterialIn(const QString &value, QUndoCommand *pa
 bool PipePropertiesWidget::givePressureIn(const QString &value, QUndoCommand *parent)
 {
 	const int before = parent ? parent->childCount() : 0;
+	return saidIn(givePressure(value, parent), parent, before);
+}
+
+/**
+	@brief PipePropertiesWidget::givePressure
+	See the declaration
+*/
+QString PipePropertiesWidget::givePressure(const QString &value, QUndoCommand *parent)
+{
 	const QString text = value.trimmed();
-	const QString note = lineNote([](const PipeProperties &p) { return p.nominal_pressure; },
-								  text, Reach::Spec);
-	applyChange([text](PipeProperties &p) { p.nominal_pressure = text; }, Reach::Spec, parent);
-	return saidIn(note, parent, before);
+	const PidCodification codes = codification();
+	auto kept = [codes](const PipeProperties &p) {
+		return !givenByClass(LineField::NominalPressure, p, codes).isEmpty();
+	};
+	QStringList notes;
+	notes << lineNote([](const PipeProperties &p) { return p.nominal_pressure; }, text, Reach::Spec, kept)
+		  << keptByClass(LineField::NominalPressure, text);
+	notes.removeAll(QString());
+	applyChange([text, kept](PipeProperties &p) {
+		if (!kept(p)) {
+			p.nominal_pressure = text;
+		}
+	}, Reach::Spec, parent);
+	return notes.join(QLatin1Char('\n'));
+}
+
+/**
+	@brief PipePropertiesWidget::givenByClass
+	See the declaration
+*/
+QString PipePropertiesWidget::givenByClass(LineField field, const PipeProperties &p,
+										   const PidCodification &codes)
+{
+	switch (field) {
+		case LineField::Material: return codes.classMaterial(p.piping_class);
+		case LineField::NominalPressure: return codes.classPressure(p.piping_class);
+		default: break;
+	}
+	return QString();
+}
+
+/**
+	@brief PipePropertiesWidget::keptByClass
+	See the declaration
+*/
+QString PipePropertiesWidget::keptByClass(LineField field, const QString &value) const
+{
+	const PidCodification codes = codification();
+	const bool pressure = field == LineField::NominalPressure;
+	int kept = 0;
+	for (Conductor *pipe : changedPipes(Reach::Spec))
+	{
+		const PipeProperties &p = pipe->properties().m_pipe;
+		const QString own = pressure ? p.nominal_pressure.trimmed() : p.material;
+		if (!givenByClass(field, p, codes).isEmpty() && own != value) {
+			++kept;
+		}
+	}
+	if (!kept) {
+		return QString();
+	}
+	return pressure ? tr("%n pipe line(s) keep the nominal pressure of their piping class.", "", kept)
+					: tr("%n pipe line(s) keep the material of their piping class.", "", kept);
 }
 
 /**
@@ -1182,11 +1330,17 @@ bool PipePropertiesWidget::giveLineKindIn(const QString &value, QUndoCommand *pa
 */
 void PipePropertiesWidget::changeSpec(const QString &code, bool give_material,
 									  const std::function<void(PipeProperties &)> &also,
-									  QStringList &notes, QUndoCommand *parent)
+									  QStringList &notes, QUndoCommand *parent, bool class_wins)
 {
 	const PidCodification codes = codification();
 	const QLocale locale = codes.locale();
 	const bool by_outside = give_material && codes.outsideDiameterFor(code);
+		//The pipes whose class gives a material keep it: nothing asked,
+		//nothing said, nothing changed of them (step 9f-c)
+	auto takes = [give_material, class_wins, codes](const PipeProperties &p) {
+		return give_material
+				&& !(class_wins && !givenByClass(LineField::Material, p, codes).isEmpty());
+	};
 		//What is asked once, whatever the number of pipes: the DN of an
 		//outside diameter the materials give several, by outside diameter;
 		//the outside diameter of a DN the material has several for, by DN
@@ -1194,7 +1348,12 @@ void PipePropertiesWidget::changeSpec(const QString &code, bool give_material,
 	QMap<QString, PipeDiameter> outside_of;
 		//The rest of their line too, up to the spec breaks: its sizes are
 		//asked for as those of the pipes selected
-	const QList<Conductor *> line = give_material ? changedPipes(Reach::Spec) : QList<Conductor *>();
+	QList<Conductor *> line;
+	for (Conductor *pipe : give_material ? changedPipes(Reach::Spec) : QList<Conductor *>()) {
+		if (takes(pipe->properties().m_pipe)) {
+			line << pipe;
+		}
+	}
 	for (Conductor *pipe : line)
 	{
 		const PipeProperties p = pipe->properties().m_pipe;
@@ -1243,8 +1402,8 @@ void PipePropertiesWidget::changeSpec(const QString &code, bool give_material,
 			notes << note;
 		}
 	}
-	applyChange([code, give_material, codes, nominal_of, outside_of, also](PipeProperties &p) {
-		if (give_material) {
+	applyChange([code, takes, codes, nominal_of, outside_of, also](PipeProperties &p) {
+		if (takes(p)) {
 			codes.giveMaterial(p, code, nominal_of, outside_of);
 		}
 		if (also) {
@@ -1523,7 +1682,8 @@ QList<Conductor *> PipePropertiesWidget::changedPipes(Reach reach) const
 	See the declaration
 */
 QString PipePropertiesWidget::lineNote(const std::function<QString(const PipeProperties &)> &get,
-									   const QString &value, Reach reach) const
+									   const QString &value, Reach reach,
+									   const std::function<bool(const PipeProperties &)> &skip) const
 {
 	const QList<Conductor *> selected = pipes();
 	int changed = 0;
@@ -1531,7 +1691,8 @@ QString PipePropertiesWidget::lineNote(const std::function<QString(const PipePro
 	QStringList values;
 	for (Conductor *pipe : changedPipes(reach))
 	{
-		if (selected.contains(pipe)) {
+			//Left as they are by the change (step 9f-c)
+		if (selected.contains(pipe) || (skip && skip(pipe->properties().m_pipe))) {
 			continue;
 		}
 		const QString before = get(pipe->properties().m_pipe);
@@ -1857,6 +2018,7 @@ void PipePropertiesWidget::updateUi()
 	const QString message = lines.join(QLatin1Char('\n'));
 	m_diameter_message->setText(message);
 	m_diameter_message->setVisible(!message.isEmpty());
+	showByClass();
 	showFixed();
 	if (m_fields == Fields::Line) {
 		return;

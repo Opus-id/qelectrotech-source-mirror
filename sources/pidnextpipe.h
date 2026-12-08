@@ -63,7 +63,9 @@ class PidNextPipe : public QObject
 
 			bool isEmpty() const;
 				/// The data of a pipe which has this setting and nothing
-				/// else, as one drawn on no line and between no nozzle: its
+				/// else, as one drawn on no line and between no nozzle: the
+				/// material and the nominal pressure its piping class gives,
+				/// when it is one of @p codes which gives them (step 9f-c); its
 				/// outside diameter is the one @p codes gives its DN in its
 				/// material without a question (PidCodification::outsideOf())
 			PipeProperties pipe(const PidCodification &codes) const;
@@ -98,6 +100,8 @@ class PidNextPipe : public QObject
 			/// hints of a symbol placed or moved leave it there for its time,
 			/// or the user would never see it
 		static bool noteShownIn(const QStatusBar *bar);
+			/// @p message said for @p project by noted(), for the status bar
+		static void say(QETProject *project, const QString &message);
 
 	signals:
 		void changed(QETProject *project);

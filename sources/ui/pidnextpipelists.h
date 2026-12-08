@@ -62,9 +62,29 @@ class PidNextPipeLists
 			/// The code chosen in @p list, the text typed for the PN
 		static QString codeOf(const QComboBox *list);
 			/// @p setting with @p code chosen in the list of @p field: a
-			/// class of @p codes gives its material and its PN
+			/// class of @p codes gives its material and its PN, which its
+			/// lists then show greyed (step 9f-c). A DN chosen before which
+			/// the material or the class no longer offers is taken away,
+			/// which @p note says (questionnaire of 08/12/2026)
 		static PidNextPipe::Setting picked(PidNextPipe::Setting setting, Field field,
-										   const QString &code, const PidCodification &codes);
+										   const QString &code, const PidCodification &codes,
+										   QString *note = nullptr);
+			/// @p setting as its lists show it: with what its piping class
+			/// gives, when it is one of @p codes (PidNextPipe::withClass())
+		static PidNextPipe::Setting shown(const PidNextPipe::Setting &setting,
+										  const PidCodification &codes);
+			/// The DN the list of the DN offers for @p setting: those of its
+			/// material, in the range of its class
+		static QList<PipeDiameter> offeredNominals(const PidNextPipe::Setting &setting,
+												   const PidCodification &codes);
+			/// What the piping class of code @p class_code gives the field
+			/// @p field, the material or the PN: empty when it gives nothing,
+			/// and the list may be used (step 9f-c)
+		static QString givenByClass(Field field, const PidCodification &codes,
+									const QString &class_code);
+			/// What the tool tip of a list greyed by the class of code
+			/// @p class_code says
+		static QString givenByClassTip(const PidCodification &codes, const QString &class_code);
 
 			/// What the list of @p field sets, for its tool tip
 		static QString whatItSets(Field field);

@@ -29,6 +29,7 @@
 #include <QDomDocument>
 #include <QLineEdit>
 #include <QPointer>
+#include <QSignalSpy>
 #include <QUndoStack>
 #include <QWidget>
 
@@ -231,12 +232,93 @@ class tst_pidnextpipewidget : public QObject
 			pick(panel.list(PidNextPipeLists::Nominal), QStringLiteral("500"));
 			QCOMPARE(PidNextPipe::of(&m_project).nominal, PipeDiameter::nominal(50));
 
-				//A PN typed
+				//A PN typed, without a class which gives one (step 9f-c)
+			pick(panel.list(PidNextPipeLists::PipingClass), QString());
 			QLineEdit *pn = panel.list(PidNextPipeLists::NominalPressure)->lineEdit();
 			pn->setText(QStringLiteral("16"));
 			emit pn->editingFinished();
 			QCOMPARE(PidNextPipe::of(&m_project).nominal_pressure, QStringLiteral("16"));
 			QVERIFY(panel.list(PidNextPipeLists::Fluid)->toolTip().contains(QStringLiteral("next pipe")));
+		}
+
+			// Step 9f-c (questionnaire of 08/12/2026): a DN chosen before a
+			// class whose range leaves it out, or a material which has it
+			// not, is taken away, said in the status bar; the next pipe then
+			// goes against nothing. A DN still offered stays.
+		void aDnOutOfTheClassIsTakenAway()
+		{
+			PidNextPipeWidget panel(&m_project);
+			QComboBox *sizes = panel.list(PidNextPipeLists::Nominal);
+			QSignalSpy noted(&PidNextPipe::instance(), &PidNextPipe::noted);
+			pick(panel.list(PidNextPipeLists::Material), QStringLiteral("ST"));
+			pick(sizes, QStringLiteral("800"));
+			QCOMPARE(noted.count(), 0);
+			pick(panel.list(PidNextPipeLists::PipingClass), QStringLiteral("A10"));
+			const PidNextPipe::Setting setting = PidNextPipe::of(&m_project);
+			QVERIFY(!setting.nominal.isSet());
+			QCOMPARE(codesOf(sizes), (QStringList{QString(), QStringLiteral("250"), QStringLiteral("500")}));
+			QCOMPARE(sizes->currentIndex(), 0);
+			QVERIFY(m_project.pidCodification().classNotes(setting.pipe(m_project.pidCodification())).isEmpty());
+			QCOMPARE(noted.count(), 1);
+			QCOMPARE(noted.first().at(0).value<QETProject *>(), &m_project);
+			QCOMPARE(noted.first().at(1).toString(),
+					 QStringLiteral("DN 80 taken away from the next pipe: out of the range of the class A10 "
+									"(DN 25 to 50)."));
+
+				// a DN of the range stays when the class goes
+			pick(sizes, QStringLiteral("500"));
+			pick(panel.list(PidNextPipeLists::PipingClass), QString());
+			QCOMPARE(PidNextPipe::of(&m_project).nominal, PipeDiameter::nominal(50));
+			QCOMPARE(noted.count(), 1);
+
+				// a material which has it not: PE has no DN 25
+			pick(sizes, QStringLiteral("250"));
+			pick(panel.list(PidNextPipeLists::Material), QStringLiteral("PE"));
+			QVERIFY(!PidNextPipe::of(&m_project).nominal.isSet());
+			QCOMPARE(sizes->currentIndex(), 0);
+			QCOMPARE(noted.count(), 2);
+			QCOMPARE(noted.last().at(1).toString(),
+					 QStringLiteral("DN 25 taken away from the next pipe: not a size of the material PE."));
+		}
+
+			// Step 9f-c: the material and the PN a class of the project gives
+			// the next pipe are greyed, in the panel and on the toolbar, and
+			// show those of the class, even once the class is changed in the
+			// codification; editable again without class
+		void theClassGreysTheMaterialAndThePn()
+		{
+			PidNextPipeWidget panel(&m_project);
+			PidDataBar bar(&m_window);
+			bar.setProject(&m_project);
+			QComboBox *material = panel.list(PidNextPipeLists::Material);
+			QComboBox *pn = panel.list(PidNextPipeLists::NominalPressure);
+			QVERIFY(material->isEnabled() && pn->isEnabled());
+			pick(panel.list(PidNextPipeLists::PipingClass), QStringLiteral("A10"));
+			for (QComboBox *list : {material, pn, bar.list(PidDataBar::Material),
+									bar.list(PidDataBar::NominalPressure)}) {
+				QVERIFY(!list->isEnabled());
+				QVERIFY2(list->toolTip().contains(QStringLiteral("A10")), qPrintable(list->toolTip()));
+			}
+			QCOMPARE(material->currentData().toString(), QStringLiteral("ST"));
+			QCOMPARE(pn->currentText(), QStringLiteral("10"));
+				// the other lists stay
+			QVERIFY(panel.list(PidNextPipeLists::Nominal)->isEnabled());
+			QVERIFY(bar.list(PidDataBar::Fluid)->isEnabled());
+
+				// the class changed in the codification: its new material
+			PidCodification codes = codification();
+			codes.piping_classes[0].material = QStringLiteral("PE");
+			m_project.setPidCodification(codes);
+			QCOMPARE(material->currentData().toString(), QStringLiteral("PE"));
+			QCOMPARE(bar.list(PidDataBar::Material)->currentData().toString(), QStringLiteral("PE"));
+			QCOMPARE(PidNextPipe::of(&m_project).pipe(codes).material, QStringLiteral("PE"));
+
+				// no class: editable, the material and the PN kept
+			pick(panel.list(PidNextPipeLists::PipingClass), QString());
+			QVERIFY(material->isEnabled() && pn->isEnabled());
+			QVERIFY(bar.list(PidDataBar::Material)->isEnabled());
+			QCOMPARE(material->currentData().toString(), QStringLiteral("PE"));
+			QCOMPARE(pn->currentText(), QStringLiteral("10"));
 		}
 
 			// While the tool Pipe or Apply runs, the next pipe, whatever is

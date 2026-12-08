@@ -763,8 +763,10 @@ class tst_pipingclass : public QObject
 			}
 			QVERIFY(!page.diameterMessage().contains(QStringLiteral("is not that of the class")));
 
-				// a material changed by hand: Correct > Apply the class again
-			type(page.findChild<QComboBox *>(QStringLiteral("material"))->lineEdit(), QStringLiteral("M02"));
+				// a material from elsewhere (pasted): Correct > Apply the class
+				// again; the panel no longer changes it (step 9f-c)
+			give(l.p1, QStringLiteral("M02"), 25, QStringLiteral("A10"), QStringLiteral("16"));
+			give(l.p2, QStringLiteral("M02"), 25, QStringLiteral("A10"), QStringLiteral("16"));
 			QCOMPARE(data(l.p2).material, QStringLiteral("M02"));
 			QCOMPARE(l.p2->classNotes().size(), 1);
 			const QList<PidSizeCorrections::Proposal> found =
@@ -788,6 +790,130 @@ class tst_pipingclass : public QObject
 			QVERIFY(PidSizeCorrections::proposals(l.p2, QPointF(300, 200)).isEmpty());
 			stack.undo();
 			QCOMPARE(data(l.p1).material, QStringLiteral("M02"));
+		}
+
+			// ---- the material and the PN greyed by the class (step 9f-c) ----
+
+			// A pipe whose class of the project gives its material and its PN
+			// shows them greyed, the tool tip naming the class; one which goes
+			// against its class (pasted, its class changed in the settings)
+			// shows its own value, greyed, in orange. Editable without class,
+			// with a class the project has not, or one which says nothing.
+		void theClassGreysTheMaterialAndThePressure()
+		{
+			Line l;
+			QVERIFY(l.make());
+			PipePropertiesWidget page({l.p1});
+			auto *list = page.findChild<QComboBox *>(QStringLiteral("piping_class"));
+			auto *material = page.findChild<QComboBox *>(QStringLiteral("material"));
+			auto *pressure = page.findChild<QLineEdit *>(QStringLiteral("nominal_pressure"));
+			QVERIFY(list && material && pressure);
+			const QString own_tip = material->toolTip();
+			auto orange = [](const QLineEdit *edit) {
+				return edit->palette().color(QPalette::Disabled, QPalette::Text) == QColor(0xc0, 0x50, 0x00);
+			};
+			QVERIFY(material->isEnabled() && pressure->isEnabled());
+
+			pick(list, QStringLiteral("A10"));
+			QVERIFY(!material->isEnabled());
+			QVERIFY(!pressure->isEnabled());
+			QCOMPARE(material->lineEdit()->text(), QStringLiteral("M01 – Steel"));
+			QCOMPARE(pressure->text(), QStringLiteral("10"));
+			QVERIFY2(material->toolTip().contains(QStringLiteral("A10")), qPrintable(material->toolTip()));
+			QVERIFY(pressure->toolTip().contains(QStringLiteral("A10")));
+			QVERIFY(!orange(material->lineEdit()) && !orange(pressure));
+				// the other fields stay
+			QVERIFY(list->isEnabled());
+			QVERIFY(page.findChild<QComboBox *>(QStringLiteral("diameter_list"))->isEnabled());
+
+				// against its class: its own value, in orange
+			give(l.p1, QStringLiteral("M02"), 25, QStringLiteral("A10"), QStringLiteral("10"));
+			page.updateUi();
+			QCOMPARE(material->lineEdit()->text(), QStringLiteral("M02 – Stainless"));
+			QVERIFY(!material->isEnabled());
+			QVERIFY(orange(material->lineEdit()));
+			QVERIFY(!orange(pressure));
+			QVERIFY2(material->toolTip().contains(QStringLiteral("again")), qPrintable(material->toolTip()));
+
+				// a class which says nothing, none, a class the project has
+				// not: editable, as before
+			pick(list, QStringLiteral("X00"));
+			QVERIFY(material->isEnabled() && pressure->isEnabled());
+			QVERIFY(!orange(material->lineEdit()));
+			QCOMPARE(material->toolTip(), own_tip);
+			pick(list, QString());
+			QVERIFY(material->isEnabled() && pressure->isEnabled());
+			type(list->lineEdit(), QStringLiteral("Z9"));
+			QVERIFY(material->isEnabled() && pressure->isEnabled());
+			type(material->lineEdit(), QStringLiteral("M01"));
+			QCOMPARE(data(l.p1).material, QStringLiteral("M01"));
+		}
+
+			// Questionnaire of 08/12/2026: a material or a PN given to several
+			// pipes at once, those whose class gives it keep it, the others
+			// change, it is said; no contradiction made. One step.
+		void aMixedSelectionKeepsTheClass()
+		{
+			Line l;
+			QVERIFY(l.make());
+			give(l.p3, QStringLiteral("M02"), 25, QStringLiteral("B10"), QStringLiteral("10"));
+			PipePropertiesWidget page({l.p1, l.p3});
+			auto *material = page.findChild<QComboBox *>(QStringLiteral("material"));
+			auto *pressure = page.findChild<QLineEdit *>(QStringLiteral("nominal_pressure"));
+			QVERIFY(material->isEnabled() && pressure->isEnabled());
+			QUndoStack &stack = l.folio->undoStack();
+			const int steps = stack.count();
+
+			type(material->lineEdit(), QStringLiteral("M01"));
+			QCOMPARE(data(l.p1).material, QStringLiteral("M01"));
+			QCOMPARE(data(l.p2).material, QStringLiteral("M01"));
+			QCOMPARE(data(l.p3).material, QStringLiteral("M02"));
+			QVERIFY(l.p3->classNotes().isEmpty());
+			QCOMPARE(stack.count(), steps + 1);
+			QVERIFY2(page.diameterMessage().contains(
+						 QStringLiteral("1 pipe line(s) keep the material of their piping class.")),
+					 qPrintable(page.diameterMessage()));
+
+			type(pressure, QStringLiteral("25"));
+			QCOMPARE(data(l.p1).nominal_pressure, QStringLiteral("25"));
+			QCOMPARE(data(l.p2).nominal_pressure, QStringLiteral("25"));
+			QCOMPARE(data(l.p3).nominal_pressure, QStringLiteral("10"));
+			QVERIFY(l.p3->classNotes().isEmpty());
+			QVERIFY2(page.diameterMessage().contains(
+						 QStringLiteral("1 pipe line(s) keep the nominal pressure of their piping class.")),
+					 qPrintable(page.diameterMessage()));
+
+				// all of them with such a class: greyed
+			PipePropertiesWidget classed({l.p3});
+			QVERIFY(!classed.findChild<QComboBox *>(QStringLiteral("material"))->isEnabled());
+				// given from elsewhere (the toolbar, Apply): nothing changes
+			auto *undo = new QUndoCommand();
+			QVERIFY(!classed.giveMaterialIn(QStringLiteral("M01"), undo));
+			QVERIFY(!classed.givePressureIn(QStringLiteral("40"), undo));
+			delete undo;
+			QCOMPARE(data(l.p3).material, QStringLiteral("M02"));
+			QCOMPARE(data(l.p3).nominal_pressure, QStringLiteral("10"));
+			QVERIFY(classed.lastNote().contains(QStringLiteral("keep the nominal pressure")));
+		}
+
+			// The section Line of a spec break: what it breaks by nature goes
+			// before the class, as before; once it is no longer one, the class
+		void aSpecBreakGoesFirst()
+		{
+			Line l;
+			QVERIFY(l.make());
+			give(l.p1, QStringLiteral("M01"), 25, QStringLiteral("A10"), QStringLiteral("10"));
+			PipePropertiesWidget page({l.p1}, PipePropertiesWidget::Fields::Line);
+			auto *material = page.findChild<QComboBox *>(QStringLiteral("material"));
+			QVERIFY(!material->isEnabled());
+			page.setFixed(PipePropertiesWidget::LineField::Material, []() { return QStringLiteral("M01 | M02"); },
+						  QStringLiteral("Either side"));
+			QCOMPARE(material->lineEdit()->text(), QStringLiteral("M01 | M02"));
+			QCOMPARE(material->toolTip(), QStringLiteral("Either side"));
+			page.setFixed(PipePropertiesWidget::LineField::Material, nullptr);
+			QVERIFY(!material->isEnabled());
+			QVERIFY(material->toolTip().contains(QStringLiteral("A10")));
+			QCOMPARE(material->lineEdit()->text(), QStringLiteral("M01 – Steel"));
 		}
 
 			// The sizes offered are those of the range of the class; a size

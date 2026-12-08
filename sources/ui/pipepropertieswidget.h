@@ -107,6 +107,24 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 		void buildUi();
 			/// The fields set by setFixed() shown, read only
 		void showFixed();
+			/// The material and the nominal pressure greyed when the piping
+			/// class of every pipe edited gives them (step 9f-c): they show the
+			/// value of the pipes, in orange when one goes against its class;
+			/// a field set by setFixed() left to showFixed()
+		void showByClass();
+			/// What the piping class of @p p gives it of @p field, the material
+			/// or the nominal pressure, in @p codes: empty when nothing, and
+			/// the field may be changed on this pipe (step 9f-c)
+		static QString givenByClass(LineField field, const PipeProperties &p,
+									const PidCodification &codes);
+			/// What is said of the pipes of the line a change of @p field to
+			/// @p value leaves as they are, their class giving it: empty when
+			/// none of them has another value (step 9f-c)
+		QString keptByClass(LineField field, const QString &value) const;
+			/// The nominal pressure @p value given to the pipes and their line,
+			/// but to those whose class gives one: what is said of it, with
+			/// @p parent as for applyChange()
+		QString givePressure(const QString &value, QUndoCommand *parent);
 			/// The list or the field of @p field
 		QWidget *fieldWidget(LineField field) const;
 		QLineEdit *addTextField(const QString &name, const QString &label,
@@ -145,7 +163,8 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// gave those it replaced; empty when it changed none. To compute
 			/// before the change, with the new @p value.
 		QString lineNote(const std::function<QString(const PipeProperties &)> &get,
-						 const QString &value, Reach reach = Reach::Spec) const;
+						 const QString &value, Reach reach = Reach::Spec,
+						 const std::function<bool(const PipeProperties &)> &skip = nullptr) const;
 			/// Give the line of the pipes edited the DN @p nominal, in one
 			/// step: the pipes of the material @p material, when
 			/// @p one_material says the pipes edited have this one, take
@@ -200,10 +219,12 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// and to the rest of their line (Reach::Spec), with the
 			/// questions of the outside diameters, and @p also done to each
 			/// of them, in one step (in @p parent, see applyChange()); what is
-			/// worth saying is added to @p notes
+			/// worth saying is added to @p notes. With @p class_wins, the
+			/// pipes whose piping class gives a material keep it (step 9f-c)
 		void changeSpec(const QString &material, bool give_material,
 						const std::function<void(PipeProperties &)> &also,
-						QStringList &notes, QUndoCommand *parent = nullptr);
+						QStringList &notes, QUndoCommand *parent = nullptr,
+						bool class_wins = false);
 			/// The piping class of code @p code given to the pipes and to the
 			/// rest of their line (Reach::Spec), in one step (step 9f-b): a
 			/// class of the project gives its material (as materialEdited()
@@ -317,6 +338,9 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			QString own_tip;
 		};
 		QMap<LineField, Fixed> m_fixed;
+		/// The tool tips of the material and of the nominal pressure when
+		/// their class does not grey them (showByClass())
+	QMap<LineField, QString> m_own_tips;
 		QComboBox *m_diameter = nullptr;
 		QLineEdit *m_nominal_pressure = nullptr;
 		QLabel *m_diameter_message = nullptr;

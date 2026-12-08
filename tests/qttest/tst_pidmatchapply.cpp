@@ -355,6 +355,35 @@ class tst_pidmatchapply : public QObject
 			}
 		}
 
+			// Step 9f-c: the material and the PN of the lists are not given to
+			// a pipe whose class of the project gives them; it is said
+		void applyKeepsTheClass()
+		{
+			QList<Conductor *> pipes;
+			row({m_tank, m_tank}, &pipes);
+			ConductorProperties classed = pipes.at(0)->properties();
+			classed.m_pipe.piping_class = QStringLiteral("A10");
+			classed.m_pipe.material = QStringLiteral("ST");
+			classed.m_pipe.nominal_pressure = QStringLiteral("10");
+			pipes.at(0)->setProperties(classed);
+			PidNextPipe::Setting setting;
+			setting.material = QStringLiteral("PE");
+			setting.nominal_pressure = QStringLiteral("16");
+			setting.fluid = QStringLiteral("EU");
+			PidNextPipe::set(&m_project, setting);
+			QString message;
+			QCOMPARE(DiagramEventMatchApply::applyAt(m_folio, QPointF(100, m_next_y), &m_window, &message),
+					 DiagramEventMatchApply::Outcome::Applied);
+			const PipeProperties p = pipes.at(0)->properties().m_pipe;
+			QCOMPARE(p.material, QStringLiteral("ST"));
+			QCOMPARE(p.nominal_pressure, QStringLiteral("10"));
+			QCOMPARE(p.fluid, QStringLiteral("EU"));
+			QVERIFY(pipes.at(0)->classNotes().isEmpty());
+			QVERIFY2(message.contains(QStringLiteral("keep the material of their piping class"))
+					 && message.contains(QStringLiteral("keep the nominal pressure of their piping class")),
+					 qPrintable(message));
+		}
+
 			// An empty list gives nothing; all empty: nothing, no step
 		void applyGivesTheListsFilled()
 		{

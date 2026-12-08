@@ -252,6 +252,13 @@ class PidCodification
 			/// The pipe @p p goes against its piping class in its material or
 			/// its nominal pressure, which giveClass() puts right
 		bool differsFromClass(const PipeProperties &p) const;
+			/// The material, or the nominal pressure, the piping class of
+			/// code @p class_code gives its pipes: empty for a class the
+			/// project has not, none, or one which leaves this field empty.
+			/// A pipe whose class gives it a field keeps it: it is changed
+			/// by changing its class (step 9f-c)
+		QString classMaterial(const QString &class_code) const;
+		QString classPressure(const QString &class_code) const;
 			/// Give the pipe @p p the piping class @p piping_class: its code,
 			/// its nominal pressure, and its material by giveMaterial() (with
 			/// @p nominal_of and @p outside_of); a field the class leaves empty
