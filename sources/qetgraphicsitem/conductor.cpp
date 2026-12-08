@@ -1275,6 +1275,7 @@ void Conductor::paint(QPainter *painter, const QStyleOptionGraphicsItem *options
 
 		//Draw the conductor bigger when is hovered
 		//(lineWidth(): a wire's own width, or for a pipe its kind of line)
+		//drawnWidth() is this, for the check of line widths
 	const qreal line_width = drawnWidth(typed ? &potential_type : nullptr);
 	const qreal detail = options ? options->levelOfDetailFromTransform(painter->worldTransform()) : 1.0;
 
@@ -5439,6 +5440,19 @@ QColor Conductor::drawnColor() const
 	}
 	PotentialType type;
 	return potentialTypeFormat(&type) ? type.color : m_properties.color;
+}
+
+/**
+	@brief Conductor::drawnWidth
+	@return the width in px the conductor is drawn at (without the extra
+	width of a hover): its potential type's when the project draws from
+	them and the conductor has one (potentialTypeFormat()), else its own
+	(lineWidth(): cond_size for a wire). paint() takes the same.
+*/
+qreal Conductor::drawnWidth() const
+{
+	PotentialType type;
+	return drawnWidth(potentialTypeFormat(&type) ? &type : nullptr);
 }
 
 /**

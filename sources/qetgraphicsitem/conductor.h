@@ -501,6 +501,8 @@ class Conductor : public QGraphicsObject
 			/// own (ConductorProperties::lineWidth()). paint() draws with it
 			/// and shape() makes the click area of a pipe from it.
 		qreal drawnWidth(const PotentialType *type) const;
+			/// The same, its potential type read (the check of line widths)
+		qreal drawnWidth() const;
 			/// The narrowest click area of a pipe or a signal line, in
 			/// drawing units, so that a thin one is still easy to pick
 		static constexpr qreal min_click_width = 4.0;

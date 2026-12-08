@@ -21,6 +21,7 @@
 #include "../pidlists.h"
 
 #include <autoNum/assignvariables.h>
+#include <bordercelllabels.h>
 #include <borderproperties.h>
 #include <bordertitleblock.h>
 #include <diagram.h>
@@ -353,6 +354,70 @@ void projectDataBase::updateDBForce()
 	m_content_changed = true;
 	m_rebuild_all	  = true;
 	updateDB();
+}
+
+/**
+	@brief projectDataBase::relabelRows
+	The rows of the folios changed letters, with or without I and O
+	(BorderTitleBlock::rowLabel()), from @p skipped_i_and_o to
+	@p skip_i_and_o: rename the cells of the elements of the folios not
+	built (lazy folios), which keep the rows the document gave them
+	(keepUnbuiltFolioRows()). Only the letters change, not the row each
+	names, so no folio is built for it. A built folio's rows come from its
+	symbols, whose cells follow the change by themselves.
+*/
+void projectDataBase::relabelRows(bool skipped_i_and_o, bool skip_i_and_o)
+{
+	if (skipped_i_and_o == skip_i_and_o) {
+		return;
+	}
+	static const QRegularExpression cell_re(QStringLiteral("^([A-Za-z]+)(\\d+)$"));
+	QSqlQuery select(m_data_base);
+	select.prepare(QStringLiteral("SELECT uuid, pos FROM element WHERE diagram_uuid = :folio"));
+	QSqlQuery update(m_data_base);
+	update.prepare(QStringLiteral("UPDATE element SET pos = :pos WHERE uuid = :uuid"));
+	bool changed = false;
+	for (Diagram *folio : m_project->folios())
+	{
+		if (folio->isLoaded()) {
+			continue;
+		}
+		select.bindValue(QStringLiteral(":folio"), folio->uuid().toString());
+		if (!select.exec()) {
+			qDebug() << "projectDataBase::relabelRows error : " << select.lastError();
+			continue;
+		}
+		QList<std::pair<QString, QString>> renamed;
+		while (select.next())
+		{
+			const QString pos = select.value(1).toString();
+			const QRegularExpressionMatch match = cell_re.match(pos);
+			if (!match.hasMatch()) {
+				continue;
+			}
+			const int row = BorderCellLabels::rowNumber(match.captured(1), skipped_i_and_o);
+			if (row < 1) {
+				continue;
+			}
+			const QString relabelled = BorderCellLabels::rowLabel(row, skip_i_and_o)
+					+ match.captured(2);
+			if (relabelled != pos) {
+				renamed.append({select.value(0).toString(), relabelled});
+			}
+		}
+		for (const auto &[uuid, pos] : std::as_const(renamed))
+		{
+			update.bindValue(QStringLiteral(":pos"), pos);
+			update.bindValue(QStringLiteral(":uuid"), uuid);
+			if (!update.exec()) {
+				qDebug() << "projectDataBase::relabelRows error : " << update.lastError();
+			}
+			changed = true;
+		}
+	}
+	if (changed) {
+		emit dataBaseUpdated();
+	}
 }
 
 /**
@@ -1259,6 +1324,10 @@ bool projectDataBase::populateFromDocument(const QDomDocument &document, QString
 	reader.setOrigin(ProjectOrigin::fromString(
 		document.documentElement().firstChildElement(QStringLiteral("cell_origin"))
 			.attribute(QStringLiteral("corner"))));
+		//Its row letters follow the project's drawing standard, a project
+		//property like those read above
+	reader.setRowLettersSkipIAndO(
+		m_project->drawingStandard() == QETProject::DrawingStandard::Iec);
 	QList<DiagramContext> diagram_infos;
 	QList<QDate> diagram_dates;
 	QList<QUuid> diagram_uuids;
@@ -5187,6 +5256,8 @@ static QString effectiveStructureSql(const QString &own, const QString &folio)
 	StructureBoxItem::enclosing() tests it.
 	product is the prefixes of all the boxes around it, the largest first,
 	each with its sign ("-B2-A1"), as StructureBoxItem::placeIn() builds it.
+	A symbol ticked as not part of the boxes around it (outside_box,
+	Element::outsideBox()) has no row, as enclosing() gives it no box.
 	NULL where no box gives a value: the views then take the folio's.
 	Written into each view that reads it, not a view of its own: a .qetdb
 	then holds no view an older QElectroTech does not know.
@@ -5214,7 +5285,13 @@ QString projectDataBase::structurePlacesSql()
 			"FROM element e JOIN element_placement p ON p.element_uuid = e.uuid "
 			"JOIN boxes b ON b.folio_uuid = e.diagram_uuid "
 			"AND COALESCE(p.centre_x, p.x) BETWEEN b.x_min AND b.x_max "
-			"AND COALESCE(p.centre_y, p.y) BETWEEN b.y_min AND b.y_max) "
+			"AND COALESCE(p.centre_y, p.y) BETWEEN b.y_min AND b.y_max "
+				//A symbol ticked as not part of the boxes around it
+				//(Element::outsideBox()) lies in none
+			"WHERE NOT EXISTS (SELECT 1 FROM element_information oi "
+				"WHERE oi.element_uuid = e.uuid AND oi.name = 'outside_box' "
+				"AND LOWER(TRIM(oi.value, ' ' || char(9) || char(10) || char(11) || char(12) || char(13))) "
+				"IN ('true', '1', 'yes', 'on'))) "
 		"SELECT DISTINCT element_uuid, "
 			"FIRST_VALUE(NULLIF(plant, '')) OVER (PARTITION BY element_uuid "
 				"ORDER BY COALESCE(plant, '') = '', area) AS plant, "
@@ -9923,7 +10000,8 @@ QStringList projectDataBase::foreignChildren(const QDomElement &parent, bool fol
 		QStringLiteral("languages"),
 		QStringLiteral("terminal_labelling"), QStringLiteral("wiring_rules"),
 		QStringLiteral("chained_reports"), QStringLiteral("style"),
-		QStringLiteral("terminal_strip_layout"), QStringLiteral("terminal_strips"),
+		QStringLiteral("terminal_strip_layout"), QStringLiteral("strip_break"),
+		QStringLiteral("terminal_strips"),
 		QStringLiteral("cables"), QStringLiteral("bridges"),
 			//Written only when not empty or not the default: if they were
 			//kept as foreign, deleting them would not last past a save
