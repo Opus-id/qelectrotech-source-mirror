@@ -18,6 +18,7 @@
 #ifndef PID_LINE_DESIGNATION_H
 #define PID_LINE_DESIGNATION_H
 
+#include <QColor>
 #include <QString>
 
 class PidCodification;
@@ -70,6 +71,14 @@ namespace PidLineDesignation
 		/// What {dn} writes of @p pipe: its DN alone, "100", "60/65"; "?"
 		/// when it has none
 	QString dnText(const PipeProperties &pipe, const PidCodification &codification);
+		/// The size in points of a designation: the one @p codification
+		/// gives the designations of the lines, else @p own, that of the
+		/// text of the pipe
+	qreal pointSize(const PidCodification &codification, qreal own);
+		/// The colour of the designation of a pipe drawn in @p pipe: the
+		/// one @p codification gives the designations (that of their pipe,
+		/// or one for all), else @p own, that of the text of the pipe
+	QColor ink(const PidCodification &codification, const QColor &pipe, const QColor &own);
 }
 
 #endif

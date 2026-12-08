@@ -310,6 +310,12 @@ class Conductor : public QGraphicsObject
 			/// The colour of a pipe, and with @p source where it comes from:
 			/// the same rule for the folio and for the properties panel
 		QColor pipeColor(PipeColorSource *source = nullptr) const;
+			/// The same rule for a pipe of @p pipe data in a project of
+			/// @p codification, without a pipe drawn: the preview of the
+			/// next pipe (PidNextPipePreview)
+		static QColor pipeColor(const PipeProperties &pipe,
+								const PidCodification &codification,
+								PipeColorSource *source = nullptr);
 			/// The colour the line is drawn in at rest, neither picked,
 			/// highlighted nor a preview: drawnColor(), black on a folio
 			/// drawn in black

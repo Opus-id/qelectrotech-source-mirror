@@ -27,6 +27,7 @@
 
 class Conductor;
 class PidCodification;
+class PipeProperties;
 class QETProject;
 class QStatusBar;
 
@@ -61,6 +62,11 @@ class PidNextPipe : public QObject
 			QString unit;
 
 			bool isEmpty() const;
+				/// The data of a pipe which has this setting and nothing
+				/// else, as one drawn on no line and between no nozzle: its
+				/// outside diameter is the one @p codes gives its DN in its
+				/// material without a question (PidCodification::outsideOf())
+			PipeProperties pipe(const PidCodification &codes) const;
 			bool operator==(const Setting &other) const;
 			bool operator!=(const Setting &other) const { return !(*this == other); }
 		};

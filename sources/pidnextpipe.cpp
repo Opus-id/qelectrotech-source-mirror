@@ -32,6 +32,23 @@ bool PidNextPipe::Setting::isEmpty() const
 			&& unit.isEmpty();
 }
 
+PipeProperties PidNextPipe::Setting::pipe(const PidCodification &codes) const
+{
+	PipeProperties data;
+	data.fluid = fluid;
+	data.piping_class = piping_class;
+	data.material = material;
+	data.nominal_pressure = nominal_pressure;
+	data.nominal = nominal;
+	if (nominal.isSet()) {
+		data.outside = codes.outsideOf(nominal, material);
+	}
+	if (!line_kind.isEmpty()) {
+		data.line_kind = PipeProperties::lineKindFromString(line_kind);
+	}
+	return data;
+}
+
 bool PidNextPipe::Setting::operator==(const Setting &other) const
 {
 	return fluid == other.fluid && piping_class == other.piping_class
@@ -86,12 +103,8 @@ void PidNextPipe::giveTo(Conductor *pipe, QStringList *notes)
 	if (setting.isEmpty()) {
 		return;
 	}
-	PipeProperties chosen;
-	chosen.fluid = setting.fluid;
-	chosen.piping_class = setting.piping_class;
-	chosen.material = setting.material;
-	chosen.nominal_pressure = setting.nominal_pressure;
-	chosen.nominal = setting.nominal;
+		//(takeChosen() reads the four codes and the DN of it)
+	const PipeProperties chosen = setting.pipe(folio->project()->pidCodification());
 	const QStringList said = pipe->takeChosen(chosen, setting.line_kind);
 	if (notes) {
 		*notes << said;

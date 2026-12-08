@@ -3982,11 +3982,9 @@ void Conductor::updateDesignationLook()
 	const QETProject *project = diagram() ? diagram()->project() : nullptr;
 	const PidCodification codification = project ? project->pidCodification() : PidCodification();
 	QFont font = m_text_item->font();
-	const qreal size = codification.text_sizes.value(PidLineDesignation::modelKey());
-	font.setPointSizeF(size > 0 ? size : m_properties.text_size);
+	font.setPointSizeF(PidLineDesignation::pointSize(codification, m_properties.text_size));
 	m_text_item->setFont(font);
-	const QColor ink = codification.textInk(true, pipeColor());
-	m_text_item->setColor(ink.isValid() ? ink : m_properties.text_color);
+	m_text_item->setColor(PidLineDesignation::ink(codification, pipeColor(), m_properties.text_color));
 	m_text_item->setNoEditable(true);
 	updateLeader();
 }
@@ -5464,26 +5462,35 @@ qreal Conductor::drawnWidth() const
 */
 QColor Conductor::pipeColor(PipeColorSource *source) const
 {
+	if (m_properties.m_medium != TerminalData::Pipe) {
+		if (source) {
+			*source = PipeColorSource::None;
+		}
+		return QColor();
+	}
+	const Diagram *parent_diagram = diagram();
+	const QETProject *project = parent_diagram ? parent_diagram->project() : nullptr;
+	return pipeColor(m_properties.m_pipe,
+					 project ? project->pidCodification() : PidCodification(), source);
+}
+
+QColor Conductor::pipeColor(const PipeProperties &pipe, const PidCodification &codification,
+							PipeColorSource *source)
+{
 	auto from = [source](PipeColorSource s, const QColor &color) {
 		if (source) {
 			*source = color.isValid() ? s : PipeColorSource::None;
 		}
 		return color;
 	};
-	if (m_properties.m_medium != TerminalData::Pipe) {
-		return from(PipeColorSource::None, QColor());
-	}
-	const Diagram *parent_diagram = diagram();
-	const QETProject *project = parent_diagram ? parent_diagram->project() : nullptr;
-	const PidCodification codification = project ? project->pidCodification() : PidCodification();
-	const QColor status = codification.status_colors.value(m_properties.m_pipe.status);
+	const QColor status = codification.status_colors.value(pipe.status);
 	if (status.isValid()) {
 		return from(PipeColorSource::Status, status);
 	}
-	if (m_properties.m_pipe.color.isValid()) {
-		return from(PipeColorSource::Manual, m_properties.m_pipe.color);
+	if (pipe.color.isValid()) {
+		return from(PipeColorSource::Manual, pipe.color);
 	}
-	const QColor fluid = codification.fluidColor(m_properties.m_pipe.fluid);
+	const QColor fluid = codification.fluidColor(pipe.fluid);
 	if (fluid.isValid()) {
 		return from(PipeColorSource::Fluid, fluid);
 	}

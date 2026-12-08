@@ -9,15 +9,19 @@
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
 #include "pidinterfaceprofile.h"
+#include "pidlinedesignation.h"
 #include "pidnextpipe.h"
+#include "pidscale.h"
 #include "qetgraphicsitem/element.h"
 #include "qetproject.h"
 #include "ui/diagrampropertieseditordockwidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/piddatabar.h"
+#include "ui/pidnextpipepreview.h"
 #include "ui/pidnextpipewidget.h"
 
 #include <QComboBox>
+#include <QImage>
 #include <QCoreApplication>
 #include <QDomDocument>
 #include <QLineEdit>
@@ -141,6 +145,7 @@ class tst_pidnextpipewidget : public QObject
 			m_folio->clearEventInterface();
 			m_folio->clearSelection();
 			PidNextPipe::set(&m_project, PidNextPipe::Setting());
+			m_project.setPidCodification(codification());
 			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Electric);
 		}
 
@@ -291,6 +296,83 @@ class tst_pidnextpipewidget : public QObject
 		void theToolbarIsHidden()
 		{
 			QCOMPARE(PidInterfaceProfile::pidToolbars(), QStringList{QStringLiteral("pid")});
+		}
+
+			// At the head of the panel, the next pipe as the folio would draw
+			// it: the colour of its fluid, the width and the dashes of its
+			// kind of line, and the designation the model of the project
+			// writes, without a line number; the line alone without a model
+		void thePreview()
+		{
+			PidCodification codes = codification();
+			codes.fluids[0].family = QStringLiteral("W");
+			codes.fluid_family_colors.insert(QStringLiteral("W"), QColor(Qt::blue));
+			m_project.setPidCodification(codes);
+			const qreal px_per_mm = PidScale::pxPerMm(&m_project);
+			PidNextPipeWidget panel(&m_project);
+			PidNextPipePreview *preview = panel.preview();
+			QVERIFY(preview);
+
+				//Nothing set, no model: a main line in black, nothing written
+			const PidCodification::LineKindEntry main_line = codes.lineKind(PipeProperties::Main);
+			QVERIFY(!preview->look().color.isValid());
+			QCOMPARE(preview->look().width, main_line.width * px_per_mm);
+			QCOMPARE(preview->look().dashes, PidCodification::dashPattern(main_line.pattern));
+			QVERIFY(preview->look().text.isEmpty());
+			QCOMPARE(preview->look().text_lines, 0);
+			const int bare_height = preview->sizeHint().height();
+
+				//A fluid: its colour. A kind of line: its width, its dashes
+			pick(panel.list(PidNextPipeLists::Fluid), QStringLiteral("EB"));
+			QCOMPARE(preview->look().color, QColor(Qt::blue));
+			pick(panel.list(PidNextPipeLists::LineKind), PipeProperties::Auxiliary);
+			const PidCodification::LineKindEntry auxiliary = codes.lineKind(PipeProperties::Auxiliary);
+			QVERIFY(auxiliary != main_line);
+			QCOMPARE(preview->look().width, auxiliary.width * px_per_mm);
+			QCOMPARE(preview->look().dashes, PidCodification::dashPattern(auxiliary.pattern));
+			QCOMPARE(preview->sizeHint().height(), bare_height);
+
+				//A model for the designations: what a pipe of the setting
+				//writes, in the colour the project gives the designations
+			codes.tag_models.insert(PidLineDesignation::modelKey(),
+									QStringLiteral("{fluid} {line_number} {size} {piping_class}"));
+			codes.colored_designations = true;
+			m_project.setPidCodification(codes);
+			QCOMPARE(preview->look().text, QStringLiteral("EB DN ?"));
+			QCOMPARE(preview->look().text_lines, 1);
+			QCOMPARE(preview->look().ink, QColor(Qt::blue));
+			const int written_height = preview->sizeHint().height();
+			QVERIFY(written_height > bare_height);
+
+			pick(panel.list(PidNextPipeLists::PipingClass), QStringLiteral("A10"));
+			pick(panel.list(PidNextPipeLists::Nominal), QStringLiteral("500"));
+			QCOMPARE(preview->look().text, QStringLiteral("EB DN 50 A10"));
+				//A material named by its outside diameter: the one of its DN
+			PidNextPipe::Setting setting = PidNextPipe::of(&m_project);
+			setting.piping_class.clear();
+			setting.nominal_pressure.clear();
+			setting.material = QStringLiteral("PE");
+			setting.nominal = PipeDiameter::nominal(100);
+			setting.line_kind.clear();
+			PidNextPipe::set(&m_project, setting);
+			QCOMPARE(preview->look().text, QStringLiteral("EB Ø 110"));
+			QCOMPARE(preview->sizeHint().height(), written_height);
+
+				//Drawn: the line in the colour of the fluid, left of the text
+			preview->resize(240, preview->sizeHint().height());
+			const QImage drawn = preview->grab().toImage();
+			bool line_found = false;
+			for (int y = 0 ; y < drawn.height() ; ++y) {
+				if (drawn.pixelColor(14, y) == QColor(Qt::blue)) line_found = true;
+			}
+			QVERIFY(line_found);
+
+				//A model of two lines keeps the height of two lines
+			codes.tag_models.insert(PidLineDesignation::modelKey(), QStringLiteral("{fluid}\\n{size}"));
+			m_project.setPidCodification(codes);
+			QCOMPARE(preview->look().text, QStringLiteral("EB\nØ 110"));
+			QCOMPARE(preview->look().text_lines, 2);
+			QVERIFY(preview->sizeHint().height() > written_height);
 		}
 
 			// In the window: the folio shown, out of the Electric profile

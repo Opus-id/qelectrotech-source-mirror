@@ -28,6 +28,18 @@ QString PidLineDesignation::modelKey()
 	return QStringLiteral("line");
 }
 
+qreal PidLineDesignation::pointSize(const PidCodification &codification, qreal own)
+{
+	const qreal size = codification.text_sizes.value(modelKey());
+	return size > 0 ? size : own;
+}
+
+QColor PidLineDesignation::ink(const PidCodification &codification, const QColor &pipe, const QColor &own)
+{
+	const QColor ink = codification.textInk(true, pipe);
+	return ink.isValid() ? ink : own;
+}
+
 QString PidLineDesignation::dnText(const PipeProperties &pipe, const PidCodification &codification)
 {
 		//The DN alone, as the size writes it ("60/65" for equal DN)

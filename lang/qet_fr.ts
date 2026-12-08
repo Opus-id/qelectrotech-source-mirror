@@ -43247,4 +43247,11 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <translation>PN</translation>
     </message>
 </context>
+<context>
+    <name>PidNextPipePreview</name>
+    <message>
+        <source>The next pipe as a new line is drawn, with its designation when the project has a model for it. A pipe drawn on a line which exists keeps the data of that line first.</source>
+        <translation>La prochaine tuyauterie telle qu&apos;une ligne nouvelle est dessinée, avec sa désignation si le projet a un modèle pour elle. Une tuyauterie tracée sur une ligne existante garde d&apos;abord les données de cette ligne.</translation>
+    </message>
+</context>
 </TS>

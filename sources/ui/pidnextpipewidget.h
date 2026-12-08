@@ -25,6 +25,7 @@
 #include <QPointer>
 
 class Diagram;
+class PidNextPipePreview;
 class QComboBox;
 class QETProject;
 
@@ -32,8 +33,9 @@ class QETProject;
 	@brief The PidNextPipeWidget class
 	The panel "Next pipe" of the selection properties (step 9b-2e of the
 	P&ID fork), as the Properties palette of Revit shows what comes next:
-	seven lists, Fluid, Piping class, Material, PN, DN, Kind of line and
-	Unit, which show and set what the next pipe drawn and the next symbol
+	the pipe as the folio would draw it (PidNextPipePreview), then seven
+	lists, Fluid, Piping class, Material, PN, DN, Kind of line and Unit,
+	which show and set what the next pipe drawn and the next symbol
 	placed in the project take (PidNextPipe), by the rules of
 	PidNextPipeLists, the code and the name shown. The setting changes as
 	soon as a list does: nothing to apply, nothing to undo, nothing in the
@@ -64,6 +66,8 @@ class PidNextPipeWidget : public PropertiesEditorWidget
 		QString title() const override;
 			/// The list of @p field
 		QComboBox *list(PidNextPipeLists::Field field) const { return m_lists.value(field); }
+			/// The next pipe as the folio would draw it, under the title
+		PidNextPipePreview *preview() const { return m_preview; }
 
 	private:
 		void fill();
@@ -71,6 +75,7 @@ class PidNextPipeWidget : public PropertiesEditorWidget
 
 		QPointer<QETProject> m_project;
 		QHash<PidNextPipeLists::Field, QComboBox *> m_lists;
+		PidNextPipePreview *m_preview = nullptr;
 		bool m_filling = false;
 };
 

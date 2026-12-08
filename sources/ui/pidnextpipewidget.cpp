@@ -24,6 +24,7 @@
 #include "../pidcodification.h"
 #include "../pidinterfaceprofile.h"
 #include "../pidsection.h"
+#include "pidnextpipepreview.h"
 #include "../qetproject.h"
 
 #include <QComboBox>
@@ -40,6 +41,8 @@ PidNextPipeWidget::PidNextPipeWidget(QETProject *project, QWidget *parent) :
 	QWidget *heading = PidSection::title(PidNextPipeLists::title(), this);
 	heading->setToolTip(PidNextPipeLists::titleTip());
 	layout->addRow(heading);
+	m_preview = new PidNextPipePreview(this);
+	layout->addRow(m_preview);
 
 	const QHash<PidNextPipeLists::Field, QString> labels {
 		{PidNextPipeLists::Fluid, tr("Fluid:")},
@@ -134,6 +137,7 @@ void PidNextPipeWidget::fill()
 		list->setToolTip(PidNextPipeLists::tipOf(list, PidNextPipeLists::whatItSets(it.key())));
 		list->blockSignals(false);
 	}
+	m_preview->refresh(m_project);
 	m_filling = false;
 }
 
