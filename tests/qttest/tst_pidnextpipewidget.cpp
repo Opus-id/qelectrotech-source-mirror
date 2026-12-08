@@ -18,7 +18,7 @@
 #include "ui/diagrampropertieseditordockwidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/piddatabar.h"
-#include "ui/pidnextpipepreview.h"
+#include "ui/pidpipepreview.h"
 #include "ui/pidnextpipewidget.h"
 
 #include <QComboBox>
@@ -336,6 +336,26 @@ class tst_pidnextpipewidget : public QObject
 				}
 			}
 			QVERIFY(rowOf(panel.preview()) < rowOf(panel.list(PidNextPipeLists::Fluid)));
+
+				//The words and the order of the page of a pipe, not those of
+				//the toolbar: the diameter before the nominal pressure
+			const QList<QPair<PidNextPipeLists::Field, QString>> rows {
+				{PidNextPipeLists::Fluid, QStringLiteral("Fluid:")},
+				{PidNextPipeLists::PipingClass, QStringLiteral("Piping class:")},
+				{PidNextPipeLists::Material, QStringLiteral("Material:")},
+				{PidNextPipeLists::Nominal, QStringLiteral("Diameter:")},
+				{PidNextPipeLists::NominalPressure, QStringLiteral("Nominal pressure:")},
+				{PidNextPipeLists::LineKind, QStringLiteral("Kind of line:")},
+				{PidNextPipeLists::Unit, QStringLiteral("Functional unit:")}};
+			int last_row = -1;
+			for (const auto &row : rows) {
+				QComboBox *list = panel.list(row.first);
+				QVERIFY(rowOf(list) > last_row);
+				last_row = rowOf(list);
+				const auto *label = qobject_cast<QLabel *>(form->labelForField(list));
+				QVERIFY(label);
+				QCOMPARE(label->text(), row.second);
+			}
 		}
 
 			// At the head of the panel, the next pipe as the folio would draw
@@ -350,7 +370,7 @@ class tst_pidnextpipewidget : public QObject
 			m_project.setPidCodification(codes);
 			const qreal px_per_mm = PidScale::pxPerMm(&m_project);
 			PidNextPipeWidget panel(&m_project);
-			PidNextPipePreview *preview = panel.preview();
+			PidPipePreview *preview = panel.preview();
 			QVERIFY(preview);
 
 				//Nothing set, no model: a main line in black, nothing written

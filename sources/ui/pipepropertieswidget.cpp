@@ -31,6 +31,7 @@
 #include "../qetproject.h"
 #include "../undocommand/changepidcodificationcommand.h"
 #include "diameterlist.h"
+#include "pidpipepreview.h"
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -240,6 +241,13 @@ void PipePropertiesWidget::buildUi()
 		//holds them
 	if (m_fields == Fields::All) {
 		layout->addRow(PidSection::title(tr("Designation", "section of the page of a pipe"), this));
+			//The pipe as the folio draws it, as the panel "Next pipe" shows
+			//the next one (step 9b-2e)
+		m_preview = new PidPipePreview(this);
+		m_preview->setToolTip(PidToolTip::wrapped(tr(
+			"The line as the folio draws it, and its designation, written on the folio when the box "
+			"below is checked. Neither its insulation nor its jacket is shown.")));
+		layout->addRow(m_preview);
 	}
 		//The same number on the whole line, through spec breaks too, straight
 		//on through a tee, never into its branch (step 5l-1k)
@@ -1733,6 +1741,22 @@ void PipePropertiesWidget::updateUi()
 	setEnabled(!list.isEmpty());
 	if (list.isEmpty()) {
 		return;
+	}
+
+		//One pipe, or several drawn alike with the same designation: else
+		//there is not one pipe to show
+	if (m_preview) {
+		const PidPipePreview::Look look = PidPipePreview::of(list.first());
+		bool alike = true;
+		for (const Conductor *pipe : list) {
+			if (alike && pipe != list.first() && PidPipePreview::of(pipe) != look) {
+				alike = false;
+			}
+		}
+		m_preview->setVisible(alike);
+		if (alike) {
+			m_preview->setLook(look);
+		}
 	}
 
 	for (const auto &field : std::as_const(m_text_fields)) {

@@ -312,7 +312,7 @@ class Conductor : public QGraphicsObject
 		QColor pipeColor(PipeColorSource *source = nullptr) const;
 			/// The same rule for a pipe of @p pipe data in a project of
 			/// @p codification, without a pipe drawn: the preview of the
-			/// next pipe (PidNextPipePreview)
+			/// next pipe (PidPipePreview)
 		static QColor pipeColor(const PipeProperties &pipe,
 								const PidCodification &codification,
 								PipeColorSource *source = nullptr);

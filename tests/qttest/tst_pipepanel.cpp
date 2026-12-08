@@ -13,6 +13,7 @@
 #include "qetproject.h"
 #include "qetresult.h"
 #include "pidsection.h"
+#include "ui/pidpipepreview.h"
 #include "ui/pipepropertieswidget.h"
 
 #include <QAbstractItemModel>
@@ -1518,6 +1519,87 @@ class tst_pipepanel : public QObject
 			QVERIFY(!b->properties().m_pipe.color.isValid());
 			stack.undo();
 			QCOMPARE(b->properties().m_pipe.color, QColor(4, 5, 6));
+			m_project.setPidCodification(saved);
+		}
+
+			// Step 9b-2e: under the title of the designation, the pipe as the
+			// folio draws it (PidPipePreview): its colour, the width and the
+			// dashes of its kind of line, its designation with its line
+			// number. Several pipes show it when they are drawn alike with
+			// the same designation, else none; none in the section Line of
+			// a symbol.
+		void thePreviewShowsThePipeAsDrawn()
+		{
+			const PidCodification saved = m_project.pidCodification();
+			m_project.setPidCodification(PidCodification::fromCsv(QStringLiteral(
+				"fluid;W01;Raw water;E\n"
+				"fluid_color;E;#0000ff\n"
+				"status_color;existing;#808080\n"
+				"tag_model;line;{fluid} {line_number}\n")));
+			Conductor *a = draw(m_nozzles);
+			Conductor *b = draw(m_nozzles);
+			QVERIFY(a && b);
+			auto set = [](Conductor *pipe, const std::function<void(PipeProperties &)> &change) {
+				ConductorProperties p = pipe->properties();
+				change(p.m_pipe);
+				pipe->setProperties(p);
+			};
+			set(a, [](PipeProperties &p) {
+				p.fluid = QStringLiteral("W01");
+				p.line_number = QStringLiteral("1001");
+			});
+
+			PipePropertiesWidget page({a});
+			PidPipePreview *preview = page.preview();
+			QVERIFY(preview);
+			QVERIFY(!preview->isHidden());
+			QCOMPARE(preview->look().color, QColor(0, 0, 255));
+			QCOMPARE(preview->look().text, QStringLiteral("W01 1001"));
+			QCOMPARE(preview->look().text_lines, 1);
+			QCOMPARE(preview->look().width, a->lineWidth());
+			QVERIFY(preview->look().dashes.isEmpty());
+				// right under the title of the designation
+			auto *form = qobject_cast<QFormLayout *>(page.layout());
+			QVERIFY(form);
+			int row = -1;
+			QFormLayout::ItemRole role;
+			form->getWidgetPosition(preview, &row, &role);
+			QVERIFY(row > 0);
+			QLayoutItem *above = form->itemAt(row - 1, QFormLayout::SpanningRole);
+			QVERIFY(above && above->widget());
+			const QLabel *title = above->widget()->findChild<QLabel *>(PidSection::titleName());
+			QVERIFY(title);
+			QCOMPARE(title->text(), QStringLiteral("Designation"));
+
+				// the pipe changes: its status of works, its kind of line
+			set(a, [](PipeProperties &p) {
+				p.status = QStringLiteral("existing");
+				p.line_kind = PipeProperties::Auxiliary;
+			});
+			QCOMPARE(preview->look().color, QColor(0x80, 0x80, 0x80));
+			QCOMPARE(preview->look().width, a->lineWidth());
+			QCOMPARE(preview->look().dashes, a->pipeDashes());
+			QVERIFY(!preview->look().dashes.isEmpty());
+
+				// several pipes: one preview when they are drawn alike
+			set(b, [](PipeProperties &p) {
+				p.fluid = QStringLiteral("W01");
+				p.line_number = QStringLiteral("1001");
+				p.status = QStringLiteral("existing");
+				p.line_kind = PipeProperties::Auxiliary;
+			});
+			PipePropertiesWidget both({a, b});
+			QVERIFY(both.preview());
+			QVERIFY(!both.preview()->isHidden());
+			QCOMPARE(both.preview()->look().text, QStringLiteral("W01 1001"));
+			set(b, [](PipeProperties &p) { p.line_number = QStringLiteral("1002"); });
+			QVERIFY(both.preview()->isHidden());
+			set(b, [](PipeProperties &p) { p.line_number = QStringLiteral("1001"); });
+			QVERIFY(!both.preview()->isHidden());
+
+				// the section Line of a symbol has none
+			PipePropertiesWidget line_only({a}, PipePropertiesWidget::Fields::Line);
+			QVERIFY(!line_only.preview());
 			m_project.setPidCodification(saved);
 		}
 

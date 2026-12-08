@@ -1176,10 +1176,10 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/pidfamilybuttons.h
   ${QET_DIR}/sources/ui/pidnextpipelists.cpp
   ${QET_DIR}/sources/ui/pidnextpipelists.h
-  ${QET_DIR}/sources/ui/pidnextpipepreview.cpp
-  ${QET_DIR}/sources/ui/pidnextpipepreview.h
   ${QET_DIR}/sources/ui/pidnextpipewidget.cpp
   ${QET_DIR}/sources/ui/pidnextpipewidget.h
+  ${QET_DIR}/sources/ui/pidpipepreview.cpp
+  ${QET_DIR}/sources/ui/pidpipepreview.h
   ${QET_DIR}/sources/ui/pidselectiontagwidget.cpp
   ${QET_DIR}/sources/ui/pidselectiontagwidget.h
   ${QET_DIR}/sources/ui/pipepropertieswidget.cpp

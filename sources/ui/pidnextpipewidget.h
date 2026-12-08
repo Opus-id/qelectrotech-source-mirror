@@ -25,7 +25,7 @@
 #include <QPointer>
 
 class Diagram;
-class PidNextPipePreview;
+class PidPipePreview;
 class QComboBox;
 class QETProject;
 
@@ -33,12 +33,14 @@ class QETProject;
 	@brief The PidNextPipeWidget class
 	The panel "Next pipe" of the selection properties (step 9b-2e of the
 	P&ID fork), as the Properties palette of Revit shows what comes next:
-	the pipe as the folio would draw it (PidNextPipePreview), then seven
-	lists, Fluid, Piping class, Material, PN, DN and Kind of line under the
-	title "Next pipe", Unit under the title "Next symbol" (a pipe has no
-	functional unit), which show and set what the next pipe drawn and the next symbol
-	placed in the project take (PidNextPipe), by the rules of
-	PidNextPipeLists, the code and the name shown. The setting changes as
+	the pipe as the folio would draw it (PidPipePreview), then seven lists:
+	Fluid, Piping class, Material, Diameter (a DN), Nominal pressure and Kind
+	of line under the title "Next pipe", in the words and the order of the
+	page of a pipe (PipePropertiesWidget); Functional unit under the title
+	"Next symbol" (a pipe has no functional unit). They show and set what
+	the next pipe drawn and the next symbol placed in the project take
+	(PidNextPipe), by the rules of PidNextPipeLists, the code and the name
+	shown. The setting changes as
 	soon as a list does: nothing to apply, nothing to undo, nothing in the
 	project. It follows PidNextPipe::changed(): the "P&ID data" toolbar, a
 	Match, show the same setting.
@@ -68,7 +70,7 @@ class PidNextPipeWidget : public PropertiesEditorWidget
 			/// The list of @p field
 		QComboBox *list(PidNextPipeLists::Field field) const { return m_lists.value(field); }
 			/// The next pipe as the folio would draw it, under the title
-		PidNextPipePreview *preview() const { return m_preview; }
+		PidPipePreview *preview() const { return m_preview; }
 
 	private:
 		void fill();
@@ -76,7 +78,7 @@ class PidNextPipeWidget : public PropertiesEditorWidget
 
 		QPointer<QETProject> m_project;
 		QHash<PidNextPipeLists::Field, QComboBox *> m_lists;
-		PidNextPipePreview *m_preview = nullptr;
+		PidPipePreview *m_preview = nullptr;
 		bool m_filling = false;
 };
 

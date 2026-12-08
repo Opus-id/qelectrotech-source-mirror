@@ -15,14 +15,13 @@
 	You should have received a copy of the GNU General Public License
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
-#include "pidnextpipepreview.h"
+#include "pidpipepreview.h"
 
 #include "../diagram.h"
 #include "../pidcodification.h"
 #include "../pidlinedesignation.h"
 #include "../pidnextpipe.h"
 #include "../pidscale.h"
-#include "../pidtooltip.h"
 #include "../qetapp.h"
 #include "../qetgraphicsitem/conductor.h"
 #include "../qetproject.h"
@@ -38,24 +37,43 @@ namespace
 	const qreal margin = 6;
 		/// Between the designation and the line
 	const qreal gap = 2;
+
+		/// @p look, the line of a pipe of @p pipe data, with its designation
+		/// as @p codes writes it and as a pipe whose text is that of @p own
+		/// shows it
+	PidPipePreview::Look written(PidPipePreview::Look look, const PipeProperties &pipe,
+								 const PidCodification &codes, const ConductorProperties &own)
+	{
+		const QString model = codes.tag_models.value(PidLineDesignation::modelKey());
+		look.text = PidLineDesignation::text(model, pipe, codes);
+		look.text_lines = model.trimmed().isEmpty() ? 0 : model.count(QStringLiteral("\\n")) + 1;
+		look.font = QETApp::diagramTextsItemFont();
+		look.font.setPointSizeF(PidLineDesignation::pointSize(codes, own.text_size));
+		look.ink = PidLineDesignation::ink(codes, look.color, own.text_color);
+		return look;
+	}
 }
 
-PidNextPipePreview::PidNextPipePreview(QWidget *parent) :
-	QWidget(parent),
-	m_look(lookOf(nullptr))
+bool PidPipePreview::Look::operator==(const Look &other) const
 {
-	setObjectName(QStringLiteral("pid_next_pipe_preview"));
+	return color == other.color && qFuzzyCompare(width + 1, other.width + 1)
+			&& dashes == other.dashes && text == other.text
+			&& text_lines == other.text_lines && font == other.font && ink == other.ink;
+}
+
+PidPipePreview::PidPipePreview(QWidget *parent) :
+	QWidget(parent),
+	m_look(ofNextPipe(nullptr))
+{
+	setObjectName(QStringLiteral("pid_pipe_preview"));
 	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-	setToolTip(PidToolTip::wrapped(tr(
-		"The next pipe as a new line is drawn, with its designation when the project has a model for it. "
-		"A pipe drawn on a line which exists keeps the data of that line first.")));
 }
 
 /**
-	@brief PidNextPipePreview::lookOf
+	@brief PidPipePreview::ofNextPipe
 	See the declaration
 */
-PidNextPipePreview::Look PidNextPipePreview::lookOf(const QETProject *project)
+PidPipePreview::Look PidPipePreview::ofNextPipe(const QETProject *project)
 {
 	Look look;
 	const PidCodification codes = project ? project->pidCodification() : PidCodification();
@@ -64,36 +82,46 @@ PidNextPipePreview::Look PidNextPipePreview::lookOf(const QETProject *project)
 	const PidCodification::LineKindEntry kind = codes.lineKind(pipe.line_kind);
 	look.width = kind.width * PidScale::pxPerMm(project);
 	look.dashes = PidCodification::dashPattern(kind.pattern);
-
-	const QString model = codes.tag_models.value(PidLineDesignation::modelKey());
-	look.text = PidLineDesignation::text(model, pipe, codes);
-	look.text_lines = model.trimmed().isEmpty() ? 0 : model.count(QStringLiteral("\\n")) + 1;
 		//The text of a new pipe: that of the conductors of the project
-	const ConductorProperties own = project ? project->defaultConductorProperties()
-											: ConductorProperties();
-	look.font = QETApp::diagramTextsItemFont();
-	look.font.setPointSizeF(PidLineDesignation::pointSize(codes, own.text_size));
-	look.ink = PidLineDesignation::ink(codes, look.color, own.text_color);
-	return look;
+	return written(look, pipe, codes, project ? project->defaultConductorProperties()
+											  : ConductorProperties());
 }
 
 /**
-	@brief PidNextPipePreview::refresh
+	@brief PidPipePreview::of
 	See the declaration
 */
-void PidNextPipePreview::refresh(const QETProject *project)
+PidPipePreview::Look PidPipePreview::of(const Conductor *pipe)
 {
-	m_look = lookOf(project);
+	if (!pipe || pipe->medium() != TerminalData::Pipe) {
+		return ofNextPipe(nullptr);
+	}
+	const QETProject *project = pipe->diagram() ? pipe->diagram()->project() : nullptr;
+	const PidCodification codes = project ? project->pidCodification() : PidCodification();
+	const ConductorProperties own = pipe->properties();
+	Look look;
+	look.color = pipe->pipeColor();
+	look.width = pipe->lineWidth();
+	look.dashes = pipe->pipeDashes();
+	return written(look, own.m_pipe, codes, own);
+}
+
+void PidPipePreview::setLook(const Look &look)
+{
+	if (m_look == look) {
+		return;
+	}
+	m_look = look;
 	updateGeometry();
 	update();
 }
 
-qreal PidNextPipePreview::band() const
+qreal PidPipePreview::band() const
 {
 	return qMax(12.0, m_look.width + 4);
 }
 
-qreal PidNextPipePreview::textHeight() const
+qreal PidPipePreview::textHeight() const
 {
 	if (m_look.text_lines <= 0) {
 		return 0;
@@ -101,21 +129,21 @@ qreal PidNextPipePreview::textHeight() const
 	return m_look.text_lines * QFontMetricsF(m_look.font).lineSpacing() + gap;
 }
 
-QSize PidNextPipePreview::sizeHint() const
+QSize PidPipePreview::sizeHint() const
 {
 	return QSize(160, int(std::ceil(2 * margin + textHeight() + band())) + 1);
 }
 
-QSize PidNextPipePreview::minimumSizeHint() const
+QSize PidPipePreview::minimumSizeHint() const
 {
 	return QSize(60, sizeHint().height());
 }
 
 /**
-	@brief PidNextPipePreview::paintEvent
+	@brief PidPipePreview::paintEvent
 	The paper of the folios, the designation, then the line under it
 */
-void PidNextPipePreview::paintEvent(QPaintEvent *event)
+void PidPipePreview::paintEvent(QPaintEvent *event)
 {
 	Q_UNUSED(event)
 	QPainter painter(this);

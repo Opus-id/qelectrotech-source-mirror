@@ -20512,6 +20512,10 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <comment>a piping class</comment>
         <translation>%1 (absente du projet)</translation>
     </message>
+    <message>
+        <source>The line as the folio draws it, and its designation, written on the folio when the box below is checked. Neither its insulation nor its jacket is shown.</source>
+        <translation>La ligne telle que le folio la dessine, et sa désignation, écrite sur le folio quand la case ci-dessous est cochée. Ni son calorifuge ni sa gaine ne sont montrés.</translation>
+    </message>
 </context>
 <context>
     <name>PlaceCopy</name>
@@ -43225,15 +43229,6 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <translation>Matériau :</translation>
     </message>
     <message>
-        <source>PN:</source>
-        <comment>nominal pressure</comment>
-        <translation>PN :</translation>
-    </message>
-    <message>
-        <source>DN:</source>
-        <translation>DN :</translation>
-    </message>
-    <message>
         <source>Kind of line:</source>
         <translation>Type de ligne :</translation>
     </message>
@@ -43250,9 +43245,14 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>Next symbol</source>
         <translation>Prochain symbole</translation>
     </message>
-</context>
-<context>
-    <name>PidNextPipePreview</name>
+    <message>
+        <source>Diameter:</source>
+        <translation>Diamètre :</translation>
+    </message>
+    <message>
+        <source>Nominal pressure:</source>
+        <translation>Pression nominale :</translation>
+    </message>
     <message>
         <source>The next pipe as a new line is drawn, with its designation when the project has a model for it. A pipe drawn on a line which exists keeps the data of that line first.</source>
         <translation>La prochaine tuyauterie telle qu&apos;une ligne nouvelle est dessinée, avec sa désignation si le projet a un modèle pour elle. Une tuyauterie tracée sur une ligne existante garde d&apos;abord les données de cette ligne.</translation>

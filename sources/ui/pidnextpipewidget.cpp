@@ -25,7 +25,7 @@
 #include "../pidinterfaceprofile.h"
 #include "../pidsection.h"
 #include "../pidtooltip.h"
-#include "pidnextpipepreview.h"
+#include "pidpipepreview.h"
 #include "../qetproject.h"
 
 #include <QComboBox>
@@ -42,19 +42,26 @@ PidNextPipeWidget::PidNextPipeWidget(QETProject *project, QWidget *parent) :
 	QWidget *heading = PidSection::title(PidNextPipeLists::title(), this);
 	heading->setToolTip(PidNextPipeLists::titleTip());
 	layout->addRow(heading);
-	m_preview = new PidNextPipePreview(this);
+	m_preview = new PidPipePreview(this);
+	m_preview->setToolTip(PidToolTip::wrapped(tr(
+		"The next pipe as a new line is drawn, with its designation when the project has a model for it. "
+		"A pipe drawn on a line which exists keeps the data of that line first.")));
 	layout->addRow(m_preview);
 
-	const QHash<PidNextPipeLists::Field, QString> labels {
+		//The words and the order of the page of a pipe (PipePropertiesWidget),
+		//not those of the toolbar, short of room: the list of the diameter
+		//offers DN, the outside diameter being that of the material
+	const QList<QPair<PidNextPipeLists::Field, QString>> rows {
 		{PidNextPipeLists::Fluid, tr("Fluid:")},
 		{PidNextPipeLists::PipingClass, tr("Piping class:")},
 		{PidNextPipeLists::Material, tr("Material:")},
-		{PidNextPipeLists::NominalPressure, tr("PN:", "nominal pressure")},
-		{PidNextPipeLists::Nominal, tr("DN:")},
+		{PidNextPipeLists::Nominal, tr("Diameter:")},
+		{PidNextPipeLists::NominalPressure, tr("Nominal pressure:")},
 		{PidNextPipeLists::LineKind, tr("Kind of line:")},
 		{PidNextPipeLists::Unit, tr("Functional unit:")}};
-	for (PidNextPipeLists::Field field : PidNextPipeLists::fields())
+	for (const auto &row : rows)
 	{
+		const PidNextPipeLists::Field field = row.first;
 		auto *list = new QComboBox(this);
 		list->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
 		list->setMinimumContentsLength(8);
@@ -74,7 +81,7 @@ PidNextPipeWidget::PidNextPipeWidget(QETProject *project, QWidget *parent) :
 			symbol_heading->setToolTip(PidToolTip::wrapped(PidNextPipeLists::whatItSets(field)));
 			layout->addRow(symbol_heading);
 		}
-		layout->addRow(labels.value(field), list);
+		layout->addRow(row.second, list);
 		m_lists.insert(field, list);
 	}
 
@@ -145,7 +152,7 @@ void PidNextPipeWidget::fill()
 		list->setToolTip(PidNextPipeLists::tipOf(list, PidNextPipeLists::whatItSets(it.key())));
 		list->blockSignals(false);
 	}
-	m_preview->refresh(m_project);
+	m_preview->setLook(PidPipePreview::ofNextPipe(m_project));
 	m_filling = false;
 }
 

@@ -29,6 +29,7 @@
 
 class Conductor;
 class ConductorProperties;
+class PidPipePreview;
 class QETProject;
 class QCheckBox;
 class QComboBox;
@@ -284,6 +285,11 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// one which is not in the lists of the project or which does not
 			/// suit the material
 		QString diameterMessage() const;
+			/// The pipe as the folio draws it, under the title of the
+			/// designation (PidPipePreview): shown for one pipe, or for
+			/// several drawn alike with the same designation; none in the
+			/// section Line of a symbol
+		PidPipePreview *preview() const { return m_preview; }
 			/// What asks which size goes with another, a list in a dialog
 			/// unless a test says otherwise; it answers the index chosen, -1
 			/// for none
@@ -344,6 +350,7 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 			/// A size of jacket refused, said until the next change
 		QString m_jacket_refused;
 		QCheckBox *m_show_designation = nullptr;
+		PidPipePreview *m_preview = nullptr;
 		QPushButton *m_color = nullptr;
 		QToolButton *m_automatic_color = nullptr;
 		QLabel *m_count = nullptr;
