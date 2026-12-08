@@ -7010,6 +7010,10 @@ Maintenir Maj et faire glisser pour déplacer ce texte seul</translation>
         <source>P&amp;ID data: functional unit</source>
         <translation>Données P&amp;ID : unité fonctionnelle</translation>
     </message>
+    <message>
+        <source>P&amp;ID: a button for each folder of symbols</source>
+        <translation>P&amp;ID : un bouton par dossier de symboles</translation>
+    </message>
 </context>
 <context>
     <name>DiagramView</name>
@@ -11045,6 +11049,14 @@ Written to %4</source>
         <location filename="../sources/ElementsCollection/elementscollectionwidget.cpp" line="1063"/>
         <source>Property of the folder %1</source>
         <translation>Propriété du dossier %1</translation>
+    </message>
+    <message>
+        <source>P&amp;&amp;ID toolbar buttons: this folder</source>
+        <translation>Boutons de la barre P&amp;&amp;ID : ce dossier</translation>
+    </message>
+    <message>
+        <source>Each subfolder of this folder gets a button on the &quot;P&amp;ID&quot; toolbar, which places the symbol of the folder placed last</source>
+        <translation>Chaque sous-dossier de ce dossier reçoit un bouton dans la barre « P&amp;ID », qui pose le dernier symbole posé du dossier</translation>
     </message>
 </context>
 <context>
@@ -43107,6 +43119,38 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>Click on a pipe or a symbol: it takes the values chosen in the P&amp;ID data toolbar, its line following; Alt+click: take the data of a pipe or a symbol; right click or Esc: quit the tool</source>
         <comment>apply tool</comment>
         <translation>Clic sur une tuyauterie ou un symbole : il prend les valeurs choisies dans la barre Données P&amp;ID, sa ligne suit ; Alt+clic : prendre les données d&apos;une tuyauterie ou d&apos;un symbole ; clic droit ou Échap : quitter l&apos;outil</translation>
+    </message>
+</context>
+<context>
+    <name>PidFamilyButtons</name>
+    <message>
+        <source>Families</source>
+        <translation>Familles</translation>
+    </message>
+    <message>
+        <source>%1: %2</source>
+        <comment>family button: folder, symbol</comment>
+        <translation>%1 : %2</translation>
+    </message>
+    <message>
+        <source>%1: a click places &quot;%2&quot;, the arrow beside it lists the symbols of the folder.</source>
+        <translation>%1 : un clic pose « %2 », la flèche à côté liste les symboles du dossier.</translation>
+    </message>
+    <message>
+        <source>No folder is chosen for the family buttons. Right-click a folder of the collection panel, then choose &quot;P&amp;ID toolbar buttons: this folder&quot;: each of its subfolders gets a button.</source>
+        <translation>Aucun dossier n&apos;est choisi pour les boutons de famille. Clic droit sur un dossier du panneau Collections, puis « Boutons de la barre P&amp;ID : ce dossier » : chacun de ses sous-dossiers reçoit un bouton.</translation>
+    </message>
+    <message>
+        <source>The collections are being read: the family buttons come next.</source>
+        <translation>Les collections sont en cours de lecture : les boutons de famille suivront.</translation>
+    </message>
+    <message>
+        <source>The folder of the family buttons, %1, is not in the collections. Right-click another folder of the collection panel to choose it.</source>
+        <translation>Le dossier des boutons de famille, %1, n&apos;est pas dans les collections. Clic droit sur un autre dossier du panneau Collections pour le choisir.</translation>
+    </message>
+    <message>
+        <source>The folder of the family buttons, %1, has no subfolder holding a symbol.</source>
+        <translation>Le dossier des boutons de famille, %1, n&apos;a aucun sous-dossier qui contienne un symbole.</translation>
     </message>
 </context>
 </TS>

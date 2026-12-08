@@ -23,6 +23,7 @@
 #include "../import/macropackage/macropackagetree.h"
 #include <newelementwizard.h>
 #include <pidinterfaceprofile.h>
+#include <pidfamilies.h>
 #include <qetapp.h>
 #include <qetdiagrameditor.h>
 #include <qeticons.h>
@@ -253,6 +254,13 @@ void ElementsCollectionWidget::setUpAction()
 					  tr("Folder properties"), this);
 	m_export_list = new QAction(QET::Icons::DocumentSpreadsheet,
 					tr("Export symbol list…"), this);
+		//P&ID fork (step 9b-2c): checked on the folder chosen; unchecking
+		//it chooses none
+	m_pid_families_root = new QAction(tr("P&&ID toolbar buttons: this folder"), this);
+	m_pid_families_root->setCheckable(true);
+	m_pid_families_root->setStatusTip(
+		tr("Each subfolder of this folder gets a button on the \"P&ID\" toolbar, "
+		   "which places the symbol of the folder placed last"));
 }
 
 /**
@@ -383,6 +391,11 @@ void ElementsCollectionWidget::setUpConnection()
 		this, &ElementsCollectionWidget::dirProperties);
 	connect(m_export_list, &QAction::triggered,
 		this, &ElementsCollectionWidget::exportList);
+	connect(m_pid_families_root, &QAction::triggered, this, [this](bool checked) {
+		ElementCollectionItem *eci = elementCollectionItemForIndex(m_index_at_context_menu);
+		if (!eci) return;
+		PidFamilies::instance().setRoot(checked ? eci->collectionPath() : QString());
+	});
 
 	connect(m_tree_view, &QTreeView::doubleClicked,
 			[this](const QModelIndex &index) { this->activateIndex(index); });
@@ -525,6 +538,14 @@ void ElementsCollectionWidget::customContextMenu(const QPoint &point)
 			//A list of the symbols and macros of a folder on disk
 		if (eci->type() == FileElementCollectionItem::Type)
 			m_context_menu->addAction(m_export_list);
+			//P&ID fork (step 9b-2c): the root of the family buttons, a
+			//folder of the collections on disk, macros apart; in every
+			//profile (decision of 08/12/2026)
+		if (eci->type() == FileElementCollectionItem::Type
+		    && !static_cast<FileElementCollectionItem *>(eci)->isMacrosCollection()) {
+			m_pid_families_root->setChecked(eci->collectionPath() == PidFamilies::root());
+			m_context_menu->addAction(m_pid_families_root);
+		}
 	}
 	if (add_open_dir)
 		m_context_menu->addAction(m_open_dir);
@@ -1190,6 +1211,7 @@ void ElementsCollectionWidget::loadingFinished()
 	else {
 		qInfo()<<"Elements collection finished to be loaded";
 	}
+	emit collectionLoaded();
 }
 
 /**

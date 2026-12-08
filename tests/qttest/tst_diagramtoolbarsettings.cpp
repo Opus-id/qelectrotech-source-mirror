@@ -171,8 +171,8 @@ private slots:
 
 		/// The P&ID toolbars (step 9b-2a), the last built-in ones: the pipe
 		/// and designation tools, Match and Apply (step 9b-2b), then the
-		/// selection by criteria; none of its commands on the Add toolbar.
-		/// Then the "P&ID data" toolbar
+		/// selection by criteria, the family buttons (step 9b-2c); none of
+		/// its commands on the Add toolbar. Then the "P&ID data" toolbar
 	void pidToolbar()
 	{
 		QCOMPARE(DiagramToolbarSettings::builtInNames().mid(DiagramToolbarSettings::builtInNames().size() - 2),
@@ -185,7 +185,9 @@ private slots:
 					   QStringLiteral("diagrameditor.add_pipe_match"),
 					   QStringLiteral("diagrameditor.add_pipe_apply"),
 					   DiagramToolbarSettings::separatorId(),
-					   QStringLiteral("diagrameditor.select_by_criteria")}));
+					   QStringLiteral("diagrameditor.select_by_criteria"),
+					   DiagramToolbarSettings::separatorId(),
+					   QStringLiteral("widget:pid_families")}));
 		const QStringList adding = DiagramToolbarSettings::defaultIds(QStringLiteral("adding"));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe")));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_designation")));

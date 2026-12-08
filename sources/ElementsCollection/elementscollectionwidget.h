@@ -78,6 +78,10 @@ class ElementsCollectionWidget : public QWidget
 		void addTemplate(const ElementsLocation &location);
 		QVector<ElementSearchHit> rankedSearch(const QString &text,
 						 const QModelIndex &within = QModelIndex());
+			/// The collections as the panel read them: nullptr until the
+			/// first reading has finished (collectionLoaded()). P&ID fork,
+			/// step 9b-2c: the family buttons read their folders there.
+		ElementsCollectionModel *collectionModel() const { return m_model; }
 
 	protected:
 		void leaveEvent(QEvent *event) override;
@@ -123,6 +127,8 @@ class ElementsCollectionWidget : public QWidget
 			ancestor editor itself.
 		*/
 		void insertElementRequested(const ElementsLocation &location);
+			/// The collections were read again: collectionModel() is new
+		void collectionLoaded();
 
 	private:
 		void locationWasSaved(const ElementsLocation& location);
@@ -166,7 +172,10 @@ class ElementsCollectionWidget : public QWidget
 				*m_show_this_dir,
 				*m_show_all_dir,
 				*m_dir_propertie,
-				*m_export_list = nullptr;
+				*m_export_list = nullptr,
+					/// P&ID fork (step 9b-2c): the folder whose subfolders
+					/// are the family buttons of the "P&ID" toolbar
+				*m_pid_families_root = nullptr;
 
 		bool m_first_show = true;
 		QList<QETProject *> m_waiting_project;

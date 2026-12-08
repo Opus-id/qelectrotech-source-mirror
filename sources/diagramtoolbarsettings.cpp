@@ -265,14 +265,17 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			//P&ID fork (step 9b-2a): pipes drawn from nozzle to nozzle and
 			//their designations; the selection of the pipes by size, of the
 			//symbols by family; the data of the next pipe taken from a pipe,
-			//or given to one (step 9b-2b)
+			//or given to one (step 9b-2b); a button for each folder of the
+			//symbols (step 9b-2c)
 		return {QStringLiteral("diagrameditor.add_pipe"),
 			QStringLiteral("diagrameditor.add_pipe_designation"),
 			sep,
 			QStringLiteral("diagrameditor.add_pipe_match"),
 			QStringLiteral("diagrameditor.add_pipe_apply"),
 			sep,
-			QStringLiteral("diagrameditor.select_by_criteria")};
+			QStringLiteral("diagrameditor.select_by_criteria"),
+			sep,
+			QStringLiteral("widget:pid_families")};
 	}
 	if (name == QLatin1String("pid_data")) {
 			//P&ID fork (step 9b-2a): what the lists set (PidDataBar), the
@@ -333,7 +336,9 @@ QStringList DiagramToolbarSettings::widgetIds()
 		QStringLiteral("widget:pid_pn"),
 		QStringLiteral("widget:pid_dn"),
 		QStringLiteral("widget:pid_line_kind"),
-		QStringLiteral("widget:pid_unit")};
+		QStringLiteral("widget:pid_unit"),
+			//P&ID fork (step 9b-2c): the family buttons (PidFamilyButtons)
+		QStringLiteral("widget:pid_families")};
 }
 
 bool DiagramToolbarSettings::isWidget(const QString &id)
@@ -362,7 +367,9 @@ QString DiagramToolbarSettings::widgetTitle(const QString &id)
 		{QStringLiteral("widget:pid_pn"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: nominal pressure")},
 		{QStringLiteral("widget:pid_dn"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: DN")},
 		{QStringLiteral("widget:pid_line_kind"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: kind of line")},
-		{QStringLiteral("widget:pid_unit"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: functional unit")}};
+		{QStringLiteral("widget:pid_unit"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: functional unit")},
+			//step 9b-2c
+		{QStringLiteral("widget:pid_families"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID: a button for each folder of symbols")}};
 	if (pid.contains(id))
 		return QCoreApplication::translate("DiagramToolbarSettings", pid.value(id));
 	return id;

@@ -384,6 +384,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/pidtee.h
   ${QET_DIR}/sources/pidfreeend.cpp
   ${QET_DIR}/sources/pidfreeend.h
+  ${QET_DIR}/sources/pidfamilies.cpp
+  ${QET_DIR}/sources/pidfamilies.h
   ${QET_DIR}/sources/pidprocessconnection.cpp
   ${QET_DIR}/sources/pidprocessconnection.h
   ${QET_DIR}/sources/pidnozzlemagnet.cpp
@@ -1168,6 +1170,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/multielementinfowidget.h
   ${QET_DIR}/sources/ui/piddatabar.cpp
   ${QET_DIR}/sources/ui/piddatabar.h
+  ${QET_DIR}/sources/ui/pidfamilybuttons.cpp
+  ${QET_DIR}/sources/ui/pidfamilybuttons.h
   ${QET_DIR}/sources/ui/pidselectiontagwidget.cpp
   ${QET_DIR}/sources/ui/pidselectiontagwidget.h
   ${QET_DIR}/sources/ui/pipepropertieswidget.cpp

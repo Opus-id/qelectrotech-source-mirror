@@ -123,6 +123,8 @@
 #include "ui/bomexportdialog.h"
 #include "ui/conductorcolortoolbutton.h"
 #include "ui/piddatabar.h"
+#include "ui/pidfamilybuttons.h"
+#include "pidfamilies.h"
 #include "ui/diagrambgcolorbutton.h"
 #include "ui/duplicatelabelsdialog.h"
 #include "ui/devicetypecheckdialog.h"
@@ -2473,6 +2475,18 @@ void QETDiagramEditor::setUpToolBar()
 		if (project == currentProject()) {
 			statusBar()->showMessage(message, 10000);
 		}
+	});
+		//P&ID fork (step 9b-2c): a button for each folder of the root
+		//chosen in the collection panel
+	auto *families = new PidFamilyButtons(m_element_collection_widget, this);
+	add_widget(QStringLiteral("widget:pid_families"), families);
+	connect(families, &PidFamilyButtons::placeRequested, this, [this](const ElementsLocation &location) {
+		DiagramView *dv = currentDiagramView();
+		if (dv)
+			dv->startElementPlacement(location, dv->defaultPlacementPos());
+	});
+	connect(families, &PidFamilyButtons::said, this, [this](const QString &message) {
+		statusBar()->showMessage(message, 10000);
 	});
 
 	addToolBar(Qt::TopToolBarArea, main_tool_bar);
@@ -6220,6 +6234,9 @@ void QETDiagramEditor::rememberPlacedElement(const ElementsLocation &location)
 	m_last_inserted_element = location;
 	m_insert_last_element->setEnabled(true);
 	setLastCommand(m_insert_last_element);
+		//P&ID fork (step 9b-2c): what the button of its family places next,
+		//whichever way it was placed (decision of 08/12/2026)
+	PidFamilies::instance().remember(location.collectionPath());
 }
 
 /**
