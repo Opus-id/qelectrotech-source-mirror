@@ -19,6 +19,7 @@
 #define PIDDATABAR_H
 
 #include "pidnextpipe.h"
+#include "pidnextpipelists.h"
 
 #include <QComboBox>
 #include <QHash>
@@ -44,7 +45,7 @@ class PidCodeList : public QComboBox
 
 	public:
 			/// The role of the text shown by the list closed
-		static constexpr int shortRole() { return Qt::UserRole + 1; }
+		static constexpr int shortRole() { return PidNextPipeLists::shortRole(); }
 
 		explicit PidCodeList(QWidget *parent = nullptr);
 			/// The text the list shows closed
@@ -62,12 +63,14 @@ class PidCodeList : public QComboBox
 	Revit shows the properties of what comes next: a title, then seven lists,
 	Fluid, Piping class, Material, PN, DN, Kind of line and Unit, each with
 	its short title. They show and set what the next pipe drawn and the next
-	symbol placed in the project shown take (PidNextPipe): the codes of the
-	codification of the project, an empty entry first, which gives nothing.
-	A piping class of the project chosen gives its material and its PN; the
-	DN offered are those of the material, in the range of the class.
+	symbol placed in the project shown take (PidNextPipe), by the rules of
+	PidNextPipeLists, which the panel "Next pipe" follows too: the codes of
+	the codification of the project, an empty entry first, which gives
+	nothing. A piping class of the project chosen gives its material and its
+	PN; the DN offered are those of the material, in the range of the class.
 	Each widget is one of the toolbar widgets of the window
-	(DiagramToolbarSettings::widgetIds()).
+	(DiagramToolbarSettings::widgetIds()); hidden by default since the panel
+	shows the next pipe (step 9b-2e).
 
 	With something selected on the folio shown, as the Properties palette of
 	Revit (decision of 06/12/2026): the lists show what the selection has in
@@ -88,7 +91,14 @@ class PidDataBar : public QObject
 		Q_OBJECT
 
 	public:
-		enum Field { Fluid, PipingClass, Material, NominalPressure, Nominal, LineKind, Unit };
+		using Field = PidNextPipeLists::Field;
+		static constexpr Field Fluid = PidNextPipeLists::Fluid;
+		static constexpr Field PipingClass = PidNextPipeLists::PipingClass;
+		static constexpr Field Material = PidNextPipeLists::Material;
+		static constexpr Field NominalPressure = PidNextPipeLists::NominalPressure;
+		static constexpr Field Nominal = PidNextPipeLists::Nominal;
+		static constexpr Field LineKind = PidNextPipeLists::LineKind;
+		static constexpr Field Unit = PidNextPipeLists::Unit;
 
 		explicit PidDataBar(QWidget *parent);
 
@@ -125,7 +135,6 @@ class PidDataBar : public QObject
 		void fill();
 		void picked(Field field);
 		QString codeOf(Field field) const;
-		void select(QComboBox *list, const QVariant &data, const QString &text);
 		void showTip(Field field);
 		bool fieldEnabled(Field field) const;
 			/// What is selected read again: the pipes and symbols edited,

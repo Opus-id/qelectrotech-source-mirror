@@ -30,6 +30,11 @@ class DiagramPropertiesEditorDockWidget : public PropertiesEditorDockWidget
 		DiagramPropertiesEditorDockWidget(QWidget *parent = nullptr);
 
 		void setDiagram(Diagram *diagram);
+			/// P&ID fork (step 9b-2e): the folio shown, so that the panel
+			/// shows what the next pipe of its project takes while nothing
+			/// is selected on it. The Electric profile follows the folio of
+			/// the last selection, as always
+		void followShownDiagram(Diagram *diagram);
 
 	private: //Make this method private because only this class manage the editor widget.
 		bool addEditor(PropertiesEditorWidget *editor,int index = 0)
@@ -40,6 +45,11 @@ class DiagramPropertiesEditorDockWidget : public PropertiesEditorDockWidget
 	private slots:
 		void selectionChanged();
 		void diagramWasDeleted();
+
+	private:
+			/// P&ID fork (step 9b-2e): the panel "Next pipe", kept when
+			/// it is shown already
+		void showNextPipe();
 
 	private:
 		Diagram *m_diagram;

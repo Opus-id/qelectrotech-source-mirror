@@ -43153,4 +43153,98 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <translation>Le dossier des boutons de famille, %1, n&apos;a aucun sous-dossier qui contienne un symbole.</translation>
     </message>
 </context>
+<context>
+    <name>PidNextPipeLists</name>
+    <message>
+        <source>(None)</source>
+        <translation>(Aucun)</translation>
+    </message>
+    <message>
+        <source>%1 (not in the project)</source>
+        <comment>lists of the next pipe</comment>
+        <translation>%1 (absent du projet)</translation>
+    </message>
+    <message>
+        <source>The fluid of the next pipe drawn, when its line gives it none.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Le fluide de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas.</translation>
+    </message>
+    <message>
+        <source>The piping class of the next pipe drawn, when its line gives it none. A class of the project gives its material and its PN.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>La classe de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas. Une classe du projet donne son matériau et sa PN.</translation>
+    </message>
+    <message>
+        <source>The material of the next pipe drawn, when its line gives it none.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Le matériau de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas.</translation>
+    </message>
+    <message>
+        <source>The nominal pressure of the next pipe drawn, when its line gives it none.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>La pression nominale de la prochaine tuyauterie tracée, quand sa ligne ne lui en donne pas.</translation>
+    </message>
+    <message>
+        <source>The DN of the next pipe drawn, when its nozzles give it none: those of its material, in the range of its class.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Le DN de la prochaine tuyauterie tracée, quand ses piquages ne lui en donnent pas : ceux de son matériau, dans la plage de sa classe.</translation>
+    </message>
+    <message>
+        <source>The kind of line of the next pipe drawn, when it carries on no line.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Le type de ligne de la prochaine tuyauterie tracée, quand elle ne prolonge aucune ligne.</translation>
+    </message>
+    <message>
+        <source>The functional unit written on the next symbol placed which has a tag; the numbers come with Number.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>L&apos;unité fonctionnelle écrite sur le prochain symbole posé qui a un repère ; les numéros viennent avec Numéroter.</translation>
+    </message>
+    <message>
+        <source>Next pipe</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Prochaine tuyauterie</translation>
+    </message>
+    <message>
+        <source>The lists set what the next pipe drawn and the next symbol placed in this project take, for the time of the session. A pipe takes first what its line gives it: the lists fill what is left empty.</source>
+        <comment>lists of the next pipe</comment>
+        <translation>Les listes règlent ce que prennent la prochaine tuyauterie tracée et le prochain symbole posé dans ce projet, le temps de la séance. Une tuyauterie prend d&apos;abord ce que sa ligne lui donne : les listes remplissent ce qui reste vide.</translation>
+    </message>
+</context>
+<context>
+    <name>PidNextPipeWidget</name>
+    <message>
+        <source>Fluid:</source>
+        <translation>Fluide :</translation>
+    </message>
+    <message>
+        <source>Piping class:</source>
+        <translation>Classe de tuyauterie :</translation>
+    </message>
+    <message>
+        <source>Material:</source>
+        <translation>Matériau :</translation>
+    </message>
+    <message>
+        <source>PN:</source>
+        <comment>nominal pressure</comment>
+        <translation>PN :</translation>
+    </message>
+    <message>
+        <source>DN:</source>
+        <translation>DN :</translation>
+    </message>
+    <message>
+        <source>Kind of line:</source>
+        <translation>Type de ligne :</translation>
+    </message>
+    <message>
+        <source>Functional unit:</source>
+        <translation>Unité fonctionnelle :</translation>
+    </message>
+    <message>
+        <source>PN</source>
+        <comment>nominal pressure</comment>
+        <translation>PN</translation>
+    </message>
+</context>
 </TS>

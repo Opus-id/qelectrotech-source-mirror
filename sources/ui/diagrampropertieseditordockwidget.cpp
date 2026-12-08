@@ -20,6 +20,9 @@
 #include <PropertiesEditor/propertieseditorwidget.h>
 #include <diagram.h>
 #include <factory/propertieseditorfactory.h>
+#include <pidinterfaceprofile.h>
+#include <qetproject.h>
+#include <ui/pidnextpipewidget.h>
 
 /**
 	@brief DiagramPropertiesEditorDockWidget::DiagramPropertiesEditorDockWidget
@@ -30,7 +33,11 @@ DiagramPropertiesEditorDockWidget::DiagramPropertiesEditorDockWidget(QWidget *pa
 	PropertiesEditorDockWidget(parent),
 	m_diagram(nullptr),
 	m_edited_qgi_type (-1)
-{}
+{
+		//P&ID fork (step 9b-2e): the next pipe shows by profile
+	connect(&PidInterfaceProfile::instance(), &PidInterfaceProfile::changed,
+			this, &DiagramPropertiesEditorDockWidget::selectionChanged);
+}
 
 /**
 	@brief DiagramPropertiesEditorDockWidget::setDiagram
@@ -47,6 +54,7 @@ void DiagramPropertiesEditorDockWidget::setDiagram(Diagram *diagram)
 	{
 		disconnect(m_diagram, &Diagram::selectionChanged, this, &DiagramPropertiesEditorDockWidget::selectionChanged);
 		disconnect(m_diagram, &QObject::destroyed, this, &DiagramPropertiesEditorDockWidget::diagramWasDeleted);
+		disconnect(m_diagram, &Diagram::eventInterfaceChanged, this, &DiagramPropertiesEditorDockWidget::selectionChanged);
 	}
 
 	if (diagram)
@@ -54,6 +62,10 @@ void DiagramPropertiesEditorDockWidget::setDiagram(Diagram *diagram)
 		m_diagram = diagram;
 		connect(m_diagram, &Diagram::selectionChanged, this, &DiagramPropertiesEditorDockWidget::selectionChanged, Qt::QueuedConnection);
 		connect(m_diagram, &QObject::destroyed, this, &DiagramPropertiesEditorDockWidget::diagramWasDeleted);
+			//P&ID fork (step 9b-2e): what a tool makes wins over the
+			//selection while it runs. At once, not queued: a tool which
+			//ends takes its preview away with it
+		connect(m_diagram, &Diagram::eventInterfaceChanged, this, &DiagramPropertiesEditorDockWidget::selectionChanged);
 		selectionChanged();
 	}
 	else
@@ -72,6 +84,13 @@ void DiagramPropertiesEditorDockWidget::setDiagram(Diagram *diagram)
 void DiagramPropertiesEditorDockWidget::selectionChanged()
 {
 	if (!m_diagram) {
+		return;
+	}
+		//P&ID fork (step 9b-2e): the next pipe, while a tool draws pipes or
+		//applies data, else while nothing is selected; never in the
+		//Electric profile
+	if (PidNextPipeWidget::isWanted(m_diagram)) {
+		showNextPipe();
 		return;
 	}
 
@@ -103,4 +122,32 @@ void DiagramPropertiesEditorDockWidget::diagramWasDeleted()
 	m_diagram = nullptr;
 	m_edited_qgi_type = -1;
 	clear();
+}
+
+/**
+	@brief DiagramPropertiesEditorDockWidget::followShownDiagram
+	See the declaration
+*/
+void DiagramPropertiesEditorDockWidget::followShownDiagram(Diagram *diagram)
+{
+	if (PidInterfaceProfile::current() != PidInterfaceProfile::Electric) {
+		setDiagram(diagram);
+	}
+}
+
+/**
+	@brief DiagramPropertiesEditorDockWidget::showNextPipe
+	See the declaration
+*/
+void DiagramPropertiesEditorDockWidget::showNextPipe()
+{
+	QETProject *project = m_diagram->project();
+	if (!editors().isEmpty()) {
+		if (auto *shown = qobject_cast<PidNextPipeWidget *>(editors().first())) {
+			shown->setProject(project);
+			return;
+		}
+		clear();
+	}
+	addEditor(new PidNextPipeWidget(project, this));
 }

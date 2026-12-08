@@ -89,7 +89,7 @@ PidDataBar::PidDataBar(QWidget *parent) :
 	QObject(parent),
 	m_window(parent)
 {
-	m_title = new QLabel(tr("Next pipe", "P&ID data toolbar"), parent);
+	m_title = new QLabel(PidNextPipeLists::title(), parent);
 	m_title->setObjectName(QStringLiteral("pid_data_title"));
 	m_title->setContentsMargins(4, 0, 4, 0);
 	m_widgets.insert(widgetIds().first(), m_title);
@@ -140,7 +140,7 @@ PidDataBar::PidDataBar(QWidget *parent) :
 QStringList PidDataBar::widgetIds()
 {
 	QStringList ids {QStringLiteral("widget:pid_data_title")};
-	for (Field field : {Fluid, PipingClass, Material, NominalPressure, Nominal, LineKind, Unit}) {
+	for (Field field : PidNextPipeLists::fields()) {
 		ids << widgetId(field);
 	}
 	return ids;
@@ -344,24 +344,9 @@ void PidDataBar::readLater()
 }
 
 /**
-	@brief PidDataBar::select
-	Make the item of @p data the current one of @p list; a code the list has
-	not is added, said so with @p text
-*/
-void PidDataBar::select(QComboBox *list, const QVariant &data, const QString &text)
-{
-	int index = list->findData(data);
-	if (index < 0) {
-		list->addItem(text, data);
-		index = list->count() - 1;
-	}
-	list->setCurrentIndex(index);
-}
-
-/**
 	@brief PidDataBar::fill
 	The lists filled with the codes of the project, the setting of the
-	project shown
+	project shown, by the rules of PidNextPipeLists
 */
 void PidDataBar::fill()
 {
@@ -369,97 +354,10 @@ void PidDataBar::fill()
 	const PidCodification codes = m_project ? m_project->pidCodification() : PidCodification();
 		//What the selection shares, or the setting of the next pipe
 	const PidNextPipe::Setting setting = m_editing ? m_shared : PidNextPipe::of(m_project);
-	const QString none = tr("(None)");
-	const auto addEntries = [](QComboBox *list, const QList<PidCodification::Entry> &entries) {
-		for (const PidCodification::Entry &entry : entries) {
-			list->addItem(entry.name.isEmpty() ? entry.code
-											   : entry.code + QStringLiteral(" – ") + entry.name,
-						  entry.code);
-			list->setItemData(list->count() - 1, entry.code, PidCodeList::shortRole());
-		}
-	};
-	const auto notInProject = [](const QString &code) {
-		return tr("%1 (not in the project)", "P&ID data toolbar").arg(code);
-	};
-
-	for (QComboBox *list : std::as_const(m_lists)) {
-		list->blockSignals(true);
-		list->clear();
-			//The PN is typed: an empty field is none
-		if (!list->isEditable()) {
-			list->addItem(none, QString());
-			list->setItemData(0, QString(), PidCodeList::shortRole());
-		}
+	for (auto it = m_lists.cbegin() ; it != m_lists.cend() ; ++it) {
+		it.value()->blockSignals(true);
+		PidNextPipeLists::fill(it.value(), it.key(), codes, setting);
 	}
-
-	QComboBox *fluids = m_lists.value(Fluid);
-	addEntries(fluids, codes.fluids);
-		//Without fluids in the project, those the panel of a pipe offers
-	if (codes.fluids.isEmpty()) {
-		for (const QString &fluid : PipeProperties::defaultFluids()) {
-			fluids->addItem(fluid, fluid);
-		}
-	}
-	select(fluids, setting.fluid, notInProject(setting.fluid));
-
-	QComboBox *classes = m_lists.value(PipingClass);
-	for (const PidCodification::PipingClass &piping_class : codes.piping_classes) {
-		classes->addItem(piping_class.name.isEmpty()
-						 ? piping_class.code
-						 : piping_class.code + QStringLiteral(" – ") + piping_class.name,
-						 piping_class.code);
-		classes->setItemData(classes->count() - 1, piping_class.code, PidCodeList::shortRole());
-	}
-	select(classes, setting.piping_class, notInProject(setting.piping_class));
-
-	QComboBox *materials = m_lists.value(Material);
-	addEntries(materials, codes.materials);
-	select(materials, setting.material, notInProject(setting.material));
-
-		//The PN of the piping classes, any other typed
-	QComboBox *pressures = m_lists.value(NominalPressure);
-	QStringList offered;
-	for (const PidCodification::PipingClass &piping_class : codes.piping_classes) {
-		if (!piping_class.nominal_pressure.isEmpty() && !offered.contains(piping_class.nominal_pressure)) {
-			offered << piping_class.nominal_pressure;
-		}
-	}
-	std::sort(offered.begin(), offered.end(), PidCodification::codeLessThan);
-	for (const QString &pressure : std::as_const(offered)) {
-		pressures->addItem(pressure, pressure);
-	}
-	pressures->setCurrentIndex(pressures->findData(setting.nominal_pressure));
-	pressures->setEditText(setting.nominal_pressure);
-
-		//The DN of the material, in the range of the class
-	QComboBox *sizes = m_lists.value(Nominal);
-	QList<PipeDiameter> dn = codes.lineSizes(setting.material);
-	if (!setting.piping_class.isEmpty()) {
-		dn = codes.classSizes(dn, setting.piping_class, setting.material);
-	}
-	for (const PipeDiameter &size : std::as_const(dn)) {
-		if (!size.isNominal()) {
-			continue;
-		}
-		const QString text = codes.text(size, setting.material);
-		sizes->addItem(text, QString::number(size.tenths()));
-		sizes->setItemData(sizes->count() - 1, text, PidCodeList::shortRole());
-	}
-	const QString nominal = setting.nominal.isSet() ? QString::number(setting.nominal.tenths())
-													: QString();
-	select(sizes, nominal, codes.text(setting.nominal, setting.material));
-
-	QComboBox *kinds = m_lists.value(LineKind);
-	for (const PidCodification::LineKindEntry &entry : codes.line_kinds) {
-		const QString name = codes.lineKindName(entry.code);
-		kinds->addItem(name, entry.code);
-		kinds->setItemData(kinds->count() - 1, name, PidCodeList::shortRole());
-	}
-	select(kinds, setting.line_kind, notInProject(setting.line_kind));
-
-	QComboBox *units = m_lists.value(Unit);
-	addEntries(units, codes.functional_units);
-	select(units, setting.unit, notInProject(setting.unit));
 
 		//A field which differs in the selection shows none
 	for (Field field : std::as_const(m_mixed)) {
@@ -486,11 +384,8 @@ void PidDataBar::fill()
 
 	m_title->setEnabled(!m_project.isNull());
 	if (!m_editing) {
-		m_title->setText(tr("Next pipe", "P&ID data toolbar"));
-		m_title->setToolTip(PidToolTip::wrapped(
-			tr("The lists set what the next pipe drawn and the next symbol placed in this "
-			   "project take, for the time of the session. A pipe takes first what its line "
-			   "gives it: the lists fill what is left empty.", "P&ID data toolbar")));
+		m_title->setText(PidNextPipeLists::title());
+		m_title->setToolTip(PidNextPipeLists::titleTip());
 	} else {
 		QStringList counted;
 		if (m_pipes_selected) {
@@ -543,11 +438,7 @@ bool PidDataBar::fieldEnabled(Field field) const
 */
 QString PidDataBar::codeOf(Field field) const
 {
-	QComboBox *list = m_lists.value(field);
-	if (list->isEditable()) {
-		return list->currentText().trimmed();
-	}
-	return list->currentData().toString();
+	return PidNextPipeLists::codeOf(m_lists.value(field));
 }
 
 /**
@@ -563,24 +454,8 @@ void PidDataBar::picked(Field field)
 		changeSelection(field);
 		return;
 	}
-	PidNextPipe::Setting setting = PidNextPipe::of(m_project);
-	const QString code = codeOf(field);
-	switch (field) {
-		case Fluid: setting.fluid = code; break;
-		case PipingClass:
-			setting = PidNextPipe::withClass(setting, code, m_project->pidCodification());
-			break;
-		case Material: setting.material = code; break;
-		case NominalPressure: setting.nominal_pressure = code; break;
-		case Nominal:
-			setting.nominal = code.isEmpty()
-							  ? PipeDiameter()
-							  : PipeDiameter::fromTenths(PipeDiameter::Nominal, code.toInt());
-			break;
-		case LineKind: setting.line_kind = code; break;
-		case Unit: setting.unit = code; break;
-	}
-	PidNextPipe::set(m_project, setting);
+	PidNextPipe::set(m_project, PidNextPipeLists::picked(PidNextPipe::of(m_project), field,
+														 codeOf(field), m_project->pidCodification()));
 		//Shown again even when nothing changed: a code typed and cleared
 	fill();
 }
@@ -658,35 +533,7 @@ void PidDataBar::changeSelection(Field field)
 */
 void PidDataBar::showTip(Field field)
 {
-	QString what;
-	switch (field) {
-		case Fluid:
-			what = tr("The fluid of the next pipe drawn, when its line gives it none.", "P&ID data toolbar");
-			break;
-		case PipingClass:
-			what = tr("The piping class of the next pipe drawn, when its line gives it none. "
-					  "A class of the project gives its material and its PN.", "P&ID data toolbar");
-			break;
-		case Material:
-			what = tr("The material of the next pipe drawn, when its line gives it none.", "P&ID data toolbar");
-			break;
-		case NominalPressure:
-			what = tr("The nominal pressure of the next pipe drawn, when its line gives it none.",
-					  "P&ID data toolbar");
-			break;
-		case Nominal:
-			what = tr("The DN of the next pipe drawn, when its nozzles give it none: "
-					  "those of its material, in the range of its class.", "P&ID data toolbar");
-			break;
-		case LineKind:
-			what = tr("The kind of line of the next pipe drawn, when it carries on no line.",
-					  "P&ID data toolbar");
-			break;
-		case Unit:
-			what = tr("The functional unit written on the next symbol placed which has a tag; "
-					  "the numbers come with Number.", "P&ID data toolbar");
-			break;
-	}
+	QString what = PidNextPipeLists::whatItSets(field);
 		//On a selection, what a choice does to it, or why it does nothing
 	if (m_editing) {
 		if (field == Unit) {
@@ -711,7 +558,5 @@ void PidDataBar::showTip(Field field)
 		}
 	}
 	QComboBox *list = m_lists.value(field);
-	const QString chosen = list->isEditable() || list->currentIndex() <= 0
-						   ? QString() : list->currentText();
-	list->setToolTip(PidToolTip::wrapped(chosen.isEmpty() ? what : chosen + QLatin1Char('\n') + what));
+	list->setToolTip(PidNextPipeLists::tipOf(list, what));
 }

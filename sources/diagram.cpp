@@ -1385,7 +1385,9 @@ void Diagram::setEventInterface(DiagramEventInterface *event_interface)
 	{
 		delete this->m_event_interface;
 		this->m_event_interface = nullptr;
+		emit eventInterfaceChanged();
 	});
+	emit eventInterfaceChanged();
 }
 
 /**
@@ -1398,6 +1400,7 @@ void Diagram::clearEventInterface()
 	{
 		delete m_event_interface;
 		m_event_interface = nullptr;
+		emit eventInterfaceChanged();
 	}
 }
 

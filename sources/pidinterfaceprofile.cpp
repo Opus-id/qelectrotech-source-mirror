@@ -99,7 +99,9 @@ void PidInterfaceProfile::reload()
 
 QStringList PidInterfaceProfile::pidToolbars()
 {
-	return {QStringLiteral("pid"), QStringLiteral("pid_data")};
+		//The "P&ID data" toolbar, pid_data, stays hidden: the panel of the
+		//selection shows the next pipe (step 9b-2e)
+	return {QStringLiteral("pid")};
 }
 
 QString PidInterfaceProfile::pidToolbarsShownKey()

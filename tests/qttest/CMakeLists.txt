@@ -812,6 +812,10 @@ qet_add_app_test(tst_piddatabar tst_piddatabar.cpp)
 # Step 9b-2a: a pipe drawn takes the setting of the toolbar where its line
 # leaves it without; the line and the nozzles win, a difference is said.
 qet_add_app_test(tst_pidnextpipe tst_pidnextpipe.cpp)
+# Step 9b-2e: the panel "Next pipe" of the selection properties, shown while
+# nothing is selected and while a tool of lines runs, out of the Electric
+# profile; its lists follow the rules of the toolbar, written once.
+qet_add_app_test(tst_pidnextpipewidget tst_pidnextpipewidget.cpp)
 # Step 9b-2b: the tools Match and Apply of the "P&ID" toolbar, and Alt+click
 # in the tool Pipe: the data of what is clicked taken for the next pipe, or
 # the values of the toolbar given to it, its line following.

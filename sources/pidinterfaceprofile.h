@@ -150,7 +150,9 @@ class PidInterfaceProfile : public QObject
 			/// of 02/12/2026); otherwise as before
 		static bool newProjectProcessDefaults() { return current() == Pid; }
 
-			/// The object names of the toolbars of the P&ID (step 9b-2a)
+			/// The object names of the toolbars of the P&ID the profile
+			/// shows (step 9b-2a): the "P&ID" one; "P&ID data" stays hidden,
+			/// shown by the user if wanted (step 9b-2e)
 		static QStringList pidToolbars();
 			/// Whether the toolbars of the P&ID, born hidden, are to be shown
 			/// now: in the P&ID profile, the first time only. Answering true

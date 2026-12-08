@@ -5189,6 +5189,10 @@ void QETDiagramEditor::slot_updateModeActions()
 		DiagramView *view = currentDiagramView();
 		m_pid_data_bar->setDiagram(view ? view->diagram() : nullptr);
 	}
+		//P&ID fork (step 9b-2e): the panel of the selection, the next pipe
+		//of the folio shown
+	DiagramView *shown_view = currentDiagramView();
+	m_selection_properties_editor->followShownDiagram(shown_view ? shown_view->diagram() : nullptr);
 }
 
 /**
@@ -5336,6 +5340,10 @@ void QETDiagramEditor::addProjectView(ProjectView *project_view)
 		if (m_pid_data_bar && dv && dv->diagram()
 			&& dv->diagram()->project() == m_pid_data_bar->project()) {
 			m_pid_data_bar->setDiagram(dv->diagram());
+		}
+			//P&ID fork (step 9b-2e): and the panel of the selection
+		if (dv && dv->diagram()) {
+			m_selection_properties_editor->followShownDiagram(dv->diagram());
 		}
 		if (dv && dv->diagram() && pa) {
 			// 1. Find the item in the tree that corresponds to this diagram
@@ -7229,6 +7237,12 @@ void QETDiagramEditor::applyInterfaceProfile()
 				bar->show();
 			}
 		}
+	}
+		//The panel of the selection shows the next pipe of the folio shown
+		//out of the Electric profile (step 9b-2e)
+	if (m_selection_properties_editor) {
+		DiagramView *shown_view = currentDiagramView();
+		m_selection_properties_editor->followShownDiagram(shown_view ? shown_view->diagram() : nullptr);
 	}
 	updateSelectionFilterButton();
 }
