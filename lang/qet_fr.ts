@@ -43246,6 +43246,10 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <comment>nominal pressure</comment>
         <translation>PN</translation>
     </message>
+    <message>
+        <source>Next symbol</source>
+        <translation>Prochain symbole</translation>
+    </message>
 </context>
 <context>
     <name>PidNextPipePreview</name>

@@ -24,6 +24,7 @@
 #include "../pidcodification.h"
 #include "../pidinterfaceprofile.h"
 #include "../pidsection.h"
+#include "../pidtooltip.h"
 #include "pidnextpipepreview.h"
 #include "../qetproject.h"
 
@@ -66,6 +67,13 @@ PidNextPipeWidget::PidNextPipeWidget(QETProject *project, QWidget *parent) :
 		}
 		connect(list, QOverload<int>::of(&QComboBox::activated), this,
 				[this, field]() { picked(field); });
+		if (field == PidNextPipeLists::Unit) {
+				//The unit is that of the next symbol placed, not of a pipe:
+				//under a title of its own
+			QWidget *symbol_heading = PidSection::title(tr("Next symbol"), this);
+			symbol_heading->setToolTip(PidToolTip::wrapped(PidNextPipeLists::whatItSets(field)));
+			layout->addRow(symbol_heading);
+		}
 		layout->addRow(labels.value(field), list);
 		m_lists.insert(field, list);
 	}

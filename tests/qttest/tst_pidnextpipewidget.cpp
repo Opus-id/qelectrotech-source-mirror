@@ -12,6 +12,7 @@
 #include "pidlinedesignation.h"
 #include "pidnextpipe.h"
 #include "pidscale.h"
+#include "pidsection.h"
 #include "qetgraphicsitem/element.h"
 #include "qetproject.h"
 #include "ui/diagrampropertieseditordockwidget.h"
@@ -21,7 +22,9 @@
 #include "ui/pidnextpipewidget.h"
 
 #include <QComboBox>
+#include <QFormLayout>
 #include <QImage>
+#include <QLabel>
 #include <QCoreApplication>
 #include <QDomDocument>
 #include <QLineEdit>
@@ -30,11 +33,13 @@
 #include <QWidget>
 
 // Step 9b-2e: the panel "Next pipe" of the selection properties. Out of the
-// Electric profile, the panel shows the seven lists of the next pipe while
-// nothing is selected on the folio, and while the tool Pipe, Match or Apply
-// runs on it, the selection left as it is; the lists follow the rules of
-// the "P&ID data" toolbar, written once (PidNextPipeLists), and both show
-// the same setting. The toolbar is hidden by default.
+// Electric profile, the panel shows the next pipe as the folio would draw it
+// and the seven lists (six of the next pipe, the functional unit of the next
+// symbol) while nothing is selected on the folio, and while the tool Pipe,
+// Match or Apply runs on it (a tool empties the selection as it starts); the
+// lists follow the rules of the "P&ID data" toolbar, written once
+// (PidNextPipeLists), and both show the same setting. The toolbar is hidden
+// by default.
 class tst_pidnextpipewidget : public QObject
 {
 	Q_OBJECT
@@ -296,6 +301,41 @@ class tst_pidnextpipewidget : public QObject
 		void theToolbarIsHidden()
 		{
 			QCOMPARE(PidInterfaceProfile::pidToolbars(), QStringList{QStringLiteral("pid")});
+		}
+
+			// The functional unit is that of the next symbol placed, not of
+			// a pipe: last, under a title of its own
+		void theUnitHasItsTitle()
+		{
+			PidNextPipeWidget panel(&m_project);
+			QStringList titles;
+			for (const QLabel *title : panel.findChildren<QLabel *>(PidSection::titleName())) {
+				titles << title->text();
+			}
+			QCOMPARE(titles, (QStringList{QStringLiteral("Next pipe"), QStringLiteral("Next symbol")}));
+
+			auto *form = qobject_cast<QFormLayout *>(panel.layout());
+			QVERIFY(form);
+			auto rowOf = [form](QWidget *widget) {
+				int row = -1;
+				QFormLayout::ItemRole role;
+				form->getWidgetPosition(widget, &row, &role);
+				return row;
+			};
+			const int unit_row = rowOf(panel.list(PidNextPipeLists::Unit));
+			QCOMPARE(unit_row, form->rowCount() - 1);
+			QLayoutItem *above = form->itemAt(unit_row - 1, QFormLayout::SpanningRole);
+			QVERIFY(above && above->widget());
+			const QLabel *title = above->widget()->findChild<QLabel *>(PidSection::titleName());
+			QVERIFY(title);
+			QCOMPARE(title->text(), QStringLiteral("Next symbol"));
+			QVERIFY(above->widget()->toolTip().contains(QStringLiteral("functional unit")));
+			for (PidNextPipeLists::Field field : PidNextPipeLists::fields()) {
+				if (field != PidNextPipeLists::Unit) {
+					QVERIFY(rowOf(panel.list(field)) < unit_row - 1);
+				}
+			}
+			QVERIFY(rowOf(panel.preview()) < rowOf(panel.list(PidNextPipeLists::Fluid)));
 		}
 
 			// At the head of the panel, the next pipe as the folio would draw

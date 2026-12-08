@@ -34,8 +34,9 @@ class QETProject;
 	The panel "Next pipe" of the selection properties (step 9b-2e of the
 	P&ID fork), as the Properties palette of Revit shows what comes next:
 	the pipe as the folio would draw it (PidNextPipePreview), then seven
-	lists, Fluid, Piping class, Material, PN, DN, Kind of line and Unit,
-	which show and set what the next pipe drawn and the next symbol
+	lists, Fluid, Piping class, Material, PN, DN and Kind of line under the
+	title "Next pipe", Unit under the title "Next symbol" (a pipe has no
+	functional unit), which show and set what the next pipe drawn and the next symbol
 	placed in the project take (PidNextPipe), by the rules of
 	PidNextPipeLists, the code and the name shown. The setting changes as
 	soon as a list does: nothing to apply, nothing to undo, nothing in the
