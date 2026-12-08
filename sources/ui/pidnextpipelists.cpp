@@ -116,17 +116,27 @@ void PidNextPipeLists::fill(QComboBox *list, Field field, const PidCodification 
 			if (!setting.piping_class.isEmpty()) {
 				dn = codes.classSizes(dn, setting.piping_class, setting.material);
 			}
+				//Each DN as the pipe drawn writes its size, as the page of a
+				//pipe does: for a material named by its outside diameter, the
+				//one it gives this DN without a question ("Ø 90"), else the DN
+			const auto written = [&codes, &setting](const PipeDiameter &size) {
+				PidNextPipe::Setting sized = setting;
+				sized.nominal = size;
+				const PipeProperties pipe = sized.pipe(codes);
+				return codes.text(pipe.writtenSize(codes.outsideDiameterFor(setting.material)),
+								  setting.material);
+			};
 			for (const PipeDiameter &size : std::as_const(dn)) {
 				if (!size.isNominal()) {
 					continue;
 				}
-				const QString text = codes.text(size, setting.material);
+				const QString text = written(size);
 				list->addItem(text, QString::number(size.tenths()));
 				list->setItemData(list->count() - 1, text, shortRole());
 			}
 			const QString nominal = setting.nominal.isSet() ? QString::number(setting.nominal.tenths())
 															: QString();
-			select(nominal, codes.text(setting.nominal, setting.material));
+			select(nominal, setting.nominal.isSet() ? written(setting.nominal) : QString());
 			break;
 		}
 		case LineKind:

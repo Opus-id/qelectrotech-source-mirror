@@ -36,7 +36,9 @@ class QComboBox;
 	the "P&ID data" toolbar (PidDataBar). The codes of the codification of
 	the project, an empty entry first, which gives nothing; a piping class
 	of the project gives its material and its PN; the DN offered are those
-	of the material, in the range of the class; the PN is typed.
+	of the material, in the range of the class, each written as the pipe
+	drawn writes its size ("Ø 90" for a material named by its outside
+	diameter, which gives this DN one without a question); the PN is typed.
 */
 class PidNextPipeLists
 {

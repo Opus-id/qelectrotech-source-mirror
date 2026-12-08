@@ -303,6 +303,28 @@ class tst_pidnextpipewidget : public QObject
 			QCOMPARE(PidInterfaceProfile::pidToolbars(), QStringList{QStringLiteral("pid")});
 		}
 
+			// A material named by its outside diameter: each DN of the list
+			// is written as the pipe drawn writes its size, by the outside
+			// diameter the material gives it; the setting keeps the DN
+		void anOutsideDiameterIsWritten()
+		{
+			PidNextPipeWidget panel(&m_project);
+			QComboBox *sizes = panel.list(PidNextPipeLists::Nominal);
+			pick(panel.list(PidNextPipeLists::Material), QStringLiteral("PE"));
+			QCOMPARE(codesOf(sizes), (QStringList{QString(), QStringLiteral("800"), QStringLiteral("1000")}));
+			QCOMPARE(sizes->itemText(1), QStringLiteral("Ø 90"));
+			QCOMPARE(sizes->itemText(2), QStringLiteral("Ø 110"));
+			pick(sizes, QStringLiteral("800"));
+			QCOMPARE(PidNextPipe::of(&m_project).nominal, PipeDiameter::nominal(80));
+			QCOMPARE(sizes->currentText(), QStringLiteral("Ø 90"));
+				//What the toolbar shows closed too
+			QCOMPARE(sizes->currentData(PidNextPipeLists::shortRole()).toString(), QStringLiteral("Ø 90"));
+
+				//A material named by its DN: the DN
+			pick(panel.list(PidNextPipeLists::Material), QStringLiteral("ST"));
+			QCOMPARE(sizes->itemText(sizes->findData(QStringLiteral("250"))), QStringLiteral("DN 25"));
+		}
+
 			// The functional unit is that of the next symbol placed, not of
 			// a pipe: last, under a title of its own
 		void theUnitHasItsTitle()
