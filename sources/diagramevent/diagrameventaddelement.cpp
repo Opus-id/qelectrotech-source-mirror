@@ -72,6 +72,8 @@ DiagramEventAddElement::DiagramEventAddElement(ElementsLocation &location, Diagr
 		{
 			init();
 			m_element -> setPos(pos);
+				//Where it stands until the mouse moves (changeType())
+			m_last_pos = pos;
 			m_element -> displayHelpLine(true);
 			m_element -> setFlag(QGraphicsItem::ItemIsSelectable, false);
 			m_diagram -> addItem(m_element);
@@ -463,6 +465,7 @@ void DiagramEventAddElement::setLike(const Element *source)
 		} else {
 			information.addValue(key, value);
 		}
+		m_set_tag.insert(key, value);
 	}
 	m_element->setElementInformations(information);
 }
@@ -518,6 +521,14 @@ void DiagramEventAddElement::tuneTag(const DiagramContext &information)
 		return m_element->elementInformations().value(PidTag::unitKey()).toString().trimmed();
 	};
 	const QString before = unit();
+		//What the panel changed stays with another type (changeType())
+	const DiagramContext shown = m_element->elementInformations();
+	for (const QString &key : carriedKeys(m_element)) {
+		const QString value = information.value(key).toString().trimmed();
+		if (shown.value(key).toString().trimmed() != value) {
+			m_set_tag.insert(key, value);
+		}
+	}
 	m_element->setElementInformations(information);
 	const QString after = unit();
 		//A "Create similar": the unit of its series only
@@ -552,6 +563,97 @@ void DiagramEventAddElement::tuneNozzles(const NozzleDiameters &diameters,
 	m_like_connections = connections;
 	m_like_marks = marks;
 	m_like_unlinked = unlinked;
+}
+
+/**
+	@brief DiagramEventAddElement::changeType
+	The symbol which follows the mouse becomes the one at @p location, which
+	must be another type of it as "Change type" takes them
+	(Element::canChangeLocationTo(): same size, same terminals). It is made
+	anew from its symbol, as a copy dropped is, where the other stood, turned
+	and mirrored the same, and keeps what was set in the panel or taken from
+	the model of a "Create similar": the options the new symbol offers, the
+	nozzles (they have the same names), the fields its tag section shows
+	which were set, and its functional unit. An option never set is at the
+	default of the project for the new symbol; the identifier of the tag is
+	the one of the new type. No undo: nothing is on the folio yet. The panel
+	of the selection is told by Diagram::eventInterfaceChanged(), "insert
+	last element" and the buttons of the families by typeChanged().
+	@param location : a symbol of a collection, or of the project
+	@return true when the symbol being placed changed
+*/
+bool DiagramEventAddElement::changeType(const ElementsLocation &location)
+{
+	if (!m_element || m_dragging || !m_diagram || !m_diagram->project()) {
+		return false;
+	}
+	ElementsLocation source = location;
+	const ElementsLocation imported = m_diagram->project()->importElement(source);
+	if (!imported.exist() || imported.projectCollectionPath() == m_integrate_path
+		|| !m_element->canChangeLocationTo(imported)) {
+		return false;
+	}
+
+		//Made as a copy dropped: options, nozzles and mirrors (createElement())
+	const QString old_path = m_integrate_path;
+	m_integrate_path = imported.projectCollectionPath();
+	Element *next = createElement();
+	if (!next) {
+		m_integrate_path = old_path;
+		return false;
+	}
+	if (m_like || m_tuned_options) {
+			//An option the new symbol hides is forgotten, as "Change type"
+			//does (ChangeElementLocationCommand)
+		next->setOptionChoices(next->elementData().m_options.withoutHidden(m_like_choices));
+		m_like_choices = next->optionChoices();
+	}
+
+		//What the tag section of the new symbol shows: the fields set, which
+		//wait for a symbol showing them as the options do, and the unit,
+		//which is the one of the next symbol when it was not set
+	DiagramContext information = next->elementInformations();
+	const QString unit = m_element->elementInformations().value(PidTag::unitKey()).toString().trimmed();
+	for (const QString &key : carriedKeys(next))
+	{
+		const bool is_unit = key == PidTag::unitKey();
+		if (is_unit ? unit.isEmpty() : !m_set_tag.contains(key)) {
+			continue;
+		}
+		const QString value = is_unit ? unit : m_set_tag.value(key);
+		if (value.isEmpty()) {
+			information.remove(key);
+		} else {
+			information.addValue(key, value);
+		}
+	}
+	next->setElementInformations(information);
+		//Without a unit, it takes the one of the next symbol anew
+		//(followNextUnit(), below)
+	if (information.value(PidTag::unitKey()).toString().trimmed().isEmpty()) {
+		m_given_unit.clear();
+	}
+
+	next->setFlag(QGraphicsItem::ItemIsSelectable, false);
+	next->displayHelpLine(true);
+	next->setRotation(m_element->rotation());
+	next->setVisible(m_element->isVisible());
+	PidNozzleMagnet::clearMark();
+	PidLineMagnet::clearMark();
+	m_diagram->removeItem(m_element);
+	m_element->deleteLater();
+	m_element = next;
+	m_diagram->addItem(m_element);
+	m_location = location;
+		//A symbol a model of tag labels now, which the other was not
+	followNextUnit();
+		//Where the mouse was, the magnets looked at again: the quarter turn
+		//and the mirrors a line gave the other are taken back from this one
+	follow(m_last_pos, m_last_radius);
+
+	emit typeChanged(location);
+	emit m_diagram->eventInterfaceChanged();
+	return true;
 }
 
 /**

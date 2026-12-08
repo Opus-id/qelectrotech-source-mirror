@@ -491,8 +491,12 @@ bool DiagramView::startElementPlacement(const ElementsLocation &location,
 			//untouched -- QETDiagramEditor stores the same one for
 			//"insert last element".
 		ElementsLocation loc(location);
-		diagram()->setEventInterface(
-			new DiagramEventAddElement(loc, diagram(), scene_pos));
+		auto *tool = new DiagramEventAddElement(loc, diagram(), scene_pos);
+			//P&ID fork (step 9b-2e): another type picked in the panel while
+			//placing counts as a symbol placed too
+		connect(tool, &DiagramEventAddElement::typeChanged,
+				this, &DiagramView::elementPlacementStarted);
+		diagram()->setEventInterface(tool);
 		emit elementPlacementStarted(location);
 	}
 

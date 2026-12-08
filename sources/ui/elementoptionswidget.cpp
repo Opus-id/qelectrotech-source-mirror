@@ -164,16 +164,18 @@ void ElementOptionsWidget::buildTypeList()
 		m_type->addItem(location.name());
 	}
 	m_type->setCurrentIndex(int(m_types.indexOf(current)));
-		//The symbol being placed is not swapped here (step 9b-2e)
+		//The symbol being placed is swapped by its tool, without undo
+		//(typePicked(), step 9b-2e)
 	const bool placing = DiagramEventAddElement::placing(m_element);
-	m_type->setEnabled(others && !placing);
-	m_type->setToolTip(PidToolTip::wrapped(placing
-		? tr("The type of the symbol being placed.")
-		: others
-		? tr("The type of the element: another symbol of its folder, of the same size and "
+	m_type->setEnabled(others);
+	m_type->setToolTip(PidToolTip::wrapped(!others
+		? tr("No other symbol of the folder of this one has its size and its terminals.")
+		: placing
+		? tr("The type of the symbol being placed: another symbol of its folder, of the same "
+			 "size and with the same terminals, can replace it. What was set in this panel stays.")
+		: tr("The type of the element: another symbol of its folder, of the same size and "
 			 "with the same terminals, can replace it. Its place, its tag and what is connected "
-			 "to it stay. Undo: Ctrl+Z.")
-		: tr("No other symbol of the folder of this one has its size and its terminals.")));
+			 "to it stay. Undo: Ctrl+Z.")));
 		//The panel applies a type at once: the wheel must not swap the
 		//symbol while the panel is scrolled
 	m_type->installEventFilter(this);
@@ -293,15 +295,15 @@ QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
 
 /**
 	@brief ElementOptionsWidget::typePicked
-	Swap the symbol of the element for the type picked, with undo. This
-	section is rebuilt with the new symbol: the swap waits for the list to
-	be left.
+	Swap the symbol of the element for the type picked, with undo; the
+	symbol being placed is swapped by its tool, without
+	(DiagramEventAddElement::changeType(), step 9b-2e). This section is
+	rebuilt with the new symbol: the swap waits for the list to be left.
 	@param index : the line of the list
 */
 void ElementOptionsWidget::typePicked(int index)
 {
-	if (!m_element || index < 0 || index >= m_types.size()
-		|| DiagramEventAddElement::placing(m_element)) {
+	if (!m_element || index < 0 || index >= m_types.size()) {
 		return;
 	}
 	const ElementsLocation location = m_types.at(index);
@@ -312,6 +314,16 @@ void ElementOptionsWidget::typePicked(int index)
 		m_type->setCurrentIndex(int(m_types.indexOf(current)));
 	}
 	if (location == current) {
+		return;
+	}
+		//The tool outlives this section, which the panel makes again
+	if (DiagramEventAddElement *tool = DiagramEventAddElement::placing(m_element)) {
+		QPointer<DiagramEventAddElement> placing = tool;
+		QTimer::singleShot(0, tool, [placing, location]() {
+			if (placing) {
+				placing->changeType(location);
+			}
+		});
 		return;
 	}
 	QPointer<Element> element = m_element;

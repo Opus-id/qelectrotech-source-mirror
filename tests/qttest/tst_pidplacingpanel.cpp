@@ -28,10 +28,12 @@
 #include <QCoreApplication>
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QSignalSpy>
 #include <QUndoStack>
 
 // Step 9b-2e: the panel "Symbol to place" of the selection properties. While
@@ -288,9 +290,12 @@ class tst_pidplacingpanel : public QObject
 			QCOMPARE(m_folio->undoStack().index(), steps);
 			QCOMPARE(m_project.projectWasModified(), modified);
 			QCOMPARE(DiagramEventAddElement::placing(pending), tool);
+				//The other types of its folder are offered (anotherTypePicked())
 			auto *types = panel.findChild<QComboBox *>(QStringLiteral("type_list"));
 			QVERIFY(types);
-			QVERIFY(!types->isEnabled());
+			QVERIFY(types->isEnabled());
+			QVERIFY(types->findText(QStringLiteral("Valve")) >= 0);
+			QVERIFY(types->findText(QStringLiteral("Relay")) < 0);
 
 			Element *first = drop(tool, QPointF(200, 100));
 			QVERIFY(first);
@@ -498,6 +503,170 @@ class tst_pidplacingpanel : public QObject
 			QCOMPARE(PidNextPipe::of(&m_project).unit, QStringLiteral("U01"));
 				//The model keeps what it has
 			QCOMPARE(info(model, PidTag::componentKey()), QStringLiteral("K21"));
+		}
+
+			// Another type picked in the list of the panel while placing: the
+			// symbol which follows the mouse is made anew, where it stood,
+			// turned and mirrored the same, with what was set; nothing to
+			// undo, nothing in the project; the panel shows it, the tool says
+			// it (the last symbol placed), every copy is of the new type
+		void anotherTypePicked()
+		{
+			PidNextPipe::Setting next;
+			next.unit = QStringLiteral("U01");
+			PidNextPipe::set(&m_project, next);
+			DiagramPropertiesEditorDockWidget dock;
+			dock.setDiagram(m_folio);
+			DiagramEventAddElement *tool = start(m_pump);
+			QVERIFY(tool);
+			QPointer<Element> pump = tool->pendingElement();
+			QCOMPARE(pump->getPrefix(), QStringLiteral("P"));
+			auto *panel = qobject_cast<PidPlacingWidget *>(shown(dock));
+			QVERIFY(panel);
+			QComboBox *motor = panel->section<ElementOptionsWidget>()->comboFor(QStringLiteral("motor"));
+			motor->setCurrentIndex(motor->findData(QStringLiteral("variable")));
+			type(panel->section<ElementTagWidget>()->trainField(), QStringLiteral("2"));
+			type(panel->section<ElementNozzlesWidget>()->fieldFor(QStringLiteral("N1")), QStringLiteral("50"));
+			const NozzleDiameters sizes = pump->nozzleDiameters();
+			QVERIFY(!sizes.isEmpty());
+			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+			tool->keyPressEvent(&space);
+			pump->setHorizontalMirror(true);
+			const qreal rotation = pump->rotation();
+			QVERIFY(!qFuzzyIsNull(rotation));
+			const QPointF pos = pump->pos();
+			const int steps = m_folio->undoStack().index();
+			const bool modified = m_project.projectWasModified();
+			QSignalSpy told(tool, &DiagramEventAddElement::typeChanged);
+
+			auto *types = panel->findChild<QComboBox *>(QStringLiteral("type_list"));
+			QVERIFY(types && types->isEnabled());
+			const int valve = types->findText(QStringLiteral("Valve"));
+			QVERIFY(valve >= 0);
+			emit types->activated(valve);
+				//Once the list is left
+			QCOMPARE(tool->pendingElement(), pump.data());
+			QCOMPARE(types->currentText(), QStringLiteral("Pump"));
+			QCoreApplication::processEvents();
+			Element *pending = tool->pendingElement();
+			QVERIFY(pending && pending != pump.data());
+			QVERIFY(!pump || !pump->diagram());
+			QCOMPARE(pending->name(), QStringLiteral("Valve"));
+			QCOMPARE(pending->diagram(), m_folio);
+			QCOMPARE(DiagramEventAddElement::placing(pending), tool);
+			QCOMPARE(told.size(), 1);
+			QCOMPARE(told.first().first().value<ElementsLocation>().fileName(), QStringLiteral("valve.elmt"));
+			QCOMPARE(pending->pos(), pos);
+			QCOMPARE(pending->rotation(), rotation);
+			QVERIFY(pending->hasHorizontalMirror());
+			QVERIFY(!pending->hasVerticalMirror());
+			QCOMPARE(pending->nozzleDiameters(), sizes);
+			QCOMPARE(info(pending, PidTag::trainKey()), QStringLiteral("2"));
+			QCOMPARE(info(pending, PidTag::unitKey()), QStringLiteral("U01"));
+				//The identifier of the new type, as "Change type"
+			QCOMPARE(pending->getPrefix(), QStringLiteral("V"));
+			QCOMPARE(m_folio->undoStack().index(), steps);
+			QCOMPARE(m_project.projectWasModified(), modified);
+
+				//The panel made again for it
+			panel = qobject_cast<PidPlacingWidget *>(shown(dock));
+			QVERIFY(panel);
+			QCOMPARE(panel->element(), pending);
+			QCOMPARE(panel->findChildren<QLabel *>(PidSection::titleName()).first()->text(),
+					 QStringLiteral("Symbol to place: Valve"));
+			QCOMPARE(panel->findChild<QComboBox *>(QStringLiteral("type_list"))->currentText(),
+					 QStringLiteral("Valve"));
+			QCOMPARE(panel->section<ElementTagWidget>()->trainField()->text(), QStringLiteral("2"));
+
+				//It still follows the unit of the next symbol
+			next.unit = QStringLiteral("U02");
+			PidNextPipe::set(&m_project, next);
+			QCOMPARE(info(pending, PidTag::unitKey()), QStringLiteral("U02"));
+
+			Element *placed = drop(tool, QPointF(200, 100));
+			QVERIFY(placed);
+			QCOMPARE(placed->name(), QStringLiteral("Valve"));
+			QCOMPARE(placed->rotation(), rotation);
+			QVERIFY(placed->hasHorizontalMirror());
+			QCOMPARE(placed->nozzleDiameters(), sizes);
+			QCOMPARE(info(placed, PidTag::trainKey()), QStringLiteral("2"));
+			QCOMPARE(info(placed, PidTag::unitKey()), QStringLiteral("U02"));
+			QVERIFY(info(placed, PidTag::orderKey()).isEmpty());
+			QCOMPARE(m_folio->undoStack().index(), steps + 1);
+
+				//An option the valve does not offer waited for the pump
+			QVERIFY(tool->changeType(m_pump));
+			QCOMPARE(tool->pendingElement()->name(), QStringLiteral("Pump"));
+			QCOMPARE(tool->pendingElement()->optionChoices().value(QStringLiteral("motor")),
+					 QStringLiteral("variable"));
+			QCOMPARE(told.size(), 2);
+			Element *back = drop(tool, QPointF(300, 100));
+			QVERIFY(back);
+			QCOMPARE(back->name(), QStringLiteral("Pump"));
+			QCOMPARE(back->optionChoices().value(QStringLiteral("motor")), QStringLiteral("variable"));
+			QCOMPARE(back->getPrefix(), QStringLiteral("P"));
+		}
+
+			// Only another type of the symbol being placed: never the same,
+			// never an electrical symbol in place of a P&ID one. A type picked
+			// with nothing set takes the defaults of a symbol placed new, and
+			// keeps no field of the other
+		void onlyAnotherType()
+		{
+			DiagramEventAddElement *tool = start(m_bubble);
+			QVERIFY(tool);
+			Element *pending = tool->pendingElement();
+			QSignalSpy told(tool, &DiagramEventAddElement::typeChanged);
+			QVERIFY(!tool->changeType(m_relay));
+			QVERIFY(!tool->changeType(m_bubble));
+			QVERIFY(!tool->changeType(ElementsLocation()));
+			QCOMPARE(tool->pendingElement(), pending);
+			QCOMPARE(told.size(), 0);
+
+				//Letters typed for the bubble are not given a pump, which
+				//shows none; they waited for the bubble
+			{
+				PidPlacingWidget panel(pending);
+				type(panel.section<ElementTagWidget>()->lettersField()->lineEdit(), QStringLiteral("PT"));
+			}
+			QVERIFY(tool->changeType(m_pump));
+			pending = tool->pendingElement();
+			QVERIFY(info(pending, PidTag::lettersKey()).isEmpty());
+			QVERIFY(!pending->optionChoices().contains(QStringLiteral("motor")));
+			Element *placed = drop(tool, QPointF(200, 100));
+			QVERIFY(placed);
+			QCOMPARE(placed->name(), QStringLiteral("Pump"));
+			QVERIFY(info(placed, PidTag::lettersKey()).isEmpty());
+			QVERIFY(tool->changeType(m_bubble));
+			QCOMPARE(info(tool->pendingElement(), PidTag::lettersKey()), QStringLiteral("PT"));
+		}
+
+			// A "Create similar" whose type is changed: the copies are of the
+			// new type, with the unit of the model, and numbered
+		void anotherTypeOfACreateSimilar()
+		{
+			Element *model = place(m_pump);
+			QVERIFY(model);
+			DiagramContext information = model->elementInformations();
+			information.addValue(PidTag::unitKey(), QStringLiteral("U01"));
+			information.addValue(PidTag::orderKey(), QStringLiteral("1"));
+			model->setElementInformations(information);
+			model->setOptionChoices({{QStringLiteral("motor"), QStringLiteral("variable")}});
+
+			DiagramEventAddElement *tool = start(m_pump);
+			QVERIFY(tool);
+			tool->setLike(model);
+			QVERIFY(tool->changeType(m_valve));
+			Element *pending = tool->pendingElement();
+			QCOMPARE(info(pending, PidTag::unitKey()), QStringLiteral("U01"));
+			QVERIFY(info(pending, PidTag::orderKey()).isEmpty());
+			Element *copy = drop(tool, QPointF(200, 100));
+			QVERIFY(copy);
+			QCOMPARE(copy->name(), QStringLiteral("Valve"));
+			QCOMPARE(info(copy, PidTag::unitKey()), QStringLiteral("U01"));
+			QVERIFY(!info(copy, PidTag::orderKey()).isEmpty());
+				//The model keeps its type
+			QCOMPARE(model->name(), QStringLiteral("Pump"));
 		}
 };
 

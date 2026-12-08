@@ -24,6 +24,7 @@
 #include "../properties/elementoptions.h"
 #include "../pipeconnection.h"
 #include "../pipediameter.h"
+#include <QHash>
 #include <QPointF>
 
 #include <functional>
@@ -55,6 +56,8 @@ class QUndoCommand;
 	similar". The symbol which follows the mouse shows the functional unit of
 	the next symbol (PidNextPipe) and follows it; a unit set in the panel is
 	that setting, but in a "Create similar", whose series alone takes it.
+	The "Type" list of the panel swaps the symbol being placed for another
+	type of it (changeType()).
 */
 class DiagramEventAddElement : public DiagramEventInterface
 {
@@ -101,6 +104,16 @@ class DiagramEventAddElement : public DiagramEventInterface
 			/// links undone of their tab
 		void tuneNozzles(const NozzleDiameters &diameters, const NozzleConnections &connections,
 						 const NozzleMarks &marks, const NozzleLinks &unlinked);
+			/// The symbol being placed becomes the one at @p location,
+			/// another type of it (Element::otherTypes()), keeping what was
+			/// set: see the definition
+		bool changeType(const ElementsLocation &location);
+
+	signals:
+			/// The symbol being placed is now the one at @p location
+			/// (changeType()): "insert last element" and the button of its
+			/// family remember it, as any symbol placed
+		void typeChanged(const ElementsLocation &location);
 
 	private:
 		bool buildElement();
@@ -154,6 +167,11 @@ class DiagramEventAddElement : public DiagramEventInterface
 			/// the next symbol of its project (followNextUnit()): it follows
 			/// that setting while it has this one
 		QString m_given_unit;
+			/// The fields of the tag section set in the panel (tuneTag()) or
+			/// taken from the model of a "Create similar" (setLike()), by
+			/// key: another type which shows them takes these values, and
+			/// keeps its own for the others (changeType())
+		QHash<QString, QString> m_set_tag;
 		QPointer<QStatusBar> m_status_bar;
 		std::function<void(Element *, QUndoCommand *)> m_placed;
 

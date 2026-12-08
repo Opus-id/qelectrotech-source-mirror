@@ -9270,8 +9270,8 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         </translation>
     </message>
     <message>
-        <source>The type of the symbol being placed.</source>
-        <translation>Le type du symbole en cours de pose.</translation>
+        <source>The type of the symbol being placed: another symbol of its folder, of the same size and with the same terminals, can replace it. What was set in this panel stays.</source>
+        <translation>Le type du symbole en cours de pose : un autre symbole de son dossier, de même taille et avec les mêmes bornes, peut le remplacer. Ce qui a été réglé dans ce volet reste.</translation>
     </message>
 </context>
 <context>

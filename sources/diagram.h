@@ -519,8 +519,10 @@ class Diagram : public QGraphicsScene
 			/// elementAdded()
 		void elementRemoved(Element *);
 			/// P&ID fork (step 9b-2e): a tool (an event interface) began,
-			/// replaced another or ended on this folio, so that the panel
-			/// of the selection can show what the tool makes
+			/// replaced another or ended on this folio, or the symbol it
+			/// places became another (DiagramEventAddElement::changeType()),
+			/// so that the panel of the selection can show what the tool
+			/// makes
 		void eventInterfaceChanged();
 };
 Q_DECLARE_METATYPE(Diagram *)
