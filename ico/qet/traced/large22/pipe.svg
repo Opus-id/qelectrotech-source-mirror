@@ -1,5 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22">
-  <circle cx="4" cy="17" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
-  <path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6.5 17H17V7.5"/>
-  <circle cx="17" cy="5" r="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <defs>
+    <style type="text/css" id="current-color-scheme">
+      .ColorScheme-Text { color:#4d4d4d; }
+      .ColorScheme-Highlight { color:#1892d2; }
+    </style>
+  </defs>
+  <path d="M2 17.5H10.5V4.5H20" class="ColorScheme-Text" style="fill:none;stroke:currentColor;stroke-width:3"/>
+  <path d="M1 14h1v7H1zM20 1h1v7h-1z" class="ColorScheme-Text" style="fill:currentColor"/>
+  <path d="M13 0V9L18 4.5Z" class="ColorScheme-Highlight" style="fill:currentColor"/>
 </svg>

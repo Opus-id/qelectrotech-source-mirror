@@ -4,8 +4,12 @@
       .ColorScheme-Text {
         color:#dcdcdc;
       }
+      .ColorScheme-Highlight {
+        color:#1892d2;
+      }
       </style>
   </defs>
-  <path d="M 3 2 H 11 M 7 2 V 9" style="fill:none;stroke:currentColor;stroke-width:2" class="ColorScheme-Text"/>
-  <path d="M 0 13 H 16" style="fill:none;stroke:currentColor;stroke-width:2" class="ColorScheme-Text"/>
+  <path d="M 2.5 0.5 H 13.5 V 8.5 H 2.5 Z M 7.5 9 V 12" style="fill:none;stroke:currentColor;stroke-width:1" class="ColorScheme-Text"/>
+  <path d="M 4 2 H 12 V 4 H 4 Z M 4 5 H 9 V 7 H 4 Z" style="fill:currentColor" class="ColorScheme-Text"/>
+  <path d="M 0 13 H 16" style="fill:none;stroke:currentColor;stroke-width:2" class="ColorScheme-Highlight"/>
 </svg>

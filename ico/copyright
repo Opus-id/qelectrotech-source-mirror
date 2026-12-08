@@ -150,16 +150,25 @@ Comment:
   ico/qet/scalable/diagram.svg, folio-new.svg, folio-delete.svg, folio-properties.svg, label.svg by Jeff Patterson from the QElectroTech team, the folio icons redrawn in the same style
   ico/qet/traced/*/circle.svg, ellipse.svg, view-fit-window.svg by ispyisail from the QElectroTech team, 16 pixel versions by the QElectroTech team
   ico/qet/traced/*/ellipse-to-bezier.svg, rect-to-bezier.svg, rect-to-polyline.svg by the QElectroTech team, redrawn from Andre Rummler's drawings, with permission
+  ico/qet/traced/*/pipe.svg by the QElectroTech team, a pipe bent twice between two thin flanges, with a Breeze-blue flow arrow
   ico/qet/traced/* other than the above by the QElectroTech team, traced from QElectroTech's PNG icons of the same names
   ico/qet/scalable/generic-device.svg by ispyisail from the QElectroTech team, a box with terminals and a divider on each side
-  ico/qet/scalable/select-by-criteria.svg, selection-replace.svg, selection-add.svg, selection-remove.svg by the QElectroTech team, a dashed selection frame with a funnel, a square or a Breeze-coloured plus or minus
+  ico/qet/scalable/select-by-criteria.svg, selection-replace.svg, selection-add.svg, selection-remove.svg by the QElectroTech team, a dashed selection frame (Breeze-blue in select-by-criteria.svg) with a funnel, a square or a Breeze-coloured plus or minus
   ico/qet/scalable/chain-linked.svg, chain-broken.svg by the QElectroTech team, three links of a chain, the middle one whole or broken in two
   ico/qet/scalable/create-similar.svg by the QElectroTech team, two sheets and a Breeze-coloured plus, after selection-add.svg
-  ico/qet/scalable/pipe-designation.svg by the QElectroTech team, a T, the tool of a text, above a thick pipe line
+  ico/qet/scalable/pipe-designation.svg by the QElectroTech team, a framed label of two lines of text tied to a Breeze-blue pipe line
+  ico/qet/scalable/pipe-apply.svg by the QElectroTech team, a stamp with a Breeze-blue pad above a Breeze-blue pipe line
   ico/qet/scalable/revision-cloud.svg, review-note.svg by the QElectroTech team, a hand-drawn cloud with a Breeze-blue revision triangle or two lines of text
   ico/qet/scalable/structure-box.svg by the QElectroTech team, a dash-dot frame with a Breeze-blue equals sign, the prefix of a plant
   ico/qet/scalable/16/* by the QElectroTech team, 16 pixel versions of the ico/qet/scalable/ icons of the same names
   ico/colors/* by Arnaud, contributed in 2020
+
+Files: ico/qet/scalable/pipe-match.svg ico/qet/scalable/16/pipe-match.svg
+Copyright: 2014, Uri Herrera <uri_herrera@nitrux.in> and others
+           2026, The QElectroTech Team
+License: LGPL-3+
+Comment: The KDE Breeze color-picker.svg (22 and 16 pixel art), its liquid
+ in Breeze blue, above a Breeze-blue pipe line, under the Breeze license.
 
 Files: ico/qet/traced/*/qt.svg
 Copyright: The Qt Company Ltd.

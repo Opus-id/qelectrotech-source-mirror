@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16">
+  <defs id="defs3051">
+    <style type="text/css" id="current-color-scheme">
+      .ColorScheme-Text {
+        color:#4d4d4d;
+      }
+      .ColorScheme-Highlight {
+        color:#1892d2;
+      }
+      </style>
+  </defs>
+  <path style="fill:currentColor;stroke:none" d="M 6 2 h 4 v 1 h 1 v 2 h -1 v 1 H 6 V 5 H 5 V 3 h 1 Z M 7 6 h 2 v 3 H 7 Z M 3 9 h 10 v 2 H 3 Z" class="ColorScheme-Text"/>
+  <path style="fill:currentColor;stroke:none" d="M 4 11 h 8 v 1 H 4 Z" class="ColorScheme-Highlight"/>
+  <path d="M 0 15 H 16" style="fill:none;stroke:currentColor;stroke-width:2" class="ColorScheme-Highlight"/>
+</svg>

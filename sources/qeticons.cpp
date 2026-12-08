@@ -456,8 +456,8 @@ void QET::Icons::initIcons()
 	Bridge              = QIcon::fromTheme("bridge");
 	Pipe                = QIcon::fromTheme("pipe");
 	PipeDesignation     = QIcon::fromTheme("pipe-designation");
-	PipeMatch           = QIcon::fromTheme("color-picker");
-	PipeApply           = QIcon::fromTheme("fill-color");
+	PipeMatch           = QIcon::fromTheme("pipe-match");
+	PipeApply           = QIcon::fromTheme("pipe-apply");
 	Cancel             = QIcon::fromTheme("item-cancel");
 	ChainBroken         = QIcon::fromTheme("chain-broken");
 	ChainLinked         = QIcon::fromTheme("chain-linked");
