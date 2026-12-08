@@ -7287,6 +7287,23 @@ void QETProject::replaceProperties(const DiagramContext &context)
 						dimension->projectScaleChanged();
 		}
 	}
+		//P&ID: the widths and lengths given in mm of paper (PidScale,
+		//step 10-e-1), on the folios built; another one is built with
+		//them. The texts keep their points, as those of upstream
+	if (scale_changed)
+	{
+		for (Diagram *folio : builtFolios())
+		{
+			for (QGraphicsItem *item : folio->items())
+			{
+				if (auto *conductor = qgraphicsitem_cast<Conductor *>(item))
+					conductor->projectScaleChanged();
+					//The lines of the nozzles of an equipment
+				else if (auto *element = qgraphicsitem_cast<Element *>(item))
+					element->update();
+			}
+		}
+	}
 		//IEC rows have no I and no O (BorderTitleBlock::rowLabel()): the
 		//cells the folios name change. No folio is built for it (lazy
 		//folios): only the letters change, not where anything is, so the
@@ -7303,20 +7320,6 @@ void QETProject::replaceProperties(const DiagramContext &context)
 			diagram->refreshContents();
 			diagram->border_and_titleblock.rowLettersChanged();
 			diagram->update();
-		}
-			//P&ID: the widths and lengths given in mm of paper (PidScale,
-			//step 10-e-1), on the folios built; another one is built with
-			//them. The texts keep their points, as those of upstream
-		for (Diagram *folio : builtFolios())
-		{
-			for (QGraphicsItem *item : folio->items())
-			{
-				if (auto *conductor = qgraphicsitem_cast<Conductor *>(item))
-					conductor->projectScaleChanged();
-					//The lines of the nozzles of an equipment
-				else if (auto *element = qgraphicsitem_cast<Element *>(item))
-					element->update();
-			}
 		}
 	}
 }
