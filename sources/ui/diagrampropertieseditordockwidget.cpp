@@ -23,6 +23,7 @@
 #include <pidinterfaceprofile.h>
 #include <qetproject.h>
 #include <ui/pidnextpipewidget.h>
+#include <ui/pidplacingwidget.h>
 
 /**
 	@brief DiagramPropertiesEditorDockWidget::DiagramPropertiesEditorDockWidget
@@ -84,6 +85,12 @@ void DiagramPropertiesEditorDockWidget::setDiagram(Diagram *diagram)
 void DiagramPropertiesEditorDockWidget::selectionChanged()
 {
 	if (!m_diagram) {
+		return;
+	}
+		//P&ID fork (step 9b-2e): the symbol being placed, whatever is
+		//selected; never in the Electric profile
+	if (Element *pending = PidPlacingWidget::wanted(m_diagram)) {
+		showPlacing(pending);
 		return;
 	}
 		//P&ID fork (step 9b-2e): the next pipe, while a tool draws pipes or
@@ -150,4 +157,20 @@ void DiagramPropertiesEditorDockWidget::showNextPipe()
 		clear();
 	}
 	addEditor(new PidNextPipeWidget(project, this));
+}
+
+/**
+	@brief DiagramPropertiesEditorDockWidget::showPlacing
+	See the declaration
+*/
+void DiagramPropertiesEditorDockWidget::showPlacing(Element *pending)
+{
+	if (!editors().isEmpty()) {
+		auto *shown = qobject_cast<PidPlacingWidget *>(editors().first());
+		if (shown && shown->element() == pending) {
+			return;
+		}
+		clear();
+	}
+	addEditor(new PidPlacingWidget(pending, this));
 }

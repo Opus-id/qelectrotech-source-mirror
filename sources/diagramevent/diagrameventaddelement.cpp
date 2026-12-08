@@ -18,6 +18,7 @@
 #include "diagrameventaddelement.h"
 #include "../devicetype/devicetypeplacement.h"
 #include "../ui/devicetypechooser.h"
+#include "../ui/elementtagwidget.h"
 #include "../ui/placelabelpartdialog.h"
 #include <qetproject.h>
 #include <conductorautonumerotation.h>
@@ -32,6 +33,7 @@
 #include <qetgraphicsitem/conductor.h>
 #include <qetgraphicsitem/terminal.h>
 #include <qet.h>
+#include <qetinformation.h>
 #include <autobreakconductor.h>
 #include <connectionsymbols.h>
 #include <diagramcontent.h>
@@ -74,6 +76,14 @@ DiagramEventAddElement::DiagramEventAddElement(ElementsLocation &location, Diagr
 			m_element -> setFlag(QGraphicsItem::ItemIsSelectable, false);
 			m_diagram -> addItem(m_element);
 			m_running = true;
+				//P&ID fork (step 9b-2e): it shows the functional unit of the
+				//next symbol of its project, and follows it
+			followNextUnit();
+			connect(&PidNextPipe::instance(), &PidNextPipe::changed, this, [this](QETProject *project) {
+				if (m_diagram && project == m_diagram->project()) {
+					followNextUnit();
+				}
+			});
 
 			if (!diagram->views().isEmpty()) {
 				const auto qde = QETApp::diagramEditorAncestorOf(diagram->views().at(0));
@@ -414,11 +424,14 @@ void DiagramEventAddElement::init()
 	@brief DiagramEventAddElement::setLike
 	Make the symbol being placed, and every copy dropped from now on, look
 	like @a source: same options (status of works included), same diameters of
-	its nozzles and same rotation. A P&ID symbol whose project has a model of
-	tag also gives its functional unit and train: each copy dropped gets
-	them with the next order (tagLike()).
-	What belongs to the device itself -- its order, label, information -- is
-	not copied.
+	its nozzles and same rotation. A P&ID symbol also gives what its tag
+	section shows (carriedKeys(): its functional unit, train, letters, the
+	code of the item of a valve, the set pressure of a safety valve, what is
+	written beside a bubble), written on the symbol being placed, where the
+	panel shows it and may change it (step 9b-2e); when its project has a
+	model of tag, each copy dropped gets the next order (tagLike()).
+	What belongs to the device itself -- its order, label, the other
+	information -- is not copied.
 */
 void DiagramEventAddElement::setLike(const Element *source)
 {
@@ -437,16 +450,140 @@ void DiagramEventAddElement::setLike(const Element *source)
 	m_like_unlinked = source->unlinkedNozzles();
 	m_element->setUnlinkedNozzles(m_like_unlinked);
 	m_element->setRotation(source->rotation());
-	m_like_unit.clear();
-	m_like_train.clear();
-	m_like_letters.clear();
-	if (!source->pidTagModel().isEmpty())
+		//What the tag section shows of the model, its order left out: on the
+		//symbol which follows the mouse, where the panel shows it and every
+		//copy takes it (step 9b-2e); the unit of the next symbol no more
+	DiagramContext information = m_element->elementInformations();
+	const DiagramContext &model = source->elementInformations();
+	for (const QString &key : carriedKeys(source))
 	{
-		const DiagramContext &information = source->elementInformations();
-		m_like_unit = information.value(PidTag::unitKey()).toString().trimmed();
-		m_like_train = information.value(PidTag::trainKey()).toString().trimmed();
-		m_like_letters = information.value(PidTag::lettersKey()).toString().trimmed();
+		const QString value = model.value(key).toString().trimmed();
+		if (value.isEmpty()) {
+			information.remove(key);
+		} else {
+			information.addValue(key, value);
+		}
 	}
+	m_element->setElementInformations(information);
+}
+
+/**
+	@brief DiagramEventAddElement::placing
+	See the declaration
+*/
+DiagramEventAddElement *DiagramEventAddElement::placing(const Element *element)
+{
+	const Diagram *folio = element ? element->diagram() : nullptr;
+	auto *tool = folio ? qobject_cast<DiagramEventAddElement *>(folio->eventInterface()) : nullptr;
+	return tool && tool->isRunning() && tool->m_element == element ? tool : nullptr;
+}
+
+/**
+	@brief DiagramEventAddElement::carriedKeys
+	See the declaration. The letters a valve takes from its bubble are not
+	its own.
+*/
+QStringList DiagramEventAddElement::carriedKeys(const Element *element)
+{
+	QStringList keys = ElementTagWidget::shownKeys(element);
+	keys.removeAll(PidTag::orderKey());
+	keys.removeAll(PidTag::loopLettersKey());
+	return keys;
+}
+
+/**
+	@brief DiagramEventAddElement::tuneOptions
+	See the declaration
+*/
+void DiagramEventAddElement::tuneOptions(const ElementOptions::Choices &choices)
+{
+	if (!m_element) {
+		return;
+	}
+	m_element->setOptionChoices(m_element->elementData().m_options.withoutHidden(choices));
+	m_like_choices = m_element->optionChoices();
+	m_tuned_options = true;
+}
+
+/**
+	@brief DiagramEventAddElement::tuneTag
+	See the declaration
+*/
+void DiagramEventAddElement::tuneTag(const DiagramContext &information)
+{
+	if (!m_element) {
+		return;
+	}
+	const auto unit = [this]() {
+		return m_element->elementInformations().value(PidTag::unitKey()).toString().trimmed();
+	};
+	const QString before = unit();
+	m_element->setElementInformations(information);
+	const QString after = unit();
+		//A "Create similar": the unit of its series only
+	if (m_like || after == before || !m_diagram || !m_diagram->project()) {
+		return;
+	}
+		//Known as given before the setting says it changed (followNextUnit())
+	m_given_unit = after;
+	PidNextPipe::Setting next = PidNextPipe::of(m_diagram->project());
+	if (next.unit != after) {
+		next.unit = after;
+		PidNextPipe::set(m_diagram->project(), next);
+	}
+}
+
+/**
+	@brief DiagramEventAddElement::tuneNozzles
+	See the declaration. In the order ChangeNozzleDiametersCommand gives them.
+*/
+void DiagramEventAddElement::tuneNozzles(const NozzleDiameters &diameters,
+										 const NozzleConnections &connections,
+										 const NozzleMarks &marks, const NozzleLinks &unlinked)
+{
+	if (!m_element) {
+		return;
+	}
+	m_element->setNozzleMarks(marks);
+	m_element->setNozzleConnections(connections);
+	m_element->setNozzleDiameters(diameters);
+	m_element->setUnlinkedNozzles(unlinked);
+	m_like_nozzles = diameters;
+	m_like_connections = connections;
+	m_like_marks = marks;
+	m_like_unlinked = unlinked;
+}
+
+/**
+	@brief DiagramEventAddElement::followNextUnit
+	The symbol which follows the mouse takes the functional unit of the next
+	symbol of its project (PidNextPipe, step 9b-2a), when a model of tag of
+	its project labels it and it has no unit of its own, and follows that
+	setting while it has the unit it was given: the panel shows the unit the
+	copies take (step 9b-2e). Not in a "Create similar", whose copies take
+	the unit of their model.
+*/
+void DiagramEventAddElement::followNextUnit()
+{
+	if (m_like || !m_element || !m_diagram || !m_diagram->project()
+		|| m_element->pidTagModel().isEmpty()) {
+		return;
+	}
+	DiagramContext information = m_element->elementInformations();
+	if (information.value(PidTag::unitKey()).toString().trimmed() != m_given_unit) {
+		return;
+	}
+	const QString unit = PidNextPipe::of(m_diagram->project()).unit;
+	if (unit == m_given_unit) {
+		return;
+	}
+	if (unit.isEmpty()) {
+		information.remove(PidTag::unitKey());
+	} else {
+		information.addValue(PidTag::unitKey(), unit);
+	}
+	m_given_unit = unit;
+	m_element->setElementInformations(information);
 }
 
 /**
@@ -460,24 +597,27 @@ void DiagramEventAddElement::setLike(const Element *source)
 */
 void DiagramEventAddElement::tagLike(const QList<Element *> &elements) const
 {
-	if (m_like_unit.isEmpty()) {
+	if (!m_like || !m_element) {
 		return;
 	}
+	const DiagramContext model = m_element->elementInformations();
+	const QString unit = model.value(PidTag::unitKey()).toString().trimmed();
+	if (unit.isEmpty()) {
+		return;
+	}
+	const QString model_train = model.value(PidTag::trainKey()).toString().trimmed();
 	QList<Element *> tagged;
 	for (Element *element : elements)
 	{
 		if (!element || element->pidTagModel().isEmpty()) {
 			continue;
 		}
-		QString train = m_like_train;
+		QString train = model_train;
 		if (train.isEmpty() && PidTag::zeroForNoTrain(element)) {
 			train = QStringLiteral("0");
 		}
 		DiagramContext information = element->elementInformations();
-		information.addValue(PidTag::unitKey(), m_like_unit);
-		if (!m_like_letters.isEmpty()) {
-			information.addValue(PidTag::lettersKey(), m_like_letters);
-		}
+		information.addValue(PidTag::unitKey(), unit);
 		information.addValue(PidTag::trainKey(), train);
 		information.addValue(PidTag::orderKey(), QString());
 		element->setElementInformations(information);
@@ -487,32 +627,59 @@ void DiagramEventAddElement::tagLike(const QList<Element *> &elements) const
 }
 
 /**
-	@brief DiagramEventAddElement::giveNextUnit
-	Give @p elements, just dropped on the folio, the functional unit set in
-	the "P&ID data" toolbar for their project (PidNextPipe, step 9b-2a):
-	those a model of tag of their project labels, and which have no unit of
-	their own; their label made again, as the panel does, nothing numbered
-	(the numbers come with "Number"). Not for a "Create similar", whose
-	copies take the unit of their model (tagLike()); never for a paste.
+	@brief DiagramEventAddElement::carryTag
+	Give @p elements, just dropped on the folio, what the tag section shows
+	of the symbol which follows the mouse (carriedKeys()), where it is
+	filled: the functional unit of the next symbol of the project (PidNextPipe,
+	step 9b-2a; followNextUnit()), what the panel set (step 9b-2e), what a
+	"Create similar" took from its model. Their label is made again, nothing
+	numbered: the numbers come with "Number", or with tagLike(). What is
+	written beside a bubble, and under a safety valve, gets its text, as the
+	tag section places it. Never for a paste.
 */
-void DiagramEventAddElement::giveNextUnit(const QList<Element *> &elements) const
+void DiagramEventAddElement::carryTag(const QList<Element *> &elements) const
 {
-	if (m_like || !m_diagram || !m_diagram->project()) {
+	if (!m_element) {
 		return;
 	}
-	const QString unit = PidNextPipe::of(m_diagram->project()).unit;
-	if (unit.isEmpty()) {
+	const QStringList keys = carriedKeys(m_element);
+	if (keys.isEmpty()) {
 		return;
 	}
+	const DiagramContext model = m_element->elementInformations();
 	for (Element *element : elements)
 	{
-		if (!element || element->pidTagModel().isEmpty()
-			|| !element->elementInformations().value(PidTag::unitKey()).toString().trimmed().isEmpty()) {
+		if (!element) {
 			continue;
 		}
 		DiagramContext information = element->elementInformations();
-		information.addValue(PidTag::unitKey(), unit);
-		element->setElementInformations(element->withPidLabel(information));
+		bool changed = false;
+		for (const QString &key : keys)
+		{
+			const QString value = model.value(key).toString().trimmed();
+			if (!value.isEmpty() && information.value(key).toString() != value) {
+				information.addValue(key, value);
+				changed = true;
+			}
+		}
+		if (!changed) {
+			continue;
+		}
+		element->setElementInformations(information);
+		QStringList texts;
+		for (const QString &key : ElementTagWidget::besideKeys()) {
+			if (!information.value(key).toString().isEmpty()) {
+				texts << key;
+			}
+		}
+		if (!information.value(QETInformation::PID_SET_PRESSURE).toString().isEmpty()) {
+			texts << QETInformation::PID_SAFETY_TEXT;
+		}
+		for (const QString &key : std::as_const(texts)) {
+			if (!element->showsInformationText(key)) {
+				element->addDynamicTextItem(element->newPidText(key));
+			}
+		}
 	}
 }
 
@@ -632,8 +799,9 @@ Element *DiagramEventAddElement::createElement() const
 		return nullptr;
 	}
 		//A copy like another keeps its choices, those at their default
-		//too: only a symbol placed new takes the defaults of the project
-	if (m_like) {
+		//too, as one whose options were set in the panel (step 9b-2e): only
+		//a symbol placed new takes the defaults of the project
+	if (m_like || m_tuned_options) {
 		element->setOptionChoices(m_like_choices);
 	} else {
 		element->takeOptionDefaults(m_diagram->project()->pidCodification());
@@ -753,11 +921,12 @@ void DiagramEventAddElement::addElement()
 		m_placed(element, undo_object);
 	else
 		element->setUpFormula(true, undo_object);
-		//After the numbering of QElectroTech: a P&ID tag makes the label
-		//(a "Create similar" only: nothing without a model); otherwise the
-		//unit set in the "P&ID data" toolbar (step 9b-2a)
+		//After the numbering of QElectroTech: what the tag section shows of
+		//the symbol being placed, the unit of the next symbol with it (steps
+		//9b-2a, 9b-2e); then a P&ID tag makes the label (a "Create similar"
+		//only: nothing without a model)
+	carryTag({element});
 	tagLike({element});
-	giveNextUnit({element});
 
 	m_diagram -> undoStack().push(undo_object);
 	element->freezeNewAddedElement();
@@ -937,10 +1106,10 @@ void DiagramEventAddElement::addElements(const QList<QPointF> &positions)
 
 	for (Element *element : std::as_const(added))
 		element->setUpFormula(true, undo_object);
-		//P&ID tags from left to right, then from top to bottom; otherwise
-		//the unit set in the "P&ID data" toolbar (step 9b-2a)
+		//What the tag section shows of the symbol being placed (steps 9b-2a,
+		//9b-2e); then P&ID tags from left to right, then from top to bottom
+	carryTag(added);
 	tagLike(added);
-	giveNextUnit(added);
 	m_diagram->undoStack().push(undo_object);
 	for (Element *element : std::as_const(added))
 		element->freezeNewAddedElement();

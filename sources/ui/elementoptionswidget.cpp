@@ -18,6 +18,7 @@
 #include "elementoptionswidget.h"
 
 #include "../diagram.h"
+#include "../diagramevent/diagrameventaddelement.h"
 #include "../factory/elementpicturefactory.h"
 #include "../piddataoptions.h"
 #include "../pidstatus.h"
@@ -163,8 +164,12 @@ void ElementOptionsWidget::buildTypeList()
 		m_type->addItem(location.name());
 	}
 	m_type->setCurrentIndex(int(m_types.indexOf(current)));
-	m_type->setEnabled(others);
-	m_type->setToolTip(PidToolTip::wrapped(others
+		//The symbol being placed is not swapped here (step 9b-2e)
+	const bool placing = DiagramEventAddElement::placing(m_element);
+	m_type->setEnabled(others && !placing);
+	m_type->setToolTip(PidToolTip::wrapped(placing
+		? tr("The type of the symbol being placed.")
+		: others
 		? tr("The type of the element: another symbol of its folder, of the same size and "
 			 "with the same terminals, can replace it. Its place, its tag and what is connected "
 			 "to it stay. Undo: Ctrl+Z.")
@@ -295,7 +300,8 @@ QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
 */
 void ElementOptionsWidget::typePicked(int index)
 {
-	if (!m_element || index < 0 || index >= m_types.size()) {
+	if (!m_element || index < 0 || index >= m_types.size()
+		|| DiagramEventAddElement::placing(m_element)) {
 		return;
 	}
 	const ElementsLocation location = m_types.at(index);
@@ -464,6 +470,12 @@ QUndoCommand *ElementOptionsWidget::associatedUndo() const
 void ElementOptionsWidget::apply()
 {
 	if (!m_element || !m_element->diagram()) {
+		return;
+	}
+		//The symbol being placed: set as it is, for every copy, no undo
+		//(step 9b-2e)
+	if (DiagramEventAddElement *tool = DiagramEventAddElement::placing(m_element)) {
+		tool->tuneOptions(chosen());
 		return;
 	}
 	if (QUndoCommand *undo = associatedUndo()) {

@@ -9221,6 +9221,10 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <source>The unit of %1, the nearest symbol of the line which has one</source>
         <translation>L&apos;unité de %1, le symbole le plus proche sur la ligne qui en a une</translation>
     </message>
+    <message>
+        <source>The order is given by &quot;Number&quot;, once the symbol is placed.</source>
+        <translation>L&apos;ordre est donné par « Numéroter », une fois le symbole posé.</translation>
+    </message>
 </context>
 <context>
     <name>ElementOptionsWidget</name>
@@ -9264,6 +9268,10 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
             <numerusform>Changer une option de %n élément</numerusform>
             <numerusform>Changer une option de %n éléments</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>The type of the symbol being placed.</source>
+        <translation>Le type du symbole en cours de pose.</translation>
     </message>
 </context>
 <context>
@@ -43256,6 +43264,21 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
     <message>
         <source>The next pipe as a new line is drawn, with its designation when the project has a model for it. A pipe drawn on a line which exists keeps the data of that line first.</source>
         <translation>La prochaine tuyauterie telle qu&apos;une ligne nouvelle est dessinée, avec sa désignation si le projet a un modèle pour elle. Une tuyauterie tracée sur une ligne existante garde d&apos;abord les données de cette ligne.</translation>
+    </message>
+</context>
+<context>
+    <name>PidPlacingWidget</name>
+    <message>
+        <source>Symbol to place: %1</source>
+        <translation>Symbole à poser : %1</translation>
+    </message>
+    <message>
+        <source>Symbol to place</source>
+        <translation>Symbole à poser</translation>
+    </message>
+    <message>
+        <source>What every symbol placed from now on takes, until the tool ends (Escape, right click). The same symbol picked again starts from the defaults of the project.</source>
+        <translation>Ce que prend chaque symbole posé à partir de maintenant, jusqu&apos;à la fin de l&apos;outil (Échap, clic droit). Le même symbole repris ensuite repart des valeurs par défaut du projet.</translation>
     </message>
 </context>
 </TS>

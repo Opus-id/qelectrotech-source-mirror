@@ -28,6 +28,7 @@
 
 #include <functional>
 
+class DiagramContext;
 class Element;
 class QGraphicsLineItem;
 class QGraphicsPathItem;
@@ -44,6 +45,16 @@ class QUndoCommand;
 	drag (corners, T-junctions, folio reports); see
 	AutoConnect::dragPlacements(). Without automatic connections the copies
 	are joined once, with ordinary wires.
+
+	P&ID fork (step 9b-2e): the panel of the selection shows the symbol
+	being placed (PidPlacingWidget), whose sections set it through tune*():
+	written on the symbol which follows the mouse, without undo and without
+	the project knowing, then taken by every copy dropped until the tool
+	ends. What the tag section shows goes with it, the order left out
+	(carriedKeys()): a copy is numbered by "Number", or by a "Create
+	similar". The symbol which follows the mouse shows the functional unit of
+	the next symbol (PidNextPipe) and follows it; a unit set in the panel is
+	that setting, but in a "Create similar", whose series alone takes it.
 */
 class DiagramEventAddElement : public DiagramEventInterface
 {
@@ -70,6 +81,27 @@ class DiagramEventAddElement : public DiagramEventInterface
 		void placeOnce(std::function<void(Element *, QUndoCommand *)> placed)
 		{ m_placed = std::move(placed); }
 
+			/// The tool which runs on the folio of @p element and whose
+			/// symbol following the mouse is @p element; nullptr for any
+			/// other symbol (step 9b-2e)
+		static DiagramEventAddElement *placing(const Element *element);
+			/// The keys of the information of @p element every copy takes
+			/// from the symbol being placed: what its tag section shows
+			/// (ElementTagWidget::shownKeys()), the order left out
+		static QStringList carriedKeys(const Element *element);
+			/// The symbol being placed and every copy dropped from now on
+			/// take the options @p choices, those the others hide left out;
+			/// no undo (step 9b-2e)
+		void tuneOptions(const ElementOptions::Choices &choices);
+			/// ... the information @p information: its functional unit,
+			/// when it changes, is the one of the next symbol of the
+			/// project (PidNextPipe), but in a "Create similar"
+		void tuneTag(const DiagramContext &information);
+			/// ... the sizes, connections and marks of nozzles, and the
+			/// links undone of their tab
+		void tuneNozzles(const NozzleDiameters &diameters, const NozzleConnections &connections,
+						 const NozzleMarks &marks, const NozzleLinks &unlinked);
+
 	private:
 		bool buildElement();
 		Element *createElement() const;
@@ -78,9 +110,13 @@ class DiagramEventAddElement : public DiagramEventInterface
 		void endDrag();
 		void addElements(const QList<QPointF> &positions);
 		void tagLike(const QList<Element *> &elements) const;
-			/// The functional unit set in the "P&ID data" toolbar given to
-			/// @p elements just placed (step 9b-2a): see the definition
-		void giveNextUnit(const QList<Element *> &elements) const;
+			/// What the tag section shows of the symbol being placed given
+			/// to @p elements just placed, nothing numbered (steps 9b-2a,
+			/// 9b-2e): see the definition
+		void carryTag(const QList<Element *> &elements) const;
+			/// The symbol being placed takes the functional unit of the
+			/// next symbol of its project: see the definition
+		void followNextUnit();
 			/// The mirror on the folio a key gives the symbol being placed:
 			/// 0 none, 1 horizontal (M), 2 vertical (F); none for a symbol
 			/// which is not of a P&ID
@@ -97,25 +133,27 @@ class DiagramEventAddElement : public DiagramEventInterface
 		Element *m_element;
 		QString m_integrate_path;
 			/// Every copy is like another symbol (setLike()): it takes its
-			/// options, not the defaults of the project
+			/// options, not the defaults of the project, and is numbered
 		bool m_like = false;
-			/// Options (and status) every copy takes, see setLike()
+			/// The options were set in the panel (tuneOptions()): every copy
+			/// takes them, not the defaults of the project
+		bool m_tuned_options = false;
+			/// Options (and status) every copy takes, see setLike() and
+			/// tuneOptions()
 		ElementOptions::Choices m_like_choices;
-			/// Diameters of nozzles every copy takes, see setLike()
+			/// Diameters of nozzles every copy takes, see setLike() and
+			/// tuneNozzles()
 		NozzleDiameters m_like_nozzles;
-			/// Connections of nozzles every copy takes, see setLike()
+			/// Connections of nozzles every copy takes
 		NozzleConnections m_like_connections;
-			/// Choices of the marks of nozzles every copy takes, see setLike()
+			/// Choices of the marks of nozzles every copy takes
 		NozzleMarks m_like_marks;
-			/// Links of the tab of the nozzles undone in every copy, see
-			/// setLike()
+			/// Links of the tab of the nozzles undone in every copy
 		NozzleLinks m_like_unlinked;
-			/// Functional unit, train and letters (an instrument) of the
-			/// P&ID tag every copy takes, with the next order (see
-			/// setLike()); none when m_like_unit is empty
-		QString m_like_unit;
-		QString m_like_train;
-		QString m_like_letters;
+			/// The functional unit the symbol being placed was given from
+			/// the next symbol of its project (followNextUnit()): it follows
+			/// that setting while it has this one
+		QString m_given_unit;
 		QPointer<QStatusBar> m_status_bar;
 		std::function<void(Element *, QUndoCommand *)> m_placed;
 

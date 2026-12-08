@@ -21,6 +21,7 @@
 #include <PropertiesEditor/propertieseditordockwidget.h>
 
 class Diagram;
+class Element;
 
 class DiagramPropertiesEditorDockWidget : public PropertiesEditorDockWidget
 {
@@ -50,6 +51,10 @@ class DiagramPropertiesEditorDockWidget : public PropertiesEditorDockWidget
 			/// P&ID fork (step 9b-2e): the panel "Next pipe", kept when
 			/// it is shown already
 		void showNextPipe();
+			/// P&ID fork (step 9b-2e): the panel "Symbol to place" of
+			/// @p pending, the symbol which follows the mouse, kept when it
+			/// shows this symbol already
+		void showPlacing(Element *pending);
 
 	private:
 		Diagram *m_diagram;

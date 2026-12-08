@@ -18,6 +18,7 @@
 #include "elementnozzleswidget.h"
 
 #include "../diagram.h"
+#include "../diagramevent/diagrameventaddelement.h"
 #include "../pidcodification.h"
 #include "../pidtooltip.h"
 #include "../properties/terminaldata.h"
@@ -1118,6 +1119,13 @@ QToolButton *ElementNozzlesWidget::followButtonFor(const QString &name) const
 void ElementNozzlesWidget::apply()
 {
 	if (!m_element || !m_element->diagram()) {
+		return;
+	}
+		//The symbol being placed: set as it is, for every copy, no undo; no
+		//pipe joins it yet (step 9b-2e)
+	if (DiagramEventAddElement *tool = DiagramEventAddElement::placing(m_element)) {
+		tool->tuneNozzles(chosen(), chosenConnections(), chosenMarks(), chosenUnlinked());
+		m_typed.clear();
 		return;
 	}
 	if (QUndoCommand *undo = associatedUndo()) {

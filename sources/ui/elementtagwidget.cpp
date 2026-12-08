@@ -19,6 +19,7 @@
 
 #include <autoNum/elementautonumschemecommand.h>
 #include <diagram.h>
+#include <diagramevent/diagrameventaddelement.h>
 #include <pidcodification.h>
 #include <piddataoptions.h>
 #include <pidtag.h>
@@ -656,6 +657,16 @@ void ElementTagWidget::updateUi()
 	for (QWidget *field : std::initializer_list<QWidget *>{m_unit, m_train, m_order}) {
 		field->setEnabled(!bubble);
 	}
+		//The symbol being placed has no order: its copies are numbered once
+		//placed (step 9b-2e)
+	const bool placing = DiagramEventAddElement::placing(m_element);
+	if (placing) {
+		const QString numbered_later = PidToolTip::wrapped(
+					tr("The order is given by \"Number\", once the symbol is placed."));
+		m_order->setEnabled(false);
+		m_order->setToolTip(numbered_later);
+		m_next->setToolTip(numbered_later);
+	}
 	m_loop->setVisible(bubble);
 	if (bubble) {
 		const QString bubble_label = bubble->elementInformations().value(QETInformation::ELMT_LABEL)
@@ -664,7 +675,7 @@ void ElementTagWidget::updateUi()
 						   "are those of the bubble. Letters typed stop that.")
 						.arg(bubble_label.isEmpty() ? PidTag::identifier(bubble) : bubble_label));
 	}
-	m_next->setEnabled(!m_element->pidTagModel().isEmpty() && !bubble);
+	m_next->setEnabled(!m_element->pidTagModel().isEmpty() && !bubble && !placing);
 	showLabel(information);
 }
 
@@ -678,7 +689,9 @@ void ElementTagWidget::updateUi()
 */
 void ElementTagWidget::fillOrder(bool asked)
 {
-	if (!m_element || m_element->pidTagModel().isEmpty()) {
+		//Never the symbol being placed: its copies are numbered by "Number"
+	if (!m_element || m_element->pidTagModel().isEmpty()
+		|| DiagramEventAddElement::placing(m_element)) {
 		return;
 	}
 	const QString unit = unitCode();
@@ -720,14 +733,13 @@ void ElementTagWidget::keyFieldDone()
 }
 
 /**
-	@brief ElementTagWidget::associatedUndo
-	@return the change of the information of the element, or nullptr when
-	the fields are those it has
+	@brief ElementTagWidget::written
+	See the declaration
 */
-QUndoCommand *ElementTagWidget::associatedUndo() const
+DiagramContext ElementTagWidget::written() const
 {
 	if (!m_element) {
-		return nullptr;
+		return DiagramContext();
 	}
 	const DiagramContext old_information = m_element->elementInformations();
 	DiagramContext new_information = edited();
@@ -739,6 +751,21 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 			new_information.remove(key);
 		}
 	}
+	return new_information;
+}
+
+/**
+	@brief ElementTagWidget::associatedUndo
+	@return the change of the information of the element, or nullptr when
+	the fields are those it has
+*/
+QUndoCommand *ElementTagWidget::associatedUndo() const
+{
+	if (!m_element) {
+		return nullptr;
+	}
+	const DiagramContext old_information = m_element->elementInformations();
+	const DiagramContext new_information = written();
 	if (new_information == old_information) {
 		return nullptr;
 	}
@@ -780,6 +807,12 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 void ElementTagWidget::apply()
 {
 	if (!m_element || !m_element->diagram()) {
+		return;
+	}
+		//The symbol being placed: written as it is, for every copy, no undo
+		//and no text placed on it (step 9b-2e)
+	if (DiagramEventAddElement *tool = DiagramEventAddElement::placing(m_element)) {
+		tool->tuneTag(written());
 		return;
 	}
 	if (QUndoCommand *undo = associatedUndo()) {

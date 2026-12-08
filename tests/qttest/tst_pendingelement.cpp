@@ -241,8 +241,10 @@ class tst_pendingelement : public QObject
 			QVERIFY(view->startSimilarPlacement(model));
 			Element *pending = diagram->pendingElement();
 			QVERIFY(pending);
-				//the symbol that follows the mouse has no tag: it would count
-			QVERIFY(!PidTag::hasFields(pending->elementInformations()));
+				//the symbol that follows the mouse shows the unit of its model
+				//(step 9b-2e), never an order: it would count
+			QCOMPARE(pending->elementInformations().value(PidTag::unitKey()).toString(), QStringLiteral("U01"));
+			QVERIFY(pending->elementInformations().value(PidTag::orderKey()).toString().isEmpty());
 
 				//Each copy is told apart when it is dropped, not by where it
 				//stands: the view may scroll between two clicks

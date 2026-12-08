@@ -63,6 +63,11 @@ class QETProject;
 	train 0, so that all tags have as many digits (PidTag::zeroForNoTrain()).
 	When the project writes trains in letters, the train is one letter, in
 	capitals, and a 0 written before reads as none (step 10-g-bis).
+
+	The symbol being placed (step 9b-2e, DiagramEventAddElement::placing()):
+	its fields are written on it as they are, for every copy dropped, with no
+	undo and no text placed on it; its order is greyed, never filled: a copy
+	is numbered once placed.
 */
 class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 {
@@ -99,6 +104,9 @@ class ElementTagWidget : public AbstractElementPropertiesEditorWidget
 			/// The information of the element with the fields of the tab and
 			/// the label they make
 		DiagramContext edited() const;
+			/// edited(), a field left empty which the element has not left
+			/// out: what apply() gives the element
+		DiagramContext written() const;
 
 		QComboBox *unitField() const { return m_unit; }
 		QComboBox *lettersField() const { return m_letters; }
