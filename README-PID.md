@@ -891,10 +891,13 @@ line.*
 - **Letters drawn with lines stay readable**: a line, a polygon, an arc, an
   ellipse or a rectangle of a symbol may carry `readable="x,y"`, a pivot in
   the coordinates of the symbol (the M of a motor: the centre of its
-  circle). An element that mirrors or turns its symbol draws these parts
-  upright and unmirrored about the pivot, which goes where the symbol puts
-  it: always, whatever the project does with the texts of turned symbols.
-  The parts of one pivot make one letter. The DXF export writes them as
+  circle). An element that mirrors or turns its symbol never mirrors these
+  parts, and draws them as a vertical text is, about the pivot, which goes
+  where the symbol puts it: level when the symbol lies or is upside down,
+  read from bottom to top when it stands. Always, whatever the project
+  does with the texts of turned symbols. The parts of one pivot make one
+  letter; the shape that carries it and the arrow of a variation are not
+  marked, they follow the symbol. The DXF export writes them as
   drawn (such a symbol, once turned or mirrored, is written in full, not as
   a block); the element editor keeps the attribute and draws the part as
   it is. Lines, unlike a text, come out the same in every export and on
@@ -1121,7 +1124,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, a part | `show_if` | `option=value,value`, conditions separated by `;` | always drawn | the part belongs to some values |
 | `.elmt`, `<options>`, an `<option>` | `show_if` | as for a part, on the other options | always offered | the option is offered only with some values of the others (a handwheel with an automatic actuator) |
 | `.elmt`, a part | `line-cap`, `line-join` in `style` | `round`, `flat` / `miter`, `round`, `bevel` | square ends, default corners | not the default |
-| `.elmt`, a part (line, polygon, arc, ellipse, rectangle) | `readable` | `x,y`: a pivot, in the coordinates of the symbol | the part follows its symbol | the part is a stroke of a letter: it stays upright and unmirrored about the pivot when an element mirrors or turns the symbol |
+| `.elmt`, a part (line, polygon, arc, ellipse, rectangle) | `readable` | `x,y`: a pivot, in the coordinates of the symbol | the part follows its symbol | the part is a stroke of a letter: about the pivot, it is never mirrored, and it is drawn level when the symbol lies or is upside down, read from bottom to top when it stands |
 | `.elmt`, `<dynamic_text>` | `<info_name>` `pid_tag_id`, `pid_tag_rest` | the identifier of the tag; the tag without it (read when drawn, never saved) | — | a text of the symbol shows a part of its tag (instrument bubble) |
 | `.elmt`, `<terminal>` | `medium` | `pipe`, `signal` | `electrical` | not electrical |
 | `.elmt`, `<terminal>` | `show_if` | as for a part | always shown, takes lines | the terminal belongs to some values |
