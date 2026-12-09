@@ -50,6 +50,7 @@ namespace QET {
 		extern QIcon PipeDesignation;
 		extern QIcon PipeMatch;
 		extern QIcon PipeApply;
+		extern QIcon PipeBubble;
 		extern QIcon Cancel;
 		extern QIcon ChainBroken;
 		extern QIcon ChainLinked;

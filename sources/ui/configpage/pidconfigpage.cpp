@@ -1174,11 +1174,13 @@ void PidConfigPage::initLayout()
 									 "on a pipe too. None: the tool asks for a nozzle. A process "
 									 "connection drawn from or to a free end closes the line with the "
 									 "blind flange. \"Correct\" on a diamond of two sizes inserts the "
-									 "reducer."), tools_box);
+									 "reducer. The tool \"Linked bubble\" places the bubble, and the "
+									 "instrument tap on a pipe clicked."), tools_box);
 	tools_help->setWordWrap(true);
 	tools_layout->addWidget(tools_help);
 	auto *tools_form = new QFormLayout();
-	const QStringList role_names{tr("Free end:"), tr("Tee:"), tr("Blind flange:"), tr("Reducer:")};
+	const QStringList role_names{tr("Free end:"), tr("Tee:"), tr("Blind flange:"), tr("Reducer:"),
+								 tr("Bubble:"), tr("Instrument tap:")};
 	const QStringList &roles = PidCodification::toolSymbolRoles();
 	for (int i = 0 ; i < roles.size() ; ++i) {
 		auto *row = new QHBoxLayout();

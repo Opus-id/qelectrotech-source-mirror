@@ -43,6 +43,7 @@ namespace QET {
 		QIcon PipeDesignation;
 		QIcon PipeMatch;
 		QIcon PipeApply;
+		QIcon PipeBubble;
 		QIcon Cancel;
 		QIcon ChainBroken;
 		QIcon ChainLinked;
@@ -458,6 +459,7 @@ void QET::Icons::initIcons()
 	PipeDesignation     = QIcon::fromTheme("pipe-designation");
 	PipeMatch           = QIcon::fromTheme("pipe-match");
 	PipeApply           = QIcon::fromTheme("pipe-apply");
+	PipeBubble          = QIcon::fromTheme("pipe-bubble");
 	Cancel             = QIcon::fromTheme("item-cancel");
 	ChainBroken         = QIcon::fromTheme("chain-broken");
 	ChainLinked         = QIcon::fromTheme("chain-linked");

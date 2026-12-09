@@ -181,6 +181,7 @@ private slots:
 		const QStringList ids = DiagramToolbarSettings::defaultIds(QStringLiteral("pid"));
 		QCOMPARE(ids, (QStringList{QStringLiteral("diagrameditor.add_pipe"),
 					   QStringLiteral("diagrameditor.add_pipe_designation"),
+					   QStringLiteral("diagrameditor.add_linked_bubble"),
 					   DiagramToolbarSettings::separatorId(),
 					   QStringLiteral("diagrameditor.add_pipe_match"),
 					   QStringLiteral("diagrameditor.add_pipe_apply"),
@@ -193,6 +194,7 @@ private slots:
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_designation")));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_match")));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_apply")));
+		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_linked_bubble")));
 	}
 
 		/// The revision cloud and the review note are drawn like the

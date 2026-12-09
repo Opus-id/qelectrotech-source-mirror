@@ -266,9 +266,11 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			//their designations; the selection of the pipes by size, of the
 			//symbols by family; the data of the next pipe taken from a pipe,
 			//or given to one (step 9b-2b); a button for each folder of the
-			//symbols (step 9b-2c)
+			//symbols (step 9b-2c); a bubble linked to what it measures (step
+			//9b-2d)
 		return {QStringLiteral("diagrameditor.add_pipe"),
 			QStringLiteral("diagrameditor.add_pipe_designation"),
+			QStringLiteral("diagrameditor.add_linked_bubble"),
 			sep,
 			QStringLiteral("diagrameditor.add_pipe_match"),
 			QStringLiteral("diagrameditor.add_pipe_apply"),

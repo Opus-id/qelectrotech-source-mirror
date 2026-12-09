@@ -880,15 +880,20 @@ class PidCodification
 			/// the tee of a pipe drawn from or to a pipe (PidTee), the blind
 			/// flange which closes a free end a process connection is drawn
 			/// from or to (PidProcessConnection), the reducer inserted by
-			/// "Correct" on a diamond of two sizes (PidSizeCorrections)
+			/// "Correct" on a diamond of two sizes (PidSizeCorrections); the
+			/// bubble the tool "Linked bubble" places, and the instrument tap it
+			/// puts on a pipe clicked (DiagramEventAddBubble, step 9b-2d)
 		static const QStringList &toolSymbolRoles() {
-			static const QStringList roles{freeEndRole(), teeRole(), blindFlangeRole(), reducerRole()};
+			static const QStringList roles{freeEndRole(), teeRole(), blindFlangeRole(), reducerRole(),
+										   bubbleRole(), instrumentTapRole()};
 			return roles;
 		}
 		static QString freeEndRole() { return QStringLiteral("free_end"); }
 		static QString teeRole() { return QStringLiteral("tee"); }
 		static QString blindFlangeRole() { return QStringLiteral("blind_flange"); }
 		static QString reducerRole() { return QStringLiteral("reducer"); }
+		static QString bubbleRole() { return QStringLiteral("bubble"); }
+		static QString instrumentTapRole() { return QStringLiteral("instrument_tap"); }
 		QString toolSymbol(const QString &role) const { return tool_symbols.value(role); }
 			/// The value a P&ID symbol placed new takes for one of its
 			/// options (ElementOptions), by family of the symbol

@@ -77,6 +77,7 @@
 #include "diagramevent/diagrameventaddpipe.h"
 #include "diagramevent/diagrameventadddesignation.h"
 #include "diagramevent/diagrameventmatchapply.h"
+#include "diagramevent/diagrameventaddbubble.h"
 #include "diagramevent/diagrameventfillet.h"
 #include "diagramevent/diagrameventaddstructurebox.h"
 #include "diagramevent/diagrameventaddrevisioncloud.h"
@@ -2295,6 +2296,8 @@ void QETDiagramEditor::setUpActions()
 		//(the "P&ID data" toolbar)
 	m_match_pipe       = m_add_item_actions_group.addAction(QET::Icons::PipeMatch, tr("Match the P&ID data"));
 	m_apply_pipe       = m_add_item_actions_group.addAction(QET::Icons::PipeApply, tr("Apply the P&ID data"));
+		//P&ID: a bubble linked to what is measured or controlled
+	m_add_bubble       = m_add_item_actions_group.addAction(QET::Icons::PipeBubble, tr("Linked bubble"));
 
 	add_text     ->setStatusTip(tr("Adds a text field to the current sheet"));
 	add_image    ->setStatusTip(tr("Add an image to the current sheet"));
@@ -2318,6 +2321,7 @@ void QETDiagramEditor::setUpActions()
 	m_add_designation->setStatusTip(tr("A click on a pipe writes its designation there; a click on a designation takes it away"));
 	m_match_pipe    ->setStatusTip(tr("A click on a pipe or a symbol: its data become those of the next pipe, in the P&ID data toolbar"));
 	m_apply_pipe    ->setStatusTip(tr("Each click on a pipe or a symbol gives it the values chosen in the P&ID data toolbar, its line following"));
+	m_add_bubble    ->setStatusTip(tr("A click on what is measured or controlled, a click where the bubble goes: the bubble of the project, linked"));
 		//A frame with its own =plant +location: the symbols drawn inside it
 		//take them (see StructureBoxItem)
 	QAction *add_structure_box = m_add_item_actions_group.addAction(QET::Icons::StructureBox, tr("Add a structure box"));
@@ -2352,6 +2356,7 @@ void QETDiagramEditor::setUpActions()
 	m_add_designation->setData(QStringLiteral("pipe_designation"));
 	m_match_pipe    ->setData(QStringLiteral("pipe_match"));
 	m_apply_pipe    ->setData(QStringLiteral("pipe_apply"));
+	m_add_bubble    ->setData(QStringLiteral("linked_bubble"));
 	add_structure_box->setData(QStringLiteral("structure_box"));
 	add_revision_cloud->setData(QStringLiteral("revision_cloud"));
 	add_review_note->setData(QStringLiteral("review_note"));
@@ -2369,6 +2374,7 @@ void QETDiagramEditor::setUpActions()
 	m_add_designation->setCheckable(true);
 	m_match_pipe->setCheckable(true);
 	m_apply_pipe->setCheckable(true);
+	m_add_bubble->setCheckable(true);
 	add_fillet->setCheckable(true);
 	m_add_dimension_linear->setCheckable(true);
 	m_add_dimension_chain->setCheckable(true);
@@ -4382,6 +4388,10 @@ void QETDiagramEditor::addItemGroupTriggered(QAction *action)
 	else if (value == QLatin1String("pipe_apply"))
 	{
 		diagram_event = new DiagramEventMatchApply(d, DiagramEventMatchApply::Mode::Apply);
+	}
+	else if (value == QLatin1String("linked_bubble"))
+	{
+		diagram_event = new DiagramEventAddBubble(d);
 	}
 	else if (value == "fillet")
 		diagram_event = new DiagramEventFillet (d);

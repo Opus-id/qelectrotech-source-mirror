@@ -836,6 +836,10 @@ qet_add_app_test(tst_pidmatchapply tst_pidmatchapply.cpp)
 # folder of the root chosen in the collection panel; a click places what the
 # folder placed last, the arrow lists its symbols.
 qet_add_app_test(tst_pidfamilybuttons tst_pidfamilybuttons.cpp)
+# Step 9b-2d: the tool "Linked bubble" of the "P&ID" toolbar: the bubble of
+# the project placed and linked to what is measured or controlled, in one
+# step; on a pipe, the instrument tap of the project put there first.
+qet_add_app_test(tst_pidbubbletool tst_pidbubbletool.cpp)
 # The mirror of a P&ID symbol on its folio is about its hotspot, on the axis
 # of its line: a valve upside down stays on it. An electrical one keeps its
 # centre.

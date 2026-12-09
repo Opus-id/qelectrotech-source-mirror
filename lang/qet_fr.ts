@@ -19690,6 +19690,18 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <source>Flow arrows, slopes, specification breaks, limits placed on a line. Without a colour, they are drawn in black, never in the colour of their pipe.</source>
         <translation>Flèches de sens, pentes, ruptures de spécification, limites posées sur une ligne. Sans couleur, elles sont dessinées en noir, jamais de la couleur de leur tuyauterie.</translation>
     </message>
+    <message>
+        <source>Bubble:</source>
+        <translation>Bulle :</translation>
+    </message>
+    <message>
+        <source>Instrument tap:</source>
+        <translation>Piquage d&apos;instrument :</translation>
+    </message>
+    <message>
+        <source>With the tool &quot;Draw a pipe&quot;, a click in an empty place starts or ends the pipe on the free end, a click on a pipe on the tee, which is taken into the project; a drag from a nozzle released on a pipe too. None: the tool asks for a nozzle. A process connection drawn from or to a free end closes the line with the blind flange. &quot;Correct&quot; on a diamond of two sizes inserts the reducer. The tool &quot;Linked bubble&quot; places the bubble, and the instrument tap on a pipe clicked.</source>
+        <translation>Avec l&apos;outil « Tracer une tuyauterie », un clic dans un endroit vide commence ou finit la tuyauterie sur l&apos;extrémité libre, un clic sur une tuyauterie sur le Té, importé dans le projet ; de même, un glisser depuis un piquage relâché sur une tuyauterie. Aucun : l&apos;outil demande un piquage. Une liaison au procédé tracée depuis ou vers une extrémité libre ferme la ligne par la bride pleine. « Corriger » sur un losange de deux tailles insère la réduction. L&apos;outil « Bulle reliée » pose la bulle, et le piquage d&apos;instrument sur une tuyauterie cliquée.</translation>
+    </message>
 </context>
 <context>
     <name>SignalMark</name>
@@ -27991,6 +28003,14 @@ Déponter et/ou supprimer les niveaux des bornes concerné afin de pouvoir les s
     <message>
         <source>Each click on a pipe or a symbol gives it the values chosen in the P&amp;ID data toolbar, its line following</source>
         <translation>Chaque clic sur une tuyauterie ou un symbole lui donne les valeurs choisies dans la barre Données P&amp;ID, sa ligne suit</translation>
+    </message>
+    <message>
+        <source>Linked bubble</source>
+        <translation>Bulle reliée</translation>
+    </message>
+    <message>
+        <source>A click on what is measured or controlled, a click where the bubble goes: the bubble of the project, linked</source>
+        <translation>Un clic sur ce qui est mesuré ou commandé, un clic là où va la bulle : la bulle du projet, reliée</translation>
     </message>
 </context>
 <context>
@@ -43312,6 +43332,94 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
     <message>
         <source>What every symbol placed from now on takes, until the tool ends (Escape, right click). The same symbol picked again starts from the defaults of the project.</source>
         <translation>Ce que prend chaque symbole posé à partir de maintenant, jusqu&apos;à la fin de l&apos;outil (Échap, clic droit). Le même symbole repris ensuite repart des valeurs par défaut du projet.</translation>
+    </message>
+</context>
+<context>
+    <name>DiagramEventAddBubble</name>
+    <message>
+        <source>properties of the project, P&amp;ID, Connections</source>
+        <comment>linked bubble tool</comment>
+        <translation>propriétés du projet, P&amp;ID, Raccords</translation>
+    </message>
+    <message>
+        <source>No instrument tap is set to put on a pipe: choose one (%1).</source>
+        <comment>linked bubble tool</comment>
+        <translation>Aucun piquage d&apos;instrument n&apos;est réglé pour une tuyauterie : en choisir un (%1).</translation>
+    </message>
+    <message>
+        <source>No bubble is set for the tool: choose one (%1).</source>
+        <comment>linked bubble tool</comment>
+        <translation>Aucune bulle n&apos;est réglée pour l&apos;outil : en choisir une (%1).</translation>
+    </message>
+    <message>
+        <source>The instrument tap of the project needs two nozzles facing each other and a signal terminal aside: choose another one (%1).</source>
+        <comment>linked bubble tool</comment>
+        <translation>Le piquage d&apos;instrument du projet doit avoir deux piquages face à face et une borne de signal sur le côté : en choisir un autre (%1).</translation>
+    </message>
+    <message>
+        <source>The bubble of the project needs a signal terminal: choose another one (%1).</source>
+        <comment>linked bubble tool</comment>
+        <translation>La bulle du projet doit avoir une borne de signal : en choisir une autre (%1).</translation>
+    </message>
+    <message>
+        <source>This symbol has no free signal terminal nor free nozzle to link a bubble to.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Ce symbole n&apos;a ni borne de signal libre ni piquage libre où relier une bulle.</translation>
+    </message>
+    <message>
+        <source>No blind flange is set to close a free end: choose one (%1).</source>
+        <comment>linked bubble tool</comment>
+        <translation>Aucune bride pleine n&apos;est réglée pour fermer une extrémité libre : en choisir une (%1).</translation>
+    </message>
+    <message>
+        <source>Nothing here: click on a pipe, a free nozzle, a free end or a free signal terminal.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Rien ici : cliquer sur une tuyauterie, un piquage libre, une extrémité libre ou une borne de signal libre.</translation>
+    </message>
+    <message>
+        <source>A bubble is linked to a pipe, not to a signal line nor to a wire.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Une bulle se relie à une tuyauterie, pas à une ligne de signal ni à un fil.</translation>
+    </message>
+    <message>
+        <source>No room for an instrument tap here: it keeps one step of the grid from the nozzles and the bends. Click further from them.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Pas de place pour un piquage d&apos;instrument ici : il reste à un pas de grille des piquages et des coudes. Cliquer plus loin.</translation>
+    </message>
+    <message>
+        <source>add a linked bubble</source>
+        <comment>undo caption</comment>
+        <translation>ajouter une bulle reliée</translation>
+    </message>
+    <message>
+        <source>Bubble placed, linked to the instrument tap put on the pipe.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Bulle posée, reliée au piquage d&apos;instrument posé sur la tuyauterie.</translation>
+    </message>
+    <message>
+        <source>The bubble could not be linked there.</source>
+        <comment>linked bubble tool</comment>
+        <translation>La bulle n&apos;a pas pu être reliée ici.</translation>
+    </message>
+    <message>
+        <source>Bubble placed, linked to the process.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Bulle posée, reliée au procédé.</translation>
+    </message>
+    <message>
+        <source>Bubble placed, linked by a signal line.</source>
+        <comment>linked bubble tool</comment>
+        <translation>Bulle posée, reliée par une ligne de signal.</translation>
+    </message>
+    <message>
+        <source>Click where the bubble goes; right click: take back; Esc: quit the tool</source>
+        <comment>linked bubble tool</comment>
+        <translation>Cliquer là où va la bulle ; clic droit : reprendre ; Échap : quitter l&apos;outil</translation>
+    </message>
+    <message>
+        <source>Click on what is measured or controlled: a pipe, a free nozzle, a free end or a free signal terminal; right click or Esc: quit the tool</source>
+        <comment>linked bubble tool</comment>
+        <translation>Cliquer sur ce qui est mesuré ou commandé : une tuyauterie, un piquage libre, une extrémité libre ou une borne de signal libre ; clic droit ou Échap : quitter l&apos;outil</translation>
     </message>
 </context>
 </TS>
