@@ -888,6 +888,18 @@ line.*
 - **Ends and corners of lines**: the element editor can draw the ends of a
   line round or flat and its corners round, mitred or bevelled (`line-cap`
   and `line-join` in the style of a part; nothing written for the default).
+- **Letters drawn with lines stay readable**: a line, a polygon, an arc, an
+  ellipse or a rectangle of a symbol may carry `readable="x,y"`, a pivot in
+  the coordinates of the symbol (the M of a motor: the centre of its
+  circle). An element that mirrors or turns its symbol draws these parts
+  upright and unmirrored about the pivot, which goes where the symbol puts
+  it: always, whatever the project does with the texts of turned symbols.
+  The parts of one pivot make one letter. The DXF export writes them as
+  drawn (such a symbol, once turned or mirrored, is written in full, not as
+  a block); the element editor keeps the attribute and draws the part as
+  it is. Lines, unlike a text, come out the same in every export and on
+  every computer. A QElectroTech that does not know the attribute draws the
+  part with its symbol.
 - **Symbols with options**: a symbol may declare options (an `<options>`
   block, each option with named values and a default) and draw some parts
   only for some values (`show_if` attribute). Example: one pump symbol
@@ -1090,7 +1102,7 @@ Every P&ID addition is written only when it is set, so a file without one
 is saved as by master. A name added for the P&ID starts with `pid_`; what
 is inside a `pid_` block keeps short names. `medium` keeps its name, and
 the additions that are not P&ID-only keep plain names (`prefix`,
-`<options>`, `show_if`, `replaces`, `line-cap` / `line-join`,
+`<options>`, `show_if`, `replaces`, `readable`, `line-cap` / `line-join`,
 `<text_leaders>`, the `thinner` and `gap` of `<wire_crossings>`, the
 attributes of a cloud on its `<shape>`). Booleans are `true` /
 `false`.
@@ -1109,6 +1121,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, a part | `show_if` | `option=value,value`, conditions separated by `;` | always drawn | the part belongs to some values |
 | `.elmt`, `<options>`, an `<option>` | `show_if` | as for a part, on the other options | always offered | the option is offered only with some values of the others (a handwheel with an automatic actuator) |
 | `.elmt`, a part | `line-cap`, `line-join` in `style` | `round`, `flat` / `miter`, `round`, `bevel` | square ends, default corners | not the default |
+| `.elmt`, a part (line, polygon, arc, ellipse, rectangle) | `readable` | `x,y`: a pivot, in the coordinates of the symbol | the part follows its symbol | the part is a stroke of a letter: it stays upright and unmirrored about the pivot when an element mirrors or turns the symbol |
 | `.elmt`, `<dynamic_text>` | `<info_name>` `pid_tag_id`, `pid_tag_rest` | the identifier of the tag; the tag without it (read when drawn, never saved) | — | a text of the symbol shows a part of its tag (instrument bubble) |
 | `.elmt`, `<terminal>` | `medium` | `pipe`, `signal` | `electrical` | not electrical |
 | `.elmt`, `<terminal>` | `show_if` | as for a part | always shown, takes lines | the terminal belongs to some values |
