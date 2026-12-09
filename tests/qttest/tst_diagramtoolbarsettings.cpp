@@ -182,6 +182,7 @@ private slots:
 		QCOMPARE(ids, (QStringList{QStringLiteral("diagrameditor.add_pipe"),
 					   QStringLiteral("diagrameditor.add_pipe_designation"),
 					   QStringLiteral("diagrameditor.add_linked_bubble"),
+					   QStringLiteral("diagrameditor.add_line_end"),
 					   DiagramToolbarSettings::separatorId(),
 					   QStringLiteral("diagrameditor.add_pipe_match"),
 					   QStringLiteral("diagrameditor.add_pipe_apply"),
@@ -195,6 +196,7 @@ private slots:
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_match")));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_pipe_apply")));
 		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_linked_bubble")));
+		QVERIFY(!adding.contains(QStringLiteral("diagrameditor.add_line_end")));
 	}
 
 		/// The revision cloud and the review note are drawn like the

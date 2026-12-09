@@ -666,6 +666,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagramevent/diagrameventmatchapply.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddbubble.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddbubble.h
+  ${QET_DIR}/sources/diagramevent/diagrameventaddlineend.cpp
+  ${QET_DIR}/sources/diagramevent/diagrameventaddlineend.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddrevisioncloud.cpp

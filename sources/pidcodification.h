@@ -882,10 +882,22 @@ class PidCodification
 			/// from or to (PidProcessConnection), the reducer inserted by
 			/// "Correct" on a diamond of two sizes (PidSizeCorrections); the
 			/// bubble the tool "Linked bubble" places, and the instrument tap it
-			/// puts on a pipe clicked (DiagramEventAddBubble, step 9b-2d)
+			/// puts on a pipe clicked (DiagramEventAddBubble, step 9b-2d);
+			/// then the line ends of lineEndRoles()
 		static const QStringList &toolSymbolRoles() {
-			static const QStringList roles{freeEndRole(), teeRole(), blindFlangeRole(), reducerRole(),
-										   bubbleRole(), instrumentTapRole()};
+			static const QStringList roles = QStringList{freeEndRole(), teeRole(), blindFlangeRole(),
+														 reducerRole(), bubbleRole(), instrumentTapRole()}
+					+ lineEndRoles();
+			return roles;
+		}
+			/// The symbols the tool "Line end" puts at a free end, in place of
+			/// it (DiagramEventAddLineEnd, step 9b-2d): an arrow, an off-page
+			/// connector, a limit of supply, each as an arrival (_inlet) and
+			/// as a departure (_outlet)
+		static const QStringList &lineEndRoles() {
+			static const QStringList roles{QStringLiteral("arrow_inlet"), QStringLiteral("arrow_outlet"),
+										   QStringLiteral("off_page_inlet"), QStringLiteral("off_page_outlet"),
+										   QStringLiteral("limit_inlet"), QStringLiteral("limit_outlet")};
 			return roles;
 		}
 		static QString freeEndRole() { return QStringLiteral("free_end"); }

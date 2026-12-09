@@ -45,6 +45,7 @@
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFormLayout>
+#include <QHash>
 #include <QGroupBox>
 #include <QMessageBox>
 #include <QHBoxLayout>
@@ -1178,19 +1179,47 @@ void PidConfigPage::initLayout()
 									 "instrument tap on a pipe clicked."), tools_box);
 	tools_help->setWordWrap(true);
 	tools_layout->addWidget(tools_help);
-	auto *tools_form = new QFormLayout();
-	const QStringList role_names{tr("Free end:"), tr("Tee:"), tr("Blind flange:"), tr("Reducer:"),
-								 tr("Bubble:"), tr("Instrument tap:")};
-	const QStringList &roles = PidCodification::toolSymbolRoles();
-	for (int i = 0 ; i < roles.size() ; ++i) {
-		auto *row = new QHBoxLayout();
-		row->addWidget(m_tool_symbols.value(roles.at(i)), 1);
-		row->addWidget(m_choose_tool_symbols.value(roles.at(i)));
-		row->addWidget(m_clear_tool_symbols.value(roles.at(i)));
-		tools_form->addRow(role_names.value(i), row);
-	}
-	tools_layout->addLayout(tools_form);
+	const QHash<QString, QString> role_names{
+		{PidCodification::freeEndRole(), tr("Free end:")},
+		{PidCodification::teeRole(), tr("Tee:")},
+		{PidCodification::blindFlangeRole(), tr("Blind flange:")},
+		{PidCodification::reducerRole(), tr("Reducer:")},
+		{PidCodification::bubbleRole(), tr("Bubble:")},
+		{PidCodification::instrumentTapRole(), tr("Instrument tap:")},
+		{QStringLiteral("arrow_inlet"), tr("Arrow, arrival:")},
+		{QStringLiteral("arrow_outlet"), tr("Arrow, departure:")},
+		{QStringLiteral("off_page_inlet"), tr("Off-page connector, arrival:")},
+		{QStringLiteral("off_page_outlet"), tr("Off-page connector, departure:")},
+		{QStringLiteral("limit_inlet"), tr("Limit of supply, arrival:")},
+		{QStringLiteral("limit_outlet"), tr("Limit of supply, departure:")}};
+	auto formOf = [this, &role_names](bool line_ends) {
+		auto *form = new QFormLayout();
+		for (const QString &role : PidCodification::toolSymbolRoles())
+		{
+			if (PidCodification::lineEndRoles().contains(role) != line_ends) continue;
+			auto *row = new QHBoxLayout();
+			row->addWidget(m_tool_symbols.value(role), 1);
+			row->addWidget(m_choose_tool_symbols.value(role));
+			row->addWidget(m_clear_tool_symbols.value(role));
+			form->addRow(role_names.value(role), row);
+		}
+		return form;
+	};
+	tools_layout->addLayout(formOf(false));
 	connections_layout->addWidget(tools_box);
+
+		//The line ends the tool "Line end" puts in place of a free end
+	auto *ends_box = new QGroupBox(tr("Line ends"), connections_tab);
+	auto *ends_layout = new QVBoxLayout(ends_box);
+	auto *ends_help = new QLabel(tr("The tool \"Line end\" puts one of them in place of a free end "
+									"clicked: an arrival where the line comes in, a departure where it "
+									"goes out, after the direction of flow when it is known, else after "
+									"the way the line was drawn. A kind whose two symbols are not both "
+									"set is not offered."), ends_box);
+	ends_help->setWordWrap(true);
+	ends_layout->addWidget(ends_help);
+	ends_layout->addLayout(formOf(true));
+	connections_layout->addWidget(ends_box);
 
 		//The threads and their DN, fixed in the code: shown, not set
 	auto *threads_box = new QGroupBox(tr("Pipe threads and their DN (EN 10255)"), connections_tab);

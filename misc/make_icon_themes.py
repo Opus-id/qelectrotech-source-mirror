@@ -193,6 +193,7 @@ SVGS = [
     "qet/scalable/pdf-import.svg",
     "qet/scalable/pipe-apply.svg",
     "qet/scalable/pipe-bubble.svg",
+    "qet/scalable/pipe-line-end.svg",
     "qet/scalable/pipe-designation.svg",
     "qet/scalable/pipe-match.svg",
     "qet/scalable/review-note.svg",

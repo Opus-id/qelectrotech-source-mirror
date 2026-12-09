@@ -271,6 +271,7 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 		return {QStringLiteral("diagrameditor.add_pipe"),
 			QStringLiteral("diagrameditor.add_pipe_designation"),
 			QStringLiteral("diagrameditor.add_linked_bubble"),
+			QStringLiteral("diagrameditor.add_line_end"),
 			sep,
 			QStringLiteral("diagrameditor.add_pipe_match"),
 			QStringLiteral("diagrameditor.add_pipe_apply"),

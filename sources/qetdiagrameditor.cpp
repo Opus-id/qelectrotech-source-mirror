@@ -78,6 +78,7 @@
 #include "diagramevent/diagrameventadddesignation.h"
 #include "diagramevent/diagrameventmatchapply.h"
 #include "diagramevent/diagrameventaddbubble.h"
+#include "diagramevent/diagrameventaddlineend.h"
 #include "diagramevent/diagrameventfillet.h"
 #include "diagramevent/diagrameventaddstructurebox.h"
 #include "diagramevent/diagrameventaddrevisioncloud.h"
@@ -2298,6 +2299,9 @@ void QETDiagramEditor::setUpActions()
 	m_apply_pipe       = m_add_item_actions_group.addAction(QET::Icons::PipeApply, tr("Apply the P&ID data"));
 		//P&ID: a bubble linked to what is measured or controlled
 	m_add_bubble       = m_add_item_actions_group.addAction(QET::Icons::PipeBubble, tr("Linked bubble"));
+		//P&ID: an arrow, an off-page connector or a limit of supply in
+		//place of a free end; the arrow of the button chooses the kind
+	m_add_line_end     = m_add_item_actions_group.addAction(QET::Icons::PipeLineEnd, tr("Line end"));
 
 	add_text     ->setStatusTip(tr("Adds a text field to the current sheet"));
 	add_image    ->setStatusTip(tr("Add an image to the current sheet"));
@@ -2322,6 +2326,7 @@ void QETDiagramEditor::setUpActions()
 	m_match_pipe    ->setStatusTip(tr("A click on a pipe or a symbol: its data become those of the next pipe, in the P&ID data toolbar"));
 	m_apply_pipe    ->setStatusTip(tr("Each click on a pipe or a symbol gives it the values chosen in the P&ID data toolbar, its line following"));
 	m_add_bubble    ->setStatusTip(tr("A click on what is measured or controlled, a click where the bubble goes: the bubble of the project, linked"));
+	m_add_line_end  ->setStatusTip(tr("A click on a free end of a line puts there an arrow, an off-page connector or a limit of supply, as an arrival or a departure"));
 		//A frame with its own =plant +location: the symbols drawn inside it
 		//take them (see StructureBoxItem)
 	QAction *add_structure_box = m_add_item_actions_group.addAction(QET::Icons::StructureBox, tr("Add a structure box"));
@@ -2357,6 +2362,7 @@ void QETDiagramEditor::setUpActions()
 	m_match_pipe    ->setData(QStringLiteral("pipe_match"));
 	m_apply_pipe    ->setData(QStringLiteral("pipe_apply"));
 	m_add_bubble    ->setData(QStringLiteral("linked_bubble"));
+	m_add_line_end  ->setData(QStringLiteral("line_end"));
 	add_structure_box->setData(QStringLiteral("structure_box"));
 	add_revision_cloud->setData(QStringLiteral("revision_cloud"));
 	add_review_note->setData(QStringLiteral("review_note"));
@@ -2375,6 +2381,37 @@ void QETDiagramEditor::setUpActions()
 	m_match_pipe->setCheckable(true);
 	m_apply_pipe->setCheckable(true);
 	m_add_bubble->setCheckable(true);
+	m_add_line_end->setCheckable(true);
+		//The kinds the project sets, the last one chosen checked: a choice
+		//is remembered, and given to the tool, running or started
+	auto *line_end_menu = new QMenu(this);
+	connect(line_end_menu, &QMenu::aboutToShow, this, [this, line_end_menu]() {
+		line_end_menu->clear();
+		Diagram *d = currentDiagramView() ? currentDiagramView()->diagram() : nullptr;
+		const DiagramEventAddLineEnd::Kind last = DiagramEventAddLineEnd::lastKind(d);
+		for (DiagramEventAddLineEnd::Kind kind : DiagramEventAddLineEnd::kinds())
+		{
+			if (!DiagramEventAddLineEnd::isSet(d, kind)) continue;
+			QAction *choice = line_end_menu->addAction(DiagramEventAddLineEnd::name(kind));
+			choice->setCheckable(true);
+			choice->setChecked(kind == last);
+			connect(choice, &QAction::triggered, this, [this, kind]() {
+				DiagramEventAddLineEnd::rememberKind(kind);
+				Diagram *folio = currentDiagramView() ? currentDiagramView()->diagram() : nullptr;
+				if (folio && m_add_line_end->isChecked())
+					if (auto *tool = qobject_cast<DiagramEventAddLineEnd *>(folio->eventInterface())) {
+						tool->setKind(kind);
+						return;
+					}
+				m_add_line_end->trigger();
+			});
+		}
+		if (line_end_menu->isEmpty()) {
+			line_end_menu->addAction(tr("No line end is set: properties of the project, P&ID, "
+										"Connections"))->setEnabled(false);
+		}
+	});
+	m_add_line_end->setMenu(line_end_menu);
 	add_fillet->setCheckable(true);
 	m_add_dimension_linear->setCheckable(true);
 	m_add_dimension_chain->setCheckable(true);
@@ -4392,6 +4429,10 @@ void QETDiagramEditor::addItemGroupTriggered(QAction *action)
 	else if (value == QLatin1String("linked_bubble"))
 	{
 		diagram_event = new DiagramEventAddBubble(d);
+	}
+	else if (value == QLatin1String("line_end"))
+	{
+		diagram_event = new DiagramEventAddLineEnd(d, DiagramEventAddLineEnd::lastKind(d));
 	}
 	else if (value == "fillet")
 		diagram_event = new DiagramEventFillet (d);

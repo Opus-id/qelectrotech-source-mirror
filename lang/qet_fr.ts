@@ -19702,6 +19702,38 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <source>With the tool &quot;Draw a pipe&quot;, a click in an empty place starts or ends the pipe on the free end, a click on a pipe on the tee, which is taken into the project; a drag from a nozzle released on a pipe too. None: the tool asks for a nozzle. A process connection drawn from or to a free end closes the line with the blind flange. &quot;Correct&quot; on a diamond of two sizes inserts the reducer. The tool &quot;Linked bubble&quot; places the bubble, and the instrument tap on a pipe clicked.</source>
         <translation>Avec l&apos;outil « Tracer une tuyauterie », un clic dans un endroit vide commence ou finit la tuyauterie sur l&apos;extrémité libre, un clic sur une tuyauterie sur le Té, importé dans le projet ; de même, un glisser depuis un piquage relâché sur une tuyauterie. Aucun : l&apos;outil demande un piquage. Une liaison au procédé tracée depuis ou vers une extrémité libre ferme la ligne par la bride pleine. « Corriger » sur un losange de deux tailles insère la réduction. L&apos;outil « Bulle reliée » pose la bulle, et le piquage d&apos;instrument sur une tuyauterie cliquée.</translation>
     </message>
+    <message>
+        <source>Arrow, arrival:</source>
+        <translation>Flèche, arrivée :</translation>
+    </message>
+    <message>
+        <source>Arrow, departure:</source>
+        <translation>Flèche, départ :</translation>
+    </message>
+    <message>
+        <source>Off-page connector, arrival:</source>
+        <translation>Renvoi de folio, arrivée :</translation>
+    </message>
+    <message>
+        <source>Off-page connector, departure:</source>
+        <translation>Renvoi de folio, départ :</translation>
+    </message>
+    <message>
+        <source>Limit of supply, arrival:</source>
+        <translation>Limite de fourniture, arrivée :</translation>
+    </message>
+    <message>
+        <source>Limit of supply, departure:</source>
+        <translation>Limite de fourniture, départ :</translation>
+    </message>
+    <message>
+        <source>Line ends</source>
+        <translation>Bouts de ligne</translation>
+    </message>
+    <message>
+        <source>The tool &quot;Line end&quot; puts one of them in place of a free end clicked: an arrival where the line comes in, a departure where it goes out, after the direction of flow when it is known, else after the way the line was drawn. A kind whose two symbols are not both set is not offered.</source>
+        <translation>L&apos;outil « Renvoi en bout de ligne » en pose un à la place d&apos;une extrémité libre cliquée : une arrivée là où la ligne entre, un départ là où elle sort, d&apos;après le sens d&apos;écoulement quand il est connu, sinon d&apos;après le tracé. Un genre dont les deux symboles ne sont pas réglés n&apos;est pas proposé.</translation>
+    </message>
 </context>
 <context>
     <name>SignalMark</name>
@@ -28011,6 +28043,18 @@ Déponter et/ou supprimer les niveaux des bornes concerné afin de pouvoir les s
     <message>
         <source>A click on what is measured or controlled, a click where the bubble goes: the bubble of the project, linked</source>
         <translation>Un clic sur ce qui est mesuré ou commandé, un clic là où va la bulle : la bulle du projet, reliée</translation>
+    </message>
+    <message>
+        <source>Line end</source>
+        <translation>Renvoi en bout de ligne</translation>
+    </message>
+    <message>
+        <source>A click on a free end of a line puts there an arrow, an off-page connector or a limit of supply, as an arrival or a departure</source>
+        <translation>Un clic sur une extrémité libre de ligne y pose une flèche, un renvoi de folio ou une limite de fourniture, en arrivée ou en départ</translation>
+    </message>
+    <message>
+        <source>No line end is set: properties of the project, P&amp;ID, Connections</source>
+        <translation>Aucun bout de ligne n&apos;est réglé : propriétés du projet, P&amp;ID, Raccords</translation>
     </message>
 </context>
 <context>
@@ -43420,6 +43464,89 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>Click on what is measured or controlled: a pipe, a free nozzle, a free end or a free signal terminal; right click or Esc: quit the tool</source>
         <comment>linked bubble tool</comment>
         <translation>Cliquer sur ce qui est mesuré ou commandé : une tuyauterie, un piquage libre, une extrémité libre ou une borne de signal libre ; clic droit ou Échap : quitter l&apos;outil</translation>
+    </message>
+</context>
+<context>
+    <name>DiagramEventAddLineEnd</name>
+    <message>
+        <source>properties of the project, P&amp;ID, Connections</source>
+        <comment>line end tool</comment>
+        <translation>propriétés du projet, P&amp;ID, Raccords</translation>
+    </message>
+    <message>
+        <source>Arrow</source>
+        <comment>line end tool</comment>
+        <translation>Flèche</translation>
+    </message>
+    <message>
+        <source>Off-page connector</source>
+        <comment>line end tool</comment>
+        <translation>Renvoi de folio</translation>
+    </message>
+    <message>
+        <source>Limit of supply</source>
+        <comment>line end tool</comment>
+        <translation>Limite de fourniture</translation>
+    </message>
+    <message>
+        <source>No symbol of %1 is set for a departure: choose one (%2).</source>
+        <comment>line end tool</comment>
+        <translation>Aucun symbole de %1 n&apos;est réglé pour un départ : en choisir un (%2).</translation>
+    </message>
+    <message>
+        <source>No symbol of %1 is set for an arrival: choose one (%2).</source>
+        <comment>line end tool</comment>
+        <translation>Aucun symbole de %1 n&apos;est réglé pour une arrivée : en choisir un (%2).</translation>
+    </message>
+    <message>
+        <source>The symbol of %1 of the project is not found: choose another one (%2).</source>
+        <comment>line end tool</comment>
+        <translation>Le symbole de %1 du projet est introuvable : en choisir un autre (%2).</translation>
+    </message>
+    <message>
+        <source>The symbol of %1 of the project needs a nozzle: choose another one (%2).</source>
+        <comment>line end tool</comment>
+        <translation>Le symbole de %1 du projet doit avoir un piquage : en choisir un autre (%2).</translation>
+    </message>
+    <message>
+        <source>put a line end</source>
+        <comment>undo caption</comment>
+        <translation>poser un bout de ligne</translation>
+    </message>
+    <message>
+        <source>The line end could not be put there.</source>
+        <comment>line end tool</comment>
+        <translation>Le bout de ligne n&apos;a pas pu être posé ici.</translation>
+    </message>
+    <message>
+        <source>Line end placed as a departure (%1): the fluid goes out there.</source>
+        <comment>line end tool</comment>
+        <translation>Bout de ligne posé en départ (%1) : le fluide sort ici.</translation>
+    </message>
+    <message>
+        <source>Line end placed as a departure (%1): the line was drawn up to there (no direction of flow known).</source>
+        <comment>line end tool</comment>
+        <translation>Bout de ligne posé en départ (%1) : le tracé s&apos;arrêtait ici (sens d&apos;écoulement inconnu).</translation>
+    </message>
+    <message>
+        <source>Line end placed as an arrival (%1): the fluid comes in there.</source>
+        <comment>line end tool</comment>
+        <translation>Bout de ligne posé en arrivée (%1) : le fluide entre ici.</translation>
+    </message>
+    <message>
+        <source>Line end placed as an arrival (%1): the line was drawn from there (no direction of flow known).</source>
+        <comment>line end tool</comment>
+        <translation>Bout de ligne posé en arrivée (%1) : le tracé partait d&apos;ici (sens d&apos;écoulement inconnu).</translation>
+    </message>
+    <message>
+        <source>Nothing here: click on a free end of a line.</source>
+        <comment>line end tool</comment>
+        <translation>Rien ici : cliquer sur une extrémité libre de ligne.</translation>
+    </message>
+    <message>
+        <source>%1: click on a free end of a line; the arrow of the button: another kind; right click or Esc: quit the tool</source>
+        <comment>line end tool</comment>
+        <translation>%1 : cliquer sur une extrémité libre de ligne ; flèche du bouton : un autre genre ; clic droit ou Échap : quitter l&apos;outil</translation>
     </message>
 </context>
 </TS>
