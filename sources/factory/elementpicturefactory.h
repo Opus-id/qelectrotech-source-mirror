@@ -45,6 +45,21 @@ class QGraphicsSimpleTextItem;
 class ElementPictureFactory
 {
 	public :
+			/// The parts of a drawing kept readable about the same pivot
+			/// (attribute readable="x,y" of a line, a polygon, an arc...):
+			/// the strokes of a letter, which stays upright and unmirrored
+			/// where the element that turns or mirrors its symbol puts the
+			/// pivot. The lists are those of primitives.
+		struct readable_parts
+		{
+			QPointF m_pivot;
+			QList<QLineF> m_lines;
+			QList<QRectF> m_rectangles;
+			QList<QRectF> m_circles;
+			QList<QVector<QPointF>> m_polygons;
+			QList<QVector<qreal>> m_arcs;
+		};
+
 		struct primitives
 		{
 			QList<QLineF> m_lines;
@@ -53,6 +68,9 @@ class ElementPictureFactory
 			QList<QVector<QPointF>> m_polygons;
 			QList<QVector<qreal>> m_arcs;
 			QList<QGraphicsSimpleTextItem*> m_texts;
+				/// The parts kept readable, by pivot, as the symbol has
+				/// them; they are in none of the lists above
+			QList<readable_parts> m_readable;
 		};
 		
 		
@@ -147,9 +165,19 @@ class ElementPictureFactory
 						 const Choices &choices = Choices(), qreal thin_px = 0,
 						 const QColor &color = QColor(), qreal iso_px_per_mm = 0);
 		void getReadablePictures(const ElementsLocation &location, const QTransform &texts_transform,
+								 const QTransform &parts_transform,
 								 QPicture &picture, QPicture &low_picture,
 								 const Choices &choices = Choices(), qreal thin_px = 0,
 								 const QColor &color = QColor(), qreal iso_px_per_mm = 0);
+			/// Whether the symbol at @p location has a part kept readable
+			/// (attribute readable="x,y", see readable_parts), whatever its
+			/// options draw
+		bool hasReadableParts(const ElementsLocation &location);
+			/// The pivot the part @p part of a drawing is kept readable
+			/// about, if it is: a line, a rectangle, an ellipse, a circle,
+			/// an arc or a polygon whose attribute readable is "x,y". A
+			/// text has its own rule (getReadablePictures()).
+		static bool readablePivot(const QDomElement &part, QPointF &pivot);
 		QPixmap pixmap(const ElementsLocation &location, const Choices &choices = Choices());
 			/// The side of the square thumbnail of every P&ID symbol, framed
 			/// on what it draws (pixmap()): one size for all, so that the
@@ -189,12 +217,15 @@ class ElementPictureFactory
 		static QUuid colourKey(const QUuid &key, const QColor &color);
 		static QUuid keyFor(const ElementsLocation &location, qreal thin_px, const QColor &color,
 							const Choices &choices = Choices(), qreal iso_px_per_mm = 0);
-		static int readableKey(const QTransform &texts_transform);
+		static int readableKey(const QTransform &texts_transform,
+							   const QTransform &parts_transform = QTransform());
 		bool build(const ElementsLocation &location, QPicture *picture=nullptr, QPicture *low_picture=nullptr,
 				   const QTransform &texts_transform=QTransform(), const Choices &choices = Choices(),
-				   qreal thin_px=0, const QColor &color=QColor(), qreal iso_px_per_mm=0);
+				   qreal thin_px=0, const QColor &color=QColor(), qreal iso_px_per_mm=0,
+				   const QTransform &parts_transform=QTransform());
 		void dropKey(const QUuid &uuid);
 		void parseElement(const QDomElement &dom, QPainter &painter, primitives &prim) const;
+		void parsePart   (const QDomElement &dom, QPainter &painter, primitives &prim) const;
 		void parseLine   (const QDomElement &dom, QPainter &painter, primitives &prim) const;
 		void parseRect   (const QDomElement &dom, QPainter &painter, primitives &prim) const;
 		void parseEllipse(const QDomElement &dom, QPainter &painter, primitives &prim) const;
@@ -218,6 +249,11 @@ class ElementPictureFactory
 		QHash<QPair<QUuid, int>, QPicture> m_readable_low_pictures_H;
 			/// What build() undoes on each text, read by parseText()
 		QTransform m_build_texts_undo;
+			/// What build() undoes on each part kept readable, about its
+			/// pivot: read by parseElement()
+		QTransform m_build_parts_undo;
+			/// See hasReadableParts(), by cacheKey(); emptied by dropCache()
+		QHash<QUuid, bool> m_has_readable_parts_H;
 			/// See inkChoice(), for the drawing being built
 		QColor m_build_ink;
 			/// The drawing being built is that of a P&ID symbol (pid_family)

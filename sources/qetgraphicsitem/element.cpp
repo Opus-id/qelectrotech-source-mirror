@@ -603,6 +603,25 @@ QTransform Element::symbolTextsTransform() const
 }
 
 /**
+	@brief Element::symbolPartsTransform
+	@return what this element does to the parts of its symbol kept readable
+	(attribute readable="x,y": the strokes of a letter), which the drawing
+	undoes about their pivot (updateSymbolPictures()): its mirrors and its
+	turn, always, whatever the project does with the texts of turned
+	symbols. The identity for a symbol without such a part, which is drawn
+	as it always was.
+*/
+QTransform Element::symbolPartsTransform() const
+{
+	if ((!isMirrored() && orientation() == 0)
+		|| !ElementPictureFactory::instance()->hasReadableParts(m_location)) {
+		return QTransform();
+	}
+		//QTransform's product applies its left operand first
+	return mirrorTransform() * QTransform().rotate(orientation() * 90);
+}
+
+/**
 	@brief Element::updateThinWeight
 	Draw the thin line weight of the symbol 0.18 mm (as many pixels as the
 	module M of the project says) when the folio belongs to a project drawn
@@ -652,11 +671,14 @@ void Element::updateSymbolPictures(bool force)
 		terminal->updateLabelPlace();
 	}
 	const QTransform transform = symbolTextsTransform();
-	if (transform.isIdentity())
+		//The parts marked readable never follow the mirrors nor the turn
+	const QTransform parts_transform = symbolPartsTransform();
+	if (transform.isIdentity() && parts_transform.isIdentity())
 	{
-		if (!m_readable_transform.isIdentity())
+		if (!m_readable_transform.isIdentity() || !m_readable_parts_transform.isIdentity())
 		{
 			m_readable_transform = QTransform();
+			m_readable_parts_transform = QTransform();
 			m_readable_picture = QPicture();
 			m_readable_low_zoom_picture = QPicture();
 			updateDrawnRect();
@@ -664,15 +686,18 @@ void Element::updateSymbolPictures(bool force)
 		}
 		return;
 	}
-	if (transform == m_readable_transform && !force)
+	if (transform == m_readable_transform && parts_transform == m_readable_parts_transform
+		&& !force)
 		return;
 
 	m_readable_transform = transform;
+	m_readable_parts_transform = parts_transform;
 	m_readable_picture = QPicture();
 	m_readable_low_zoom_picture = QPicture();
 	ElementPictureFactory::instance()->getReadablePictures(
 				m_location,
 				transform,
+				parts_transform,
 				m_readable_picture,
 				m_readable_low_zoom_picture,
 				inkedChoices(m_data.m_options, m_data.m_pid_family),
@@ -1721,7 +1746,8 @@ void Element::paint(
 	if (m_takes_conductor_color)
 		updateConductorPicture();
 
-	const bool readable = !m_readable_transform.isIdentity();
+	const bool readable = !m_readable_transform.isIdentity()
+			|| !m_readable_parts_transform.isIdentity();
 	const QPicture &picture = readable ? m_readable_picture : m_picture;
 	const QPicture &low_zoom_picture = readable ? m_readable_low_zoom_picture
 												: m_low_zoom_picture;

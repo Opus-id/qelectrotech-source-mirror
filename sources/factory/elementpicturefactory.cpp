@@ -264,8 +264,18 @@ void ElementPictureFactory::getPictures(const ElementsLocation &location, QPictu
 	only the texts differ: each one is drawn so that, once the element has
 	applied @p texts_transform, its box lands where the element puts it but
 	its letters read as they do in the symbol itself.
+	The parts of the drawing kept readable (attribute readable="x,y", the
+	strokes of a letter: readable_parts) are drawn in the same way about
+	their pivot, for @p parts_transform: once the element has applied it,
+	the pivot lands where the element puts it and the strokes are around
+	it as they are in the symbol itself.
 	@param location
 	@param texts_transform : the mirrors, then the turn, of the element
+	that its texts do not follow (the turn only when the project keeps
+	them horizontal)
+	@param parts_transform : the mirrors, then the turn, of the element,
+	which its parts kept readable never follow; the identity for a symbol
+	without any
 	@param picture
 	@param low_picture
 	@param choices : the options chosen, see getPictures()
@@ -273,6 +283,7 @@ void ElementPictureFactory::getPictures(const ElementsLocation &location, QPictu
 */
 void ElementPictureFactory::getReadablePictures(const ElementsLocation &location,
 												const QTransform &texts_transform,
+												const QTransform &parts_transform,
 												QPicture &picture,
 												QPicture &low_picture,
 												const Choices &choices,
@@ -280,16 +291,16 @@ void ElementPictureFactory::getReadablePictures(const ElementsLocation &location
 												const QColor &color,
 												qreal iso_px_per_mm)
 {
-	if(!location.exist() || texts_transform.isIdentity()) {
+	if(!location.exist() || (texts_transform.isIdentity() && parts_transform.isIdentity())) {
 		return;
 	}
 
 	const QUuid uuid = keyFor(location, thin_px, color, choices, iso_px_per_mm);
-	const QPair<QUuid, int> key(uuid, readableKey(texts_transform));
+	const QPair<QUuid, int> key(uuid, readableKey(texts_transform, parts_transform));
 
 	if(!m_readable_pictures_H.contains(key)
 	   && !build(location, nullptr, nullptr, texts_transform, choices, thin_px, color,
-				 iso_px_per_mm)) {
+				 iso_px_per_mm, parts_transform)) {
 		return;
 	}
 	picture = m_readable_pictures_H.value(key);
@@ -299,13 +310,73 @@ void ElementPictureFactory::getReadablePictures(const ElementsLocation &location
 /**
 	@brief ElementPictureFactory::readableKey
 	@param texts_transform : mirrors and quarter turns only
-	@return a number for @p texts_transform, the same for the same one
+	@param parts_transform : mirrors and quarter turns only
+	@return a number for the two transforms, the same for the same ones
 */
-int ElementPictureFactory::readableKey(const QTransform &texts_transform)
+int ElementPictureFactory::readableKey(const QTransform &texts_transform,
+									   const QTransform &parts_transform)
 {
 	auto digit = [](qreal value) {return qRound(value) + 1;}; // -1, 0 or 1
-	return ((digit(texts_transform.m11()) * 3 + digit(texts_transform.m12())) * 3
-			+ digit(texts_transform.m21())) * 3 + digit(texts_transform.m22());
+	auto number = [&digit](const QTransform &transform) { // 0 to 80
+		return ((digit(transform.m11()) * 3 + digit(transform.m12())) * 3
+				+ digit(transform.m21())) * 3 + digit(transform.m22());
+	};
+	return number(texts_transform) * 81 + number(parts_transform);
+}
+
+/**
+	@brief ElementPictureFactory::readablePivot
+	See the declaration
+*/
+bool ElementPictureFactory::readablePivot(const QDomElement &part, QPointF &pivot)
+{
+	if (!part.hasAttribute(QStringLiteral("readable"))) {
+		return false;
+	}
+	const QString tag = part.tagName();
+	if (tag != QLatin1String("line") && tag != QLatin1String("rect")
+		&& tag != QLatin1String("ellipse") && tag != QLatin1String("circle")
+		&& tag != QLatin1String("arc") && tag != QLatin1String("polygon")) {
+		return false;
+	}
+	const QStringList xy = part.attribute(QStringLiteral("readable")).split(QLatin1Char(','));
+	if (xy.size() != 2) {
+		return false;
+	}
+	bool x_ok = false, y_ok = false;
+	const qreal x = xy.at(0).trimmed().toDouble(&x_ok);
+	const qreal y = xy.at(1).trimmed().toDouble(&y_ok);
+	if (!x_ok || !y_ok) {
+		return false;
+	}
+	pivot = QPointF(x, y);
+	return true;
+}
+
+/**
+	@brief ElementPictureFactory::hasReadableParts
+	See the declaration. Kept by symbol: asked each time an element turns
+	or mirrors.
+*/
+bool ElementPictureFactory::hasReadableParts(const ElementsLocation &location)
+{
+	const QUuid key = cacheKey(location);
+	const auto kept = m_has_readable_parts_H.constFind(key);
+	if (kept != m_has_readable_parts_H.constEnd()) {
+		return kept.value();
+	}
+	if (!location.exist()) {
+		return false;
+	}
+	bool has = false;
+	const QDomElement description = location.xml().firstChildElement(QStringLiteral("description"));
+	for (QDomElement part = description.firstChildElement() ; !part.isNull() && !has ;
+		 part = part.nextSiblingElement()) {
+		QPointF pivot;
+		has = readablePivot(part, pivot);
+	}
+	m_has_readable_parts_H.insert(key, has);
+	return has;
 }
 
 /**
@@ -327,6 +398,7 @@ void ElementPictureFactory::dropCache(const ElementsLocation &location)
 	const QUuid uuid = cacheKey(location);
 		//Few, and kept by text: all read again
 	m_option_parts_rects.clear();
+	m_has_readable_parts_H.remove(uuid);
 		//The drawings of the same symbol with options chosen too
 	const QList<QUuid> option_keys = m_option_keys.values(uuid);
 	m_option_keys.remove(uuid);
@@ -657,9 +729,12 @@ QRectF ElementPictureFactory::optionPartsRect(const ElementsLocation &location, 
 	if null, this function create a QPicture for normal and low zoom,
 	draw on it and store it in m_pictures_H and m_low_pictures_H
 	(m_readable_pictures_H and m_readable_low_pictures_H if
-	@p texts_transform is not the identity)
+	@p texts_transform or @p parts_transform is not the identity)
 	@param texts_transform : what an element does to the texts of its
 	symbol, which the drawing undoes, see getReadablePictures()
+	@param parts_transform : what an element does to the parts of its
+	symbol kept readable, which the drawing undoes about their pivot, see
+	getReadablePictures()
 	@return
 */
 bool ElementPictureFactory::build(const ElementsLocation &location,
@@ -669,7 +744,8 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 				  const Choices &choices,
 				  qreal thin_px,
 				  const QColor &color,
-				  qreal iso_px_per_mm)
+				  qreal iso_px_per_mm,
+				  const QTransform &parts_transform)
 {
 	QDomElement dom = location.xml();
 		//The parts drawn for these options, the defaults where none is chosen
@@ -738,6 +814,11 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 	low_painter.setPen(tmp);
 
 	m_build_texts_undo = texts_transform.inverted();
+		//Mirrors and quarter turns only: exact, so that a part kept
+		//readable is drawn at the very place it has in the symbol
+	const QTransform parts_undo = parts_transform.inverted();
+	m_build_parts_undo = QTransform(qRound(parts_undo.m11()), qRound(parts_undo.m12()),
+									qRound(parts_undo.m21()), qRound(parts_undo.m22()), 0, 0);
 	m_build_ink = QColor(choices.value(inkChoice()));
 	m_build_pid = dom.hasAttribute(QStringLiteral("pid_family"));
 	m_build_thin_px = thin_px;
@@ -812,6 +893,7 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 	painter.end();
 	low_painter.end();
 	m_build_texts_undo = QTransform();
+	m_build_parts_undo = QTransform();
 	m_build_ink = QColor();
 	m_build_pid = false;
 	qDeleteAll(low_primitives.m_texts);
@@ -829,11 +911,11 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 	}
 	const auto uuid_ = keyFor(location, thin_px, m_build_color, choices, iso_px_per_mm);
 	m_build_color = QColor();
-	if (!texts_transform.isIdentity()) {
+	if (!texts_transform.isIdentity() || !parts_transform.isIdentity()) {
 			//The primitives are those of the plain drawing, already kept
 			//by the build of that one
 		qDeleteAll(primitives_.m_texts);
-		const QPair<QUuid, int> key(uuid_, readableKey(texts_transform));
+		const QPair<QUuid, int> key(uuid_, readableKey(texts_transform, parts_transform));
 		if (!picture) {
 			m_readable_pictures_H.insert(key, pic);
 		}
@@ -864,7 +946,52 @@ bool ElementPictureFactory::build(const ElementsLocation &location,
 	return true;
 }
 
+/**
+	@brief ElementPictureFactory::parseElement
+	Draw the part @p dom of a drawing with @p painter and add what it
+	draws to @p prim.
+	A part kept readable (readablePivot(): a stroke of a letter) is drawn
+	so that it stays upright and unmirrored once the element has mirrored
+	and turned its symbol: what build() undoes (m_build_parts_undo) is
+	undone on it first, about its pivot, so the pivot still ends up where
+	the element puts it and the part is around it as in the symbol itself.
+	It goes to the readable parts of @p prim, as the symbol has it.
+*/
 void ElementPictureFactory::parseElement(const QDomElement &dom, QPainter &painter, primitives &prim) const
+{
+	QPointF pivot;
+	if (!readablePivot(dom, pivot)) {
+		parsePart(dom, painter, prim);
+		return;
+	}
+
+	primitives part;
+	painter.save();
+	if (!m_build_parts_undo.isIdentity()) {
+		painter.setTransform(QTransform::fromTranslate(-pivot.x(), -pivot.y())
+							 * m_build_parts_undo
+							 * QTransform::fromTranslate(pivot.x(), pivot.y()),
+							 true);
+	}
+	parsePart(dom, painter, part);
+	painter.restore();
+
+	auto group = std::find_if(prim.m_readable.begin(), prim.m_readable.end(),
+							  [&pivot](const readable_parts &parts) { return parts.m_pivot == pivot; });
+	if (group == prim.m_readable.end()) {
+		readable_parts parts;
+		parts.m_pivot = pivot;
+		prim.m_readable.append(parts);
+		group = prim.m_readable.end() - 1;
+	}
+	group->m_lines += part.m_lines;
+	group->m_rectangles += part.m_rectangles;
+	group->m_circles += part.m_circles;
+	group->m_polygons += part.m_polygons;
+	group->m_arcs += part.m_arcs;
+}
+
+void ElementPictureFactory::parsePart(const QDomElement &dom, QPainter &painter, primitives &prim) const
 {
 		 if (dom.tagName() == "line")    (parseLine   (dom, painter, prim));
 	else if (dom.tagName() == "rect")    (parseRect   (dom, painter, prim));

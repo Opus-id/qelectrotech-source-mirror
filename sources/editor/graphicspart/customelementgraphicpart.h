@@ -344,6 +344,14 @@ class CustomElementGraphicPart : public QGraphicsObject, public CustomElementPar
 		QString showIf() const {return m_show_if;}
 		void setShowIf(const QString &show_if) {m_show_if = show_if;}
 
+			//The pivot "x,y" this part is kept readable about on a folio,
+			//as its readable attribute says it (a stroke of a letter, see
+			//ElementPictureFactory::readablePivot()); empty: the part
+			//follows its symbol. Kept as read and saved with the styles,
+			//see stylesToXml(); the editor draws the part as it is.
+		QString readable() const {return m_readable;}
+		void setReadable(const QString &readable) {m_readable = readable;}
+
 	protected:
 		void stylesToXml  (QDomElement &) const;
 		void stylesFromXml(const QDomElement &);
@@ -364,6 +372,7 @@ class CustomElementGraphicPart : public QGraphicsObject, public CustomElementPar
 	private:
 		QUuid m_uuid = QUuid::createUuid();
 		QString m_show_if;
+		QString m_readable;
 		LineStyle _linestyle;
 		LineWeight _lineweight;
 		LineCap _linecap;

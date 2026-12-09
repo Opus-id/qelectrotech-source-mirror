@@ -3091,6 +3091,10 @@ qet_add_app_test(tst_newprojectkind tst_newprojectkind.cpp)
 qet_add_app_test(tst_uprighttexts tst_uprighttexts.cpp)
 target_compile_definitions(tst_uprighttexts PRIVATE
   QET_ELEMENTS_DIR="${QET_DIR}/elements")
+# The parts of a symbol kept readable (readable="x,y": the strokes of a
+# letter) stay upright and unmirrored about their pivot when an element
+# mirrors or turns its symbol: drawing, DXF export, element editor.
+qet_add_app_test(tst_readableparts tst_readableparts.cpp)
 
 # What the status bar says an item of a folio is: a symbol with its label
 # and name, a text of a symbol, a free text, a wire, a shape...

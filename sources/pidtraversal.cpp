@@ -81,47 +81,56 @@ PidTraversal::Outline PidTraversal::outline(const ElementPictureFactory::primiti
 											const QTransform &to_folio)
 {
 	Outline outline;
-	for (const QLineF &line : drawing.m_lines) {
-		outline.strokes << QPolygonF({to_folio.map(line.p1()), to_folio.map(line.p2())});
-	}
-	for (const QRectF &rect : drawing.m_rectangles) {
-		const QPolygonF polygon = to_folio.map(QPolygonF(rect));
-		outline.areas << polygon;
-		outline.strokes << polygon;
-	}
-	for (const QRectF &rect : drawing.m_circles) {
-		QPainterPath path;
-		path.addEllipse(rect);
-		addClosed(outline, path, to_folio);
-	}
-	for (const QVector<QPointF> &points : drawing.m_polygons)
+		//The parts kept readable (the strokes of a letter, inside the
+		//shape that carries it) are taken where the symbol has them
+	const auto add = [&outline, &to_folio](const auto &parts)
 	{
-		if (points.size() < 2) {
-			continue;
+		for (const QLineF &line : parts.m_lines) {
+			outline.strokes << QPolygonF({to_folio.map(line.p1()), to_folio.map(line.p2())});
 		}
-		const QPolygonF polygon = to_folio.map(QPolygonF(points));
-			//A closed polygon has its first point again at its end
-			//(ElementPictureFactory::parsePolygon())
-		if (points.size() > 3 && points.first() == points.last()) {
+		for (const QRectF &rect : parts.m_rectangles) {
+			const QPolygonF polygon = to_folio.map(QPolygonF(rect));
 			outline.areas << polygon;
+			outline.strokes << polygon;
 		}
-		outline.strokes << polygon;
-	}
-	for (const QVector<qreal> &arc : drawing.m_arcs)
-	{
-		if (arc.size() < 6) {
-			continue;
-		}
-		const QRectF rect(arc.at(0), arc.at(1), arc.at(2), arc.at(3));
-		QPainterPath path;
-		if (qAbs(arc.at(5)) >= 360) {
+		for (const QRectF &rect : parts.m_circles) {
+			QPainterPath path;
 			path.addEllipse(rect);
 			addClosed(outline, path, to_folio);
-		} else {
-			path.arcMoveTo(rect, arc.at(4));
-			path.arcTo(rect, arc.at(4), arc.at(5));
-			outline.strokes << path.toSubpathPolygons(to_folio);
 		}
+		for (const QVector<QPointF> &points : parts.m_polygons)
+		{
+			if (points.size() < 2) {
+				continue;
+			}
+			const QPolygonF polygon = to_folio.map(QPolygonF(points));
+				//A closed polygon has its first point again at its end
+				//(ElementPictureFactory::parsePolygon())
+			if (points.size() > 3 && points.first() == points.last()) {
+				outline.areas << polygon;
+			}
+			outline.strokes << polygon;
+		}
+		for (const QVector<qreal> &arc : parts.m_arcs)
+		{
+			if (arc.size() < 6) {
+				continue;
+			}
+			const QRectF rect(arc.at(0), arc.at(1), arc.at(2), arc.at(3));
+			QPainterPath path;
+			if (qAbs(arc.at(5)) >= 360) {
+				path.addEllipse(rect);
+				addClosed(outline, path, to_folio);
+			} else {
+				path.arcMoveTo(rect, arc.at(4));
+				path.arcTo(rect, arc.at(4), arc.at(5));
+				outline.strokes << path.toSubpathPolygons(to_folio);
+			}
+		}
+	};
+	add(drawing);
+	for (const ElementPictureFactory::readable_parts &parts : drawing.m_readable) {
+		add(parts);
 	}
 	for (const QPolygonF &stroke : std::as_const(outline.strokes)) {
 		outline.rect = outline.rect.united(stroke.boundingRect());

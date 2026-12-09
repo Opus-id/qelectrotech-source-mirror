@@ -549,6 +549,9 @@ void CustomElementGraphicPart::stylesToXml(QDomElement &qde) const
 		//Only on a part drawn for some options of the symbol
 	if (!m_show_if.isEmpty())
 		qde.setAttribute(QStringLiteral("show_if"), m_show_if);
+		//Only on a part kept readable on a folio (a stroke of a letter)
+	if (!m_readable.isEmpty())
+		qde.setAttribute(QStringLiteral("readable"), m_readable);
 }
 
 
@@ -568,6 +571,7 @@ void CustomElementGraphicPart::stylesFromXml(const QDomElement &qde)
 		m_uuid = uuid;
 	}
 	m_show_if = qde.attribute(QStringLiteral("show_if"));
+	m_readable = qde.attribute(QStringLiteral("readable"));
 
 		//Get the list of pair style/value
 	QStringList styles = qde.attribute("style").split(";", Qt::SkipEmptyParts);

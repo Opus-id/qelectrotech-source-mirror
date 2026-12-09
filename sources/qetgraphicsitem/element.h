@@ -605,6 +605,7 @@ class Element : public QetGraphicsItem
 		QTransform mirrorTransform() const;
 		bool hasUprightSymbolTexts() const;
 		QTransform symbolTextsTransform() const;
+		QTransform symbolPartsTransform() const;
 		void updateSymbolPictures(bool force = false);
 		void updateThinWeight();
 		bool thinWeightInMm() const {return m_thin_px > 0;}
@@ -880,11 +881,14 @@ class Element : public QetGraphicsItem
 	qreal m_iso_px_per_mm = 0;
 	QPicture m_picture;
 	QPicture m_low_zoom_picture;
-		/// The drawing with its texts kept readable, when the symbol's
-		/// mirror or turn would not leave them so (m_readable_transform)
+		/// The drawing with its texts and its parts marked readable kept
+		/// so, when the symbol's mirror or turn would not leave them so
+		/// (m_readable_transform for the texts, m_readable_parts_transform
+		/// for the parts)
 	QPicture m_readable_picture;
 	QPicture m_readable_low_zoom_picture;
 	QTransform m_readable_transform;
+	QTransform m_readable_parts_transform;
 		/// What the drawings cover beyond the symbol's frame, if
 		/// anything: see boundingRect()
 	QRectF m_drawn_rect;

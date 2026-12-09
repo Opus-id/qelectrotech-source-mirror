@@ -53,6 +53,82 @@
 
 namespace {
 	/**
+		Draw the lines, rectangles, circles, polygons and arcs of @a parts
+		(the primitives of a symbol, or those of its parts kept readable
+		about one pivot), as if the symbol were placed at @a elem_pos_x,
+		@a elem_pos_y, turned @a rotation_angle degrees and mirrored about
+		its own axes before that.
+	*/
+	template <typename Parts>
+	void drawStrokes(const QString &file_path, const Parts &parts,
+					 qreal elem_pos_x, qreal elem_pos_y, double rotation_angle,
+					 bool mirror_h, bool mirror_v)
+	{
+		const qreal mirror_x = mirror_h ? -1 : 1;
+		const qreal mirror_y = mirror_v ? -1 : 1;
+		for (QLineF line : parts.m_lines)
+		{
+			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
+			QLineF l = t.map(line);
+			Createdxf::drawLine(file_path, l, 0);
+		}
+
+		for (QRectF rect : parts.m_rectangles)
+		{
+			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
+			QRectF r = t.mapRect(rect);
+			Createdxf::drawRectangle(file_path,r,0);
+		}
+
+		for (QRectF circle_rect : parts.m_circles)
+		{
+			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
+			QPointF c = t.map(QPointF(circle_rect.center().x(),circle_rect.center().y()));
+			Createdxf::drawCircle(file_path,c,circle_rect.width()/2,0);
+		}
+
+		for (QVector<QPointF> polygon : parts.m_polygons)
+		{
+			if (polygon.size() == 0)
+				continue;
+			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
+			QPolygonF poly = t.map(polygon);
+			if(poly.isClosed())
+				Createdxf::drawPolygon(file_path,poly,0);
+			else
+				Createdxf::drawPolyline(file_path,poly,0);
+		}
+
+		// Draw arcs and ellipses
+		for (QVector<qreal> arc : parts.m_arcs)
+		{
+			if (arc.size() == 0)
+				continue;
+			qreal x = (elem_pos_x + arc.at(0));
+			qreal y = (elem_pos_y + arc.at(1));
+			qreal w = arc.at(2);
+			qreal h = arc.at(3);
+			qreal startAngle = arc.at(4);
+			qreal spanAngle = arc .at(5);
+				//In a mirror the arc starts where it ended: an angle a
+				//becomes 180 - a in a horizontal one, -a in a vertical one
+			if (mirror_h)
+			{
+				x = elem_pos_x - arc.at(0) - w;
+				startAngle = 180 - startAngle - spanAngle;
+			}
+			if (mirror_v)
+			{
+				y = elem_pos_y - arc.at(1) - h;
+				startAngle = -startAngle - spanAngle;
+			}
+			QRectF r(x,y,w,h);
+			QPointF hotspot(elem_pos_x,elem_pos_y);
+			Createdxf::drawArcEllipse(file_path, r, startAngle, spanAngle, hotspot, rotation_angle, 0);
+		}
+	}
+
+	/**
 		Draw the drawing of @a elmt's definition: its static texts, lines,
 		rectangles, circles, polygons and arcs, and its terminals when
 		@a draw_terminals, as if it were placed at @a elem_pos_x,
@@ -134,65 +210,26 @@ namespace {
 		}
 
 		Createdxf::layer = symbol_layer;
-		for (QLineF line : primitives.m_lines)
+		drawStrokes(file_path, primitives, elem_pos_x, elem_pos_y, rotation_angle,
+					mirror_h, mirror_v);
+			//A part kept readable (attribute readable="x,y": a stroke of a
+			//letter) follows neither the mirrors nor the turn of a placed
+			//element: it is drawn as the symbol has it, moved to where the
+			//element puts its pivot, as ElementPictureFactory draws it on
+			//the folio
+		for (const ElementPictureFactory::readable_parts &parts : primitives.m_readable)
 		{
-			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
-			QLineF l = t.map(line);
-			Createdxf::drawLine(file_path, l, 0);
-		}
-
-		for (QRectF rect : primitives.m_rectangles)
-		{
-			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
-			QRectF r = t.mapRect(rect);
-			Createdxf::drawRectangle(file_path,r,0);
-		}
-
-		for (QRectF circle_rect : primitives.m_circles)
-		{
-			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
-			QPointF c = t.map(QPointF(circle_rect.center().x(),circle_rect.center().y()));
-			Createdxf::drawCircle(file_path,c,circle_rect.width()/2,0);
-		}
-
-		for (QVector<QPointF> polygon : primitives.m_polygons)
-		{
-			if (polygon.size() == 0)
+			if (!as_placed) {
+				drawStrokes(file_path, parts, elem_pos_x, elem_pos_y, rotation_angle,
+							mirror_h, mirror_v);
 				continue;
-			QTransform t = QTransform().translate(elem_pos_x,elem_pos_y).rotate(rotation_angle).scale(mirror_x, mirror_y);
-			QPolygonF poly = t.map(polygon);
-			if(poly.isClosed())
-				Createdxf::drawPolygon(file_path,poly,0);
-			else
-				Createdxf::drawPolyline(file_path,poly,0);
-		}
-
-		// Draw arcs and ellipses
-		for (QVector<qreal> arc : primitives.m_arcs)
-		{
-			if (arc.size() == 0)
-				continue;
-			qreal x = (elem_pos_x + arc.at(0));
-			qreal y = (elem_pos_y + arc.at(1));
-			qreal w = arc.at(2);
-			qreal h = arc.at(3);
-			qreal startAngle = arc.at(4);
-			qreal spanAngle = arc .at(5);
-				//In a mirror the arc starts where it ended: an angle a
-				//becomes 180 - a in a horizontal one, -a in a vertical one
-			if (mirror_h)
-			{
-				x = elem_pos_x - arc.at(0) - w;
-				startAngle = 180 - startAngle - spanAngle;
 			}
-			if (mirror_v)
-			{
-				y = elem_pos_y - arc.at(1) - h;
-				startAngle = -startAngle - spanAngle;
-			}
-			QRectF r(x,y,w,h);
-			QPointF hotspot(elem_pos_x,elem_pos_y);
-			Createdxf::drawArcEllipse(file_path, r, startAngle, spanAngle, hotspot, rotation_angle, 0);
+			const QPointF pivot = QTransform().rotate(rotation_angle).scale(mirror_x, mirror_y)
+					.map(parts.m_pivot);
+			drawStrokes(file_path, parts,
+						elem_pos_x + pivot.x() - parts.m_pivot.x(),
+						elem_pos_y + pivot.y() - parts.m_pivot.y(),
+						0, false, false);
 		}
 		if (draw_terminals) {
 			Createdxf::layer = (symbol_layer == QLatin1String("0"))
@@ -288,7 +325,18 @@ namespace {
 		return p.m_lines.isEmpty() && p.m_rectangles.isEmpty()
 				&& p.m_circles.isEmpty() && p.m_polygons.isEmpty()
 				&& p.m_arcs.isEmpty() && p.m_texts.isEmpty()
+				&& p.m_readable.isEmpty()
 				&& (!draw_terminals || elmt->terminals().isEmpty());
+	}
+
+		/// @a elmt keeps a text or a part of its symbol readable: these do
+		/// not follow its mirrors or its turn, which an INSERT would apply
+		/// to them (Element::symbolTextsTransform(),
+		/// Element::symbolPartsTransform())
+	bool keepsReadable(Element *elmt)
+	{
+		return !elmt -> symbolTextsTransform().isIdentity()
+				|| !elmt -> symbolPartsTransform().isIdentity();
 	}
 }
 
@@ -508,7 +556,7 @@ void DxfExport::write(Diagram *diagram, int width, int height,
 		QSet<QString> used;
 		for (Element *elmt : std::as_const(list_elements)) {
 			const QString key = elmt -> location().toString();
-			if (!elmt -> symbolTextsTransform().isIdentity()
+			if (keepsReadable(elmt)
 				|| block_names.contains(key)
 				|| drawsNothing(elmt, properties.draw_terminals))
 				continue;
@@ -527,11 +575,11 @@ void DxfExport::write(Diagram *diagram, int width, int height,
 			block_models << elmt;
 		}
 	}
-		//A mirrored symbol, or a turned one whose texts stay horizontal,
-		//is drawn in full: an INSERT would mirror or turn its texts too,
-		//which QElectroTech keeps readable
+		//A mirrored symbol, or a turned one whose texts stay horizontal
+		//or which has parts kept readable, is drawn in full: an INSERT
+		//would mirror or turn them too, which QElectroTech keeps readable
 	const auto blockOf = [&block_names](Element *elmt) {
-		return !elmt -> symbolTextsTransform().isIdentity()
+		return keepsReadable(elmt)
 				? QString()
 				: block_names.value(elmt -> location().toString());
 	};
