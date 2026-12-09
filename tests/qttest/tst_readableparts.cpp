@@ -37,9 +37,11 @@
 /**
 	The parts of a symbol kept readable (attribute readable="x,y" of a
 	line, a polygon, an arc...: the strokes of a letter drawn with lines).
-	An element that mirrors or turns its symbol leaves them upright and
-	unmirrored about their pivot, which goes where the element puts it,
-	whatever the project does with the texts of turned symbols. Checked on
+	An element that mirrors or turns its symbol never mirrors them, and
+	draws them level when the symbol lies or is upside down, read from
+	bottom to top when it stands, about their pivot, which goes where the
+	element puts it, whatever the project does with the texts of turned
+	symbols. Checked on
 	the drawing of a placed element, on the primitives, on the DXF export
 	and on what the element editor keeps; a symbol without the attribute
 	is drawn as it always was.
@@ -140,12 +142,21 @@ class tst_readableparts : public QObject
 		return false;
 	}
 
-		// The letter L is drawn upright and unmirrored about @p centre, a
-		// point of the folio: its stem and its foot, and nothing where any
-		// mirror or turn would put them
-	static bool reads(const QImage &image, Element *element, const QPointF &centre)
+		/// @p at, a point about the pivot, turned @p angle degrees clockwise
+	static QPointF turned(const QPointF &at, int angle)
 	{
-		auto at = [&](qreal x, qreal y) { return inked(image, element, centre + QPointF(x, y)); };
+		return QTransform().rotate(angle).map(at);
+	}
+
+		// The letter L is drawn unmirrored about @p centre, a point of the
+		// folio, turned @p angle degrees (0: level; 270: read from bottom
+		// to top): its stem and its foot, and nothing where any mirror or
+		// other turn would put them
+	static bool reads(const QImage &image, Element *element, const QPointF &centre, int angle = 0)
+	{
+		auto at = [&](qreal x, qreal y) {
+			return inked(image, element, centre + turned(QPointF(x, y), angle));
+		};
 		return at(-4, -3) && at(-4, 3) && at(2, 6)
 				&& !at(4, -3) && !at(4, 3) && !at(2, -6) && !at(0, 0);
 	}
@@ -294,17 +305,24 @@ class tst_readableparts : public QObject
 			element->setRotation(angle);
 
 				// the pivot goes where the element puts it, the letter
-				// around it as in the symbol
+				// around it never mirrored: level when the symbol lies or
+				// is upside down, read from bottom to top when it stands
+			const int shown = Element::readablePartsAngle(angle / 90);
+			QCOMPARE(shown, angle == 90 || angle == 270 ? 270 : 0);
 			const QImage image = render(element);
 			const QPointF centre = element->mapToScene(pivot());
-			QVERIFY(reads(image, element, centre));
+			QVERIFY(reads(image, element, centre, shown));
+			QVERIFY(!reads(image, element, centre, shown == 0 ? 270 : 0));
 				// the other parts follow the symbol
 			QVERIFY(inked(image, element, element->mapToScene(QPointF(15, -20))));
 			QVERIFY(inked(image, element, element->mapToScene(QPointF(-15, 20))));
-				// both mirrors and half a turn leave the symbol as it is
+				// drawn as it is when the element leaves the letter so:
+				// neither mirrored nor turned, or turned to read from
+				// bottom to top; both mirrors with half a turn are no
+				// mirror and no turn, with a quarter turn the other one
 			QCOMPARE(element->symbolPartsTransform().isIdentity(),
-					 (!mirror_h && !mirror_v && angle == 0)
-					 || (mirror_h && mirror_v && angle == 180));
+					 (!mirror_h && !mirror_v && (angle == 0 || angle == 270))
+					 || (mirror_h && mirror_v && (angle == 180 || angle == 90)));
 		}
 
 			// back as it was: the plain drawing again
@@ -316,7 +334,9 @@ class tst_readableparts : public QObject
 			Element *element = place(folio, addMarked(project));
 			QVERIFY(element);
 			element->setRotation(90);
-			QVERIFY(reads(render(element), element, element->mapToScene(pivot())));
+			QVERIFY(reads(render(element), element, element->mapToScene(pivot()), 270));
+			element->setRotation(270);
+			QVERIFY(reads(render(element), element, element->mapToScene(pivot()), 270));
 			element->setRotation(0);
 			QVERIFY(element->symbolPartsTransform().isIdentity());
 			QVERIFY(reads(render(element), element, element->mapToScene(pivot())));
@@ -338,11 +358,11 @@ class tst_readableparts : public QObject
 			a->setRotation(90);
 			b->setRotation(270);
 			b->setVerticalMirror(true);
-			QVERIFY(reads(render(a), a, a->mapToScene(pivot())));
-			QVERIFY(reads(render(b), b, b->mapToScene(pivot())));
+			QVERIFY(reads(render(a), a, a->mapToScene(pivot()), 270));
+			QVERIFY(reads(render(b), b, b->mapToScene(pivot()), 270));
 			a->setRotation(180);
 			QVERIFY(reads(render(a), a, a->mapToScene(pivot())));
-			QVERIFY(reads(render(b), b, b->mapToScene(pivot())));
+			QVERIFY(reads(render(b), b, b->mapToScene(pivot()), 270));
 		}
 
 			// without the attribute: the letter turns and mirrors with its
@@ -360,6 +380,9 @@ class tst_readableparts : public QObject
 			QVERIFY(element->symbolPartsTransform().isIdentity());
 			QImage image = render(element);
 			QVERIFY(!reads(image, element, element->mapToScene(pivot())));
+				// read from top to bottom, as the quarter turn leaves it
+			QVERIFY(!reads(image, element, element->mapToScene(pivot()), 270));
+			QVERIFY(reads(image, element, element->mapToScene(pivot()), 90));
 				// the stem and the foot where the turn puts them
 			QVERIFY(inked(image, element, element->mapToScene(QPointF(6, -3))));
 			QVERIFY(inked(image, element, element->mapToScene(QPointF(12, 6))));
@@ -383,17 +406,28 @@ class tst_readableparts : public QObject
 			element->setHorizontalMirror(true);
 			element->setRotation(90);
 
-			const QList<QLineF> lines = dxfLines(folio, false);
-			const QPointF centre = element->mapToScene(pivot());
-				// the stem and the foot, as in the symbol, about the pivot
-			QVERIFY(hasLine(lines, centre + QPointF(-4, -6), centre + QPointF(-4, 6)));
-			QVERIFY(hasLine(lines, centre + QPointF(-4, 6), centre + QPointF(4, 6)));
+			QList<QLineF> lines = dxfLines(folio, false);
+			QPointF centre = element->mapToScene(pivot());
+				// the symbol stands: the stem and the foot about the pivot,
+				// unmirrored, read from bottom to top
+			QVERIFY(hasLine(lines, centre + turned(QPointF(-4, -6), 270),
+							centre + turned(QPointF(-4, 6), 270)));
+			QVERIFY(hasLine(lines, centre + turned(QPointF(-4, 6), 270),
+							centre + turned(QPointF(4, 6), 270)));
 				// the line that follows the symbol
 			QVERIFY(hasLine(lines, element->mapToScene(QPointF(10, -20)),
 							element->mapToScene(QPointF(20, -20))));
-				// and not the stem where the mirror and the turn would put it
-			QVERIFY(!hasLine(lines, element->mapToScene(QPointF(6, -6)),
-							 element->mapToScene(QPointF(6, 6))));
+				// and not the foot where the mirror and the turn would put it
+				// (they put the stem where it reads: it is its own mirror)
+			QVERIFY(!hasLine(lines, element->mapToScene(QPointF(6, 6)),
+							 element->mapToScene(QPointF(14, 6))));
+
+				// upside down and mirrored: level, as in the symbol
+			element->setRotation(180);
+			lines = dxfLines(folio, false);
+			centre = element->mapToScene(pivot());
+			QVERIFY(hasLine(lines, centre + QPointF(-4, -6), centre + QPointF(-4, 6)));
+			QVERIFY(hasLine(lines, centre + QPointF(-4, 6), centre + QPointF(4, 6)));
 		}
 
 			// a symbol whose letter is kept readable is no INSERT of a block
@@ -418,8 +452,16 @@ class tst_readableparts : public QObject
 				// the symbol without the mark is still one
 			QCOMPARE(inserts, 1);
 			const QPointF centre = marked->mapToScene(pivot());
-			QVERIFY(hasLine(lines, centre + QPointF(-4, -6), centre + QPointF(-4, 6)));
-			QVERIFY(hasLine(lines, centre + QPointF(-4, 6), centre + QPointF(4, 6)));
+			QVERIFY(hasLine(lines, centre + turned(QPointF(-4, -6), 270),
+							centre + turned(QPointF(-4, 6), 270)));
+			QVERIFY(hasLine(lines, centre + turned(QPointF(-4, 6), 270),
+							centre + turned(QPointF(4, 6), 270)));
+
+				// turned the other way, the letter reads from bottom to top
+				// as the turn leaves it: a block again
+			marked->setRotation(270);
+			dxfLines(folio, true, &inserts);
+			QCOMPARE(inserts, 2);
 		}
 
 			// ---- the element editor ----

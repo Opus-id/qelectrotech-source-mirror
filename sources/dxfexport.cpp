@@ -213,10 +213,12 @@ namespace {
 		drawStrokes(file_path, primitives, elem_pos_x, elem_pos_y, rotation_angle,
 					mirror_h, mirror_v);
 			//A part kept readable (attribute readable="x,y": a stroke of a
-			//letter) follows neither the mirrors nor the turn of a placed
-			//element: it is drawn as the symbol has it, moved to where the
-			//element puts its pivot, as ElementPictureFactory draws it on
-			//the folio
+			//letter) does not follow the mirrors of a placed element, and
+			//of its turn it only keeps what makes it read from bottom to
+			//top when the symbol stands (Element::readablePartsAngle()):
+			//it is drawn as the symbol has it, turned by that about its
+			//pivot, which goes where the element puts it, as
+			//ElementPictureFactory draws it on the folio
 		for (const ElementPictureFactory::readable_parts &parts : primitives.m_readable)
 		{
 			if (!as_placed) {
@@ -226,10 +228,12 @@ namespace {
 			}
 			const QPointF pivot = QTransform().rotate(rotation_angle).scale(mirror_x, mirror_y)
 					.map(parts.m_pivot);
+			const double parts_angle = Element::readablePartsAngle(qRound(rotation_angle / 90));
+			const QPointF turned = QTransform().rotate(parts_angle).map(parts.m_pivot);
 			drawStrokes(file_path, parts,
-						elem_pos_x + pivot.x() - parts.m_pivot.x(),
-						elem_pos_y + pivot.y() - parts.m_pivot.y(),
-						0, false, false);
+						elem_pos_x + pivot.x() - turned.x(),
+						elem_pos_y + pivot.y() - turned.y(),
+						parts_angle, false, false);
 		}
 		if (draw_terminals) {
 			Createdxf::layer = (symbol_layer == QLatin1String("0"))

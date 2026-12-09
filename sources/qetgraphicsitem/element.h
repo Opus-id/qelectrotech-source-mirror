@@ -606,6 +606,11 @@ class Element : public QetGraphicsItem
 		bool hasUprightSymbolTexts() const;
 		QTransform symbolTextsTransform() const;
 		QTransform symbolPartsTransform() const;
+			/// The angle, in degrees clockwise, at which an element turned
+			/// @p orientation quarter turns draws the parts of its symbol
+			/// kept readable (the strokes of a letter): level when the
+			/// symbol lies, read from bottom to top when it stands
+		static int readablePartsAngle(int orientation) { return orientation % 2 ? 270 : 0; }
 		void updateSymbolPictures(bool force = false);
 		void updateThinWeight();
 		bool thinWeightInMm() const {return m_thin_px > 0;}

@@ -605,20 +605,27 @@ QTransform Element::symbolTextsTransform() const
 /**
 	@brief Element::symbolPartsTransform
 	@return what this element does to the parts of its symbol kept readable
-	(attribute readable="x,y": the strokes of a letter), which the drawing
-	undoes about their pivot (updateSymbolPictures()): its mirrors and its
-	turn, always, whatever the project does with the texts of turned
-	symbols. The identity for a symbol without such a part, which is drawn
-	as it always was.
+	(attribute readable="x,y": the strokes of a letter) that they do not
+	follow, which the drawing undoes about their pivot
+	(updateSymbolPictures()). They are never mirrored, and they are drawn
+	level when the symbol lies or is upside down, read from bottom to top
+	when it stands (readablePartsAngle()), as a vertical text is: always,
+	whatever the project does with the texts of turned symbols. So: the
+	mirrors and the turn of the element, less the turn the parts keep.
+	The identity for a symbol without such a part, which is drawn as it
+	always was, and for one neither mirrored nor turned, or turned so that
+	it reads from bottom to top.
 */
 QTransform Element::symbolPartsTransform() const
 {
-	if ((!isMirrored() && orientation() == 0)
+	const int turns = orientation();
+	if ((!isMirrored() && (turns == 0 || turns == 3))
 		|| !ElementPictureFactory::instance()->hasReadableParts(m_location)) {
 		return QTransform();
 	}
 		//QTransform's product applies its left operand first
-	return mirrorTransform() * QTransform().rotate(orientation() * 90);
+	return mirrorTransform() * QTransform().rotate(turns * 90)
+			* QTransform().rotate(-readablePartsAngle(turns));
 }
 
 /**
