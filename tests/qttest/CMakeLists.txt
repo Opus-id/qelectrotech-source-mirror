@@ -735,9 +735,14 @@ qet_add_app_test(tst_pipemagnet tst_pipemagnet.cpp)
 # nozzles already taken leave it where the mouse is; one undo puts it back.
 qet_add_app_test(tst_nozzlemagnet tst_nozzlemagnet.cpp)
 # The magnet of the lines (8r-4 a, b): a symbol of a line placed or dragged
-# near a straight segment of a pipe comes onto its axis, turned along it;
-# Space then end for end; Ctrl, equipment, a run that does not fit: nothing.
+# near a straight segment of a pipe comes onto its axis, turned along it,
+# its top up or on the left; Space then reverses its flow; Ctrl, equipment,
+# a run that does not fit: nothing.
 qet_add_app_test(tst_linemagnet tst_linemagnet.cpp)
+# Step 9b-2f: a P&ID symbol lies, its top up, or stands, its top on the
+# left; Space while placed and "Rotate" alternate; M and F its own mirrors;
+# electrical symbols and "Rotate the group" as ever.
+qet_add_app_test(tst_pidorientation tst_pidorientation.cpp)
 # The tool which draws pipes: two clicks or a drag near two free nozzles,
 # never a symbol picked nor moved, right click / Esc, wires left alone.
 qet_add_app_test(tst_pipetool tst_pipetool.cpp)

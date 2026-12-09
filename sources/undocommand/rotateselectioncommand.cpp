@@ -27,12 +27,14 @@
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/elementtextitemgroup.h>
 #include <qetgraphicsitem/independenttextitem.h>
+#include <pidorientation.h>
 #include <undocommand/pidrunreattachcommand.h>
 
 #include <QGraphicsItem>
 #include <QtMath>
 
-RotateSelectionCommand::RotateSelectionCommand(Diagram *diagram, qreal angle, QUndoCommand *parent, bool rotate_as_group) :
+RotateSelectionCommand::RotateSelectionCommand(Diagram *diagram, qreal angle, QUndoCommand *parent,
+											   bool rotate_as_group, bool pid_upright) :
 QUndoCommand(parent),
 m_diagram(diagram)
 {
@@ -73,7 +75,27 @@ m_diagram(diagram)
 			switch (item->type())
 			{
 				case Element::Type:
-					m_undo << new QPropertyUndoCommand(item->toGraphicsObject(), "rotation", QVariant(item->rotation()), QVariant(item->rotation()+angle), this);
+				{
+						//A P&ID symbol turned in place lies or stands, its top
+						//up or on the left (step 9b-2f)
+					const auto *element = static_cast<const Element *>(item);
+					if (pid_upright && !rotate_as_group && PidOrientation::isPid(element))
+					{
+							//Never left at a negative rotation, which would
+							//be saved as a negative orientation: from 0 to
+							//-90, it goes from 360 to 270, a quarter all the
+							//same as it is animated
+						qreal from = item->rotation();
+						qreal to = from + PidOrientation::uprightTurn(element);
+						if (to < 0) {
+							from += 360;
+							to += 360;
+						}
+						m_undo << new QPropertyUndoCommand(item->toGraphicsObject(), "rotation", QVariant(from), QVariant(to), this);
+					}
+					else
+						m_undo << new QPropertyUndoCommand(item->toGraphicsObject(), "rotation", QVariant(item->rotation()), QVariant(item->rotation()+angle), this);
+				}
 					if (rotate_as_group)
 						addGroupPositionUndo(item, pivot, angle);
 					break;

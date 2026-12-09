@@ -58,7 +58,8 @@ class tst_designationside : public QObject
 		/// A vertical symbol (terminals north and south) with its label
 		/// field at @p label_x, or one with terminals on three sides
 	static bool define(QETProject &project, const QString &name, qreal label_x,
-					   bool mixed = false, const QString &link_type = QStringLiteral("simple"))
+					   bool mixed = false, const QString &link_type = QStringLiteral("simple"),
+					   const QString &medium = QString())
 	{
 		auto *collection = project.embeddedElementCollection();
 		if (collection->exist(QStringLiteral("import/%1.elmt").arg(name))) return true;
@@ -76,6 +77,12 @@ class tst_designationside : public QObject
 				 mixed ? QStringLiteral(R"(<terminal x="10" y="0" orientation="e" uuid="%1"/>)")
 							.arg(QUuid::createUuid().toString())
 					   : QString()));
+			//Terminals of a medium: a P&ID symbol
+		if (!medium.isEmpty()) {
+			QDomNodeList terminals = definition.elementsByTagName(QStringLiteral("terminal"));
+			for (int i = 0; i < terminals.size(); ++i)
+				terminals.at(i).toElement().setAttribute(QStringLiteral("medium"), medium);
+		}
 		return collection->addElementDefinition(QStringLiteral("import"), name,
 												definition.documentElement());
 	}
@@ -364,6 +371,34 @@ private slots:
 		diagram->undoStack().redo();
 		QVERIFY(diagram->elements().contains(dropped));
 		QCOMPARE(label->pos(), at);
+	}
+
+		/// P&ID fork (step 9b-2f): a P&ID symbol has a top, up or on the
+		/// left, and its designation its own rules: neither the check nor
+		/// the placing setting look at it; an electrical one as ever
+	void aPidSymbolIsLeftAlone()
+	{
+		QETProject project;
+		project.setDesignationLeftOrAbove(true);
+		Diagram *diagram = project.addNewDiagram();
+		QVERIFY(define(project, QStringLiteral("pid_right"), 8, false,
+					   QStringLiteral("simple"), QStringLiteral("pipe")));
+		QETApp::registerProject(&project);
+		const auto registered = qScopeGuard([&project]() {QETApp::unregisterProject(&project);});
+		Element *placed = place(diagram, QStringLiteral("pid_right"), {200, 200});
+		QVERIFY(placed);
+		DynamicElementTextItem *label = labelOf(placed);
+		QVERIFY(label);
+		QVERIFY(!wrong(placed));
+		QUndoCommand undo;
+		QVERIFY(!move(placed, undo));
+		QCOMPARE(undo.childCount(), 0);
+
+		Element *dropped = drop(diagram, QStringLiteral("pid_right"), {400, 200});
+		QVERIFY(dropped);
+		DynamicElementTextItem *dropped_label = labelOf(dropped);
+		QVERIFY(dropped_label);
+		QVERIFY(textRect(dropped_label).left() > symbolRect(dropped).center().x());
 	}
 
 		/// A drag drops a symbol at every step: each gets its

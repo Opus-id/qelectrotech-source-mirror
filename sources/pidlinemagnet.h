@@ -55,8 +55,9 @@ class PidLineMagnet
 				/// What brings the run of the symbol onto the axis of the
 				/// segment, once turned by turn
 			QPointF step;
-				/// 90 when the symbol must turn a quarter first, else 0;
-				/// on a bend, the turn it takes, from -90 to 180
+				/// From find(), 90 when the symbol must turn a quarter
+				/// first, else 0; from catchOn(), the quarter it took, -90
+				/// or 90; on a bend, the turn it takes, from -90 to 180
 			qreal turn = 0;
 				/// On a bend: whether the symbol changes its horizontal
 				/// mirror, and its vertical one (Element::setMirror())
@@ -84,9 +85,11 @@ class PidLineMagnet
 		static Snap find(Element *element, qreal radius, const QList<Element *> &moved);
 			/// find(), and the quarter turn it asks for given to @p element
 			/// (Element rotation, about its point of insertion), with the
-			/// mirrors on a bend: the step then left to do. A symbol turned
-			/// which then finds nothing is turned back. Null when nothing is
-			/// caught.
+			/// mirrors on a bend: the step then left to do. The quarter
+			/// turn makes it stand or lie, its top on the left or up
+			/// (PidOrientation::uprightTurn(), step 9b-2f): the turn of the
+			/// snap returned is -90 or 90. A symbol turned which then finds
+			/// nothing is turned back. Null when nothing is caught.
 		static Snap catchOn(Element *element, qreal radius, const QList<Element *> &moved);
 			/// What catchOn() gave @p element by @p snap taken back: its
 			/// turn and its mirrors

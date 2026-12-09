@@ -4553,7 +4553,9 @@ void QETDiagramEditor::selectionGroupTriggered(QAction *action)
 			}
 		}
 		const bool whole_group = !ItemGroups::soleWholeGroup(members).isNull();
-		RotateSelectionCommand *c = new RotateSelectionCommand(diagram, 90, nullptr, whole_group);
+			//Each P&ID symbol turned in place lies or stands, its top up or
+			//on the left (step 9b-2f)
+		RotateSelectionCommand *c = new RotateSelectionCommand(diagram, 90, nullptr, whole_group, true);
 		if(c->isValid())
 			diagram->undoStack().push(c);
 	}
@@ -4588,9 +4590,11 @@ void QETDiagramEditor::selectionGroupTriggered(QAction *action)
 	}
 	else if (value == "mirror_horizontal" || value == "mirror_vertical")
 	{
+			//A P&ID symbol by its own axes, as it is placed (step 9b-2f)
 		auto *c = new MirrorSelectionCommand(
 					diagram,
-					value == "mirror_horizontal" ? Qt::Horizontal : Qt::Vertical);
+					value == "mirror_horizontal" ? Qt::Horizontal : Qt::Vertical,
+					nullptr, true);
 		if (c->isValid())
 			diagram->undoStack().push(c);
 		else

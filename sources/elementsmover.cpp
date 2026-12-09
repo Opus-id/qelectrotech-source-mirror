@@ -45,6 +45,7 @@
 #include "pidnozzlemagnet.h"
 #include "pidlinemagnet.h"
 #include "pidnextpipe.h"
+#include "pidorientation.h"
 #include "QPropertyUndoCommand/qpropertyundocommand.h"
 #include "dataBase/projectdatabase.h"
 
@@ -383,7 +384,7 @@ void ElementsMover::magnetize(qreal radius)
 		Element *end = snap.own->parentElement();
 		if (snap.turn != 0 && end && m_moved_content.m_elements.size() == 1) {
 			const QPointF dock = snap.own->dockConductor();
-			end->setRotation(end->rotation() + snap.turn);
+			end->setRotation(PidOrientation::turned(end->rotation(), snap.turn));
 			m_line_element = end;
 			m_line_turn = snap.turn;
 			take_step(dock - snap.own->dockConductor());
@@ -478,7 +479,9 @@ void ElementsMover::endMovement()
 		//(step 8r-4 b)
 	if (m_line_element && m_line_turn != 0) {
 		const qreal now = m_line_element->rotation();
-		new QPropertyUndoCommand(m_line_element.data(), "rotation", now - m_line_turn, now, undo_object);
+			//Never a negative rotation, saved as a negative orientation
+		new QPropertyUndoCommand(m_line_element.data(), "rotation",
+								 PidOrientation::turned(now, -m_line_turn), now, undo_object);
 		if (undo_object->text().isEmpty())
 			undo_object->setText(QObject::tr("Rotate the selection", "undo caption"));
 	}

@@ -21,8 +21,9 @@
 // Step 8r-4 a, b: the magnet of the lines. A symbol of a line (a valve, a
 // tee by its run...) placed or dragged near a straight segment of a pipe
 // comes onto its axis, turned along it, so that the drop breaks the pipe
-// there; Space then turns it end for end; Ctrl held, equipment, a symbol
-// whose run does not fit on the segment: nothing.
+// there, its top up or on the left (step 9b-2f); Space then reverses its
+// flow; Ctrl held, equipment, a symbol whose run does not fit on the
+// segment: nothing.
 class tst_linemagnet : public QObject
 {
 	Q_OBJECT
@@ -293,8 +294,9 @@ class tst_linemagnet : public QObject
 			QVERIFY(!PidLineMagnet::marked().length());
 		}
 
-			// (b) Near a vertical pipe: turned a quarter, onto its axis; Space
-			// turns it end for end, along the pipe still
+			// (b) Near a vertical pipe: standing, onto its axis, its top on
+			// the left, its flow from bottom to top (step 9b-2f); Space
+			// reverses its flow, its top on the left still
 		void aValveTurnsAlongAVerticalPipe()
 		{
 			const qreal y = nextRow();
@@ -303,34 +305,74 @@ class tst_linemagnet : public QObject
 			Element *v = placeWithMouse(m_valve, QPointF(107, y + 151));
 			QVERIFY(v);
 			QCOMPARE(v->pos(), QPointF(100, y + 150));
-			QCOMPARE(v->rotation(), 90.0);
-			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(v, "N1")));
-			QVERIFY(nozzle(v, "N2")->isLinkedTo(nozzle(b, "N1")));
+			QCOMPARE(v->orientation(), 3);
+			QVERIFY(!v->isMirrored());
+			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(v, "N2")));
+			QVERIFY(nozzle(v, "N1")->isLinkedTo(nozzle(b, "N1")));
 
 			const qreal y2 = nextRow();
 			verticalLine(y2, &a, &b);
 			DiagramEventAddElement event(m_valve, m_folio, QPointF(107, y2 + 151));
 			moveTo(event, QPointF(107, y2 + 151));
 			Element *pending = event.pendingElement();
-			QCOMPARE(pending->rotation(), 90.0);
+			QCOMPARE(pending->orientation(), 3);
 			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
 			event.keyPressEvent(&space);
-			QCOMPARE(pending->rotation(), 270.0);
+			QCOMPARE(pending->orientation(), 3);
+			QVERIFY(pending->hasHorizontalMirror());
+			QVERIFY(!pending->hasVerticalMirror());
 			QCOMPARE(pending->pos(), QPointF(100, y2 + 150));
-				// off the line: its own turn back, end for end of what it was
+				// off the line: its own turn back, its flow reversed kept
 			moveTo(event, QPointF(400, y2 + 150));
-			QCOMPARE(pending->rotation(), 180.0);
-				// Space off the line: a quarter, as ever
+			QCOMPARE(pending->orientation(), 0);
+			QVERIFY(pending->hasHorizontalMirror());
+				// Space off the line: standing, its top on the left
 			event.keyPressEvent(&space);
-			QCOMPARE(pending->rotation(), 270.0);
+			QCOMPARE(pending->orientation(), 3);
 				// on the line again: along it as it is
 			moveTo(event, QPointF(107, y2 + 151));
-			QCOMPARE(pending->rotation(), 270.0);
+			QCOMPARE(pending->orientation(), 3);
 			Element *w = release(event, QPointF(107, y2 + 151));
 			QVERIFY(w);
-			QCOMPARE(w->rotation(), 270.0);
-			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(w, "N2")));
-			QVERIFY(nozzle(w, "N1")->isLinkedTo(nozzle(b, "N1")));
+			QCOMPARE(w->orientation(), 3);
+			QVERIFY(w->hasHorizontalMirror());
+			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(w, "N1")));
+			QVERIFY(nozzle(w, "N2")->isLinkedTo(nozzle(b, "N1")));
+		}
+
+			// Step 9b-2f: a valve standing near a horizontal pipe lies, its
+			// top up; one whose top was put on the other side (F) keeps it
+			// there, standing as lying
+		void aStandingValveLiesOnAHorizontalPipe()
+		{
+			const qreal y = nextRow();
+			Element *a = nullptr, *b = nullptr;
+			horizontalLine(y, &a, &b);
+			DiagramEventAddElement event(m_valve, m_folio, QPointF(400, y + 150));
+			Element *pending = event.pendingElement();
+			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
+			event.keyPressEvent(&space);
+			QCOMPARE(pending->orientation(), 3);
+			moveTo(event, QPointF(151, y + 7));
+			QCOMPARE(pending->pos(), QPointF(150, y));
+			QCOMPARE(pending->orientation(), 0);
+			QVERIFY(!pending->isMirrored());
+				// away: standing again, as it was turned
+			moveTo(event, QPointF(400, y + 150));
+			QCOMPARE(pending->orientation(), 3);
+				// its top on the other side, then onto the pipe: lying, its
+				// top down
+			QKeyEvent f(QEvent::KeyPress, Qt::Key_F, Qt::NoModifier);
+			event.keyPressEvent(&f);
+			moveTo(event, QPointF(151, y + 7));
+			QCOMPARE(pending->orientation(), 0);
+			QVERIFY(pending->hasVerticalMirror());
+			Element *v = release(event, QPointF(151, y + 7));
+			QVERIFY(v);
+			QCOMPARE(v->orientation(), 0);
+			QVERIFY(v->hasVerticalMirror());
+			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(v, "N1")));
+			QVERIFY(nozzle(v, "N2")->isLinkedTo(nozzle(b, "N1")));
 		}
 
 			// A tee by its run, its branch left free; equipment never
@@ -388,8 +430,10 @@ class tst_linemagnet : public QObject
 				// to (110, y + 150) on the grid: 10 off the axis
 			drag(v, QPointF(-190, 0));
 			QCOMPARE(v->pos(), QPointF(100, y + 150));
-			QCOMPARE(v->rotation(), 90.0);
-			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(v, "N1")));
+				// standing, its top on the left (step 9b-2f)
+			QCOMPARE(v->orientation(), 3);
+			QVERIFY(v->rotation() >= 0);
+			QVERIFY(nozzle(a, "N2")->isLinkedTo(nozzle(v, "N2")));
 			QVERIFY(!PidLineMagnet::marked().length());
 			QCOMPARE(m_folio->undoStack().count(), steps + 1);
 			m_folio->undoStack().undo();

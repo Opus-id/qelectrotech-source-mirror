@@ -21,6 +21,7 @@
 #include "../qet.h"
 #include "../qetgraphicsitem/dynamicelementtextitem.h"
 #include "../diagram.h"
+#include "../pidorientation.h"
 #include "../qetgraphicsitem/element.h"
 #include "../qetgraphicsitem/elementtextitemgroup.h"
 #include "../qetproject.h"
@@ -35,6 +36,9 @@ namespace {
 	DesignationSide::Line wrongSide(const Element *element, bool empty_too)
 	{
 		using DesignationSide::Line;
+			//A P&ID symbol has a top, up or on the left, and its
+			//designation is placed by its own rules (fork, step 9b-2f)
+		if (PidOrientation::isPid(element)) return Line::None;
 		const Line line = DesignationSide::lineOf(element);
 		if (line == Line::None) return Line::None;
 		const QRectF body = element->mapRectToScene(element->drawingRect());

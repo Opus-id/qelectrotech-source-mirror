@@ -465,13 +465,13 @@ class tst_nozzlemagnet : public QObject
 			m_folio->removeItem(vent);
 			delete vent;
 
-				// placed with the mouse, turned end for end by Space twice
+				// placed with the mouse, its flow reversed by M (step 9b-2f:
+				// Space twice lies it again as it was)
 			DiagramEventAddElement event(m_vent, m_folio, QPointF(200, y));
 			Element *pending = event.pendingElement();
 			QVERIFY(pending);
-			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
-			event.keyPressEvent(&space);
-			event.keyPressEvent(&space);
+			QKeyEvent m(QEvent::KeyPress, Qt::Key_M, Qt::NoModifier);
+			event.keyPressEvent(&m);
 			Terminal *held = pending->terminals().first();
 			QCOMPARE(held->orientation(), Qet::East);
 			auto moveTo = [&event](const QPointF &at) {
@@ -545,13 +545,17 @@ class tst_nozzlemagnet : public QObject
 			Element *free_end = lineIntoTheVoid(y, 200, &a);
 			QVERIFY(free_end);
 			const int steps = m_folio->undoStack().count();
-				// placed with the mouse, a quarter turn by Space: its nozzle
-				// faces north, 10 above its point of insertion
+				// placed with the mouse, standing by Space (its nozzle facing
+				// south, step 9b-2f), its flow reversed by M: its nozzle faces
+				// north, 10 above its point of insertion
 			DiagramEventAddElement event(m_vent, m_folio, QPointF(400, y));
 			Element *pending = event.pendingElement();
 			QVERIFY(pending);
 			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier);
 			event.keyPressEvent(&space);
+			QCOMPARE(pending->terminals().first()->orientation(), Qet::South);
+			QKeyEvent m(QEvent::KeyPress, Qt::Key_M, Qt::NoModifier);
+			event.keyPressEvent(&m);
 			Terminal *held = pending->terminals().first();
 			QCOMPARE(held->orientation(), Qet::North);
 				// the mouse at 211, y + 12: on the grid, its nozzle at 210, y,
@@ -850,9 +854,10 @@ class tst_nozzlemagnet : public QObject
 			QVERIFY(!west(b)->isLinkedTo(east(v)));
 		}
 
-			// Step 8r-4 (d): M and F, while a P&ID symbol is placed, mirror it
-			// on the folio (its axes swapped when turned a quarter), never the
-			// selection; the symbol placed keeps its mirror
+			// Step 8r-4 (d): M and F, while a P&ID symbol is placed, mirror it,
+			// never the selection; the symbol placed keeps its mirror. Since
+			// step 9b-2f, its own mirrors, standing as lying: M its flow, F
+			// its top
 		void mAndFMirrorTheSymbolBeingPlaced()
 		{
 			const qreal y = nextRow();
@@ -869,14 +874,15 @@ class tst_nozzlemagnet : public QObject
 			event.keyPressEvent(&m);
 			QVERIFY(pending->hasHorizontalMirror());
 			QVERIFY(!pending->hasVerticalMirror());
-				// turned a quarter: M is the mirror of the other axis of the
-				// symbol, F the one of the first
+				// standing, its top on the left: M is still its own
+				// horizontal mirror, F its vertical one
 			event.keyPressEvent(&space);
-			QCOMPARE(pending->rotation(), 90.0);
+			QCOMPARE(pending->orientation(), 3);
 			event.keyPressEvent(&m);
-			QVERIFY(pending->hasVerticalMirror());
-			event.keyPressEvent(&f);
 			QVERIFY(!pending->hasHorizontalMirror());
+			QVERIFY(!pending->hasVerticalMirror());
+			event.keyPressEvent(&f);
+			QVERIFY(pending->hasVerticalMirror());
 				// placed: its mirror and its turn kept
 			QGraphicsSceneMouseEvent release(QEvent::GraphicsSceneMouseRelease);
 			release.setScenePos(QPointF(100, y));
@@ -890,7 +896,7 @@ class tst_nozzlemagnet : public QObject
 			QVERIFY(placed);
 			QVERIFY(placed->hasVerticalMirror());
 			QVERIFY(!placed->hasHorizontalMirror());
-			QCOMPARE(placed->rotation(), 90.0);
+			QCOMPARE(placed->orientation(), 3);
 
 				// an electrical symbol: the keys are left to the editor
 			DiagramEventAddElement wire(m_electrical, m_folio, QPointF(300, y));

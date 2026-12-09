@@ -30,16 +30,22 @@ class PidRunReattachCommand;
 	@brief The MirrorSelectionCommand class
 	Mirror elements in place, horizontally (left and right swap) or
 	vertically (top and bottom swap), on the folio. See Element::setMirror()
+	With @p pid_own_axes, given by the editor's mirrors (step 9b-2f), a P&ID
+	symbol (PidOrientation::isPid()) is mirrored about its own axes instead,
+	lying or standing: horizontally, its flow reversed; vertically, its top
+	on the other side.
 */
 class MirrorSelectionCommand : public QUndoCommand
 {
 	public:
 		MirrorSelectionCommand(Diagram *diagram,
 							   Qt::Orientation orientation,
-							   QUndoCommand *parent = nullptr);
+							   QUndoCommand *parent = nullptr,
+							   bool pid_own_axes = false);
 		MirrorSelectionCommand(const QList<Element *> &elements,
 							   Qt::Orientation orientation,
-							   QUndoCommand *parent = nullptr);
+							   QUndoCommand *parent = nullptr,
+							   bool pid_own_axes = false);
 			/// Each element mirrored its own way on the folio, in one undo
 			/// step (P&ID, 8a-bis-3: the flow arrows of a line, each about
 			/// the axis of its pipe)
@@ -59,6 +65,8 @@ class MirrorSelectionCommand : public QUndoCommand
 
 			/// The child moving the pipes of P&ID symbols (5l-1h), if any
 		PidRunReattachCommand *m_reattach = nullptr;
+			/// A P&ID symbol mirrored about its own axes (step 9b-2f)
+		bool m_pid_own_axes = false;
 };
 
 #endif // MIRRORSELECTIONCOMMAND_H

@@ -58,6 +58,9 @@ class QUndoCommand;
 	that setting, but in a "Create similar", whose series alone takes it.
 	The "Type" list of the panel swaps the symbol being placed for another
 	type of it (changeType()).
+	A P&ID symbol (step 9b-2f) lies or stands, its top up or on the left
+	(PidOrientation): Space alternates between them, and on a line, which
+	says how it lies, reverses its flow; M and F are its own mirrors.
 */
 class DiagramEventAddElement : public DiagramEventInterface
 {
@@ -130,9 +133,10 @@ class DiagramEventAddElement : public DiagramEventInterface
 			/// The symbol being placed takes the functional unit of the
 			/// next symbol of its project: see the definition
 		void followNextUnit();
-			/// The mirror on the folio a key gives the symbol being placed:
-			/// 0 none, 1 horizontal (M), 2 vertical (F); none for a symbol
-			/// which is not of a P&ID
+			/// The mirror of its own a key gives the symbol being placed
+			/// (step 9b-2f): 0 none, 1 horizontal, its flow reversed (M), 2
+			/// vertical, its top on the other side (F); none for a symbol
+			/// which is not of a P&ID (PidOrientation::isPid())
 		int mirrorKey(const QKeyEvent *event) const;
 			/// The keys of the placing in the status bar, with where it is
 		void showPlacingHint() const;

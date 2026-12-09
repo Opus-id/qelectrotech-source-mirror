@@ -44,6 +44,7 @@
 #include <piddataoptions.h>
 #include <pidnozzlemagnet.h>
 #include <pidlinemagnet.h>
+#include <pidorientation.h>
 #include <shortcutmanager.h>
 #include <QPointer>
 #include <QTimer>
@@ -186,7 +187,7 @@ void DiagramEventAddElement::follow(const QPointF &scene_pos, qreal radius)
 			//magnet of the lines
 		if (snap.turn != 0) {
 			const QPointF dock = snap.own->dockConductor();
-			m_element->setRotation(m_element->rotation() + snap.turn);
+			m_element->setRotation(PidOrientation::turned(m_element->rotation(), snap.turn));
 			m_element->QGraphicsItem::setPos(m_element->pos() + dock - snap.own->dockConductor());
 			m_line_turn = snap.turn;
 		}
@@ -228,12 +229,9 @@ void DiagramEventAddElement::showPlacingHint() const
 	}
 	const QPointF pos_ = m_element->pos();
 	QString text = QString("x %1 : y %2").arg(QString::number(pos_.x()), QString::number(pos_.y()));
-	bool pid = false;
-	for (const Terminal *terminal : m_element->terminals()) {
-		pid = pid || terminal->medium() != TerminalData::Electrical;
-	}
-	if (pid) {
-		text += QStringLiteral(" ; ") + tr("Space: turn; M, F: mirror; Ctrl: no magnet", "placing a symbol");
+	if (PidOrientation::isPid(m_element)) {
+		text += QStringLiteral(" ; ") + tr("Space: lying / standing; M: flow; F: top on the other side; "
+										   "Ctrl: no magnet", "placing a symbol");
 	}
 	m_status_bar->showMessage(text);
 }
@@ -244,14 +242,7 @@ void DiagramEventAddElement::showPlacingHint() const
 */
 int DiagramEventAddElement::mirrorKey(const QKeyEvent *event) const
 {
-	if (!m_element || !event) {
-		return 0;
-	}
-	bool pid = false;
-	for (const Terminal *terminal : m_element->terminals()) {
-		pid = pid || terminal->medium() != TerminalData::Electrical;
-	}
-	if (!pid) {
+	if (!m_element || !event || !PidOrientation::isPid(m_element)) {
 		return 0;
 	}
 	const int key = event->key();
@@ -372,7 +363,39 @@ void DiagramEventAddElement::mouseDoubleClickEvent(QGraphicsSceneMouseEvent *eve
 */
 void DiagramEventAddElement::keyPressEvent(QKeyEvent *event)
 {
-	if (m_element && event->key() == Qt::Key_Space)
+	if (m_element && event->key() == Qt::Key_Space && PidOrientation::isPid(m_element))
+	{
+			//A P&ID symbol lies or stands, its top up or on the left (step
+			//9b-2f). Where the mouse is, the turn the magnets gave is taken
+			//back first: the symbol as the user turned it lies or stands,
+			//then the magnets look again
+		if (m_dragging) {
+			m_element->setRotation(PidOrientation::turned(m_element->rotation(),
+														  PidOrientation::uprightTurn(m_element)));
+			if (m_drag_line)
+				updateDrag(m_drag_line->line().p2());
+		} else {
+			const bool on_line = m_on_line;
+			PidLineMagnet::Snap given;
+			given.turn = m_line_turn;
+			given.flip_h = m_line_flip_h;
+			given.flip_v = m_line_flip_v;
+			PidLineMagnet::takeBack(m_element, given);
+			m_line_turn = 0;
+			m_line_flip_h = m_line_flip_v = false;
+				//On a line, which says how it lies, its flow reversed, as M
+				//does: its top stays where it is
+			if (on_line) {
+				m_element->setHorizontalMirror(!m_element->hasHorizontalMirror());
+			} else {
+				m_element->setRotation(PidOrientation::turned(m_element->rotation(),
+															  PidOrientation::uprightTurn(m_element)));
+			}
+			follow(m_last_pos, m_last_radius);
+		}
+		event->setAccepted(true);
+	}
+	else if (m_element && event->key() == Qt::Key_Space)
 	{
 			//On a line, end for end: it stays along it (step 8r-4 b)
 		if (m_on_line && !m_dragging) {
@@ -387,12 +410,11 @@ void DiagramEventAddElement::keyPressEvent(QKeyEvent *event)
 	}
 	else if (const int mirror = mirrorKey(event))
 	{
-			//A mirror on the folio, as MirrorSelectionCommand gives it: the
-			//axes of a symbol turned a quarter are swapped. A P&ID symbol is
-			//mirrored about its hotspot, on the axis of its line, which is
-			//where the mouse holds it (step 8r-4)
-		const bool turned = m_element->orientation() % 2;
-		if ((mirror == 1) != turned) {
+			//A mirror of the symbol itself, lying or standing (step 9b-2f):
+			//M reverses its flow, F puts its top on the other side. A P&ID
+			//symbol is mirrored about its hotspot, on the axis of its line,
+			//which is where the mouse holds it (step 8r-4)
+		if (mirror == 1) {
 			m_element->setHorizontalMirror(!m_element->hasHorizontalMirror());
 		} else {
 			m_element->setVerticalMirror(!m_element->hasVerticalMirror());

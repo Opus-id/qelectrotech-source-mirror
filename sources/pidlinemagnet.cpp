@@ -18,6 +18,7 @@
 #include "pidlinemagnet.h"
 
 #include "diagram.h"
+#include "pidorientation.h"
 #include "properties/terminaldata.h"
 #include "qet.h"
 #include "qetgraphicsitem/conductor.h"
@@ -372,7 +373,7 @@ PidLineMagnet::Snap PidLineMagnet::catchOn(Element *element, qreal radius, const
 	if (!snap.isNull() && snap.bend) {
 			//On a bend: turned and mirrored as find() says, the step found
 			//for it so
-		element->setRotation(element->rotation() + snap.turn);
+		element->setRotation(PidOrientation::turned(element->rotation(), snap.turn));
 		if (snap.flip_h) {
 			element->setHorizontalMirror(!element->hasHorizontalMirror());
 		}
@@ -384,15 +385,17 @@ PidLineMagnet::Snap PidLineMagnet::catchOn(Element *element, qreal radius, const
 	if (snap.isNull() || snap.turn == 0) {
 		return snap;
 	}
-		//Turned a quarter, then the run along the segment brought onto it
+		//Turned a quarter, then the run along the segment brought onto it:
+		//standing, its top on the left, lying, its top up (step 9b-2f)
 	const qreal before = element->rotation();
-	element->setRotation(before + 90);
+	const int quarter = PidOrientation::uprightTurn(element);
+	element->setRotation(PidOrientation::turned(before, quarter));
 	Snap turned = find(element, radius, moved);
 	if (turned.isNull() || turned.turn != 0) {
 		element->setRotation(before);
 		return Snap();
 	}
-	turned.turn = 90;
+	turned.turn = quarter;
 	return turned;
 }
 
@@ -412,7 +415,7 @@ void PidLineMagnet::takeBack(Element *element, const Snap &snap)
 		element->setHorizontalMirror(!element->hasHorizontalMirror());
 	}
 	if (snap.turn != 0) {
-		element->setRotation(element->rotation() - snap.turn);
+		element->setRotation(PidOrientation::turned(element->rotation(), -snap.turn));
 	}
 }
 

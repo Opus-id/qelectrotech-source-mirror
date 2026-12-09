@@ -21,6 +21,7 @@
 #include <diagram.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/terminal.h>
+#include <pidorientation.h>
 #include <undocommand/pidrunreattachcommand.h>
 
 #include <algorithm>
@@ -36,8 +37,9 @@
 */
 MirrorSelectionCommand::MirrorSelectionCommand(Diagram *diagram,
 											   Qt::Orientation orientation,
-											   QUndoCommand *parent) :
-	MirrorSelectionCommand(selectedElements(diagram), orientation, parent)
+											   QUndoCommand *parent,
+											   bool pid_own_axes) :
+	MirrorSelectionCommand(selectedElements(diagram), orientation, parent, pid_own_axes)
 {}
 
 /**
@@ -53,11 +55,16 @@ MirrorSelectionCommand::MirrorSelectionCommand(Diagram *diagram,
 	@param orientation : Qt::Horizontal swaps left and right on the folio,
 	Qt::Vertical swaps top and bottom
 	@param parent : parent undo command
+	@param pid_own_axes : a P&ID symbol mirrored about its own axes, whatever
+	its turn: Qt::Horizontal reverses its flow, Qt::Vertical puts its top on
+	the other side (step 9b-2f)
 */
 MirrorSelectionCommand::MirrorSelectionCommand(const QList<Element *> &elements,
 											   Qt::Orientation orientation,
-											   QUndoCommand *parent) :
-	QUndoCommand(parent)
+											   QUndoCommand *parent,
+											   bool pid_own_axes) :
+	QUndoCommand(parent),
+	m_pid_own_axes(pid_own_axes)
 {
 	setText(orientation == Qt::Horizontal
 			? QObject::tr("Horizontal mirror")
@@ -101,7 +108,9 @@ void MirrorSelectionCommand::mirror(Element *element, Qt::Orientation orientatio
 		return;
 
 	{
-		const bool turned = element->orientation() % 2;
+			//A P&ID symbol by its own axes, when asked (step 9b-2f)
+		const bool turned = element->orientation() % 2
+				&& !(m_pid_own_axes && PidOrientation::isPid(element));
 		const bool horizontal = (orientation == Qt::Horizontal) != turned;
 
 		bool new_horizontal = element->hasHorizontalMirror();

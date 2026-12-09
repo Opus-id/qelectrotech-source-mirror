@@ -394,6 +394,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/pidnozzlemagnet.h
   ${QET_DIR}/sources/pidlinemagnet.cpp
   ${QET_DIR}/sources/pidlinemagnet.h
+  ${QET_DIR}/sources/pidorientation.cpp
+  ${QET_DIR}/sources/pidorientation.h
   ${QET_DIR}/sources/conductormultiedit.h
   ${QET_DIR}/sources/conductorsegment.cpp
   ${QET_DIR}/sources/conductorsegment.h

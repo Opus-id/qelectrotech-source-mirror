@@ -31,12 +31,17 @@ class QGraphicsItem;
 
 /**
 	@brief The RotateSelectionCommand class
-	Rotate the selected items in the given diagram
+	Rotate the selected items in the given diagram.
+	With @p pid_upright, given by the editor's "Rotate" (step 9b-2f), each
+	P&ID symbol turned in place lies or stands instead, its top up or on the
+	left (PidOrientation::uprightTurn()); never when the selection turns as
+	a group.
 */
 class RotateSelectionCommand : public QUndoCommand
 {
 	public:
-		RotateSelectionCommand(Diagram *diagram, qreal angle=90, QUndoCommand *parent=nullptr, bool rotate_as_group=false);
+		RotateSelectionCommand(Diagram *diagram, qreal angle=90, QUndoCommand *parent=nullptr,
+							   bool rotate_as_group=false, bool pid_upright=false);
 		void undo() override;
 		void redo() override;
 
