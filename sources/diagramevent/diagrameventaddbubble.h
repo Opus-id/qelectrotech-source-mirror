@@ -49,7 +49,9 @@ class Terminal;
 	  its signal terminal, turned toward the bubble.
 	The bubble takes the options the project sets for its family and the
 	unit of the "P&ID data" toolbar, as any symbol placed (nothing
-	numbered). The tool then waits for the next bubble; a right click takes
+	numbered). Between the two clicks, Space makes the bubble which follows
+	the mouse stand or lie (PidOrientation, step 9b-2f); each bubble starts
+	lying. The tool then waits for the next bubble; a right click takes
 	back the first click, or leaves the tool when there is none; Esc leaves
 	it.
 
@@ -68,6 +70,8 @@ class DiagramEventAddBubble : public DiagramEventInterface
 		void mousePressEvent(QGraphicsSceneMouseEvent *event) override;
 		void mouseMoveEvent(QGraphicsSceneMouseEvent *event) override;
 		void mouseReleaseEvent(QGraphicsSceneMouseEvent *event) override;
+		void keyPressEvent(QKeyEvent *event) override;
+		bool handlesShortcutOverride(QKeyEvent *event) const override;
 		void init() override;
 
 			/// What the bubble is linked to
@@ -93,12 +97,12 @@ class DiagramEventAddBubble : public DiagramEventInterface
 			/// nozzle), then the pipe clicked
 		static Target targetAt(const Diagram *diagram, const QPointF &scene_pos);
 			/// The bubble placed at @p bubble_pos on @p diagram (its point of
-			/// insertion, on the grid) and linked to @p target, in one undo
-			/// step pushed on the folio. @p message, when given, takes what
-			/// the status bar says. @return the bubble, nullptr when nothing
-			/// was done
+			/// insertion, on the grid), turned by @p rotation, and linked to
+			/// @p target, in one undo step pushed on the folio. @p message,
+			/// when given, takes what the status bar says. @return the bubble,
+			/// nullptr when nothing was done
 		static Element *place(Diagram *diagram, const Target &target, const QPointF &bubble_pos,
-							  QString *message = nullptr);
+							  QString *message = nullptr, qreal rotation = 0);
 
 			/// The symbol of the project of @p diagram for @p role (bubble,
 			/// instrument tap), invalid when not set or not found
@@ -135,6 +139,8 @@ class DiagramEventAddBubble : public DiagramEventInterface
 		Element *m_preview = nullptr;
 		QGraphicsPathItem *m_link_preview = nullptr;
 		QPointer<Terminal> m_hovered;
+			/// Where the mouse was last, for the bubble turned by Space
+		QPointF m_mouse;
 };
 
 #endif // DIAGRAMEVENTADDBUBBLE_H

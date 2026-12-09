@@ -24,6 +24,7 @@
 #include "../piddataoptions.h"
 #include "../pidfreeend.h"
 #include "../pidnextpipe.h"
+#include "../pidorientation.h"
 #include "../pidprocessconnection.h"
 #include "../pidtag.h"
 #include "../qetapp.h"
@@ -38,6 +39,7 @@
 #include <QGraphicsPathItem>
 #include <QGraphicsSceneMouseEvent>
 #include <QGraphicsView>
+#include <QKeyEvent>
 #include <QLineF>
 #include <QPainterPath>
 #include <QPen>
@@ -420,7 +422,7 @@ DiagramEventAddBubble::Target DiagramEventAddBubble::targetAt(const Diagram *dia
 	See the declaration
 */
 Element *DiagramEventAddBubble::place(Diagram *diagram, const Target &target,
-									  const QPointF &bubble_pos, QString *message)
+									  const QPointF &bubble_pos, QString *message, qreal rotation)
 {
 	auto say = [message](const QString &text) {
 		if (message) *message = text;
@@ -437,6 +439,7 @@ Element *DiagramEventAddBubble::place(Diagram *diagram, const Target &target,
 		say(why);
 		return nullptr;
 	}
+	bubble->setRotation(rotation);
 	bubble->setPos(bubble_pos);
 
 	Element *tap = nullptr;
@@ -534,6 +537,7 @@ void DiagramEventAddBubble::choose(const QPointF &scene_pos)
 		return;
 	}
 	m_target = target;
+	m_mouse = scene_pos;
 	m_preview->setOpacity(0.5);
 	m_preview->setAcceptedMouseButtons(Qt::NoButton);
 	m_diagram->addItem(m_preview);
@@ -639,11 +643,41 @@ void DiagramEventAddBubble::mousePressEvent(QGraphicsSceneMouseEvent *event)
 	}
 	const Target target = m_target;
 	const QPointF where = m_preview->pos();
+	const qreal rotation = m_preview->rotation();
 		//Neither the bubble which follows the mouse nor the mark in the way
 	takeBack();
 	QString message;
-	place(m_diagram, target, where, &message);
+	place(m_diagram, target, where, &message, rotation);
 	showHint(message);
+}
+
+/**
+	@brief DiagramEventAddBubble::handlesShortcutOverride
+	Space belongs to the tool while a bubble follows the mouse: it never
+	rotates a selection meanwhile
+*/
+bool DiagramEventAddBubble::handlesShortcutOverride(QKeyEvent *event) const
+{
+	return m_preview && event && event->key() == Qt::Key_Space
+			&& event->modifiers() == Qt::NoModifier;
+}
+
+/**
+	@brief DiagramEventAddBubble::keyPressEvent
+	Space, while a bubble follows the mouse, makes it stand or lie (step
+	9b-2f); Esc leaves the tool
+*/
+void DiagramEventAddBubble::keyPressEvent(QKeyEvent *event)
+{
+	if (m_preview && event->key() == Qt::Key_Space && event->modifiers() == Qt::NoModifier)
+	{
+		m_preview->setRotation(PidOrientation::turned(m_preview->rotation(),
+													  PidOrientation::uprightTurn(m_preview)));
+		showPreview(m_mouse);
+		event->setAccepted(true);
+		return;
+	}
+	DiagramEventInterface::keyPressEvent(event);
 }
 
 /**
@@ -652,8 +686,9 @@ void DiagramEventAddBubble::mousePressEvent(QGraphicsSceneMouseEvent *event)
 void DiagramEventAddBubble::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
 {
 	event->setAccepted(true);
+	m_mouse = event->scenePos();
 	if (m_preview) {
-		showPreview(event->scenePos());
+		showPreview(m_mouse);
 	}
 }
 
@@ -679,8 +714,8 @@ void DiagramEventAddBubble::showHint(const QString &message) const
 		return;
 	}
 	const QString hint = m_preview
-			? tr("Click where the bubble goes; right click: take back; Esc: quit the tool",
-				 "linked bubble tool")
+			? tr("Click where the bubble goes; Space: stand or lie; right click: take back; Esc: "
+				 "quit the tool", "linked bubble tool")
 			: tr("Click on what is measured or controlled: a pipe, a free nozzle, a free end or a "
 				 "free signal terminal; right click or Esc: quit the tool", "linked bubble tool");
 	editor->statusBar()->showMessage(message.isEmpty() ? hint : message + QLatin1Char(' ') + hint);

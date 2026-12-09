@@ -43412,9 +43412,9 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <translation>Bulle posée, reliée par une ligne de signal.</translation>
     </message>
     <message>
-        <source>Click where the bubble goes; right click: take back; Esc: quit the tool</source>
+        <source>Click where the bubble goes; Space: stand or lie; right click: take back; Esc: quit the tool</source>
         <comment>linked bubble tool</comment>
-        <translation>Cliquer là où va la bulle ; clic droit : reprendre ; Échap : quitter l&apos;outil</translation>
+        <translation>Cliquer là où va la bulle ; Espace : debout ou couchée ; clic droit : reprendre ; Échap : quitter l&apos;outil</translation>
     </message>
     <message>
         <source>Click on what is measured or controlled: a pipe, a free nozzle, a free end or a free signal terminal; right click or Esc: quit the tool</source>

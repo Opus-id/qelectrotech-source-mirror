@@ -7,6 +7,7 @@
 #include "factory/elementfactory.h"
 #include "pidcodification.h"
 #include "pidnextpipe.h"
+#include "pidorientation.h"
 #include "pidtag.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
@@ -16,6 +17,7 @@
 
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
+#include <QKeyEvent>
 #include <QPointer>
 #include <QUndoStack>
 
@@ -491,6 +493,72 @@ class tst_pidbubbletool : public QObject
 			click(QPointF(50, m_y - 80), Qt::RightButton);
 			QVERIFY(!tool);
 			QVERIFY(terminalNamed(other, QStringLiteral("S1"))->conductors().isEmpty());
+		}
+
+			// Between the two clicks, Space makes the bubble stand or lie (step
+			// 9b-2f); it is the tool's key only then, and each bubble starts lying
+		void spaceMakesTheBubbleStand()
+		{
+				// The bubble goes where the mouse moved, then a click
+			const auto placeAt = [this](const QPointF &at) {
+				mouse(QEvent::GraphicsSceneMouseMove, at, Qt::NoButton, Qt::NoButton);
+				click(at);
+			};
+			QPointer<DiagramEventAddBubble> tool = new DiagramEventAddBubble(m_folio);
+			m_folio->setEventInterface(tool);
+			QKeyEvent space(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+			QVERIFY(!tool->handlesShortcutOverride(&space));
+
+			m_y += 200;
+			Element *actuator = place(m_actuator, QPointF(0, m_y));
+			Terminal *s1 = terminalNamed(actuator, QStringLiteral("S1"));
+			click(s1->dockConductor());
+			QVERIFY(tool->handlesShortcutOverride(&space));
+			QCoreApplication::sendEvent(m_folio, &space);
+			placeAt(QPointF(-100, m_y - 100));
+			QCOMPARE(s1->conductors().size(), 1);
+			Element *standing = nullptr;
+			for (Element *b : bubbles()) {
+				if (QLineF(b->pos(), QPointF(-100, m_y - 100)).length() < 0.5) standing = b;
+			}
+			QVERIFY(standing);
+			QVERIFY(PidOrientation::isStanding(standing));
+
+				// Twice: lying again
+			m_y += 200;
+			Element *other = place(m_actuator, QPointF(0, m_y));
+			click(terminalNamed(other, QStringLiteral("S1"))->dockConductor());
+			QKeyEvent again(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+			QCoreApplication::sendEvent(m_folio, &again);
+			QKeyEvent back(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+			QCoreApplication::sendEvent(m_folio, &back);
+			placeAt(QPointF(-100, m_y - 100));
+			Element *lying = nullptr;
+			for (Element *b : bubbles()) {
+				if (QLineF(b->pos(), QPointF(-100, m_y - 100)).length() < 0.5) lying = b;
+			}
+			QVERIFY(lying);
+			QVERIFY(!PidOrientation::isStanding(lying));
+			QCOMPARE(qRound(lying->rotation()) % 360, 0);
+
+				// The next bubble starts lying, whatever the last one was
+			m_y += 200;
+			Element *third = place(m_actuator, QPointF(0, m_y));
+			click(terminalNamed(third, QStringLiteral("S1"))->dockConductor());
+			QKeyEvent once(QEvent::KeyPress, Qt::Key_Space, Qt::NoModifier, QStringLiteral(" "));
+			QCoreApplication::sendEvent(m_folio, &once);
+			placeAt(QPointF(-100, m_y - 100));
+			m_y += 200;
+			Element *fourth = place(m_actuator, QPointF(0, m_y));
+			click(terminalNamed(fourth, QStringLiteral("S1"))->dockConductor());
+			placeAt(QPointF(-100, m_y - 100));
+			Element *last = nullptr;
+			for (Element *b : bubbles()) {
+				if (QLineF(b->pos(), QPointF(-100, m_y - 100)).length() < 0.5) last = b;
+			}
+			QVERIFY(last);
+			QVERIFY(!PidOrientation::isStanding(last));
+			m_folio->clearEventInterface();
 		}
 };
 
