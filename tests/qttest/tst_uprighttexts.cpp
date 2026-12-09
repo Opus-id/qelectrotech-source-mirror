@@ -160,6 +160,29 @@ class TstUprightTexts : public QObject
 			DynamicElementTextItem::setVerticalFromBottom(false);
 		}
 
+			//A mirrored symbol: its mirror is undone on its texts
+			//(Element::keepReadable()), so they read as if it were turned
+			//only; standing either way, the text reads from bottom to top
+		void aMirroredSymbolReadsUpToo()
+		{
+			DynamicElementTextItem::setVerticalFromBottom(true);
+			for (int angle : {90, 270}) {
+				for (bool mirror : {false, true}) {
+					m_element->setHorizontalMirror(false);
+					m_element->setRotation(angle);
+					m_element->setHorizontalMirror(mirror);
+					const QTransform t = m_text->sceneTransform();
+					const QPointF way = t.map(QPointF(1, 0)) - t.map(QPointF(0, 0));
+					QVERIFY2(way.y() < -0.5 && qAbs(way.x()) < 0.01,
+							 qPrintable(QStringLiteral("%1 %2: %3,%4").arg(angle).arg(mirror)
+										.arg(way.x()).arg(way.y())));
+				}
+			}
+			m_element->setHorizontalMirror(false);
+			m_element->setRotation(0);
+			DynamicElementTextItem::setVerticalFromBottom(false);
+		}
+
 			//The DXF export writes a turned text as it is drawn: from its
 			//other end, reading the other way
 		void dxfReadsTheSameWay()

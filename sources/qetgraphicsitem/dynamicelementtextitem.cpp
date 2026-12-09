@@ -271,7 +271,13 @@ QTransform DynamicElementTextItem::readingFlip() const
 	}
 	if (verticalFromBottom() && parentItem()) {
 		const QTransform t = QTransform().rotate(rotation()) * parentItem()->sceneTransform();
-		const qreal angle = QET::correctAngle(qRadiansToDegrees(qAtan2(t.m12(), t.m11())), true);
+		qreal angle = QET::correctAngle(qRadiansToDegrees(qAtan2(t.m12(), t.m11())), true);
+			//The mirror of its symbol is undone on the text (Element::
+			//keepReadable()): it reads as if the symbol were turned only
+		if (m_parent_element && parentItem() == m_parent_element.data()
+			&& m_parent_element->isMirrored()) {
+			angle = QET::correctAngle(rotation() + m_parent_element->rotation(), true);
+		}
 		if (qAbs(angle - 90) < 1) {
 			const QPointF c = boundingRect().center();
 			flip.translate(c.x(), c.y()).rotate(180).translate(-c.x(), -c.y());
