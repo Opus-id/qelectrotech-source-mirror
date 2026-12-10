@@ -23,6 +23,7 @@
 namespace {
 	QString rootKey() { return QStringLiteral("pidfamilies/root"); }
 	QString lastKey() { return QStringLiteral("pidfamilies/last"); }
+	QString hiddenKey() { return QStringLiteral("pidfamilies/hidden"); }
 }
 
 PidFamilies &PidFamilies::instance()
@@ -80,4 +81,38 @@ void PidFamilies::remember(const QString &element_path)
 	last.insert(family, element_path);
 	settings.setValue(lastKey(), last);
 	emit lastPlacedChanged(family);
+}
+
+QStringList PidFamilies::hidden()
+{
+	return QSettings().value(hiddenKey()).toStringList();
+}
+
+bool PidFamilies::isHidden(const QString &family)
+{
+	return !family.isEmpty() && hidden().contains(family);
+}
+
+void PidFamilies::setHidden(const QStringList &families)
+{
+	QStringList kept;
+	for (const QString &family : families)
+		if (!family.isEmpty() && !kept.contains(family))
+			kept << family;
+	kept.sort();
+	QStringList before = hidden();
+	before.sort();
+	if (kept == before)
+		return;
+	QSettings settings;
+	if (kept.isEmpty())
+		settings.remove(hiddenKey());
+	else
+		settings.setValue(hiddenKey(), kept);
+	emit hiddenChanged();
+}
+
+void PidFamilies::hide(const QString &family)
+{
+	setHidden(hidden() << family);
 }

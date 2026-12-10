@@ -24,6 +24,7 @@
 #include <newelementwizard.h>
 #include <pidinterfaceprofile.h>
 #include <pidfamilies.h>
+#include "../ui/pidfamilybuttons.h"
 #include <qetapp.h>
 #include <qetdiagrameditor.h>
 #include <qeticons.h>
@@ -261,6 +262,10 @@ void ElementsCollectionWidget::setUpAction()
 	m_pid_families_root->setStatusTip(
 		tr("Each subfolder of this folder gets a button on the \"P&ID\" toolbar, "
 		   "which places the symbol of the folder placed last"));
+		//P&ID fork (step 9b-2c-bis): on the folder chosen only
+	m_pid_families_shown = new QAction(tr("P&&ID toolbar: families shown…"), this);
+	m_pid_families_shown->setStatusTip(
+		tr("Choose which subfolders of this folder have their button on the \"P&ID\" toolbar"));
 }
 
 /**
@@ -395,6 +400,9 @@ void ElementsCollectionWidget::setUpConnection()
 		ElementCollectionItem *eci = elementCollectionItemForIndex(m_index_at_context_menu);
 		if (!eci) return;
 		PidFamilies::instance().setRoot(checked ? eci->collectionPath() : QString());
+	});
+	connect(m_pid_families_shown, &QAction::triggered, this, [this]() {
+		PidShownFamiliesDialog::openFor(m_model, window());
 	});
 
 	connect(m_tree_view, &QTreeView::doubleClicked,
@@ -545,6 +553,10 @@ void ElementsCollectionWidget::customContextMenu(const QPoint &point)
 		    && !static_cast<FileElementCollectionItem *>(eci)->isMacrosCollection()) {
 			m_pid_families_root->setChecked(eci->collectionPath() == PidFamilies::root());
 			m_context_menu->addAction(m_pid_families_root);
+				//Step 9b-2c-bis: the window "Families shown…" there too
+				//(decision of 10/12/2026)
+			if (m_pid_families_root->isChecked())
+				m_context_menu->addAction(m_pid_families_shown);
 		}
 	}
 	if (add_open_dir)

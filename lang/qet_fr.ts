@@ -11066,6 +11066,14 @@ Written to %4</source>
         <source>Each subfolder of this folder gets a button on the &quot;P&amp;ID&quot; toolbar, which places the symbol of the folder placed last</source>
         <translation>Chaque sous-dossier de ce dossier reçoit un bouton dans la barre « P&amp;ID », qui pose le dernier symbole posé du dossier</translation>
     </message>
+    <message>
+        <source>P&amp;&amp;ID toolbar: families shown…</source>
+        <translation>Barre P&amp;&amp;ID : familles affichées…</translation>
+    </message>
+    <message>
+        <source>Choose which subfolders of this folder have their button on the &quot;P&amp;ID&quot; toolbar</source>
+        <translation>Choisir les sous-dossiers de ce dossier qui ont leur bouton dans la barre « P&amp;ID »</translation>
+    </message>
 </context>
 <context>
     <name>ElementsPanel</name>
@@ -43246,6 +43254,27 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>The folder of the family buttons, %1, has no subfolder holding a symbol.</source>
         <translation>Le dossier des boutons de famille, %1, n&apos;a aucun sous-dossier qui contienne un symbole.</translation>
     </message>
+    <message>
+        <source>Every family button is hidden. Right-click this button, then choose &quot;Families shown…&quot; to show them again.</source>
+        <translation>Tous les boutons de famille sont masqués. Clic droit sur ce bouton, puis « Familles affichées… » pour les afficher de nouveau.</translation>
+    </message>
+    <message>
+        <source>Hide &quot;%1&quot;</source>
+        <comment>family button</comment>
+        <translation>Masquer « %1 »</translation>
+    </message>
+    <message>
+        <source>This button leaves the &quot;P&amp;ID&quot; toolbar; &quot;Families shown…&quot; brings it back</source>
+        <translation>Ce bouton quitte la barre « P&amp;ID » ; « Familles affichées… » le fait revenir</translation>
+    </message>
+    <message>
+        <source>Families shown…</source>
+        <translation>Familles affichées…</translation>
+    </message>
+    <message>
+        <source>Choose which folders of the family buttons have their button</source>
+        <translation>Choisir les dossiers dont le bouton de famille est affiché</translation>
+    </message>
 </context>
 <context>
     <name>PidNextPipeLists</name>
@@ -43547,6 +43576,21 @@ associer le nom &quot;volta&quot; et la valeur &quot;1745&quot; remplacera %{vol
         <source>%1: click on a free end of a line; the arrow of the button: another kind; right click or Esc: quit the tool</source>
         <comment>line end tool</comment>
         <translation>%1 : cliquer sur une extrémité libre de ligne ; flèche du bouton : un autre genre ; clic droit ou Échap : quitter l&apos;outil</translation>
+    </message>
+</context>
+<context>
+    <name>PidShownFamiliesDialog</name>
+    <message>
+        <source>Families shown</source>
+        <translation>Familles affichées</translation>
+    </message>
+    <message>
+        <source>The folder of the family buttons has no subfolder holding a symbol.</source>
+        <translation>Le dossier des boutons de famille n&apos;a aucun sous-dossier qui contienne un symbole.</translation>
+    </message>
+    <message>
+        <source>Each folder checked has its button on the &quot;P&amp;ID&quot; toolbar. A folder added to the collection later is shown.</source>
+        <translation>Chaque dossier coché a son bouton dans la barre « P&amp;ID ». Un dossier ajouté plus tard à la collection est affiché.</translation>
     </message>
 </context>
 </TS>

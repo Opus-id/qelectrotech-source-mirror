@@ -175,7 +175,10 @@ class ElementsCollectionWidget : public QWidget
 				*m_export_list = nullptr,
 					/// P&ID fork (step 9b-2c): the folder whose subfolders
 					/// are the family buttons of the "P&ID" toolbar
-				*m_pid_families_root = nullptr;
+				*m_pid_families_root = nullptr,
+					/// P&ID fork (step 9b-2c-bis): the window of the
+					/// family buttons shown, on that folder
+				*m_pid_families_shown = nullptr;
 
 		bool m_first_show = true;
 		QList<QETProject *> m_waiting_project;

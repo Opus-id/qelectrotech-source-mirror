@@ -8,6 +8,7 @@
 #include "qetproject.h"
 #include "ui/pidfamilybuttons.h"
 
+#include <QCheckBox>
 #include <QFile>
 #include <QMenu>
 #include <QSignalSpy>
@@ -15,12 +16,16 @@
 #include <QToolButton>
 #include <QUuid>
 
+#include <memory>
+
 // Step 9b-2c of the P&ID fork: the family buttons of the "P&ID" toolbar, a
 // button for each subfolder of the root chosen which holds a symbol; a click
 // places the symbol the family placed last (any placement counts), else its
 // first one; the arrow lists the symbols of the folder, its subfolders as
 // submenus. The root and the last symbols are kept on the computer, never in
 // a project; the folders are read from the model of the collection panel.
+// Step 9b-2c-bis: a family may be hidden, by the right-click of its button or
+// the window "Families shown…"; the list is kept on the computer too.
 class tst_pidfamilybuttons : public QObject
 {
 	Q_OBJECT
@@ -93,6 +98,7 @@ class tst_pidfamilybuttons : public QObject
 
 		void init()
 		{
+			PidFamilies::instance().setHidden(QStringList());
 			PidFamilies::instance().setRoot(QString());
 			QSettings().remove(QStringLiteral("pidfamilies/last"));
 		}
@@ -231,6 +237,129 @@ class tst_pidfamilybuttons : public QObject
 			QCOMPARE(b->filledMenu(beta())->actions().size(), 2);
 		}
 
+			/// Step 9b-2c-bis: a hidden family has no button; the list is a
+			/// setting of the computer, shown again once emptied
+		void aHiddenFamilyHasNoButton()
+		{
+			PidFamilies::instance().setRoot(QStringLiteral("custom://pid"));
+			PidFamilyButtons *b = buttons();
+			QSignalSpy changed(&PidFamilies::instance(), &PidFamilies::hiddenChanged);
+			PidFamilies::instance().hide(alpha());
+			QCOMPARE(changed.count(), 1);
+			QVERIFY(PidFamilies::isHidden(alpha()));
+			QCOMPARE(QSettings().value(QStringLiteral("pidfamilies/hidden")).toStringList(),
+				 QStringList{alpha()});
+			QCOMPARE(b->families(), QStringList{beta()});
+			QVERIFY(!b->button(alpha()));
+			QVERIFY(b->emptyButton()->isHidden());
+				//Hidden twice: nothing changes
+			PidFamilies::instance().hide(alpha());
+			QCOMPARE(changed.count(), 1);
+				//Still a family of the root: the window lists it
+			QCOMPARE(PidFamilyButtons::familiesIn(
+					 QetAppTest::editor()->findChild<ElementsCollectionWidget *>()->collectionModel(),
+					 QStringLiteral("custom://pid")).size(), 2);
+				//Its last symbol is still kept
+			PidFamilies::instance().remember(two());
+			QCOMPARE(PidFamilies::lastPlaced(alpha()), two());
+
+			PidFamilies::instance().setHidden(QStringList());
+			QCOMPARE(b->families(), (QStringList{alpha(), beta()}));
+			QCOMPARE(b->current(alpha()), two());
+			QVERIFY(!QSettings().contains(QStringLiteral("pidfamilies/hidden")));
+		}
+
+			/// The right-click of a button: hide it, or the window; that of
+			/// the button without a family: the window only, once a family
+			/// exists
+		void theRightClickMenu()
+		{
+			PidFamilyButtons *b = buttons();
+			QVERIFY(!b->contextMenu(QString()));
+			PidFamilies::instance().setRoot(QStringLiteral("custom://pid"));
+			QCOMPARE(button(alpha())->contextMenuPolicy(), Qt::CustomContextMenu);
+
+			std::unique_ptr<QMenu> menu(b->contextMenu(alpha()));
+			QVERIFY(menu);
+			const QList<QAction *> actions = menu->actions();
+			QCOMPARE(actions.size(), 2);
+			QCOMPARE(actions.at(0)->text(), QStringLiteral("Hide \"Alpha\""));
+			QCOMPARE(actions.at(1)->text(), QStringLiteral("Families shown…"));
+			actions.at(0)->trigger();
+			QCOMPARE(b->families(), QStringList{beta()});
+
+			PidFamilies::instance().hide(beta());
+			QVERIFY(b->families().isEmpty());
+			QVERIFY(!b->emptyButton()->isHidden());
+			QVERIFY(b->emptyButton()->statusTip().contains(QStringLiteral("Every family button is hidden")));
+			std::unique_ptr<QMenu> empty_menu(b->contextMenu(QString()));
+			QVERIFY(empty_menu);
+			QCOMPARE(empty_menu->actions().size(), 1);
+			QCOMPARE(empty_menu->actions().first()->text(), QStringLiteral("Families shown…"));
+		}
+
+			/// The window: a check box per family, checked when shown;
+			/// nothing changes before OK, nothing with Cancel; a family
+			/// hidden out of the list stays hidden
+		void theWindowChangesOnOk()
+		{
+			PidFamilies::instance().setRoot(QStringLiteral("custom://pid"));
+			const QString gone = QStringLiteral("custom://pid/99_gone");
+			PidFamilies::instance().setHidden({beta(), gone});
+			auto *model = QetAppTest::editor()->findChild<ElementsCollectionWidget *>()->collectionModel();
+
+			PidShownFamiliesDialog dialog(PidFamilyButtons::familiesIn(model, PidFamilies::root()));
+			QVERIFY(dialog.checkBox(alpha()));
+			QCOMPARE(dialog.checkBox(alpha())->text(), QStringLiteral("Alpha"));
+			QVERIFY(dialog.checkBox(alpha())->isChecked());
+			QVERIFY(!dialog.checkBox(beta())->isChecked());
+			QVERIFY(!dialog.checkBox(gone));
+			QVERIFY(!dialog.checkBox(QStringLiteral("custom://pid/30_empty")));
+			dialog.checkBox(alpha())->setChecked(false);
+			dialog.checkBox(beta())->setChecked(true);
+			QCOMPARE(dialog.uncheckedFamilies(), QStringList{alpha()});
+			QCOMPARE(buttons()->families(), QStringList{alpha()});
+			dialog.accept();
+			QCOMPARE(buttons()->families(), QStringList{beta()});
+			QStringList hidden = PidFamilies::hidden();
+			hidden.sort();
+			QCOMPARE(hidden, (QStringList{alpha(), gone}));
+
+			PidShownFamiliesDialog cancelled(PidFamilyButtons::familiesIn(model, PidFamilies::root()));
+			cancelled.checkBox(beta())->setChecked(false);
+			cancelled.reject();
+			QCOMPARE(buttons()->families(), QStringList{beta()});
+		}
+
+			/// The window opens from the right-click of a button and from
+			/// that of the folder chosen in the collection panel
+		void theWindowOpens()
+		{
+			PidFamilies::instance().setRoot(QStringLiteral("custom://pid"));
+			QETDiagramEditor *editor = QetAppTest::editor();
+			auto close_window = [editor]() {
+				auto *dialog = editor->findChild<PidShownFamiliesDialog *>();
+				if (!dialog)
+					return false;
+				const bool both = dialog->checkBox(alpha()) && dialog->checkBox(beta());
+				delete dialog;
+				return both;
+			};
+
+			std::unique_ptr<QMenu> menu(buttons()->contextMenu(alpha()));
+			menu->actions().at(1)->trigger();
+			QVERIFY(close_window());
+
+			auto *panel = editor->findChild<ElementsCollectionWidget *>();
+			QAction *shown = nullptr;
+			for (QAction *action : panel->findChildren<QAction *>())
+				if (action->text() == QStringLiteral("P&&ID toolbar: families shown…"))
+					shown = action;
+			QVERIFY(shown);
+			shown->trigger();
+			QVERIFY(close_window());
+		}
+
 			/// Another root: the buttons built again; none, and the button
 			/// says it; an unknown folder is said
 		void anotherRoot()
@@ -291,6 +420,7 @@ class tst_pidfamilybuttons : public QObject
 		{
 			PidFamilies::instance().setRoot(QStringLiteral("custom://pid"));
 			PidFamilies::instance().remember(two());
+			PidFamilies::instance().hide(beta());
 			QCOMPARE(QSettings().value(QStringLiteral("pidfamilies/root")).toString(), QStringLiteral("custom://pid"));
 			QCOMPARE(QSettings().value(QStringLiteral("pidfamilies/last")).toMap().value(alpha()).toString(), two());
 			QETProject *project = QetAppTest::diagram()->project();

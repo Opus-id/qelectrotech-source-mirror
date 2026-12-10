@@ -20,14 +20,17 @@
 
 #include "../ElementsCollection/elementslocation.h"
 
+#include <QDialog>
 #include <QHash>
 #include <QModelIndex>
+#include <QPair>
 #include <QPointer>
 #include <QWidget>
 
 class ElementsCollectionModel;
 class ElementsCollectionWidget;
 class QBoxLayout;
+class QCheckBox;
 class QMenu;
 class QToolBar;
 class QToolButton;
@@ -47,14 +50,27 @@ class QToolButton;
 	a second model of the collections: the buttons are built again each
 	time the panel has read the collections, and none before. With no root,
 	or none found, one button says how to choose it.
+	Step 9b-2c-bis: a family may be hidden (PidFamilies::hidden()); the
+	right-click of a button hides it or opens the window "Families
+	shown…", which the right-click of the button without a family opens
+	too when every family is hidden (decisions of 10/12/2026).
 */
 class PidFamilyButtons : public QWidget
 {
 		Q_OBJECT
 
 	public:
+			/// A family: its collection path and the name of its folder
+		using Family = QPair<QString, QString>;
+
 		explicit PidFamilyButtons(ElementsCollectionWidget *source,
 					  QWidget *parent = nullptr);
+
+			/// The families of @p root in @p model, the subfolders which
+			/// hold a symbol, in the order of the collection panel, hidden
+			/// ones included
+		static QList<Family> familiesIn(ElementsCollectionModel *model,
+						const QString &root);
 
 			/// The collection paths of the families shown, in their order
 		QStringList families() const;
@@ -67,6 +83,9 @@ class PidFamilyButtons : public QWidget
 			/// The list of the button of @p family filled, as its arrow
 			/// shows it
 		QMenu *filledMenu(const QString &family);
+			/// The menu of a right-click on the button of @p family, on the
+			/// button without a family for an empty one; the caller owns it
+		QMenu *contextMenu(const QString &family);
 
 	public slots:
 			/// The buttons built again from the collection panel
@@ -91,13 +110,50 @@ class PidFamilyButtons : public QWidget
 		void updateButton(const QString &family);
 		void updateEmpty();
 		void followToolBar();
+		void popContextMenu(QToolButton *button, const QString &family, const QPoint &pos);
 
 		QPointer<ElementsCollectionWidget> m_source;
 		QBoxLayout *m_layout = nullptr;
 		QToolButton *m_empty = nullptr;
 		QStringList m_families;
+		int m_hidden_count = 0;
 		QHash<QString, QToolButton *> m_buttons;
 		QPointer<QToolBar> m_toolbar;
+};
+
+/**
+	@brief The PidShownFamiliesDialog class
+	The window "Families shown…" of the family buttons (step 9b-2c-bis of
+	the P&ID fork): a check box for each family of the root, checked when
+	its button shows. Nothing changes before OK (decision of 10/12/2026);
+	a family hidden out of the list, as a folder missing for a while,
+	stays hidden.
+*/
+class PidShownFamiliesDialog : public QDialog
+{
+		Q_OBJECT
+
+	public:
+		PidShownFamiliesDialog(const QList<PidFamilyButtons::Family> &families,
+				       QWidget *parent = nullptr);
+
+			/// The window opened, not modal to the application, for the
+			/// families of the root in @p model; it deletes itself once
+			/// closed
+		static PidShownFamiliesDialog *openFor(ElementsCollectionModel *model,
+						       QWidget *parent);
+
+			/// The check box of @p family; nullptr for none
+		QCheckBox *checkBox(const QString &family) const;
+			/// The families of the list left unchecked
+		QStringList uncheckedFamilies() const;
+
+	public slots:
+		void accept() override;
+
+	private:
+		QList<PidFamilyButtons::Family> m_families;
+		QHash<QString, QCheckBox *> m_boxes;
 };
 
 #endif // PIDFAMILYBUTTONS_H

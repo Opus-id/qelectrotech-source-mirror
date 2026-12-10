@@ -20,6 +20,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 
 /**
 	@brief The PidFamilies class
@@ -32,6 +33,8 @@
 	toolbar (ConnectionSymbols), never in a project (decisions of the
 	user, 06 and 08/12/2026). Paths are collection paths
 	("custom://pid/10_valves/gate_valve.elmt").
+	Step 9b-2c-bis: the families whose button is hidden, also kept on this
+	computer (decision of 10/12/2026); a folder added later is shown.
 */
 class PidFamilies : public QObject
 {
@@ -59,9 +62,20 @@ class PidFamilies : public QObject
 			/// family under the root; nothing for one of no family
 		void remember(const QString &element_path);
 
+			/// The families whose button is hidden, by collection path;
+			/// none by default
+		static QStringList hidden();
+			/// Whether the button of @p family is hidden
+		static bool isHidden(const QString &family);
+			/// Hide the buttons of @p families, and only them
+		void setHidden(const QStringList &families);
+			/// Hide the button of @p family too
+		void hide(const QString &family);
+
 	signals:
 		void rootChanged();
 		void lastPlacedChanged(const QString &family);
+		void hiddenChanged();
 
 	private:
 		PidFamilies() = default;

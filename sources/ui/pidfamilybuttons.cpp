@@ -25,8 +25,12 @@
 #include "../qetpalette.h"
 
 #include <QBoxLayout>
+#include <QCheckBox>
+#include <QDialogButtonBox>
 #include <QEvent>
+#include <QLabel>
 #include <QMenu>
+#include <QScrollArea>
 #include <QToolBar>
 #include <QToolButton>
 
@@ -36,6 +40,30 @@ namespace {
 	{
 		return item && item->isElement()
 			&& !item->collectionPath().endsWith(QLatin1String(".qetmak"));
+	}
+
+		/// The first symbol of @p folder in @p m, at any depth, in the order
+		/// of the collection panel (its subfolders before its symbols, each
+		/// by name); empty for none
+	QString firstSymbolIn(ElementsCollectionModel *m, const QModelIndex &folder)
+	{
+		if (!m || !folder.isValid())
+			return QString();
+		for (int row = 0 ; row < m->rowCount(folder) ; ++row)
+		{
+			const QModelIndex child = m->index(row, 0, folder);
+			auto *item = static_cast<ElementCollectionItem *>(m->itemFromIndex(child));
+			if (!item)
+				continue;
+			if (item->isDir()) {
+				const QString found = firstSymbolIn(m, child);
+				if (!found.isEmpty())
+					return found;
+			} else if (isSymbol(item)) {
+				return item->collectionPath();
+			}
+		}
+		return QString();
 	}
 }
 
@@ -52,9 +80,13 @@ PidFamilyButtons::PidFamilyButtons(ElementsCollectionWidget *source, QWidget *pa
 	m_empty->setAutoRaise(true);
 	m_empty->setToolButtonStyle(Qt::ToolButtonTextOnly);
 	m_empty->setFocusPolicy(Qt::NoFocus);
+	m_empty->setContextMenuPolicy(Qt::CustomContextMenu);
 	m_layout->addWidget(m_empty);
 	connect(m_empty, &QToolButton::clicked, this, [this]() {
 		emit said(m_empty->statusTip());
+	});
+	connect(m_empty, &QToolButton::customContextMenuRequested, this, [this](const QPoint &pos) {
+		popContextMenu(m_empty, QString(), pos);
 	});
 
 	if (m_source) {
@@ -64,8 +96,30 @@ PidFamilyButtons::PidFamilyButtons(ElementsCollectionWidget *source, QWidget *pa
 	PidFamilies &families = PidFamilies::instance();
 	connect(&families, &PidFamilies::rootChanged, this, &PidFamilyButtons::rebuild);
 	connect(&families, &PidFamilies::lastPlacedChanged, this, &PidFamilyButtons::updateButton);
+	connect(&families, &PidFamilies::hiddenChanged, this, &PidFamilyButtons::rebuild);
 
 	rebuild();
+}
+
+QList<PidFamilyButtons::Family> PidFamilyButtons::familiesIn(ElementsCollectionModel *model,
+							     const QString &root)
+{
+	QList<Family> found;
+	if (!model || root.isEmpty())
+		return found;
+	const QModelIndex folder = model->indexFromLocation(ElementsLocation(root));
+	if (!folder.isValid())
+		return found;
+	for (int row = 0 ; row < model->rowCount(folder) ; ++row)
+	{
+		const QModelIndex child = model->index(row, 0, folder);
+		auto *item = static_cast<ElementCollectionItem *>(model->itemFromIndex(child));
+			//An empty folder has no button (decision of 08/12/2026)
+		if (!item || !item->isDir() || firstSymbolIn(model, child).isEmpty())
+			continue;
+		found << Family(item->collectionPath(), item->localName());
+	}
+	return found;
 }
 
 QStringList PidFamilyButtons::families() const
@@ -99,24 +153,7 @@ QModelIndex PidFamilyButtons::indexOf(const QString &path) const
 */
 QString PidFamilyButtons::firstSymbol(const QModelIndex &folder) const
 {
-	ElementsCollectionModel *m = model();
-	if (!m || !folder.isValid())
-		return QString();
-	for (int row = 0 ; row < m->rowCount(folder) ; ++row)
-	{
-		const QModelIndex child = m->index(row, 0, folder);
-		auto *item = static_cast<ElementCollectionItem *>(m->itemFromIndex(child));
-		if (!item)
-			continue;
-		if (item->isDir()) {
-			const QString found = firstSymbol(child);
-			if (!found.isEmpty())
-				return found;
-		} else if (isSymbol(item)) {
-			return item->collectionPath();
-		}
-	}
-	return QString();
+	return firstSymbolIn(model(), folder);
 }
 
 QString PidFamilyButtons::current(const QString &family) const
@@ -155,8 +192,8 @@ QString PidFamilyButtons::nameOf(const QModelIndex &index) const
 
 /**
 	@brief PidFamilyButtons::rebuild
-	One button for each subfolder of the root which holds a symbol; the
-	button without a family when there is none.
+	One button for each subfolder of the root which holds a symbol, but
+	those hidden; the button without a family when there is none.
 */
 void PidFamilyButtons::rebuild()
 {
@@ -164,45 +201,90 @@ void PidFamilyButtons::rebuild()
 		button->deleteLater();
 	m_buttons.clear();
 	m_families.clear();
+	m_hidden_count = 0;
 
-	ElementsCollectionModel *m = model();
-	const QModelIndex root = indexOf(PidFamilies::root());
-	if (m && root.isValid())
+	const QStringList hidden = PidFamilies::hidden();
+	const QList<Family> all = familiesIn(model(), PidFamilies::root());
+	for (const Family &f : all)
 	{
-		for (int row = 0 ; row < m->rowCount(root) ; ++row)
-		{
-			const QModelIndex child = m->index(row, 0, root);
-			auto *item = static_cast<ElementCollectionItem *>(m->itemFromIndex(child));
-				//An empty folder has no button (decision of 08/12/2026)
-			if (!item || !item->isDir() || firstSymbol(child).isEmpty())
-				continue;
-			const QString family = item->collectionPath();
-			auto *button = new QToolButton(this);
-			button->setAutoRaise(true);
-			button->setFocusPolicy(Qt::NoFocus);
-			button->setPopupMode(QToolButton::MenuButtonPopup);
-			if (m_toolbar)
-				button->setIconSize(m_toolbar->iconSize());
-			auto *menu = new QMenu(button);
-				//Filled when shown: the icons of a folder are drawn only
-				//for whom opens it
-			connect(menu, &QMenu::aboutToShow, this, [this, menu, family]() {
-				fillMenu(menu, indexOf(family));
-			});
-			button->setMenu(menu);
-			connect(button, &QToolButton::clicked, this, [this, family]() {
-				const QString path = current(family);
-				if (!path.isEmpty())
-					emit placeRequested(ElementsLocation(path));
-			});
-			m_layout->addWidget(button);
-			m_families << family;
-			m_buttons.insert(family, button);
-			updateButton(family);
+		const QString family = f.first;
+		if (hidden.contains(family)) {
+			++m_hidden_count;
+			continue;
 		}
+		auto *button = new QToolButton(this);
+		button->setAutoRaise(true);
+		button->setFocusPolicy(Qt::NoFocus);
+		button->setPopupMode(QToolButton::MenuButtonPopup);
+		button->setContextMenuPolicy(Qt::CustomContextMenu);
+		connect(button, &QToolButton::customContextMenuRequested, this,
+			[this, button, family](const QPoint &pos) {
+			popContextMenu(button, family, pos);
+		});
+		if (m_toolbar)
+			button->setIconSize(m_toolbar->iconSize());
+		auto *menu = new QMenu(button);
+			//Filled when shown: the icons of a folder are drawn only for
+			//whom opens it
+		connect(menu, &QMenu::aboutToShow, this, [this, menu, family]() {
+			fillMenu(menu, indexOf(family));
+		});
+		button->setMenu(menu);
+		connect(button, &QToolButton::clicked, this, [this, family]() {
+			const QString path = current(family);
+			if (!path.isEmpty())
+				emit placeRequested(ElementsLocation(path));
+		});
+		m_layout->addWidget(button);
+		m_families << family;
+		m_buttons.insert(family, button);
+		updateButton(family);
 	}
 	m_empty->setVisible(m_families.isEmpty());
 	updateEmpty();
+}
+
+/**
+	@brief PidFamilyButtons::contextMenu
+	The right-click of the button of @p family: hide it, or open the window
+	"Families shown…" (decision of 10/12/2026); that of the button without
+	a family (@p family empty) opens the window only, once a family exists
+	@return the menu, owned by the caller; nullptr when it would be empty
+*/
+QMenu *PidFamilyButtons::contextMenu(const QString &family)
+{
+	if (familiesIn(model(), PidFamilies::root()).isEmpty())
+		return nullptr;
+	auto *menu = new QMenu(this);
+	if (!family.isEmpty() && m_buttons.contains(family))
+	{
+		const QString name = nameOf(indexOf(family));
+		QAction *hide = menu->addAction(tr("Hide \"%1\"", "family button").arg(name));
+		hide->setStatusTip(tr("This button leaves the \"P&ID\" toolbar; \"Families shown…\" "
+				      "brings it back"));
+		connect(hide, &QAction::triggered, this, [family]() {
+			PidFamilies::instance().hide(family);
+		});
+	}
+	QAction *shown = menu->addAction(tr("Families shown…"));
+	shown->setStatusTip(tr("Choose which folders of the family buttons have their button"));
+	connect(shown, &QAction::triggered, this, [this]() {
+			//The main window, the toolbar floating too
+		QWidget *top = this;
+		while (top->parentWidget())
+			top = top->parentWidget();
+		PidShownFamiliesDialog::openFor(model(), top);
+	});
+	return menu;
+}
+
+void PidFamilyButtons::popContextMenu(QToolButton *button, const QString &family, const QPoint &pos)
+{
+	QMenu *menu = contextMenu(family);
+	if (!menu)
+		return;
+	menu->setAttribute(Qt::WA_DeleteOnClose);
+	menu->popup(button->mapToGlobal(pos));
 }
 
 /**
@@ -242,6 +324,9 @@ void PidFamilyButtons::updateEmpty()
 	} else if (!indexOf(root).isValid()) {
 		tip = tr("The folder of the family buttons, %1, is not in the collections. Right-click "
 			 "another folder of the collection panel to choose it.").arg(root);
+	} else if (m_hidden_count > 0) {
+		tip = tr("Every family button is hidden. Right-click this button, then choose "
+			 "\"Families shown…\" to show them again.");
 	} else {
 		tip = tr("The folder of the family buttons, %1, has no subfolder holding a symbol.").arg(root);
 	}
@@ -331,4 +416,82 @@ void PidFamilyButtons::followToolBar()
 	connect(m_toolbar, &QToolBar::orientationChanged, this, orientation);
 	icon_size(m_toolbar->iconSize());
 	orientation(m_toolbar->orientation());
+}
+
+PidShownFamiliesDialog::PidShownFamiliesDialog(const QList<PidFamilyButtons::Family> &families,
+					       QWidget *parent) :
+	QDialog(parent),
+	m_families(families)
+{
+	setWindowTitle(tr("Families shown"));
+	auto *layout = new QVBoxLayout(this);
+
+	auto *label = new QLabel(families.isEmpty()
+		? tr("The folder of the family buttons has no subfolder holding a symbol.")
+		: tr("Each folder checked has its button on the \"P&ID\" toolbar. A folder added "
+		     "to the collection later is shown."), this);
+	label->setWordWrap(true);
+	layout->addWidget(label);
+
+	auto *boxes = new QWidget(this);
+	auto *boxes_layout = new QVBoxLayout(boxes);
+	const QStringList hidden = PidFamilies::hidden();
+	for (const PidFamilyButtons::Family &family : families)
+	{
+		auto *box = new QCheckBox(family.second, boxes);
+		box->setChecked(!hidden.contains(family.first));
+		boxes_layout->addWidget(box);
+		m_boxes.insert(family.first, box);
+	}
+	boxes_layout->addStretch();
+	auto *scroll = new QScrollArea(this);
+	scroll->setWidget(boxes);
+	scroll->setWidgetResizable(true);
+	scroll->setFrameShape(QFrame::NoFrame);
+	layout->addWidget(scroll);
+
+	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+	connect(buttons, &QDialogButtonBox::accepted, this, &PidShownFamiliesDialog::accept);
+	connect(buttons, &QDialogButtonBox::rejected, this, &PidShownFamiliesDialog::reject);
+	layout->addWidget(buttons);
+}
+
+PidShownFamiliesDialog *PidShownFamiliesDialog::openFor(ElementsCollectionModel *model,
+							QWidget *parent)
+{
+	auto *dialog = new PidShownFamiliesDialog(
+		PidFamilyButtons::familiesIn(model, PidFamilies::root()), parent);
+	dialog->setAttribute(Qt::WA_DeleteOnClose);
+	dialog->open();
+	return dialog;
+}
+
+QCheckBox *PidShownFamiliesDialog::checkBox(const QString &family) const
+{
+	return m_boxes.value(family);
+}
+
+QStringList PidShownFamiliesDialog::uncheckedFamilies() const
+{
+	QStringList unchecked;
+	for (const PidFamilyButtons::Family &family : m_families)
+		if (!m_boxes.value(family.first)->isChecked())
+			unchecked << family.first;
+	return unchecked;
+}
+
+/**
+	@brief PidShownFamiliesDialog::accept
+	The families of the list hidden as left unchecked; one hidden out of
+	the list stays so
+*/
+void PidShownFamiliesDialog::accept()
+{
+	QStringList hidden;
+	for (const QString &family : PidFamilies::hidden())
+		if (!m_boxes.contains(family))
+			hidden << family;
+	hidden << uncheckedFamilies();
+	PidFamilies::instance().setHidden(hidden);
+	QDialog::accept();
 }
