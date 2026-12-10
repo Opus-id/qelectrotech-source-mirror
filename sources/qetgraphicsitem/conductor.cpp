@@ -511,8 +511,10 @@ QStringList Conductor::takeChosen(const PipeProperties &chosen, const QString &c
 			own = theirs;
 			given = true;
 		} else if (own != theirs) {
-			notes << tr("%1 of the line: %2; the toolbar says %3.",
-						"a new pipe, its line against the P&ID data toolbar")
+				//"Next pipe" is the title of both the panel and the P&ID data
+				//toolbar, the latter hidden by default
+			notes << tr("%1 of the line: %2; next pipe: %3.",
+						"a new pipe, its line against the lists of the next pipe")
 					 .arg(field.second, own, theirs);
 		}
 	}
@@ -550,8 +552,8 @@ QStringList Conductor::takeChosen(const PipeProperties &chosen, const QString &c
 		const PidCodification codes = folio && folio->project() ? folio->project()->pidCodification()
 																: PidCodification();
 		if (!codes.sameNominal(now.nominal.tenths() / 10, chosen.nominal.tenths() / 10)) {
-			notes << tr("Size of its nozzle: %1; the toolbar says %2.",
-						"a new pipe, its nozzle against the P&ID data toolbar")
+			notes << tr("Size of its nozzle: %1; next pipe: %2.",
+						"a new pipe, its nozzle against the lists of the next pipe")
 					 .arg(codes.text(now.nominal, now.material),
 						  codes.text(chosen.nominal, now.material));
 		}

@@ -283,8 +283,9 @@ class tst_pidnextpipe : public QObject
 			QCOMPARE(PipeProperties::lineKindToString(p.line_kind),
 					 PipeProperties::lineKindToString(first->properties().m_pipe.line_kind));
 			QCOMPARE(notes.size(), 1);
-			QVERIFY2(notes.first().contains(QStringLiteral("EU")) && notes.first().contains(QStringLiteral("EB")),
-					 qPrintable(notes.first()));
+				//Said against the next pipe, the title of the panel and of
+				//the toolbar, the latter hidden by default (step 10-h-ter)
+			QCOMPARE(notes.first(), QStringLiteral("Fluid of the line: EU; next pipe: EB."));
 		}
 
 			// The size of a nozzle goes before the DN of the toolbar, said
@@ -299,7 +300,10 @@ class tst_pidnextpipe : public QObject
 			const PipeProperties &p = draw(r.at(0), r.at(1), &notes)->properties().m_pipe;
 			QCOMPARE(p.nominal, PipeDiameter::nominal(50));
 			QCOMPARE(notes.size(), 1);
-			QVERIFY2(notes.first().contains(QStringLiteral("50")), qPrintable(notes.first()));
+			const QString &note = notes.first();
+			QVERIFY2(note.startsWith(QStringLiteral("Size of its nozzle: "))
+						 && note.contains(QStringLiteral("50; next pipe: ")) && note.endsWith(QStringLiteral("80.")),
+					 qPrintable(note));
 		}
 
 			// The DN of the toolbar goes on to the pipes without a size of

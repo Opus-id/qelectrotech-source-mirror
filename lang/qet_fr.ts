@@ -3183,14 +3183,14 @@ Voulez-vous les renuméroter aussi ?</numerusform>
         <translation>Matériau</translation>
     </message>
     <message>
-        <source>%1 of the line: %2; the toolbar says %3.</source>
-        <comment>a new pipe, its line against the P&amp;ID data toolbar</comment>
-        <translation>%1 de la ligne : %2 ; la barre dit %3.</translation>
+        <source>%1 of the line: %2; next pipe: %3.</source>
+        <comment>a new pipe, its line against the lists of the next pipe</comment>
+        <translation>%1 de la ligne : %2 ; prochaine tuyauterie : %3.</translation>
     </message>
     <message>
-        <source>Size of its nozzle: %1; the toolbar says %2.</source>
-        <comment>a new pipe, its nozzle against the P&amp;ID data toolbar</comment>
-        <translation>Taille de son piquage : %1 ; la barre dit %2.</translation>
+        <source>Size of its nozzle: %1; next pipe: %2.</source>
+        <comment>a new pipe, its nozzle against the lists of the next pipe</comment>
+        <translation>Taille de son piquage : %1 ; prochaine tuyauterie : %2.</translation>
     </message>
 </context>
 <context>
