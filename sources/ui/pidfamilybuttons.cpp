@@ -448,7 +448,13 @@ PidShownFamiliesDialog::PidShownFamiliesDialog(const QList<PidFamilyButtons::Fam
 	scroll->setWidget(boxes);
 	scroll->setWidgetResizable(true);
 	scroll->setFrameShape(QFrame::NoFrame);
+	scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+		//Every box seen at once, up to about twenty; the text on a few
+		//lines, not cut
+	const int line = fontMetrics().height();
+	scroll->setMinimumHeight(qMin(boxes->sizeHint().height(), line * 30));
 	layout->addWidget(scroll);
+	setMinimumWidth(fontMetrics().averageCharWidth() * 55);
 
 	auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 	connect(buttons, &QDialogButtonBox::accepted, this, &PidShownFamiliesDialog::accept);

@@ -11,6 +11,7 @@
 #include <QCheckBox>
 #include <QFile>
 #include <QMenu>
+#include <QScrollArea>
 #include <QSignalSpy>
 #include <QToolBar>
 #include <QToolButton>
@@ -315,6 +316,11 @@ class tst_pidfamilybuttons : public QObject
 			QVERIFY(!dialog.checkBox(beta())->isChecked());
 			QVERIFY(!dialog.checkBox(gone));
 			QVERIFY(!dialog.checkBox(QStringLiteral("custom://pid/30_empty")));
+				//Every box seen at once, the text not cut (essai du 10/12)
+			auto *scroll = dialog.findChild<QScrollArea *>();
+			QVERIFY(scroll);
+			QVERIFY(scroll->minimumHeight() >= scroll->widget()->sizeHint().height());
+			QVERIFY(dialog.minimumWidth() >= dialog.fontMetrics().averageCharWidth() * 50);
 			dialog.checkBox(alpha())->setChecked(false);
 			dialog.checkBox(beta())->setChecked(true);
 			QCOMPARE(dialog.uncheckedFamilies(), QStringList{alpha()});
