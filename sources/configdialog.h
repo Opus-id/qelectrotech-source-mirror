@@ -52,6 +52,11 @@ class ConfigDialog : public QDialog {
 	private:
 		void buildPagesList();
 		void addPageToList(ConfigPage *);
+		static bool isWheelField(const QObject *object);
+		static void keepWheelFocus(QWidget *field);
+
+	protected:
+		bool eventFilter(QObject *watched, QEvent *event) override;
 	
 	// attributes
 	private:

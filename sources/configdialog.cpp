@@ -15,8 +15,13 @@
 	You should have received a copy of the GNU General Public License
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
+#include <QAbstractSpinBox>
+#include <QApplication>
+#include <QComboBox>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScrollBar>
+#include <QWheelEvent>
 #include "configdialog.h"
 #include "ui/configpage/configpages.h"
 #include "qetapp.h"
@@ -86,11 +91,80 @@ ConfigDialog::ConfigDialog(QWidget *parent) : QDialog(parent) {
 #endif
 
 	QET::trackDialogGeometry(this);
+		//The wheel over a field scrolls the page, see eventFilter(): the
+		//fields of a page are only polished when it is first shown, and a
+		//page may add some later (a row of a table)
+	qApp -> installEventFilter(this);
 }
 
 /// Destructeur
 ConfigDialog::~ConfigDialog()
 {
+	qApp -> removeEventFilter(this);
+}
+
+/**
+	@brief ConfigDialog::isWheelField
+	@return true when @p object is a field whose value the wheel changes: a
+	spin box, a list, a slider; a scroll bar is no such field, the wheel
+	scrolls it
+*/
+bool ConfigDialog::isWheelField(const QObject *object)
+{
+	return qobject_cast<const QAbstractSpinBox *>(object)
+		|| qobject_cast<const QComboBox *>(object)
+		|| (qobject_cast<const QAbstractSlider *>(object)
+			&& !qobject_cast<const QScrollBar *>(object));
+}
+
+/**
+	@brief ConfigDialog::keepWheelFocus
+	The wheel no longer gives @p field the focus: Qt gives it before the
+	field sees the wheel, which then changed its value at once
+*/
+void ConfigDialog::keepWheelFocus(QWidget *field)
+{
+	if ((field -> focusPolicy() & Qt::WheelFocus) == Qt::WheelFocus) {
+		field -> setFocusPolicy(Qt::StrongFocus);
+	}
+}
+
+/**
+	@brief ConfigDialog::eventFilter
+	The rule of the selection properties dock (PropertiesEditorDockWidget):
+	the wheel over a field of a page which is not being edited scrolls,
+	rather than changing the value under the mouse while the page scrolls
+	past it. A click in the field gives it the focus: the wheel then
+	changes its value. The wheel goes to the nearest area that can scroll,
+	the table the field stands in, else the page; with none, it is dropped.
+*/
+bool ConfigDialog::eventFilter(QObject *watched, QEvent *event)
+{
+	const QEvent::Type type = event -> type();
+	if ((type != QEvent::Polish && type != QEvent::Wheel) || !isWheelField(watched)) {
+		return QDialog::eventFilter(watched, event);
+	}
+	auto *field = static_cast<QWidget *>(watched);
+	if (field -> window() != this) {
+		return QDialog::eventFilter(watched, event);
+	}
+	if (type == QEvent::Polish) {
+		keepWheelFocus(field);
+		return QDialog::eventFilter(watched, event);
+	}
+	if (field -> hasFocus()) {
+		return QDialog::eventFilter(watched, event);
+	}
+	for (QWidget *w = field -> parentWidget(); w && w != this; w = w -> parentWidget()) {
+		if (auto *area = qobject_cast<QAbstractScrollArea *>(w)) {
+			QScrollBar *bar = area -> verticalScrollBar();
+			if (bar -> maximum() > bar -> minimum()) {
+				QCoreApplication::sendEvent(bar, event);
+				return true;
+			}
+		}
+	}
+	return true;
 }
 
 /**
@@ -160,6 +234,12 @@ void ConfigDialog::addPage(ConfigPage *page) {
 	scroll -> setWidgetResizable(true);
 	scroll -> setWidget(page);
 	pages_widget -> addWidget(scroll);
+		//Its fields already polished, if any (eventFilter())
+	for (QWidget *field : page -> findChildren<QWidget *>()) {
+		if (isWheelField(field)) {
+			keepWheelFocus(field);
+		}
+	}
 	addPageToList(page);
 }
 

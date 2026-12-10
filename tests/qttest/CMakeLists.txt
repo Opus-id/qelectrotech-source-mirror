@@ -3340,3 +3340,6 @@ target_compile_definitions(tst_wscadimportdialog PRIVATE
   QET_WSCAD_SCRIPT="${QET_DIR}/tools/wscad_import/wscad_to_qet.py")
 # Format painter for shapes, cables, and direct text items.
 qet_add_app_test(tst_formatpainter tst_formatpainter.cpp)
+# The wheel over a field of a settings page not being edited scrolls the
+# page, as in the selection properties dock (ConfigDialog::eventFilter()).
+qet_add_app_test(tst_configdialogwheel tst_configdialogwheel.cpp)
