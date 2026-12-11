@@ -86,7 +86,7 @@ class tst_pdfnotes : public QObject
 			// A PDF text string keeps every character; a date says its offset
 		void textAndDate()
 		{
-			QCOMPARE(PdfLinks::pdfTextString(QStringLiteral("é")), QByteArray("<feff00e9>"));
+			QCOMPARE(PdfLinks::pdfTextString(QStringLiteral("é")), QByteArray("<FEFF00E9>"));
 			const QDateTime moment(QDate(2026, 11, 27), QTime(18, 40, 5), QTimeZone::fromSecondsAheadOfUtc(3600));
 			QCOMPARE(PdfLinks::pdfDate(moment), QByteArray("D:20261127184005+01'00'"));
 			const QDateTime behind(QDate(2026, 1, 2), QTime(3, 4, 5), QTimeZone::fromSecondsAheadOfUtc(-(5 * 3600 + 30 * 60)));

@@ -563,17 +563,6 @@ static QByteArray pdfHexString(const QByteArray &bytes)
 	return '<' + bytes.toHex().toUpper() + '>';
 }
 
-/// @p text as a PDF text string: UTF-16BE with its byte order mark
-static QByteArray pdfTextString(const QString &text)
-{
-	QByteArray utf16("\xFE\xFF", 2);
-	for (const QChar c : text) {
-		utf16 += char(c.unicode() >> 8);
-		utf16 += char(c.unicode() & 0xFF);
-	}
-	return pdfHexString(utf16);
-}
-
 /// @p name as a PDF name, "application/xml" -> "/application#2Fxml"
 static QByteArray pdfName(const QByteArray &name)
 {
@@ -881,7 +870,7 @@ QByteArray pdfTextString(const QString &text)
 		utf16be.append(static_cast<char>((unit >> 8) & 0xFF));
 		utf16be.append(static_cast<char>(unit & 0xFF));
 	}
-	return "<" + utf16be.toHex() + ">";
+	return pdfHexString(utf16be);
 }
 
 QByteArray pdfDate(const QDateTime &moment)
