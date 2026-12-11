@@ -39,6 +39,7 @@ class ReportElement : public Element
 		void linkToElement(Element *) override;
 		void unlinkAllElements() override;
 		void unlinkElement(Element *elmt) override;
+		void setReportStar(bool star) override;
 
 			/// What PidOffPage (step 8c-3) keeps of the twin of a pipe
 			/// off-page connector not linked yet, between two paintings:
