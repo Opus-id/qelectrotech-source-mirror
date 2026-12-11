@@ -381,6 +381,8 @@ class QETProject : public QObject
 		void setUprightSymbolTexts(bool upright);
 		bool designationLeftOrAbove() const;
 		void setDesignationLeftOrAbove(bool on);
+		bool contactsIecWay() const;
+		void setContactsIecWay(bool on);
 		bool plantAndLocationInherited() const;
 		void setPlantAndLocationInherited(bool inherited);
 			/// What the label field of a symbol shows: its label only, or
@@ -726,6 +728,7 @@ class QETProject : public QObject
 		void readOriginXml(QDomDocument& xml_project);
 		void readSymbolTextsXml(QDomDocument &xml_project);
 		void readDesignationSideXml(QDomDocument &xml_project);
+		void readContactDirectionXml(QDomDocument &xml_project);
 		void readPlantLocationXml(QDomDocument &xml_project);
 		void readDesignationDisplayXml(QDomDocument &xml_project);
 		void readDeviceTypeRulesXml(QDomDocument &xml_project);
@@ -756,6 +759,7 @@ class QETProject : public QObject
 		void writeOriginXml(QDomElement&);
 		void writeSymbolTextsXml(QDomElement &);
 		void writeDesignationSideXml(QDomElement &);
+		void writeContactDirectionXml(QDomElement &);
 		void writePlantLocationXml(QDomElement &);
 		void writeDesignationDisplayXml(QDomElement &);
 		void writeDeviceTypeRulesXml(QDomElement &);
@@ -778,6 +782,8 @@ class QETProject : public QObject
 		static bool isContainerPath(const QString &path);
 		static QString openFileFilter();
 		QETResult writeCopyForOlderVersions(const QString &path);
+			/// The text of the .qet writeCopyForOlderVersions() writes
+		QString copyForOlderVersions();
 		bool writeContainerFile(const QString &path, QString *error = nullptr);
 		bool writeDatabaseFile(const QString &path, QString *error = nullptr);
 		bool setKeepHistory(bool on, QString *error = nullptr);
@@ -909,6 +915,9 @@ class QETProject : public QObject
 			/// The designation of a symbol placed goes to its left or
 			/// above it, see designationLeftOrAbove()
 		bool m_designation_left_or_above = false;
+			/// Space turns a contact being placed the IEC way, see
+			/// contactsIecWay()
+		bool m_contacts_iec_way = false;
 			/// %{plant} and %{location} give the place a symbol takes, see
 			/// plantAndLocationInherited()
 		bool m_plant_location_inherited = false;

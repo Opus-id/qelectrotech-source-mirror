@@ -120,6 +120,7 @@ class QETElementEditor : public QMainWindow
 		void scaleElement();
 
 	private:
+		QDomDocument definitionForSave() const;
 		bool canClose();
 		void readSettings();
 		void readSettingsState();
@@ -172,6 +173,7 @@ class QETElementEditor : public QMainWindow
 		QHash<QString, ElementItemEditor *> m_editors;
 
 		ElementsLocation m_location;
+		QDomElement m_article_source;
 
 		QString
 			m_file_name,

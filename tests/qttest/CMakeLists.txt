@@ -599,6 +599,9 @@ qet_add_app_test_suite(tst_mmscalesuite
 add_dependencies(tst_mmscalesuite qelectrotech)
 target_compile_definitions(tst_mmscalesuite PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+# tst_contactdirection: IEC 61082-1 7.4.4.4, contacts operating left to right
+# or upwards: the Contact direction check and Space while placing.
+qet_add_app_test(tst_contactdirection tst_contactdirection.cpp)
 # Sheet shape widths in mm with the ISO 128-20 presets in a project drawn
 # to scale; px as before otherwise (discussion #1971, row 5.10).
 qet_add_app_test(tst_shapewidthmm tst_shapewidthmm.cpp)
@@ -643,6 +646,11 @@ qet_add_app_test(tst_plcio tst_plcio.cpp)
 # qet_plc_list: the SPS list, one row per channel of a PLC master, and
 # its pages broken at the masters.
 qet_add_app_test(tst_plclist tst_plclist.cpp)
+# tst_plclooseends: IEC 61082-1 7.4.7, PLC entries with no channel and channels with no card.
+qet_add_app_test(tst_plclooseends tst_plclooseends.cpp)
+# tst_plcchannelplacement: IEC 61082-1 7.4.7, Project > Place a PLC channel...
+qet_add_app_test(tst_plcchannelplacement tst_plcchannelplacement.cpp)
+qet_add_app_test(tst_plccrossref tst_plccrossref.cpp)
 # Device types: parts and their ways to be drawn, kept by .qet, .qetdb and
 # the user's library of .qetdt files.
 qet_add_app_test(tst_devicetype tst_devicetype.cpp)
@@ -674,6 +682,9 @@ qet_add_app_test(tst_devicetypeassign tst_devicetypeassign.cpp)
 qet_add_app_test(tst_partdata tst_partdata.cpp)
 # Axis lock and original position snap during paste placement.
 qet_add_app_test(tst_pasteaxislock tst_pasteaxislock.cpp)
+# A copy carried under the cursor shows what will land: the erased label
+# is erased already (issue #2122).
+qet_add_app_test(tst_pastepreviewlabels tst_pastepreviewlabels.cpp)
 # Split-view materials list dialog with inline editing and creation.
 qet_add_app_test(tst_materiallistedit tst_materiallistedit.cpp)
 # Layers of the free drawing: kept, shown and hidden.
@@ -1359,6 +1370,11 @@ qet_add_app_test(tst_connectordeviceplan tst_connectordeviceplan.cpp)
 # and can place them all at once, every part on a folio of its own.
 qet_add_app_test(tst_terminalstripbreak tst_terminalstripbreak.cpp)
 
+# What a wire which is no core of a cable is named by: what it reaches
+# past the folio reports (cross-references) it runs into. The plan of a
+# terminal strip and the lists both name a wire by it.
+qet_add_app_test(tst_wiretargets tst_wiretargets.cpp)
+
 # The strip graphic names where a cable goes at its far end -- Installation,
 # Location and Label of the first piece its wires land on past the strip, in
 # plan order, the same three fields the cable list computes for a target.
@@ -2014,6 +2030,18 @@ target_compile_definitions(tst_pdfreproducible PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
   "QET_EXAMPLES_DIR=\"${QET_DIR}/examples\"")
 
+# --export-pdf --embed-project (discussion #2124): the project as an
+# attachment of the PDF, read back and printed again.
+add_executable(
+  tst_pdfembedproject
+  tst_pdfembedproject.cpp)
+add_test(NAME tst_pdfembedproject COMMAND tst_pdfembedproject)
+add_dependencies(tst_pdfembedproject qelectrotech)
+target_link_libraries(tst_pdfembedproject PRIVATE Qt::Test)
+target_compile_definitions(tst_pdfembedproject PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
+  "QET_EXAMPLES_DIR=\"${QET_DIR}/examples\"")
+
 # Hops where wires cross (issue #436): the geometry in wirehops.cpp, and
 # through the real binary, that --resave keeps the project setting and
 # adds nothing to a project without it.
@@ -2300,6 +2328,15 @@ if(QET_HAS_SCRIPTING)
   target_compile_definitions(tst_scriptterminalstrip PRIVATE
     "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
     "QET_EXAMPLES_DIR=\"${QET_DIR}/examples\""
+    "QET_ELEMENTS_DIR=\"${QET_DIR}/elements\"")
+
+  add_executable(tst_scriptstripandtable tst_scriptstripandtable.cpp)
+  add_test(NAME tst_scriptstripandtable COMMAND tst_scriptstripandtable)
+  add_dependencies(tst_scriptstripandtable qelectrotech)
+  target_link_libraries(tst_scriptstripandtable PRIVATE Qt::Test)
+  target_compile_definitions(tst_scriptstripandtable PRIVATE
+    "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
+    "QET_FIXTURES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures\""
     "QET_ELEMENTS_DIR=\"${QET_DIR}/elements\"")
 
   # A project can keep the texts of its turned symbols horizontal: the
@@ -3343,3 +3380,14 @@ qet_add_app_test(tst_formatpainter tst_formatpainter.cpp)
 # The wheel over a field of a settings page not being edited scrolls the
 # page, as in the selection properties dock (ConfigDialog::eventFilter()).
 qet_add_app_test(tst_configdialogwheel tst_configdialogwheel.cpp)
+
+if(QET_HAS_SCRIPTING)
+  add_executable(tst_scriptcable tst_scriptcable.cpp)
+  add_test(NAME tst_scriptcable COMMAND tst_scriptcable)
+  add_dependencies(tst_scriptcable qelectrotech)
+  target_link_libraries(tst_scriptcable PRIVATE Qt::Test)
+  target_compile_definitions(tst_scriptcable PRIVATE
+    "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
+    "QET_FIXTURES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures\""
+    "QET_ELEMENTS_DIR=\"${QET_DIR}/elements\"")
+endif()
