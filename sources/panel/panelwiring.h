@@ -65,7 +65,8 @@ struct PanelWireRun
 	its cable ducts, worked out from the schematic only:
 
 	- the schematic says which devices of the surface one potential joins
-	  (conductors, junctions and folio reports followed; a contact belongs
+	  (conductors, junctions and folio reports followed; pipes, signal
+	  lines and drives of a P&ID are no wires and left out; a contact belongs
 	  to its master, a terminal to its terminal strip). A device on the
 	  layout stands for the schematic device of its label (information
 	  panel_of), a terminal strip for the strip of its name;

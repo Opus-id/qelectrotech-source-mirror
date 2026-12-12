@@ -10,6 +10,9 @@
 #include "duplicatelabels.h"
 #include "factory/elementfactory.h"
 #include "factory/ui/listquerywidget.h"
+#include "panel/panelbuilder.h"
+#include "panel/panellayout.h"
+#include "panel/panelwiring.h"
 #include "pidcodification.h"
 #include "qetapptest.h"
 #include "qetgraphicsitem/conductor.h"
@@ -52,6 +55,9 @@
 	  nomenclature, --export-bom, the parts list of the reports and of a
 	  table on a folio); a command says how many it left out. qet_wires
 	  keeps every line and tells its medium in its last column (9l-bis).
+	- The cabinet layout (10-j): its wire list and duct fill follow no
+	  pipe and no signal line, and "Place devices" never offers a symbol
+	  of a P&ID, nor lets one hide a device of the same label.
 */
 class tst_mediumguards : public QObject
 {
@@ -439,6 +445,65 @@ private slots:
 		result = run({QStringLiteral("--export-bom"), electrical, m_dir.filePath(QStringLiteral("bom2.csv"))});
 		QCOMPARE(result.first, 0);
 		QVERIFY2(!result.second.contains(QStringLiteral("left out")), qPrintable(result.second));
+	}
+
+		//A mounting surface of 600 x 800 mm on a folio of its own, with a
+		//device for each of the symbols of mixed() and two of signal: the
+		//wire K1 - K2 is the only wire of the cabinet
+	void cabinetWiringLeavesOtherMediaOut()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		label(m.signal_line->terminal1->parentElement(), QStringLiteral("S1"));
+		label(m.signal_line->terminal2->parentElement(), QStringLiteral("S2"));
+
+		Diagram *layout_folio = project.addNewDiagram();
+		PanelData data = PanelData::defaults(PanelData::Surface);
+		data.designation = QStringLiteral("-MP1");
+		data.mm_per_unit = 1;
+		QetShapeItem *plate = PanelBuilder::addSurface(layout_folio, 600, 800, data);
+		QVERIFY(plate);
+		double x = 50;
+		for (const QString &device : {QStringLiteral("K1"), QStringLiteral("K2"), QStringLiteral("P01"),
+									  QStringLiteral("T1"), QStringLiteral("S1"), QStringLiteral("S2")}) {
+			QDomDocument doc;
+			const QDomElement def = PanelBuilder::deviceDefinition(doc, device, device, 50, 50, 0, 1, device);
+			QVERIFY(PanelBuilder::addDevice(layout_folio, def, device, PanelLayout(plate).toScene(QPointF(x, 100))));
+			x += 80;
+		}
+		QCOMPARE(PanelLayout(plate).devices().size(), 6);
+
+		const PanelWiring wiring = PanelWiring::route(PanelLayout(plate));
+		QCOMPARE(wiring.runs.size(), 1);
+		const PanelWireRun run = wiring.runs.first();
+		QCOMPARE(QSet<QString>({run.from, run.to}), QSet<QString>({QStringLiteral("K1"), QStringLiteral("K2")}));
+		QCOMPARE(run.wire, QStringLiteral("W1"));
+		QVERIFY2(!wiring.wireListCsv().contains(QStringLiteral("L100")), qPrintable(wiring.wireListCsv()));
+	}
+
+		//"Place devices" offers K1, K2 and the electrical P01, never the
+		//pump P01 nor the tee T1 of the P&ID
+	void cabinetCandidatesLeavePidSymbolsOut()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		Diagram *schematic = project.addNewDiagram();
+		Element *motor = symbol(schematic, {100, 100});
+		QVERIFY(motor);
+		label(motor, QStringLiteral("P01"));
+			//the pump first, so that without the guard it would take the label
+		QVERIFY(!m.pipe->terminal1->parentElement()->pidFamily().isEmpty());
+
+		QStringList labels;
+		Element *offered_p01 = nullptr;
+		for (const PanelBuilder::Candidate &c : PanelBuilder::candidates(schematic)) {
+			labels << c.label;
+			if (c.label == QStringLiteral("P01")) offered_p01 = c.element;
+		}
+		QCOMPARE(labels, QStringList({QStringLiteral("K1"), QStringLiteral("K2"), QStringLiteral("P01")}));
+		QCOMPARE(offered_p01, motor);
 	}
 };
 

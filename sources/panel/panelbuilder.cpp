@@ -312,6 +312,10 @@ QList<PanelBuilder::Candidate> PanelBuilder::candidates(Diagram *diagram)
 		for (Element *e : folio->elements()) {
 			const int t = e->linkType();
 			if (t != Element::Simple && t != Element::Master) continue;
+				// a symbol of a P&ID (it has a family) is no device of the
+				// cabinet, as in the electrical nomenclature; nor does its
+				// label hide a device of the same label
+			if (!e->pidFamily().isEmpty()) continue;
 			const QString label = e->actualLabel().trimmed();
 			if (label.isEmpty() || (!sync && names.contains(label))) continue;
 			++names[label];

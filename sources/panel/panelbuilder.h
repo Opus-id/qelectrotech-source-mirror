@@ -81,7 +81,8 @@ class PanelBuilder
 			bool placed = false;    ///< a layout of the project has it already
 		};
 			/// the devices of the project (folios without a mounting
-			/// surface), one per label, sorted by label
+			/// surface), one per label, sorted by label; never a symbol
+			/// of a P&ID (one with a family)
 		static QList<Candidate> candidates(Diagram *diagram);
 			/// the devices as rectangles of their size onto the DIN rails of
 			/// @p surface from left to right, what does not fit in rows on
