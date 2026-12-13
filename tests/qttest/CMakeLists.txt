@@ -3412,6 +3412,9 @@ qet_add_app_test(tst_formatpainter tst_formatpainter.cpp)
 # The wheel over a field of a settings page not being edited scrolls the
 # page, as in the selection properties dock (ConfigDialog::eventFilter()).
 qet_add_app_test(tst_configdialogwheel tst_configdialogwheel.cpp)
+# Element editor: the <image> part of a symbol, drawn in its box, turned,
+# mirrored and flipped with the selection, saved and read back.
+qet_add_app_test(tst_partimage tst_partimage.cpp)
 
 if(QET_HAS_SCRIPTING)
   add_executable(tst_scriptcable tst_scriptcable.cpp)
