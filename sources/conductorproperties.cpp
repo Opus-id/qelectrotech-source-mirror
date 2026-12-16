@@ -1311,7 +1311,8 @@ bool ConductorProperties::usesDashPattern() const
 	@brief ConductorProperties::withoutElectricalFields
 	These properties without the fields that only mean something for an
 	electrical wire: the single-line symbols (ground, neutral), the
-	definition mark, the cable, the wire color, section and type, the
+	definition mark, the text at each end, the cable, the wire color,
+	section and type, the
 	potential type, the voltage / protocol, the bus, the function and the
 	second color of a bicolor wire.
 	What a pipe or a signal uses too -- the color and style of the
@@ -1327,6 +1328,7 @@ ConductorProperties ConductorProperties::withoutElectricalFields() const
 	properties.m_definition_mark = none.m_definition_mark;
 	properties.m_definition_mark_at = none.m_definition_mark_at;
 	properties.m_definition_mark_hides_text = none.m_definition_mark_hides_text;
+	properties.m_end_labels = none.m_end_labels;
 	properties.m_cable.clear();
 	properties.m_cable_uuid = QUuid();
 	properties.m_cable_slot = none.m_cable_slot;

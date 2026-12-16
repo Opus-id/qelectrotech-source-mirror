@@ -166,6 +166,7 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 					QStringLiteral("diagrameditor.check_potential_types"),
 					QStringLiteral("diagrameditor.check_open_wire_ends"),
 					QStringLiteral("diagrameditor.export_conductor_names"),
+					QStringLiteral("diagrameditor.wire_number_pattern"),
 					QStringLiteral("connections"),
 					QStringLiteral("widget:conductor_color"),
 					QStringLiteral("autonum_conductor")};
@@ -217,18 +218,26 @@ QStringList PidInterfaceProfile::checksOf(Family family)
 	switch (family) {
 		case TerminalStrips:
 			return {QStringLiteral("TerminalBranches"),
+					QStringLiteral("LooseTerminals"),
 					QStringLiteral("unwired_skip_strip_terminals")};
 		case Cables:
-			return {QStringLiteral("WireInTwoCables")};
+			return {QStringLiteral("WireInTwoCables"),
+					QStringLiteral("CableTargets")};
 		case Devices:
-			return {QStringLiteral("DeviceTypes")};
+			return {QStringLiteral("DeviceTypes"),
+					QStringLiteral("UnlabelledDevices"),
+					QStringLiteral("PlcChannels")};
 		case Wires:
 			return {QStringLiteral("PotentialTypes"),
 					QStringLiteral("OpenWireEnds"),
 					QStringLiteral("WiresPerTerminal"),
+					QStringLiteral("ControlCircuit"),
+					QStringLiteral("WireProtection"),
+					QStringLiteral("ResidualCurrent"),
 					QStringLiteral("duplicates_signals_by_plant")};
 		case Relays:
-			return {QStringLiteral("unwired_skip_contacts")};
+			return {QStringLiteral("unwired_skip_contacts"),
+					QStringLiteral("UnlinkedContacts")};
 		case Designation:
 			return {QStringLiteral("duplicates_by_designation")};
 		case CabinetLayout:

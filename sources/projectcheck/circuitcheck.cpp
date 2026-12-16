@@ -135,11 +135,14 @@ class Nets
 			for (Diagram *d : project->diagrams()) {
 				if (!PanelLayout::surfaces(d).isEmpty()) continue;
 				for (Conductor *w : d->conductors()) {
+						//A pipe or a signal line carries no potential
+					if (w->medium() != TerminalData::Electrical) continue;
 					unite(w->terminal1, w->terminal2);
 					m_wires << w;
 				}
 				for (Element *e : d->elements()) {
-					if (isPanelDevice(e)) continue;
+						//Nor is a symbol of a P&ID a device of a circuit
+					if (isPanelDevice(e) || !e->pidFamily().isEmpty()) continue;
 					const ElementData data = e->elementData();
 					if (data.m_type == ElementData::Thumbnail
 						|| data.m_type == ElementData::ConductorDefinition)

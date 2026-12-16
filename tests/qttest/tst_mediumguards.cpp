@@ -3,7 +3,10 @@
 #include "ElementsCollection/xmlelementcollection.h"
 #include "autoNum/numerotationcontext.h"
 #include "autoNum/renumberconductorscommand.h"
+#include "autoNum/wirenumberpattern.h"
+#include "autobreakconductor.h"
 #include "bomexport.h"
+#include "conductorautonumerotation.h"
 #include "conductornumexport.h"
 #include "dataBase/projectdatabase.h"
 #include "diagram.h"
@@ -14,14 +17,17 @@
 #include "panel/panellayout.h"
 #include "panel/panelwiring.h"
 #include "pidcodification.h"
+#include "projectcheck.h"
 #include "qetapptest.h"
 #include "qetgraphicsitem/conductor.h"
+#include "qetgraphicsitem/conductorendlabels.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 #include "qetresult.h"
 #include "qettesttimeout.h"
 #include "reports/projectreports.h"
+#include "utils/qetsettings.h"
 #include "wiringlistdb.h"
 #include "wiringlistexport.h"
 
@@ -58,6 +64,12 @@
 	- The cabinet layout (10-j): its wire list and duct fill follow no
 	  pipe and no signal line, and "Place devices" never offers a symbol
 	  of a P&ID, nor lets one hide a device of the same label.
+	- The numbers by a pattern (47th merge) number no pipe and no signal
+	  line, and the text of one reserves no number; a symbol put on a pipe
+	  never has it numbered anew, as the two sides of a cut wire may be.
+	- The text at each end of a wire and the colour of its cable core are
+	  for wires; the checks of circuits see no symbol of a P&ID (and no
+	  pipe nor signal line: tst_circuitcheck).
 */
 class tst_mediumguards : public QObject
 {
@@ -504,6 +516,160 @@ private slots:
 		}
 		QCOMPARE(labels, QStringList({QStringLiteral("K1"), QStringLiteral("K2"), QStringLiteral("P01")}));
 		QCOMPARE(offered_p01, motor);
+	}
+
+		//Numbers by a pattern: the wire alone is numbered, the pipe and the
+		//signal line without a text get none
+	void numbersByPatternLeaveOtherMediaOut()
+	{
+		QETProject project;
+		Diagram *d = project.addNewDiagram();
+		Conductor *pipe = lone(d, {100, 100}, QString(), QStringLiteral("pipe"));
+		Conductor *line = lone(d, {200, 100}, QString(), QStringLiteral("signal"));
+		Conductor *wire = lone(d, {300, 100}, QString());
+		QVERIFY(pipe && line && wire);
+
+		WireNumberPattern::Settings settings;
+		settings.active = true;
+		settings.pattern = QStringLiteral("{n}");
+		const auto plan = WireNumberPattern::plan(&project, settings);
+		QCOMPARE(plan.potentials, 1);
+		QCOMPARE(plan.changes.size(), 1);
+		QCOMPARE(plan.changes.first().wires, QList<Conductor *>{wire});
+		QCOMPARE(plan.changes.first().new_text, QStringLiteral("1"));
+	}
+
+		//A pipe or a signal line written as a number would be reserves none,
+		//on the folio of the wire or on another
+	void theTextOfAPipeReservesNoNumber()
+	{
+		QETProject project;
+		Diagram *d = project.addNewDiagram();
+		Diagram *other = project.addNewDiagram();
+		QVERIFY(lone(d, {100, 100}, QStringLiteral("1"), QStringLiteral("pipe")));
+		QVERIFY(lone(other, {100, 100}, QStringLiteral("2"), QStringLiteral("pipe")));
+		QVERIFY(lone(other, {200, 100}, QStringLiteral("1"), QStringLiteral("signal")));
+		Conductor *wire = lone(d, {300, 100}, QString());
+		QVERIFY(wire);
+
+		WireNumberPattern::Settings settings;
+		settings.active = true;
+		settings.pattern = QStringLiteral("{n}");
+		const auto plan = WireNumberPattern::plan(&project, settings, {wire});
+		QCOMPARE(plan.changes.size(), 1);
+		QCOMPARE(plan.changes.first().new_text, QStringLiteral("1"));
+	}
+
+		//A symbol put on a line, both sides to be numbered anew: the two
+		//wires are, the two halves of the pipe stay the line L100
+	void aCutPipeIsNeverNumberedAnew()
+	{
+		QETProject project;
+		numbering(project);
+		Diagram *d = project.addNewDiagram();
+		d->setConductorsAutonumName(QStringLiteral("wires"));
+		QVERIFY(ConductorAutoNumerotation::isActive(d));
+		project.setAutoBreakConductor(true);
+		const auto before = QetSettings::splitWireNumbers();
+		QetSettings::setSplitWireNumbers(QetSettings::SplitWireNumbers::BothNew);
+		const auto restore = qScopeGuard([before]() { QetSettings::setSplitWireNumbers(before); });
+
+		qreal x = 100;
+		for (const QString &medium : {QString(), QStringLiteral("pipe")})
+		{
+			Element *top = symbol(d, {x, 100}, medium);
+			Element *bottom = symbol(d, {x, 400}, medium);
+			QVERIFY(top && bottom);
+			QVERIFY(draw(top->terminals().last(), bottom->terminals().first(), QStringLiteral("L100")));
+			Element *valve = symbol(d, {x, 250}, medium);
+			QVERIFY(valve);
+
+			auto *step = new QUndoCommand(QStringLiteral("cut"));
+			QList<Conductor *> handled;
+			QSet<Terminal *> used;
+			QList<BrokenConductor> broken;
+			autoBreakConductors(d, valve, step, handled, used, &broken);
+			QCOMPARE(broken.size(), medium.isEmpty() ? 1 : 0);
+			numberBrokenConductors(d, valve->name(), broken, handled, step);
+			d->undoStack().push(step);
+
+			QStringList texts;
+			for (Terminal *t : valve->terminals()) {
+				QCOMPARE(t->conductors().size(), 1);
+				Conductor *side = t->conductors().first();
+				texts << (medium.isEmpty() ? text(side) : side->properties().m_pipe.line_number);
+					//Asked directly, it leaves a pipe alone too
+				if (!medium.isEmpty()) {
+					const QString written = text(side);
+					QUndoCommand parent;
+					ConductorAutoNumerotation(side, d, &parent).numerateAnew({}, {});
+					QCOMPARE(text(side), written);
+					QCOMPARE(parent.childCount(), 0);
+				}
+			}
+			if (medium.isEmpty()) {
+				QVERIFY2(!texts.contains(QStringLiteral("L100")), qPrintable(texts.join(QLatin1Char(' '))));
+			} else {
+				QCOMPARE(texts, QStringList({QStringLiteral("L100"), QStringLiteral("L100")}));
+			}
+			x += 200;
+		}
+	}
+
+		//The text at each end, asked for in the properties: on the wire alone
+	void endTextsAreForWires()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		for (Conductor *c : {m.wire, m.pipe, m.signal_line})
+		{
+			ConductorProperties p = c->properties();
+			p.m_end_labels = true;
+			c->setProperties(p);
+			c->calculateTextItemPosition();
+			int found = 0;
+			for (QGraphicsItem *child : c->childItems())
+				if (dynamic_cast<ConductorEndLabels *>(child)) ++found;
+			QCOMPARE(found, c == m.wire ? 1 : 0);
+		}
+	}
+
+		//The colour of a cable core, shown when the user asks for it: on the
+		//wire alone, a pipe and a signal line keep those of the project
+	void coreColorsAreForWires()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		const bool before = Conductor::drawsCoreColors();
+		const auto restore = qScopeGuard([before]() { Conductor::setDrawsCoreColors(before); });
+		for (Conductor *c : {m.wire, m.pipe, m.signal_line})
+		{
+			ConductorProperties p = c->properties();
+			p.m_cable = QStringLiteral("C1:RD");
+			p.m_cable_uuid = QUuid::createUuid();
+			c->setProperties(p);
+			Conductor::setDrawsCoreColors(false);
+			const QColor own = c->drawnColor();
+			QVERIFY(own != QColor(Qt::red));
+			Conductor::setDrawsCoreColors(true);
+			QCOMPARE(c->drawnColor(), c == m.wire ? QColor(Qt::red) : own);
+		}
+	}
+
+		//The check of residual current devices knows a socket-outlet by its
+		//name: an outlet of a P&ID is none
+	void circuitChecksLeavePidSymbolsOut()
+	{
+		QETProject project;
+		Diagram *d = project.addNewDiagram();
+		Element *outlet = symbol(d, {100, 100}, QStringLiteral("pipe"), QStringLiteral("outlet"));
+		QVERIFY(outlet);
+		QVERIFY(!outlet->pidFamily().isEmpty());
+		const auto result = ProjectCheck::run(&project, ProjectCheck::Kind::ResidualCurrent);
+		QVERIFY(result.findings.isEmpty());
+		QVERIFY2(result.note.isEmpty(), qPrintable(result.note));
 	}
 };
 

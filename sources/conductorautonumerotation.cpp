@@ -178,6 +178,8 @@ void ConductorAutoNumerotation::numerateAnew(
 		const QList<Conductor *> &leaving)
 {
 	if (!m_conductor || !m_parent_undo || !isActive(m_diagram)) return;
+		//A wire number is for a wire, as in numerate()
+	if (m_conductor->medium() != TerminalData::Electrical) return;
 
 	const QList<Conductor *> others = conductor_list;
 	ConductorProperties number;

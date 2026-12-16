@@ -556,6 +556,9 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 		ui->groupBox_cable_textes->setVisible(cables);
 		ui->m_ask_parts_after_head_cb->setVisible(Profile::showsFamily(Profile::Devices));
 		ui->m_outline_light_wires_cb->setVisible(wires);
+		ui->m_draw_core_colors_cb->setVisible(cables);
+		ui->m_split_wire_numbers_label->setVisible(wires);
+		ui->m_split_wire_numbers_cb->setVisible(wires);
 		ui->m_junction_replaces_cb->setVisible(wires);
 		ui->m_drag_places_auto_conductor_cb->setVisible(wires);
 		ui->m_wiring_max_wires_label->setVisible(wires);
