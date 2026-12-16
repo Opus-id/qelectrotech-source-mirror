@@ -32,6 +32,7 @@
 #include <qeticons.h>
 #include "ui_generalconfigurationpage.h"
 #include <materiallist/materiallist.h>
+#include <materiallist/materialselectiondialog.h>
 #include <cablelist/cabletypelist.h>
 #include <utils/qetsettings.h>
 #include <utils/qetutils.h>
@@ -51,6 +52,8 @@
 #include <ui/wiringruleswarning.h>
 #include <editor/terminalnamecheck.h>
 #include <ElementsCollection/qetlabelsfile.h>
+#include <drawinglayers/drawinglayers.h>
+#include <ui/layersdialog.h>
 #include <ui/prefixconfigurationdialog.h>
 #ifdef BUILD_WITHOUT_KF
 #	include <ui/nokde/kcolorbutton.h>
@@ -277,6 +280,7 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 	ui->m_terminal_conductor_color->setChecked(Terminal::takesConductorColor());
 	ui->m_format_painter_terminal_labels_cb->setChecked(ElementTextFormatPattern::copiesTerminalLabels());
 	ui->m_outline_light_wires_cb->setChecked(Conductor::outlinesLightWires());
+	ui->m_draw_core_colors_cb->setChecked(Conductor::drawsCoreColors());
 	ui->m_strip_wires->setChecked(QetSettings::stripWiresShown());
 	ui->m_strip_cable_core_targets->setChecked(
 		QetSettings::stripCableCoreTargetsShown());
@@ -285,8 +289,23 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 	ui->m_folios_by_group_cb->setChecked(QetSettings::foliosListedByGroup());
 	ui->m_macro_ask_labels_cb->setChecked(QetSettings::askLabelsPlacingMacro());
 	ui->m_symbol_ask_label_part_cb->setChecked(QetSettings::askLabelAndPartPlacingSymbol());
+	{
+		using Numbers = QetSettings::SplitWireNumbers;
+		QComboBox *cb = ui->m_split_wire_numbers_cb;
+		cb->addItem(tr("Both sides keep the number"), int(Numbers::Keep));
+		cb->addItem(tr("Ask each time"), int(Numbers::Ask));
+		cb->addItem(tr("The top or left side keeps it"),
+			    int(Numbers::FirstKeeps));
+		cb->addItem(tr("The bottom or right side keeps it"),
+			    int(Numbers::SecondKeeps));
+		cb->addItem(tr("Both sides get new numbers"),
+			    int(Numbers::BothNew));
+		cb->setCurrentIndex(
+			cb->findData(int(QetSettings::splitWireNumbers())));
+	}
 	ui->m_cell_from_drawn_headers_cb->setChecked(QetSettings::cellFromDrawnHeaders());
 	ui->m_conductor_properties_panel->setChecked(settings.value("diagrameditor/conductor_properties_panel", false).toBool());
+	ui->m_scale_groups_cb->setChecked(settings.value("diagrameditor/scale_groups", false).toBool());
 	ui->m_wiring_rules_cb->setChecked(WiringRules::masterEnabled());
 	{
 			//The rules every project follows unless it sets its own (#1158)
@@ -355,6 +374,7 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 	ui->m_qetdb_enabled->setChecked(QetSettings::qetdbEnabled());
 	ui->m_previous_versions_sb->setValue(PreviousVersions::count());
 	ui->m_ask_backup_on_open->setChecked(BackupDialog::asksOnOpen());
+	ui->m_auto_standard_layers_cb->setChecked(DrawingLayers::autoAddStandardLayersToNewProjects());
 	
 	QString fontInfos = settings.value("diagramitemfont", "Liberation Sans").toString() + " " +
 			settings.value("diagramitemsize", "9").toString() + " (" +
@@ -648,10 +668,13 @@ void GeneralConfigurationPage::applyConf()
 	DiagramView::setZoomStep(ui->m_zoom_step_sb->value());
 	DiagramView::setJumpZoom(ui->m_jump_zoom_sb->value());
 	settings.setValue("diagrameditor/conductor_properties_panel", ui->m_conductor_properties_panel->isChecked());
+	settings.setValue("diagrameditor/scale_groups", ui->m_scale_groups_cb->isChecked());
 	QetSettings::setNewFolioTakesPreviousGroup(ui->m_new_folio_group_cb->isChecked());
 	QetSettings::setFoliosListedByGroup(ui->m_folios_by_group_cb->isChecked());
 	QetSettings::setAskLabelsPlacingMacro(ui->m_macro_ask_labels_cb->isChecked());
 	QetSettings::setAskLabelAndPartPlacingSymbol(ui->m_symbol_ask_label_part_cb->isChecked());
+	QetSettings::setSplitWireNumbers(QetSettings::SplitWireNumbers(
+		ui->m_split_wire_numbers_cb->currentData().toInt()));
 	QetSettings::setCellFromDrawnHeaders(ui->m_cell_from_drawn_headers_cb->isChecked());
 	if (ui->m_terminal_conductor_color->isChecked() != Terminal::takesConductorColor()) {
 		Terminal::setTakesConductorColor(ui->m_terminal_conductor_color->isChecked());
@@ -663,6 +686,12 @@ void GeneralConfigurationPage::applyConf()
 		ui->m_format_painter_terminal_labels_cb->isChecked());
 	if (ui->m_outline_light_wires_cb->isChecked() != Conductor::outlinesLightWires()) {
 		Conductor::setOutlinesLightWires(ui->m_outline_light_wires_cb->isChecked());
+		for (QETProject *project : QETApp::registeredProjects())
+			for (Diagram *diagram : project->diagrams())
+				diagram->update();
+	}
+	if (ui->m_draw_core_colors_cb->isChecked() != Conductor::drawsCoreColors()) {
+		Conductor::setDrawsCoreColors(ui->m_draw_core_colors_cb->isChecked());
 		for (QETProject *project : QETApp::registeredProjects())
 			for (Diagram *diagram : project->diagrams())
 				diagram->update();
@@ -862,6 +891,7 @@ void GeneralConfigurationPage::applyConf()
 		//Same rule as the material file : it is a plain file, kept as
 		//chosen even when it doesn't exist yet.
 	CableTypeList::setConfiguredPath(ui->m_cable_type_list_path_le->text().trimmed());
+	DrawingLayers::setAutoAddStandardLayersToNewProjects(ui->m_auto_standard_layers_cb->isChecked());
 
 		//The way a cable lines up its texts at the beginning of its
 		//line, for every cable which says nothing about it itself --
@@ -1163,6 +1193,12 @@ void GeneralConfigurationPage::on_m_company_prefix_pb_clicked()
 	openPrefixDialog(true);
 }
 
+void GeneralConfigurationPage::on_m_define_standard_layers_pb_clicked()
+{
+	StandardLayersDialog dialog(this);
+	dialog.exec();
+}
+
 /**
 	@brief GeneralConfigurationPage::shownCollectionDir
 	@return the folder of the user collection, or of the company collection
@@ -1378,6 +1414,33 @@ void GeneralConfigurationPage::on_m_material_list_create_pb_clicked()
 	}
 
 	ui->m_material_list_path_le->setText(path);
+}
+
+/**
+	@brief GeneralConfigurationPage::on_m_material_list_manage_pb_clicked
+	Open the material list manager for the configured (or default) file.
+*/
+void GeneralConfigurationPage::on_m_material_list_manage_pb_clicked()
+{
+	QString path = ui->m_material_list_path_le->text().trimmed();
+	if (path.isEmpty()) {
+		path = MaterialList::defaultPath();
+	}
+	if (MaterialList::isEmptyFile(path))
+	{
+		QString error;
+		if (!MaterialList::createFile(path, &error))
+		{
+			QET::QetMessageBox::critical(
+				this,
+				tr("Cannot create"),
+				tr("Cannot create the file:\n%1\n%2").arg(path, error));
+			return;
+		}
+	}
+	MaterialSelectionDialog dialog(path, this);
+	dialog.setManageMode(true);
+	dialog.exec();
 }
 
 /**
