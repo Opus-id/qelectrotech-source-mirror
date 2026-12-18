@@ -831,6 +831,59 @@ class tst_conductormedium : public QObject
 			return line;
 		}
 
+			//Two terminals facing each other, closer than both stubs (#2201), or
+			//their docks past one another: no line goes out and back, and the
+			//route shown while a signal line is drawn is the one it takes
+		void aShortLineGoesStraightWhateverItsMedium_data()
+		{
+			QTest::addColumn<QString>("medium");
+			QTest::addColumn<int>("gap");
+			QTest::newRow("wire") << QString() << 10;
+			QTest::newRow("signal") << QStringLiteral("signal") << 10;
+			QTest::newRow("pipe") << QStringLiteral("pipe") << 10;
+			QTest::newRow("wire, docks past one another") << QString() << -10;
+			QTest::newRow("signal, docks past one another") << QStringLiteral("signal") << -10;
+		}
+
+		void aShortLineGoesStraightWhateverItsMedium()
+		{
+			QFETCH(QString, medium);
+			QFETCH(int, gap);
+			const ElementsLocation &symbol = medium.isEmpty() ? m_electrical
+					: medium == QLatin1String("pipe") ? m_pipe : m_signal;
+			m_next_y += 100;
+			Element *a = place(symbol, QPointF(0, m_next_y));
+			Element *b = place(symbol, QPointF(20 + gap, m_next_y));
+			QVERIFY(a && b);
+			Terminal *from = a->terminals().at(1);
+			Terminal *to = b->terminals().at(0);
+			const QPointF start = from->dockConductor();
+			const QPointF end = to->dockConductor();
+			QCOMPARE(end - start, QPointF(gap, 0));
+
+			const auto isStraight = [&](const QList<QPointF> &points) {
+				if (points.size() < 2 || points.first() != start || points.last() != end) return false;
+				for (int i = 1 ; i < points.size() ; ++i) {
+					const QPointF step = points.at(i) - points.at(i - 1);
+					if (step.y() != 0 || step.x() * gap <= 0) return false;
+				}
+				return true;
+			};
+
+			Conductor *line = draw(from, to);
+			const QPainterPath path = line->path();
+			QList<QPointF> points;
+			for (int i = 0 ; i < path.elementCount() ; ++i)
+				points << line->mapToScene(path.elementAt(i));
+			QVERIFY(isStraight(points));
+
+			if (gap > 0) {
+				const qreal exit_room = medium == QLatin1String("pipe") ? 25 : 0;
+				QVERIFY(isStraight(Conductor::defaultRoute(start, from->orientation(),
+														   end, to->orientation(), exit_room)));
+			}
+		}
+
 		void aSymbolOnALineWhichGoesRoundKeepsEachPiece_data()
 		{
 			QTest::addColumn<qreal>("dx");

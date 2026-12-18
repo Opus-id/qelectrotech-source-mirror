@@ -19,6 +19,7 @@
 #define ConductorNumExport_H
 
 #include <QHash>
+#include <QStringList>
 
 class QETProject;
 class QWidget;
@@ -36,6 +37,7 @@ class ConductorNumExport
 		/// How many lines of another medium than electrical (pipes, signal
 		/// lines) were left out: they carry no wire number
 	int otherMediaCount() const {return m_other_media;}
+	QList<QStringList> wiresRows() const;
 
 	private:
 	void fillHash();

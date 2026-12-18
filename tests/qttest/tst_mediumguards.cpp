@@ -353,12 +353,17 @@ private slots:
 		const QString csv = WiringListExport(&project).toCsvString(nullptr, &csv_other_media);
 		QCOMPARE(csv.trimmed().split(QLatin1Char('\n')).size(), 2);	//its header, the wire
 		QCOMPARE(csv_other_media, 2);
+			//The rows of a workbook (.xlsx), the same list
+		int rows_other_media = -1;
+		QCOMPARE(WiringListExport(&project).toRows(nullptr, &rows_other_media).size(), 2);
+		QCOMPARE(rows_other_media, 2);
 
 		ConductorNumExport numbers(&project);
 		const QString nums = numbers.wiresNum();
 		QVERIFY2(nums.contains(QStringLiteral("W1")), qPrintable(nums));
 		QVERIFY2(!nums.contains(QStringLiteral("L100")) && !nums.contains(QStringLiteral("S1")), qPrintable(nums));
 		QCOMPARE(numbers.otherMediaCount(), 2);
+		QCOMPARE(numbers.wiresRows(), QList<QStringList>{{QStringLiteral("W1")}});
 
 		const auto table = ProjectReports::read(&project, ProjectReports::report(QStringLiteral("wires")));
 		QVERIFY2(table.error.isEmpty(), qPrintable(table.error));

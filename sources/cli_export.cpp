@@ -18,6 +18,7 @@
 #include "cli_export.h"
 #include "projectlock.h"
 #include "bomexport.h"
+#include "xlsxexport.h"
 
 #include "bordertitleblock.h"
 #include "conductornumexport.h"
@@ -186,6 +187,10 @@ QHash<Diagram *, int> folioNumbers(QETProject &project)
 }
 
 /// Render @p diagram into @p painter, fitting @p target to the page rect.
+/// Drawn through QetPrint::render(), as the print window does: drawn
+/// straight onto a device whose resolution differs from the screen's,
+/// such as a 96 dpi PDF on macOS or a 72 dpi SVG elsewhere, each symbol
+/// changed size around its origin and left its wires (#2164).
 /// @p showTerminals: paint terminal markers (red stroke + blue docking
 /// dot) and terminal names, as the interactive editor does. Off by
 /// default — Terminal::paint() draws them whenever the diagram's
@@ -219,7 +224,7 @@ void renderDiagram(Diagram *diagram, QPainter &painter, const QRectF &target,
 	diagram->setDrawNozzleNames(showTerminals
 								|| (diagram->project()
 									&& diagram->project()->pidCodification().nozzle_texts_on_paper));
-	diagram->render(&painter, target, source, Qt::KeepAspectRatio);
+	QetPrint::render(diagram, &painter, target, QRectF(source));
 	diagram->setDisplayGrid(was_drawing_grid);
 	diagram->setDisplayGuides(was_drawing_guides);
 	diagram->setDrawTerminals(was_drawing_terminals);
@@ -426,8 +431,7 @@ int exportImages(QETProject &project, const QList<Diagram *> &diagrams,
 		if (format == "svg") {
 			QSvgGenerator gen;
 			gen.setFileName(path);
-			gen.setSize(r.size());
-			gen.setViewBox(QRect(0, 0, r.width(), r.height()));
+			QetPrint::setUpSvg(gen, r.size());
 			gen.setTitle(diagram->title());
 			QPainter painter(&gen);
 			diagram->setSmallPictures(svgSmallPictures);
@@ -531,20 +535,31 @@ int exportLabels(QETProject &project, const QString &output, LabelListExport::Ki
 
 int exportCsv(QETProject &project, const QString &format, const QString &output)
 {
-	QString csv;
+	QList<QStringList> rows; // built once, for the CSV or a workbook
 	int other_media = 0;
 	if (format == "cables") {
-		WiringListExport wle(&project, nullptr);
-		csv = wle.toCsvString(nullptr, &other_media);
+		rows = WiringListExport(&project, nullptr).toRows(nullptr, &other_media);
 	} else { // wires
-		ConductorNumExport cne(&project, nullptr);
-		csv = cne.wiresNum();
+		const ConductorNumExport cne(&project, nullptr);
+		rows = cne.wiresRows();
 		other_media = cne.otherMediaCount();
 	}
+	const QString csv = WiringListExport::joinRows(rows);
 	if (csv.isEmpty()) {
 		err << "Nothing to export (empty list).\n";
 		printOtherMedia(other_media);
 		return 1;
+	}
+
+	if (XlsxExport::isXlsxPath(output)) {
+		QString error;
+		if (!XlsxExport::writeRows(output, rows, &error)) {
+			err << "Cannot write '" << output << "': " << error << "\n";
+			return 1;
+		}
+		out << "Exported " << format << " list -> " << output << "\n";
+		printOtherMedia(other_media);
+		return 0;
 	}
 
 	QFile file(output);
@@ -573,10 +588,11 @@ int exportBom(QETProject &project, const QString &output,
 		return 1;
 	}
 	int rows = 0;
+	QSet<int> number_columns;
 	const auto csv = BomExport::toCsv(
-			query, BomExport::defaultColumns(), true, &rows);
+			query, BomExport::defaultColumns(), true, &rows, &number_columns);
 	QString error;
-	if (!BomExport::writeCsv(output, csv, &error)) {
+	if (!BomExport::writeCsv(output, csv, &error, number_columns)) {
 		err << "Cannot write '" << output << "': " << error << "\n";
 		return 1;
 	}
@@ -886,17 +902,29 @@ int exportWiring(QETProject &project, const QString &output)
 		//mark: without it Excel opens a .csv as the local 8-bit codepage and
 		//mangles any accented element label. Qt writes UTF-8 by default, so
 		//the bytes were already right -- the mark is what tells Excel so.
-	QSaveFile file(output);
-	if (!file.open(QIODevice::WriteOnly)) {
-		err << "Cannot open '" << output << "' for writing.\n";
-		return 1;
-	}
-	static const char utf8_bom[] = "\xEF\xBB\xBF";
-	file.write(utf8_bom, 3);
-	file.write(csv.toUtf8());
-	if (!file.commit()) {
-		err << "Cannot write '" << output << "': " << file.errorString() << "\n";
-		return 1;
+		//A .xlsx output gets a workbook of the same rows (#1990).
+	if (XlsxExport::isXlsxPath(output)) {
+		QString error;
+		QList<QStringList> cells {WiringListRow::columns()};
+		for (const WiringListRow &row : rows)
+			cells << row.values();
+		if (!XlsxExport::writeRows(output, cells, &error)) {
+			err << "Cannot write '" << output << "': " << error << "\n";
+			return 1;
+		}
+	} else {
+		QSaveFile file(output);
+		if (!file.open(QIODevice::WriteOnly)) {
+			err << "Cannot open '" << output << "' for writing.\n";
+			return 1;
+		}
+		static const char utf8_bom[] = "\xEF\xBB\xBF";
+		file.write(utf8_bom, 3);
+		file.write(csv.toUtf8());
+		if (!file.commit()) {
+			err << "Cannot write '" << output << "': " << file.errorString() << "\n";
+			return 1;
+		}
 	}
 	out << "Exported " << rows.size() << " conductor(s) -> " << output << "\n";
 	printOtherMedia(other_media);
@@ -1940,7 +1968,7 @@ int run(const QStringList &args)
 		//The list asked for, before the project is opened
 	LabelListExport::Kind label_kind = LabelListExport::Devices;
 	if (format == "labels" && !LabelListExport::kindFromString(rest.value(2), &label_kind)) {
-		err << "Usage: qelectrotech --export-labels <project.qet> <output.csv> "
+		err << "Usage: qelectrotech --export-labels <project.qet> <output.csv|.xlsx> "
 			   "devices|terminals|cables|wires [--full-designation]\n";
 		return 2;
 	}

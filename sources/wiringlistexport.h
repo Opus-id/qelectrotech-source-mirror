@@ -72,6 +72,17 @@ public:
     */
     QString toCsvString(int *unassigned_junctions = nullptr,
                         int *other_media = nullptr) const;
+    /**
+        The same list as rows, the headings first: what a workbook is
+        written from, so a ';' or '"' in a label stays in its cell
+    */
+    QList<QStringList> toRows(int *unassigned_junctions = nullptr,
+                              int *other_media = nullptr) const;
+    /**
+        @p rows as this list's CSV: fields unquoted, as it has always been
+        written. The same as ConductorNumExport::wiresNum() for its rows.
+    */
+    static QString joinRows(const QList<QStringList> &rows);
 
     /**
         Write every run through a junction as the one run it is, and count

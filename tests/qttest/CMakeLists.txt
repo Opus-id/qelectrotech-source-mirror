@@ -621,6 +621,8 @@ qet_add_app_test(tst_projecttemplates tst_projecttemplates.cpp)
 target_compile_definitions(tst_projecttemplates PRIVATE
   QET_TEMPLATES_DIR="${QET_DIR}/templates")
 qet_add_app_test(tst_documentkind tst_documentkind.cpp)
+# ISO 7200 document fields in Project properties (IEC-61082-GAPS-PLAN G1)
+qet_add_app_test(tst_iso7200fields tst_iso7200fields.cpp)
 qet_add_app_test(tst_revisionlist tst_revisionlist.cpp)
 qet_add_app_test(tst_revisionfolios tst_revisionfolios.cpp)
 qet_add_app_test(tst_revisionautomark tst_revisionautomark.cpp)
@@ -1055,6 +1057,10 @@ qet_add_app_test(tst_reportendpoint tst_reportendpoint.cpp)
 # ("/.B2", IEC 61082-1 5.8), and the IEC drawing standard gives the cross
 # references and folio reports still at their defaults the labels /3.B2.
 qet_add_app_test(tst_xrefsamefolio tst_xrefsamefolio.cpp)
+
+# The short-form variables a formula picker lists are the ones
+# AssignVariables works out, each listed where it works.
+qet_add_app_test(tst_formulavariables tst_formulavariables.cpp)
 
 # IEC 61082-1 (7.1.3.5): the IEC drawing standard puts the text of new
 # wires above a horizontal wire and to the left of a vertical one.
@@ -1514,7 +1520,10 @@ add_executable(
   tst_smart_device
   tst_smart_device.cpp
   ${QET_DIR}/sources/bomexport.cpp
-  ${QET_DIR}/sources/bomexport.h)
+  ${QET_DIR}/sources/bomexport.h
+  ${QET_DIR}/sources/xlsxexport.cpp
+  ${QET_DIR}/sources/container/qetzip.cpp
+  ${QET_DIR}/sources/container/miniz/miniz.c)
 add_test(NAME tst_smart_device COMMAND tst_smart_device)
 target_include_directories(tst_smart_device PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_smart_device PRIVATE Qt::Test Qt::Sql)
@@ -1524,7 +1533,10 @@ add_executable(
   tst_groupedbom
   tst_groupedbom.cpp
   ${QET_DIR}/sources/bomexport.cpp
-  ${QET_DIR}/sources/bomexport.h)
+  ${QET_DIR}/sources/bomexport.h
+  ${QET_DIR}/sources/xlsxexport.cpp
+  ${QET_DIR}/sources/container/qetzip.cpp
+  ${QET_DIR}/sources/container/miniz/miniz.c)
 add_test(NAME tst_groupedbom COMMAND tst_groupedbom)
 target_include_directories(tst_groupedbom PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_groupedbom PRIVATE Qt::Test Qt::Sql)
@@ -3020,6 +3032,18 @@ add_test(NAME tst_qetzip COMMAND tst_qetzip)
 target_include_directories(tst_qetzip PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_qetzip PRIVATE Qt::Test)
 
+# List exports as an Excel workbook (#1990): labels such as -K1 stay text.
+add_executable(
+  tst_xlsxexport
+  tst_xlsxexport.cpp
+  ${QET_DIR}/sources/bomexport.cpp
+  ${QET_DIR}/sources/xlsxexport.cpp
+  ${QET_DIR}/sources/container/qetzip.cpp
+  ${QET_DIR}/sources/container/miniz/miniz.c)
+add_test(NAME tst_xlsxexport COMMAND tst_xlsxexport)
+target_include_directories(tst_xlsxexport PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_xlsxexport PRIVATE Qt::Test Qt::Sql Qt::Xml)
+
 # A project split into the parts of a .qetz and joined back is the same
 # document, on every example (and QET_CONTAINER_CORPUS if set).
 add_executable(
@@ -3195,6 +3219,24 @@ add_test(NAME tst_cliexportgroup COMMAND tst_cliexportgroup)
 add_dependencies(tst_cliexportgroup qelectrotech)
 target_link_libraries(tst_cliexportgroup PRIVATE Qt::Test)
 target_compile_definitions(tst_cliexportgroup PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
+  "QET_EXAMPLES_DIR=\"${QET_DIR}/examples\""
+  "QET_ELEMENTS_DIR=\"${QET_DIR}/elements\"")
+
+# --export-svg and --export-pdf draw a folio as --export-png does on a 96
+# dpi screen and on a 72 dpi one, as on macOS (#2164). Runs the real binary.
+add_executable(tst_cliexportscale tst_cliexportscale.cpp)
+foreach(dpi 96 72)
+  add_test(NAME tst_cliexportscale_${dpi}dpi COMMAND tst_cliexportscale)
+  set_tests_properties(tst_cliexportscale_${dpi}dpi PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_FONT_DPI=${dpi}")
+endforeach()
+add_dependencies(tst_cliexportscale qelectrotech)
+target_link_libraries(tst_cliexportscale PRIVATE Qt::Test Qt::Gui Qt::Svg)
+if(QET_HAS_QTPDF)
+  target_link_libraries(tst_cliexportscale PRIVATE Qt6::Pdf)
+endif()
+target_compile_definitions(tst_cliexportscale PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\""
   "QET_EXAMPLES_DIR=\"${QET_DIR}/examples\""
   "QET_ELEMENTS_DIR=\"${QET_DIR}/elements\"")

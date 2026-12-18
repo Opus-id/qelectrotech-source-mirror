@@ -202,6 +202,7 @@ class Conductor : public QGraphicsObject
 		QVector <QPointF> handlerPoints() const;
 		const QList<ConductorSegment *> segmentsList() const;
 		bool moveSegment(int index, qreal dx, qreal dy);
+		bool canSetPathPoints(const QList<QPointF> &scene_points) const;
 		bool setPathPoints(const QList<QPointF> &scene_points);
 
 		void setPropertyToPotential(
@@ -523,8 +524,10 @@ class Conductor : public QGraphicsObject
 		static constexpr qreal min_click_width = 4.0;
 
 	private:
+		qreal textClearance() const;
 		bool textCrossesOtherWires(
 				std::optional<QSet<Conductor *>> &potential);
+		bool textCoversSymbols() const;
 		void placeTextsCrossed();
 		void slideTextOffOtherWires(const QPointF &anchor,
 									Qt::Orientations orientation);

@@ -330,6 +330,10 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/labellistexport.h
   ${QET_DIR}/sources/bomexport.cpp
   ${QET_DIR}/sources/bomexport.h
+  ${QET_DIR}/sources/xlsxexport.cpp
+  ${QET_DIR}/sources/xlsxexport.h
+  ${QET_DIR}/sources/xlsxexportdialog.cpp
+  ${QET_DIR}/sources/xlsxexportdialog.h
   ${QET_DIR}/sources/conductordashpattern.cpp
   ${QET_DIR}/sources/conductordashpattern.h
   ${QET_DIR}/sources/conductorprofile.cpp
@@ -554,6 +558,8 @@ set(QET_SRC_FILES
 
   ${QET_DIR}/sources/autoNum/assignvariables.cpp
   ${QET_DIR}/sources/autoNum/assignvariables.h
+  ${QET_DIR}/sources/autoNum/formulavariables.cpp
+  ${QET_DIR}/sources/autoNum/formulavariables.h
   ${QET_DIR}/sources/autoNum/numerotationcontextcommands.cpp
   ${QET_DIR}/sources/autoNum/numerotationcontextcommands.h
   ${QET_DIR}/sources/autoNum/numerotationcontext.cpp
@@ -584,6 +590,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/autoNum/elementautonumschemecommand.h
   ${QET_DIR}/sources/autoNum/ui/counterwarning.cpp
   ${QET_DIR}/sources/autoNum/ui/counterwarning.h
+  ${QET_DIR}/sources/autoNum/ui/formulavariablepicker.cpp
+  ${QET_DIR}/sources/autoNum/ui/formulavariablepicker.h
   ${QET_DIR}/sources/autoNum/ui/pastenumberingimport.cpp
   ${QET_DIR}/sources/autoNum/ui/pastenumberingimport.h
   ${QET_DIR}/sources/autoNum/ui/renumberpreviewdialog.cpp
