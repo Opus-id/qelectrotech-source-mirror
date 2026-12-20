@@ -281,6 +281,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/checkpaneldockwidget.cpp
   ${QET_DIR}/sources/ui/duplicatelabelsdialog.h
   ${QET_DIR}/sources/ui/duplicatelabelsdialog.cpp
+  ${QET_DIR}/sources/ui/foliobuildprogress.h
+  ${QET_DIR}/sources/ui/foliobuildprogress.cpp
   ${QET_DIR}/sources/ui/layersdialog.cpp
   ${QET_DIR}/sources/ui/layersdialog.h
   ${QET_DIR}/sources/ui/reportsdialog.h
@@ -791,6 +793,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/editor/ui/polygoneditor.h
   ${QET_DIR}/sources/editor/ui/imageeditor.cpp
   ${QET_DIR}/sources/editor/ui/imageeditor.h
+  ${QET_DIR}/sources/editor/ui/lengthspinbox.cpp
+  ${QET_DIR}/sources/editor/ui/lengthspinbox.h
   ${QET_DIR}/sources/editor/ui/rectangleeditor.cpp
   ${QET_DIR}/sources/editor/ui/rectangleeditor.h
   ${QET_DIR}/sources/editor/ui/scaleelementdialog.cpp
@@ -854,6 +858,10 @@ set(QET_SRC_FILES
 
   ${QET_DIR}/sources/factory/ui/addtabledialog.cpp
   ${QET_DIR}/sources/factory/ui/addtabledialog.h
+  ${QET_DIR}/sources/factory/ui/sheettitlewidget.cpp
+  ${QET_DIR}/sources/factory/ui/sheettitlewidget.h
+  ${QET_DIR}/sources/factory/ui/tablevariables.cpp
+  ${QET_DIR}/sources/factory/ui/tablevariables.h
   ${QET_DIR}/sources/factory/ui/revisionquerywidget.h
   ${QET_DIR}/sources/factory/ui/listquerywidget.h
 
@@ -1521,6 +1529,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/cable/cablepropertieseditorwidget.h
   ${QET_DIR}/sources/cable/cablepropertieswidget.cpp
   ${QET_DIR}/sources/cable/cablepropertieswidget.h
+  ${QET_DIR}/sources/cable/cablecoreroles.cpp
+  ${QET_DIR}/sources/cable/cablecoreroles.h
   ${QET_DIR}/sources/cable/cablerenumber.cpp
   ${QET_DIR}/sources/cable/cablerenumber.h
   ${QET_DIR}/sources/cable/cabletextformatdialog.cpp

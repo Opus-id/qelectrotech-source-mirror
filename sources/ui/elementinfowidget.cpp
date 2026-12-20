@@ -45,6 +45,34 @@
 #include "elementinfopartwidget.h"
 #include "placesuggestions.h"
 
+#include <algorithm>
+
+namespace {
+const QString kMultiValuePlaceholder = QStringLiteral("...");
+
+bool elementSupportsInfo(const Element *element)
+{
+	if (!element || element->isDrawingAid()) {
+		return false;
+	}
+	switch (element->linkType()) {
+		case Element::Simple:
+		case Element::Thumbnail:
+		case Element::Master:
+		case Element::Terminale:
+			return true;
+		case Element::NextReport:
+		case Element::PreviousReport:
+			if (element->diagram() && element->diagram()->project()) {
+				return element->diagram()->project()->chainedReports();
+			}
+			return false;
+		default:
+			return false;
+	}
+}
+} // namespace
+
 /**
 	@brief ElementInfoWidget::ElementInfoWidget
 	Constructor
@@ -61,6 +89,17 @@ ElementInfoWidget::ElementInfoWidget(Element *elmt, QWidget *parent) :
 	if (DockFit::enabled())
 		setMinimumWidth(0);
 	setElement(elmt);
+}
+
+ElementInfoWidget::ElementInfoWidget(const QList<Element *> &elements, QWidget *parent) :
+	AbstractElementPropertiesEditorWidget(parent),
+	ui(new Ui::ElementInfoWidget),
+	m_first_activation (false)
+{
+	ui->setupUi(this);
+	if (DockFit::enabled())
+		setMinimumWidth(0);
+	setElements(elements);
 }
 
 /**
@@ -81,8 +120,9 @@ ElementInfoWidget::~ElementInfoWidget()
 */
 void ElementInfoWidget::setElement(Element *element)
 {
-	if (m_element == element) return;
+	if (m_element == element && m_elements.isEmpty()) return;
 
+	m_elements.clear();
 	if (m_element)
 		disconnect(m_element.data(), &Element::elementInfoChange, this, &ElementInfoWidget::elementInfoChange);
 
@@ -115,10 +155,7 @@ void ElementInfoWidget::setElement(Element *element)
 		//the project; typed here, it would be made again over it
 	if (label_info_widget)
 	{
-		label_info_widget->setToolTip(labelMadeByPidTag()
-			? PidToolTip::wrapped(tr("Made by the P&ID tab after the model of tag of the project for this family: "
-				 "change its unit, train or order there."))
-			: QString());
+		label_info_widget->setToolTip(pidTagToolTip());
 		if (labelMadeByPidTag())
 			label_info_widget->setDisabled(true);
 	}
@@ -126,15 +163,149 @@ void ElementInfoWidget::setElement(Element *element)
 	connect(m_element.data(), &Element::elementInfoChange, this, &ElementInfoWidget::elementInfoChange);
 }
 
+void ElementInfoWidget::setElements(const QList<Element *> &elements)
+{
+	if (m_element) {
+		disconnect(m_element.data(), &Element::elementInfoChange, this, &ElementInfoWidget::elementInfoChange);
+	}
+	m_elements.clear();
+	for (Element *el : elements) {
+		if (el) {
+			m_elements << QPointer<Element>(el);
+		}
+	}
+	if (m_elements.size() == 1) {
+		Element *single = m_elements.first().data();
+		m_elements.clear();
+		m_element = nullptr;
+		setElement(single);
+		return;
+	}
+	m_element = m_elements.isEmpty() ? nullptr : m_elements.first().data();
+	updateUi();
+}
+
+void ElementInfoWidget::applyMultiChanges(QHash<Element *, DiagramContext> &contexts,
+										  QList<QPair<Element *, bool>> *freeze_changes) const
+{
+	if (!isMultiEdit() || !isEnabled()) {
+		return;
+	}
+
+	QList<Element *> alive;
+	for (const auto &ptr : m_elements) {
+		if (ptr) {
+			alive << ptr.data();
+		}
+	}
+	if (alive.isEmpty()) {
+		return;
+	}
+
+	for (const ElementInfoPartWidget *eipw : std::as_const(m_eipw_list))
+	{
+		if (!eipw->isEnabled() || !eipw->hasAcceptableInput()) {
+			continue;
+		}
+		const QString key = eipw->key();
+		const QString text = eipw->text();
+			//P&ID: made by the model of tag, never written from here
+		if (key == QETInformation::ELMT_LABEL && labelMadeByPidTag()) {
+			continue;
+		}
+		if (m_multi_mixed_keys.contains(key)) {
+			if (!m_multi_edited_keys.contains(key) || text == kMultiValuePlaceholder) {
+				continue;
+			}
+		} else if (text == m_multi_initial_values.value(key)) {
+			continue;
+		}
+
+		for (Element *el : std::as_const(alive)) {
+			DiagramContext &ctx = contexts[el];
+			ctx.remove(key);
+			if (!text.isEmpty()) {
+				ctx.addValue(key, text);
+			}
+			if (key == QETInformation::ELMT_FORMULA) {
+				ctx.remove(QETInformation::ELMT_FORMULA_ID);
+			}
+		}
+	}
+
+	auto applyBoolFlag = [&](QCheckBox *cb, const QString &key, bool removeWhenFalse, bool removeWhenTrue) {
+		if (!cb || cb->isHidden() || !cb->isEnabled()) {
+			return;
+		}
+		const Qt::CheckState st = cb->checkState();
+		if (st == Qt::PartiallyChecked || st == m_multi_initial_checks.value(cb)) {
+			return;
+		}
+		const bool checked = (st == Qt::Checked);
+		for (Element *el : std::as_const(alive)) {
+			DiagramContext &ctx = contexts[el];
+			if (checked) {
+				if (removeWhenTrue) {
+					ctx.remove(key);
+				} else {
+					ctx.addValue(key, QStringLiteral("true"));
+				}
+			} else {
+				if (removeWhenFalse) {
+					ctx.remove(key);
+				} else {
+					ctx.addValue(key, QStringLiteral("false"));
+				}
+			}
+		}
+	};
+
+	applyBoolFlag(ui->m_auto_num_locked_cb, QStringLiteral("auto_num_locked"), false, false);
+	applyBoolFlag(m_potential_isolating_cb, QStringLiteral("potential_isolating"), false, false);
+	applyBoolFlag(m_exclude_from_bom_cb, QStringLiteral("exclude_from_bom"), false, false);
+	applyBoolFlag(m_outside_box_cb, QETInformation::ELMT_OUTSIDE_BOX, true, false);
+	applyBoolFlag(m_label_shown_cb, QStringLiteral("label_shown"), false, true);
+
+	if (freeze_changes && m_freeze_cb && !m_freeze_cb->isHidden() && m_freeze_cb->isEnabled()) {
+		const Qt::CheckState st = m_freeze_cb->checkState();
+		if (st != Qt::PartiallyChecked && st != m_multi_initial_checks.value(m_freeze_cb)) {
+			const bool want_frozen = (st == Qt::Checked);
+			for (Element *el : std::as_const(alive)) {
+				if (el->isFreezeLabel() != want_frozen) {
+					freeze_changes->append(qMakePair(el, want_frozen));
+				}
+			}
+		}
+	}
+}
+
 /**
 	@brief ElementInfoWidget::labelMadeByPidTag
 	@return true when the label of the element is made by its P&ID tag
 	(ElementTagWidget): the project has a model of tag for its family. Never
-	for an electrical element, which has no family.
+	for an electrical element, which has no family. With several elements,
+	true when the label of one of them is: no label is typed over it.
 */
 bool ElementInfoWidget::labelMadeByPidTag() const
 {
+	if (isMultiEdit()) {
+		return std::any_of(m_elements.cbegin(), m_elements.cend(), [](const QPointer<Element> &element) {
+			return element && !element->pidTagModel().isEmpty();
+		});
+	}
 	return m_element && !m_element->pidTagModel().isEmpty();
+}
+
+/**
+	@brief ElementInfoWidget::pidTagToolTip
+	See the declaration
+*/
+QString ElementInfoWidget::pidTagToolTip() const
+{
+	return labelMadeByPidTag()
+		? PidToolTip::wrapped(tr("Made by the P&ID tab after the model of tag of the project for this family: "
+			 "change its unit, train or order there."))
+		: QString();
 }
 
 /**
@@ -402,6 +573,16 @@ void ElementInfoWidget::buildInterface()
 	for (auto str : keys)
 	{
 		ElementInfoPartWidget *eipw = new ElementInfoPartWidget(str, QETInformation::translatedInfoKey(str), this);
+		connect(eipw, &ElementInfoPartWidget::textEdited, this, [this, str]() {
+			if (!m_multi_updating) {
+				m_multi_edited_keys.insert(str);
+			}
+		});
+		connect(eipw, &ElementInfoPartWidget::suggestionActivated, this, [this, str]() {
+			if (!m_multi_updating) {
+				m_multi_edited_keys.insert(str);
+			}
+		});
 		ui->scroll_vlayout->addWidget(eipw);
 		m_eipw_list << eipw;
 	}
@@ -604,6 +785,137 @@ void ElementInfoWidget::updateUi()
 	}
 		//We disable live edit to avoid wrong undo when we fill the line edit with new text
 	if (m_live_edit) disableLiveEdit();
+
+	if (isMultiEdit())
+	{
+		m_multi_updating = true;
+		m_multi_initial_values.clear();
+		m_multi_mixed_keys.clear();
+		m_multi_edited_keys.clear();
+		m_multi_initial_checks.clear();
+
+		QList<Element *> alive;
+		for (const auto &ptr : std::as_const(m_elements)) {
+			if (ptr) {
+				alive << ptr.data();
+			}
+		}
+
+		bool all_support_info = !alive.isEmpty();
+		bool any_terminal = false;
+		bool all_terminal = !alive.isEmpty();
+		bool any_non_report = false;
+		bool all_non_report = !alive.isEmpty();
+		for (Element *el : std::as_const(alive)) {
+			if (!elementSupportsInfo(el)) {
+				all_support_info = false;
+			}
+			const bool is_term = (el->elementData().m_type == ElementData::Terminal);
+			any_terminal = any_terminal || is_term;
+			all_terminal = all_terminal && is_term;
+			const bool is_report = (el->linkType() & Element::AllReport);
+			any_non_report = any_non_report || !is_report;
+			all_non_report = all_non_report && !is_report;
+		}
+
+		setEnabled(all_support_info);
+		setToolTip(all_support_info
+			? QString()
+			: tr("Information fields are disabled because not all selected elements support them."));
+
+		for (ElementInfoPartWidget *eipw : std::as_const(m_eipw_list)) {
+			const QString key = eipw->key();
+			bool mixed = false;
+			QString common;
+			for (int i = 0; i < alive.size(); ++i) {
+				const QString val = alive.at(i)->elementInformations().value(key).toString();
+				if (i == 0) {
+					common = val;
+				} else if (val != common) {
+					mixed = true;
+					break;
+				}
+			}
+			if (mixed) {
+				m_multi_mixed_keys.insert(key);
+				eipw->setText(kMultiValuePlaceholder);
+			} else {
+				m_multi_initial_values.insert(key, common);
+				eipw->setText(common);
+			}
+			eipw->setEnabled(all_support_info);
+				//As with one symbol: an electrical row, empty, is hidden in the
+				//P&ID interface profile
+			eipw->setVisible(PidInterfaceProfile::showsInfo(key, mixed ? kMultiValuePlaceholder : common));
+		}
+
+		if (auto *formula_w = infoPartWidgetForKey(QETInformation::ELMT_FORMULA)) {
+			if (auto *label_w = infoPartWidgetForKey(QETInformation::ELMT_LABEL)) {
+				const bool all_have_formula = !m_multi_mixed_keys.contains(QETInformation::ELMT_FORMULA)
+					&& !formula_w->text().isEmpty();
+					//P&ID: made by the P&ID tab, as with one symbol (setElement())
+				label_w->setEnabled(all_support_info && !all_have_formula && !labelMadeByPidTag());
+				label_w->setToolTip(pidTagToolTip());
+			}
+		}
+
+		if (m_scheme_row) {
+			m_scheme_row->setEnabled(false);
+		}
+		if (m_number_row) {
+			m_number_row->setEnabled(false);
+		}
+		if (m_add_custom_property_btn) {
+			m_add_custom_property_btn->setEnabled(false);
+		}
+		while (!m_custom_eipw_list.isEmpty()) {
+			CustomElementInfoPartWidget *w = m_custom_eipw_list.takeLast();
+			ui->scroll_vlayout->removeWidget(w);
+			delete w;
+		}
+
+		auto initCheckBox = [&](QCheckBox *cb, bool visible, bool enabled, auto getter) {
+			if (!cb) return;
+			cb->setVisible(visible);
+			cb->setEnabled(all_support_info && enabled);
+			if (!visible || alive.isEmpty()) return;
+			bool first = getter(alive.first());
+			bool mixed = false;
+			for (int i = 1; i < alive.size(); ++i) {
+				if (getter(alive.at(i)) != first) {
+					mixed = true;
+					break;
+				}
+			}
+			cb->setTristate(mixed);
+			const Qt::CheckState st = mixed ? Qt::PartiallyChecked : (first ? Qt::Checked : Qt::Unchecked);
+			cb->setCheckState(st);
+			m_multi_initial_checks.insert(cb, st);
+		};
+
+		initCheckBox(ui->m_auto_num_locked_cb, any_terminal, all_terminal, [](Element *el) {
+			return QET::infoFlagIsTrue(el->elementInformations().value(QStringLiteral("auto_num_locked")).toString());
+		});
+		initCheckBox(m_potential_isolating_cb, any_terminal, all_terminal, [](Element *el) {
+			return QET::infoFlagIsTrue(el->elementInformations().value(QStringLiteral("potential_isolating")).toString());
+		});
+		initCheckBox(m_exclude_from_bom_cb, true, true, [](Element *el) {
+			return QET::infoFlagIsTrue(el->elementInformations().value(QStringLiteral("exclude_from_bom")).toString());
+		});
+		initCheckBox(m_outside_box_cb, any_non_report, all_non_report, [](Element *el) {
+			return el->outsideBox();
+		});
+		initCheckBox(m_freeze_cb, true, true, [](Element *el) {
+			return el->isFreezeLabel();
+		});
+		initCheckBox(m_label_shown_cb, true, true, [](Element *el) {
+			return el->labelShown();
+		});
+
+		updateSuggestions();
+		m_multi_updating = false;
+		return;
+	}
 
 	const auto element_info{m_element->elementInformations()};
 	

@@ -12,6 +12,9 @@
 #include "qetinformation.h"
 #include "qetproject.h"
 #include "titleblockproperties.h"
+#include "ui/elementinfopartwidget.h"
+#include "ui/elementinfowidget.h"
+#include "ui/elementpropertieswidget.h"
 #include "ui/multielementinfowidget.h"
 #include "ui/pidselectiontagwidget.h"
 
@@ -139,6 +142,62 @@ class tst_pidselectiontag : public QObject
 		{
 			delete m_project;
 			m_project = nullptr;
+		}
+
+			// The properties of several symbols at once, opened from the
+			// device navigator: the label made by a model is not typed there,
+			// as with one symbol; that of electrical symbols is
+		void theLabelsOfSeveralSymbolsStayThoseOfTheModel()
+		{
+			Element *first = tag(place(m_a, 0), QStringLiteral("U01"), QStringLiteral("1"), QStringLiteral("1"));
+			Element *second = tag(place(m_a, 100), QStringLiteral("U01"), QStringLiteral("1"), QStringLiteral("2"));
+			Element *wired = place(m_e, 200), *other = place(m_e, 300);
+			const QString was = label(first), next = label(second);
+			QVERIFY(!was.isEmpty() && !next.isEmpty() && was != next);
+			auto part = [](QWidget &panel, const QString &key) -> ElementInfoPartWidget * {
+				auto *information = panel.findChild<ElementInfoWidget *>();
+				if (!information) return nullptr;
+				for (auto *row : information->findChildren<ElementInfoPartWidget *>())
+					if (row->key() == key) return row;
+				return nullptr;
+			};
+				// Greyed: its line edit is (ElementInfoPartWidget::setEnabled())
+			auto typable = [](ElementInfoPartWidget *row) {
+				const auto *edit = row ? row->findChild<QLineEdit *>() : nullptr;
+				return edit && edit->isEnabled();
+			};
+			auto type = [](ElementInfoPartWidget *row, const QString &text) {
+				row->setText(text);
+				emit row->textEdited(text);
+			};
+
+			ElementPropertiesWidget panel(QList<Element *>{first, second});
+			auto *label_row = part(panel, QStringLiteral("label"));
+			auto *comment_row = part(panel, QStringLiteral("comment"));
+			QVERIFY(label_row && comment_row);
+			QVERIFY(!typable(label_row));
+			QVERIFY(!label_row->toolTip().isEmpty());
+			QVERIFY(typable(comment_row));
+			type(label_row, QStringLiteral("X"));
+			type(comment_row, QStringLiteral("to check"));
+			panel.apply();
+			QCOMPARE(label(first), was);
+			QCOMPARE(label(second), next);
+			for (Element *element : {first, second})
+				QCOMPARE(element->elementInformations().value(QStringLiteral("comment")).toString(),
+						 QStringLiteral("to check"));
+
+			ElementPropertiesWidget mixed(QList<Element *>{wired, first});
+			QVERIFY(!typable(part(mixed, QStringLiteral("label"))));
+
+			ElementPropertiesWidget electrical(QList<Element *>{wired, other});
+			label_row = part(electrical, QStringLiteral("label"));
+			QVERIFY(typable(label_row));
+			QVERIFY(label_row->toolTip().isEmpty());
+			type(label_row, QStringLiteral("K1"));
+			electrical.apply();
+			QCOMPARE(label(wired), QStringLiteral("K1"));
+			QCOMPARE(label(other), QStringLiteral("K1"));
 		}
 
 			// "On dessine d'abord, on repère ensuite": a unit for the

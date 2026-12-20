@@ -8,6 +8,7 @@
 #include "bomexport.h"
 #include "conductorautonumerotation.h"
 #include "conductornumexport.h"
+#include "conductorsegment.h"
 #include "dataBase/projectdatabase.h"
 #include "diagram.h"
 #include "duplicatelabels.h"
@@ -67,6 +68,8 @@
 	- The numbers by a pattern (47th merge) number no pipe and no signal
 	  line, and the text of one reserves no number; a symbol put on a pipe
 	  never has it numbered anew, as the two sides of a cut wire may be.
+	- The stub taken out of a wire dragged back on its terminal (50th
+	  merge) is kept by a pipe, which leaves its nozzles straight.
 	- The text at each end of a wire and the colour of its cable core are
 	  for wires; the checks of circuits see no symbol of a P&ID (and no
 	  pipe nor signal line: tst_circuitcheck).
@@ -675,6 +678,47 @@ private slots:
 		const auto result = ProjectCheck::run(&project, ProjectCheck::Kind::ResidualCurrent);
 		QVERIFY(result.findings.isEmpty());
 		QVERIFY2(result.note.isEmpty(), qPrintable(result.note));
+	}
+
+		//The middle segment pulled down behind the terminals, which face up
+		//(forum topic 3274): a wire and a signal line leave them on the line
+		//they were dragged to; a pipe stops above its nozzle, its exit straight
+	void aPipeDraggedBackKeepsItsExit()
+	{
+		for (const QString &medium : {QString(), QStringLiteral("signal"), QStringLiteral("pipe")})
+		{
+			QETProject project;
+			Diagram *d = project.addNewDiagram();
+			Element *a = symbol(d, {100, 100}, medium);
+			Element *b = symbol(d, {300, 200}, medium);
+			QVERIFY(a && b);
+			Terminal *from = a->terminals().first();
+			QCOMPARE(from->orientation(), Qet::North);
+			Conductor *c = draw(from, b->terminals().first(), QString());
+			auto middle = [c]() {
+				const QList<ConductorSegment *> segments = c->segmentsList();
+				for (int i = 0 ; i < segments.size() ; ++i)
+					if (segments.at(i)->isHorizontal() && !segments.at(i)->isStatic()) return i;
+				return -1;
+			};
+			for (int step = 0 ; step < 12 && middle() >= 0 ; ++step)
+				QVERIFY(c->moveSegment(middle(), 0, 10));
+
+			bool back = false;
+			qreal top = from->dockConductor().y();
+			const QList<ConductorSegment *> segments = c->segmentsList();
+			for (int i = 0 ; i < segments.size() ; ++i)
+			{
+				top = qMin(top, c->mapToScene(segments.at(i)->secondPoint()).y());
+				if (i == 0) continue;
+				const QPointF was = segments.at(i - 1)->secondPoint() - segments.at(i - 1)->firstPoint();
+				const QPointF now = segments.at(i)->secondPoint() - segments.at(i)->firstPoint();
+				back = back || QPointF::dotProduct(was, now) < 0;
+			}
+			QVERIFY2(!back, qPrintable(medium));
+			const bool pipe = medium == QLatin1String("pipe");
+			QVERIFY2((top <= from->dockConductor().y() - 20) == pipe, qPrintable(medium));
+		}
 	}
 };
 

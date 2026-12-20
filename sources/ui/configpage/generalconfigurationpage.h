@@ -97,6 +97,9 @@ class GeneralConfigurationPage : public ConfigPage
 		QComboBox *m_tool_tip_delay_cb = nullptr;
 			/// The interface profile, above the tabs (PidInterfaceProfile)
 		QComboBox *m_interface_profile_cb = nullptr;
+		bool m_pending_cable_import = false;
+		QString m_pending_cable_import_source;
+		QString m_pending_cable_import_category;
 };
 
 #endif // GENERALCONFIGURATIONPAGE_H

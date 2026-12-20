@@ -190,6 +190,7 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 					QStringLiteral("add_device_list"),
 					QStringLiteral("add_wiring_table"),
 					QStringLiteral("add_signal_list"),
+					QStringLiteral("diagrameditor.add_pin_table"),
 					QStringLiteral("diagrameditor.export_label_lists"),
 					QStringLiteral("diagrameditor.export_wiring_list"),
 					QStringLiteral("diagrameditor.wiring_list_view")};
@@ -222,7 +223,8 @@ QStringList PidInterfaceProfile::checksOf(Family family)
 					QStringLiteral("unwired_skip_strip_terminals")};
 		case Cables:
 			return {QStringLiteral("WireInTwoCables"),
-					QStringLiteral("CableTargets")};
+					QStringLiteral("CableTargets"),
+					QStringLiteral("CableCoreColors")};
 		case Devices:
 			return {QStringLiteral("DeviceTypes"),
 					QStringLiteral("UnlabelledDevices"),
