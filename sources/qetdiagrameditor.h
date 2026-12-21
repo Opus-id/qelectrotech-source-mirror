@@ -251,6 +251,11 @@ class QETDiagramEditor : public QETMainWindow
 			/// Show the commands and name the labels as the interface
 			/// profile says (PidInterfaceProfile)
 		void applyInterfaceProfile();
+			/// Circuit types and instances (IEC 61082-1 11.2, #2207)
+		void makeCircuitType();
+		void insertCircuitInstance();
+		void editCircuitTypes();
+		void detachCircuitInstances();
 
 	private slots:
 		void updateTextGridButton();
@@ -277,6 +282,10 @@ class QETDiagramEditor : public QETMainWindow
 		*m_text_clearance = nullptr,	///< Move texts off the wires they sit on
 		*m_show_as_dot = nullptr,	///< Draw the selected T-junctions as a dot
 		*m_replace_symbols = nullptr,	///< Replace the selected symbols by one from a collection
+		*m_make_circuit_type = nullptr,	///< A circuit type made of the selection
+		*m_insert_circuit_instance = nullptr,	///< An instance of a circuit type put on the folio
+		*m_edit_circuit_types = nullptr,	///< The project's circuit types: value sets, ports
+		*m_detach_circuit_instance = nullptr,	///< The selected instances become ordinary drawing
 		*m_add_pin_table = nullptr,	///< Add a table of the selected symbol's terminals (IEC 61082-1 11.2)
 		*m_select_same_symbols = nullptr,	///< Select the symbols of the same kind as a selected one
 		*m_select_by_criteria = nullptr,	///< Keep in the selection the categories checked in a tree

@@ -99,6 +99,9 @@ TerminalEditor::~TerminalEditor()
 	a potential through by definition, has no type of its own, and the box
 	which asks for a separation is not shown for it -- so those two rows
 	would offer something the symbol never reads (#1500).
+	They mean nothing either for a terminal of another medium than
+	electrical (a nozzle, a signal): hidden too, and kept, until it is
+	electrical again.
 */
 void TerminalEditor::updateJunctionVisibility()
 {
@@ -106,10 +109,12 @@ void TerminalEditor::updateJunctionVisibility()
 			&& elementEditor()->elementScene()
 			&& elementEditor()->elementScene()->elementData().m_type
 				   == ElementData::Junction;
-	ui->label_5->setVisible(!junction);
-	ui->m_type_cb->setVisible(!junction);
-	ui->label_potential->setVisible(!junction);
-	ui->m_potential_le->setVisible(!junction);
+	const bool electrical = !m_part || m_part->medium() == TerminalData::Electrical;
+	const bool shown = !junction && electrical;
+	ui->label_5->setVisible(shown);
+	ui->m_type_cb->setVisible(shown);
+	ui->label_potential->setVisible(shown);
+	ui->m_potential_le->setVisible(shown);
 }
 
 void TerminalEditor::updateForm()
@@ -127,14 +132,6 @@ void TerminalEditor::updateForm()
 	ui->m_name_le->setText(m_part->terminalName());
 	ui->m_type_cb->setCurrentIndex(ui->m_type_cb->findData(m_part->terminalType()));
 	ui->m_medium_cb->setCurrentIndex(ui->m_medium_cb->findData(m_part->medium()));
-		//The type (terminal blocks, contacts) and the potential (function
-		//separation of a terminal block) mean nothing for a terminal of
-		//another medium: hidden, and kept, until it is electrical again
-	const bool electrical = m_part->medium() == TerminalData::Electrical;
-	ui->label_5->setVisible(electrical);
-	ui->m_type_cb->setVisible(electrical);
-	ui->label_potential->setVisible(electrical);
-	ui->m_potential_le->setVisible(electrical);
 	ui->m_potential_le->setText(m_part->potential());
 		//Only a nozzle has a nominal diameter
 	const bool nozzle = m_part->medium() == TerminalData::Pipe;
@@ -558,7 +555,7 @@ void TerminalEditor::mediumEdited()
 	const auto medium = ui->m_medium_cb->currentData();
 	if (medium != m_part->medium())
 	{
-			//A name that follows the convention of another medium (S1 for
+			//A name that follows the convention of its old medium (S1 for
 			//a signal turned into a nozzle) or no name takes the first free
 			//name of the new medium, in the same undo step
 		QStringList taken;
@@ -571,7 +568,7 @@ void TerminalEditor::mediumEdited()
 			}
 		}
 		const QString name = TerminalData::suggestedName(
-					TerminalData::Medium(medium.toInt()),
+					m_part->medium(), TerminalData::Medium(medium.toInt()),
 					m_part->terminalName(), taken);
 
 		undoStack().beginMacro(tr("Change the medium of a terminal"));

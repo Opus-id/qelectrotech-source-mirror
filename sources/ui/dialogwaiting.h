@@ -57,10 +57,9 @@ class DialogWaiting : public QDialog
 			if(m_static_dialog)
 			{
 				mutex.lock();
-					//Hidden now: deleteLater() waits for the event loop
-					//it was called from, and a dialog opened right after
-					//(Create a backup copy?) runs its own, which left
-					//this one showing behind it
+					//Hidden at once: deleteLater() waits for the event
+					//loop, and in the browser (WebAssembly) the dialog
+					//stayed up over the opened project
 				m_static_dialog->hide();
 				m_static_dialog->deleteLater();
 				m_static_dialog = nullptr;

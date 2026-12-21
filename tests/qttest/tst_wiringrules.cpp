@@ -341,8 +341,9 @@ private slots:
 		QVERIFY(!WiringRules::refusesMixedMedia(off, true));
 		QVERIFY(WiringRules::refusesMixedMedia(on, true));
 		QVERIFY(!WiringRules::refusesMixedMedia(on, false));
-			// turning it on warns that the rules are experimental
-		QVERIFY(WiringRules::turnsRuleOn(off, on));
+			// turning it on gives no warning: the warning is about the
+			// rules that count wires, and this one counts none
+		QVERIFY(!WiringRules::turnsRuleOn(off, on));
 		QVERIFY(!WiringRules::turnsRuleOn(on, off));
 	}
 

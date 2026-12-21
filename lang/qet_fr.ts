@@ -14148,12 +14148,12 @@ Vous pouvez spécifier ici la valeur par défaut de ce champ pour les éléments
         <translation>Un seul conducteur par renvoi de folio</translation>
     </message>
     <message>
-        <location filename="../sources/ui/configpage/generalconfigurationpage.ui" line="194"/>
+        <location filename="../sources/ui/configpage/generalconfigurationpage.ui" line="1085"/>
         <source>A terminal connects a medium: electrical, or for a process symbol a pipe or a signal. Ticked, two terminals of different media are not joined; unticked, they are, and QElectroTech only says so.</source>
         <translation>Une borne raccorde un médium : électrique, ou pour un symbole de procédé une tuyauterie ou un signal. Coché, deux bornes de médiums différents ne sont pas reliées ; décoché, elles le sont, et QElectroTech le signale seulement.</translation>
     </message>
     <message>
-        <location filename="../sources/ui/configpage/generalconfigurationpage.ui" line="197"/>
+        <location filename="../sources/ui/configpage/generalconfigurationpage.ui" line="1088"/>
         <source>Refuse to join terminals of different media</source>
         <translation>Refuser de relier des bornes de médiums différents</translation>
     </message>
@@ -27901,13 +27901,13 @@ Donnez-leur une autre numérotation d&apos;abord.</numerusform>
         <translation>Un seul conducteur par renvoi de folio</translation>
     </message>
     <message>
-        <location filename="../sources/ui/configpage/projectconfigpages.cpp" line="341"/>
+        <location filename="../sources/ui/configpage/projectconfigpages.cpp" line="663"/>
         <source>Refuse to join terminals of different media</source>
         <comment>checkbox label</comment>
         <translation>Refuser de relier des bornes de médiums différents</translation>
     </message>
     <message>
-        <location filename="../sources/ui/configpage/projectconfigpages.cpp" line="342"/>
+        <location filename="../sources/ui/configpage/projectconfigpages.cpp" line="664"/>
         <source>A terminal connects a medium: electrical, or for a process symbol a pipe or a signal. Ticked, two terminals of different media are not joined; unticked, they are, and QElectroTech only says so.</source>
         <comment>tooltip</comment>
         <translation>Une borne raccorde un médium : électrique, ou pour un symbole de procédé une tuyauterie ou un signal. Coché, deux bornes de médiums différents ne sont pas reliées ; décoché, elles le sont, et QElectroTech le signale seulement.</translation>

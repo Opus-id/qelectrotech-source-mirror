@@ -1,19 +1,40 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "qetapptest.h"
 
+#include "autobreakconductor.h"
+#include "autoconnect.h"
 #include "diagram.h"
+#include "diagramcontent.h"
+#include "editor/elementscene.h"
 #include "editor/graphicspart/partterminal.h"
+#include "editor/ui/qetelementeditor.h"
+#include "editor/ui/terminaleditor.h"
 #include "ElementsCollection/xmlelementcollection.h"
 #include "factory/elementfactory.h"
 #include "properties/terminaldata.h"
+#include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
+#include "qetresult.h"
+#include "scripting/qetscriptapi.h"
+#include "undocommand/deleteqgraphicsitemcommand.h"
+#include "utils/conductorcreator.h"
 #include "wiringrules.h"
 
+#include <QComboBox>
 #include <QDomDocument>
+#include <QFile>
+#include <QGraphicsLineItem>
 #include <QGraphicsObject>
+#include <QImage>
+#include <QPainter>
+#include <QPolygonF>
+#include <QScopeGuard>
+#include <QSettings>
 #include <QSignalSpy>
+#include <QTemporaryDir>
+#include <QUndoStack>
 
 // The medium a terminal connects: electrical, as QET always did, or for a
 // process symbol a pipe or a signal. The attribute "medium" of a
@@ -53,9 +74,39 @@ class tst_terminalmedium : public QObject
 		return doc.documentElement();
 	}
 
+		// A symbol 40 x 40, its hotspot in the middle, with the
+		// <terminal>s @p terminals
+	static QDomElement symbolWith(QDomDocument &doc, const QString &uuid,
+				      const QString &terminals)
+	{
+		doc.setContent(QStringLiteral(
+			"<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" "
+			"width=\"40\" height=\"40\" hotspot_x=\"20\" hotspot_y=\"20\">"
+			"<uuid uuid=\"{%1}\"/><names><name lang=\"en\">S</name></names>"
+			"<description>%2</description></definition>").arg(uuid, terminals));
+		return doc.documentElement();
+	}
+
 	QETProject m_project;
 	Diagram *m_folio = nullptr;
 	ElementsLocation m_electrical, m_pipe;
+		// west electrical and east signal; the other way round; a nozzle
+		// on the bottom left corner, facing west, the body above its line
+	ElementsLocation m_electrical_signal, m_signal_electrical, m_corner_nozzle;
+
+		// the terminal at the other end of the wire @p c from @p t
+	static Terminal *across(const Conductor *c, const Terminal *t)
+	{
+		return c->terminal1 == t ? c->terminal2 : c->terminal1;
+	}
+
+		// whether a wire joins @p a and @p b
+	static bool joined(const Terminal *a, const Terminal *b)
+	{
+		for (const Conductor *c : a->conductors())
+			if (across(c, a) == b) return true;
+		return false;
+	}
 
 	ElementsLocation add(const QString &file, const QDomElement &definition)
 	{
@@ -85,7 +136,40 @@ class tst_terminalmedium : public QObject
 			m_pipe = add("pipe.elmt",
 				     definition(b, "62222222-2222-2222-2222-222222222222", "pipe"));
 			QVERIFY(m_electrical.exist() && m_pipe.exist());
+			QDomDocument c, d, e;
+			m_electrical_signal = add("electrical_signal.elmt", symbolWith(c,
+				"63333333-3333-3333-3333-333333333333",
+				"<terminal name=\"1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\"/>"
+				"<terminal name=\"S1\" x=\"10\" y=\"0\" orientation=\"e\" type=\"Generic\" medium=\"signal\"/>"));
+			m_signal_electrical = add("signal_electrical.elmt", symbolWith(d,
+				"64444444-4444-4444-4444-444444444444",
+				"<terminal name=\"S1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\" medium=\"signal\"/>"
+				"<terminal name=\"1\" x=\"10\" y=\"0\" orientation=\"e\" type=\"Generic\"/>"));
+			m_corner_nozzle = add("corner_nozzle.elmt", symbolWith(e,
+				"65555555-5555-5555-5555-555555555555",
+				"<terminal name=\"N1\" x=\"-20\" y=\"20\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"));
+			QVERIFY(m_electrical_signal.exist() && m_signal_electrical.exist() && m_corner_nozzle.exist());
 			m_folio = m_project.addNewDiagram();
+		}
+
+			// ---- the rule of the application ----
+			// Saved in the settings and read back from them. First of the
+			// tests: the rules are read from the settings once, then kept
+		void theApplicationRuleIsSavedAndRead()
+		{
+			const auto reset = qScopeGuard([] {
+				WiringRules::setApplicationSettings(WiringRules::Settings());
+			});
+			QSettings().setValue(WiringRules::refuse_mixed_media_key, true);
+			QVERIFY(WiringRules::applicationSettings().refuse_mixed_media);
+
+			WiringRules::Settings rules;
+			rules.refuse_mixed_media = false;
+			WiringRules::setApplicationSettings(rules);
+			QCOMPARE(QSettings().value(WiringRules::refuse_mixed_media_key).toBool(), false);
+			rules.refuse_mixed_media = true;
+			WiringRules::setApplicationSettings(rules);
+			QCOMPARE(QSettings().value(WiringRules::refuse_mixed_media_key).toBool(), true);
 		}
 
 			// ---- the data of the terminal ----
@@ -93,21 +177,25 @@ class tst_terminalmedium : public QObject
 		{
 			QTest::addColumn<QString>("word");
 			QTest::addColumn<int>("expected");
-			QTest::newRow("absent")      << QString()    << int(TerminalData::Electrical);
-			QTest::newRow("electrical")  << "electrical" << int(TerminalData::Electrical);
-			QTest::newRow("pipe")        << "pipe"       << int(TerminalData::Pipe);
-			QTest::newRow("signal")      << "signal"     << int(TerminalData::Signal);
-				// a medium of the trials, withdrawn (step 6b-2): an unknown word
-			QTest::newRow("drive")       << "drive"      << int(TerminalData::Electrical);
-				// a word of a later version, or a typo: what QET always did
-			QTest::newRow("unknown")     << "steam"      << int(TerminalData::Electrical);
-			QTest::newRow("capitalised") << "Pipe"       << int(TerminalData::Electrical);
+			QTest::addColumn<bool>("warns");
+			QTest::newRow("absent")      << QString()    << int(TerminalData::Electrical) << false;
+			QTest::newRow("electrical")  << "electrical" << int(TerminalData::Electrical) << false;
+			QTest::newRow("pipe")        << "pipe"       << int(TerminalData::Pipe)       << false;
+			QTest::newRow("signal")      << "signal"     << int(TerminalData::Signal)     << false;
+				// a word QET does not know: read as electrical, and said
+			QTest::newRow("unknown")     << "steam"      << int(TerminalData::Electrical) << true;
+			QTest::newRow("capitalised") << "Pipe"       << int(TerminalData::Electrical) << true;
 		}
 
 		void readsTheMedium()
 		{
 			QFETCH(QString, word);
 			QFETCH(int, expected);
+			QFETCH(bool, warns);
+			if (warns) {
+				QTest::ignoreMessage(QtWarningMsg, qPrintable(
+					QStringLiteral("Unknown medium \"%1\", read as electrical").arg(word)));
+			}
 			QDomDocument doc;
 			QDomElement e = doc.createElement(QStringLiteral("terminal"));
 			e.setAttribute(QStringLiteral("x"), 0);
@@ -201,44 +289,121 @@ class tst_terminalmedium : public QObject
 			QCOMPARE(part.terminalType(), TerminalData::Generic);
 		}
 
+			// The list of the terminal panel: the medium and the name it
+			// suggests change in one undo step; the type and the potential
+			// are hidden for a terminal of another medium, shown again for
+			// an electrical one
+		void thePanelChangesTheMediumInOneStep()
+		{
+			QETElementEditor window;
+			const auto reset = qScopeGuard([&window] {
+				window.elementScene()->reset();
+			});
+			ElementScene *scene = window.elementScene();
+			auto *nozzle = new PartTerminal(&window);
+			nozzle->setTerminalName(QStringLiteral("N1"));
+			nozzle->setMedium(TerminalData::Pipe);
+			auto *terminal = new PartTerminal(&window);
+			terminal->setTerminalName(QStringLiteral("S1"));
+			terminal->setMedium(TerminalData::Signal);
+			scene->addItems({nozzle, terminal});
+
+			TerminalEditor panel(&window);
+			QVERIFY(panel.setPart(terminal));
+			auto *medium = panel.findChild<QComboBox *>(QStringLiteral("m_medium_cb"));
+			auto *type = panel.findChild<QComboBox *>(QStringLiteral("m_type_cb"));
+			QVERIFY(medium && type);
+			QCOMPARE(medium->currentData().toInt(), int(TerminalData::Signal));
+			QVERIFY(!type->isVisibleTo(&panel));
+
+			const auto choose = [medium](TerminalData::Medium m) {
+				medium->setCurrentIndex(medium->findData(int(m)));
+				emit medium->activated(medium->currentIndex());
+			};
+			QUndoStack &stack = scene->undoStack();
+			const int before = stack.count();
+			choose(TerminalData::Pipe);
+			QCOMPARE(terminal->medium(), TerminalData::Pipe);
+				// N1 is taken by the other nozzle
+			QCOMPARE(terminal->terminalName(), QStringLiteral("N2"));
+			QCOMPARE(stack.count(), before + 1);
+			QVERIFY(!type->isVisibleTo(&panel));
+
+			stack.undo();
+			QCOMPARE(terminal->medium(), TerminalData::Signal);
+			QCOMPARE(terminal->terminalName(), QStringLiteral("S1"));
+			QCOMPARE(medium->currentData().toInt(), int(TerminalData::Signal));
+				// and redone, both again
+			stack.redo();
+			QCOMPARE(terminal->medium(), TerminalData::Pipe);
+			QCOMPARE(terminal->terminalName(), QStringLiteral("N2"));
+			QCOMPARE(medium->currentData().toInt(), int(TerminalData::Pipe));
+			stack.undo();
+
+				// electrical: the name is kept, the type is shown again
+			choose(TerminalData::Electrical);
+			QCOMPARE(terminal->medium(), TerminalData::Electrical);
+			QCOMPARE(terminal->terminalName(), QStringLiteral("S1"));
+			QVERIFY(type->isVisibleTo(&panel));
+
+				// an electrical name follows no convention: an electrical
+				// terminal S1 turned into a nozzle keeps it
+			const int before_nozzle = stack.count();
+			choose(TerminalData::Pipe);
+			QCOMPARE(terminal->medium(), TerminalData::Pipe);
+			QCOMPARE(terminal->terminalName(), QStringLiteral("S1"));
+			QCOMPARE(stack.count(), before_nozzle + 1);
+		}
+
 			// ---- the name a terminal gets with its medium ----
 		void suggestsAName_data()
 		{
-			QTest::addColumn<int>("medium");
+			QTest::addColumn<int>("from");
+			QTest::addColumn<int>("to");
 			QTest::addColumn<QString>("current");
 			QTest::addColumn<QStringList>("taken");
 			QTest::addColumn<QString>("expected");
 			const int e = TerminalData::Electrical, p = TerminalData::Pipe,
 				  s = TerminalData::Signal;
+				// the convention of the old medium: replaced
 			QTest::newRow("signal S1 becomes a nozzle")
-					<< p << "S1" << QStringList{"N1", "N2"} << "N3";
-			QTest::newRow("no name, nozzle")       << p << "" << QStringList{} << "N1";
-			QTest::newRow("no name, signal")       << s << "" << QStringList{} << "S1";
+					<< s << p << "S1" << QStringList{"N1", "N2"} << "N3";
 			QTest::newRow("nozzle N2 becomes a signal")
-					<< s << "N2" << QStringList{"N1", "S1"} << "S2";
-				// E was the letter of the drive, withdrawn (step 6b-2): a name
-				// of the author now
-			QTest::newRow("E1 kept")               << p << "E1" << QStringList{} << "E1";
+					<< p << s << "N2" << QStringList{"N1", "S1"} << "S2";
 			QTest::newRow("nozzle becomes a signal")
-					<< s << "N1" << QStringList{"N2"} << "S1";
-				// already following the new convention: kept
-			QTest::newRow("N1 stays a nozzle")     << p << "N1" << QStringList{"N2"} << "N1";
+					<< p << s << "N1" << QStringList{"N2"} << "S1";
+			QTest::newRow("no name, nozzle")       << e << p << "" << QStringList{} << "N1";
+			QTest::newRow("no name, signal")       << e << s << "" << QStringList{} << "S1";
+				// an electrical name follows no convention: kept
+			QTest::newRow("electrical S1 becomes a nozzle")
+					<< e << p << "S1" << QStringList{} << "S1";
+			QTest::newRow("electrical N1 becomes a signal")
+					<< e << s << "N1" << QStringList{} << "N1";
+				// nor does the name of the convention of another medium
+			QTest::newRow("signal named N1 becomes a nozzle")
+					<< s << p << "N1" << QStringList{} << "N1";
+				// a letter of no medium: a name of the author
+			QTest::newRow("E1 kept")               << s << p << "E1" << QStringList{} << "E1";
+				// the same medium: nothing changes
+			QTest::newRow("N1 stays a nozzle")     << p << p << "N1" << QStringList{"N2"} << "N1";
 				// chosen by the author: kept
-			QTest::newRow("free name kept")        << p << "Suction" << QStringList{} << "Suction";
-			QTest::newRow("number kept")           << p << "1" << QStringList{} << "1";
-			QTest::newRow("lower case kept")       << p << "e1" << QStringList{} << "e1";
+			QTest::newRow("free name kept")        << s << p << "Suction" << QStringList{} << "Suction";
+			QTest::newRow("number kept")           << s << p << "1" << QStringList{} << "1";
+			QTest::newRow("lower case kept")       << s << p << "s1" << QStringList{} << "s1";
 				// electrical names follow no convention: nothing is renamed
-			QTest::newRow("back to electrical")    << e << "N1" << QStringList{} << "N1";
-			QTest::newRow("no name, electrical")   << e << "" << QStringList{} << "";
+			QTest::newRow("back to electrical")    << p << e << "N1" << QStringList{} << "N1";
+			QTest::newRow("no name, electrical")   << p << e << "" << QStringList{} << "";
 		}
 
 		void suggestsAName()
 		{
-			QFETCH(int, medium);
+			QFETCH(int, from);
+			QFETCH(int, to);
 			QFETCH(QString, current);
 			QFETCH(QStringList, taken);
 			QFETCH(QString, expected);
-			QCOMPARE(TerminalData::suggestedName(TerminalData::Medium(medium),
+			QCOMPARE(TerminalData::suggestedName(TerminalData::Medium(from),
+							     TerminalData::Medium(to),
 							     current, taken),
 				 expected);
 		}
@@ -291,6 +456,10 @@ class tst_terminalmedium : public QObject
 			Terminal *other_nozzle = pipe_too->terminals().at(0);
 			QVERIFY(!wire_end->sameMediumAs(nozzle));
 			QVERIFY(nozzle->sameMediumAs(other_nozzle));
+			const auto reset = qScopeGuard([this] {
+				WiringRules::setMasterEnabled(true);
+				m_project.setWiringRules(WiringRules::Settings());
+			});
 
 				// by default: no rule, everything is joined as before
 			QVERIFY(m_project.wiringRules().isDefault());
@@ -317,6 +486,38 @@ class tst_terminalmedium : public QObject
 			QVERIFY(wire_end->canBeLinkedTo(nozzle));
 		}
 
+			// A script wires as a hand does: two media are joined, unless
+			// the project's wiring rules refuse it
+		void aScriptJoinsTwoMediaAsAHandDoes()
+		{
+			Element *electrical = place(m_electrical, QPointF(0, 300));
+			Element *pipe = place(m_pipe, QPointF(100, 300));
+			Element *pipe_too = place(m_pipe, QPointF(200, 300));
+			QVERIFY(electrical && pipe && pipe_too);
+			const auto reset = qScopeGuard([this] {
+				m_project.setWiringRules(WiringRules::Settings());
+			});
+			QetScriptApi api(&m_project);
+			const int folio = m_project.folioIndex(m_folio);
+
+			WiringRules::Settings refuse;
+			refuse.own = true;
+			refuse.refuse_mixed_media = true;
+			m_project.setWiringRules(refuse);
+			QVERIFY(!api.addConductor(folio, electrical->uuid().toString(), 1,
+						  pipe->uuid().toString(), 0));
+			QVERIFY(electrical->terminals().at(1)->conductors().isEmpty());
+				// the same medium is joined all the same
+			QVERIFY(api.addConductor(folio, pipe->uuid().toString(), 1,
+						 pipe_too->uuid().toString(), 0));
+
+			m_project.setWiringRules(WiringRules::Settings());
+			QVERIFY(api.addConductor(folio, electrical->uuid().toString(), 1,
+						 pipe->uuid().toString(), 0));
+			QVERIFY(joined(electrical->terminals().at(1), pipe->terminals().at(0)));
+		}
+
+			// ---- QElectroTech's own wiring never joins two media ----
 			// The automatic wiring of aligned terminals never joins two
 			// media, rule or not; it still joins two terminals of the same
 			// medium, two electrical ones as always
@@ -339,23 +540,327 @@ class tst_terminalmedium : public QObject
 			QCOMPARE(pairs(electrical_too, electrical_three), 1);
 		}
 
-			// The project keeps the definition of the symbol as it is, the
-			// medium included
-		void theProjectKeepsTheMediumOfItsSymbols()
+			// Automatic connections: the first terminal that faces a
+			// terminal ends its line, whatever its medium. Of another
+			// medium, no wire, and none either past it to a terminal of
+			// the same medium beyond, which a refresh would take away
+		void automaticConnectionsStopAtAnotherMedium()
 		{
-			const QDomDocument doc = m_project.toXml();
-				// the symbols only: a folio lists its placed terminals too
-			const QDomNodeList terminals = doc.documentElement()
-					.firstChildElement(QStringLiteral("collection"))
-					.elementsByTagName(QStringLiteral("terminal"));
-			int pipes = 0, without = 0;
-			for (int i = 0; i < terminals.size(); ++i) {
-				const QDomElement t = terminals.at(i).toElement();
-				if (t.attribute(QStringLiteral("medium")) == QLatin1String("pipe")) ++pipes;
-				else if (!t.hasAttribute(QStringLiteral("medium"))) ++without;
+				// the nozzle (x 80) on the line from the east terminal of
+				// the first (x 10) to the west one of the last (x 190); the
+				// body of its symbol above the line does not bar it
+			Element *left = place(m_electrical, QPointF(0, 1000));
+			Element *corner = place(m_corner_nozzle, QPointF(100, 980));
+			Element *right = place(m_electrical, QPointF(200, 1000));
+			QVERIFY(left && corner && right);
+			Terminal *nozzle = corner->terminals().first();
+			QVERIFY(!AutoConnect::partner(left->terminals().at(1)));
+			QVERIFY(!AutoConnect::partner(nozzle));
+			QVERIFY(!AutoConnect::partner(right->terminals().at(0)));
+
+				// the same, a nozzle on the left: the two nozzles connect
+			Element *pipe = place(m_pipe, QPointF(0, 1200));
+			Element *corner_too = place(m_corner_nozzle, QPointF(100, 1180));
+			QVERIFY(pipe && corner_too);
+			QCOMPARE(AutoConnect::partner(pipe->terminals().at(1)),
+				 corner_too->terminals().first());
+		}
+
+			// An automatic wire between two media, made before the rule or
+			// left by a symbol of another medium put in place of one, is
+			// taken away at the next refresh; one of the same medium stays
+		void anAutomaticWireBetweenTwoMediaIsTakenAway()
+		{
+			Element *electrical = place(m_electrical, QPointF(0, 1300));
+			Element *pipe = place(m_pipe, QPointF(100, 1300));
+			Element *electrical_too = place(m_electrical, QPointF(0, 1350));
+			Element *electrical_three = place(m_electrical, QPointF(100, 1350));
+			QVERIFY(electrical && pipe && electrical_too && electrical_three);
+			Terminal *wire_end = electrical->terminals().at(1);
+			Terminal *nozzle = pipe->terminals().at(0);
+			auto *mixed = new Conductor(wire_end, nozzle);
+			auto *same = new Conductor(electrical_too->terminals().at(1),
+						   electrical_three->terminals().at(0));
+			for (Conductor *c : {mixed, same}) {
+				c->setAutomatic(true);
+				m_folio->addItem(c);
 			}
-			QCOMPARE(pipes, 2);
-			QCOMPARE(without, 2);
+
+			auto *step = new QUndoCommand();
+			AutoConnect::update(m_folio, {}, {}, step);
+			m_folio->undoStack().push(step);
+			QVERIFY(!joined(wire_end, nozzle));
+			QVERIFY(joined(electrical_too->terminals().at(1),
+				       electrical_three->terminals().at(0)));
+		}
+
+			// The green help line of a free terminal shows the terminal it
+			// would be wired to automatically: never one of another medium
+		void theHelpLineShowsTheSameMediumOnly()
+		{
+			Element *electrical = place(m_electrical, QPointF(0, 2200));
+			Element *pipe = place(m_pipe, QPointF(100, 2200));
+			Element *electrical_too = place(m_electrical, QPointF(0, 2300));
+			Element *electrical_three = place(m_electrical, QPointF(100, 2300));
+			QVERIFY(electrical && pipe && electrical_too && electrical_three);
+			const bool auto_conductor = m_project.autoConductor();
+			m_project.setAutoConductor(true);
+			const auto reset = qScopeGuard([this, auto_conductor] {
+				m_project.setAutoConductor(auto_conductor);
+			});
+
+				// the color of the help line of @p t once painted
+			const auto help_line_color = [](Terminal *t) {
+				t->drawHelpLine(true);
+				QImage image(10, 10, QImage::Format_ARGB32);
+				QPainter painter(&image);
+				t->paint(&painter, nullptr, nullptr);
+				painter.end();
+				for (QGraphicsItem *child : t->childItems())
+					if (auto *line = qgraphicsitem_cast<QGraphicsLineItem *>(child))
+						return line->pen().color();
+				return QColor();
+			};
+			QCOMPARE(help_line_color(electrical->terminals().at(1)), QColor(Qt::darkBlue));
+			QCOMPARE(help_line_color(electrical_too->terminals().at(1)), QColor(Qt::darkGreen));
+		}
+
+			// A symbol put on a wire cuts it only when its terminals on
+			// both sides connect the medium of the wire. When one side is
+			// of another medium, the wire is left whole rather than cut
+			// with a loose end; two electrical terminals cut it as before
+		void aSymbolPutOnAWireIsJoinedByItsMediumOnly_data()
+		{
+			QTest::addColumn<int>("symbol");
+			QTest::newRow("signal on the east side") << 0;
+			QTest::newRow("signal on the west side") << 1;
+			QTest::newRow("two electrical")          << 2;
+		}
+
+		void aSymbolPutOnAWireIsJoinedByItsMediumOnly()
+		{
+			QFETCH(int, symbol);
+			static int row = 0;
+			const qreal y = 1400 + 100 * row++;
+			m_project.setAutoBreakConductor(true);
+			const auto off = qScopeGuard([this] { m_project.setAutoBreakConductor(false); });
+
+			Element *left = place(m_electrical, QPointF(0, y));
+			Element *right = place(m_electrical, QPointF(200, y));
+			QVERIFY(left && right);
+			Terminal *left_end = left->terminals().at(1);
+			Terminal *right_end = right->terminals().at(0);
+			auto *wire = new Conductor(left_end, right_end);
+			m_folio->addItem(wire);
+
+			const ElementsLocation symbols[] = {m_electrical_signal, m_signal_electrical,
+							    m_electrical};
+			Element *put = place(symbols[symbol], QPointF(100, y));
+			QVERIFY(put);
+			Terminal *west = put->terminals().at(0);
+			Terminal *east = put->terminals().at(1);
+			auto *step = new QUndoCommand();
+			QList<Conductor *> handled;
+			QSet<Terminal *> used;
+			autoBreakConductors(m_folio, put, step, handled, used);
+			m_folio->undoStack().push(step);
+
+			if (symbol == 2) {
+					// cut: each side joined to the end of the wire it faces
+				QVERIFY(joined(west, left_end));
+				QVERIFY(joined(east, right_end));
+				QVERIFY(!joined(left_end, right_end));
+				return;
+			}
+				// left whole, the symbol joined to nothing
+			QVERIFY(joined(left_end, right_end));
+			QVERIFY(west->conductors().isEmpty());
+			QVERIFY(east->conductors().isEmpty());
+		}
+
+			// The lasso never joins two media, even when the terminal it
+			// would join the others to, on the symbol furthest left, is of
+			// another medium. Nozzles are joined two at a time: of three,
+			// none is (tst_lassomedium)
+		void theLassoNeverJoinsTwoMedia()
+		{
+			Element *electrical = place(m_electrical, QPointF(0, 1700));
+			Element *pipe = place(m_pipe, QPointF(100, 1700));
+			Element *pipe_too = place(m_pipe, QPointF(200, 1700));
+			QVERIFY(electrical && pipe && pipe_too);
+			Terminal *wire_end = electrical->terminals().at(1);
+			Terminal *nozzle = pipe->terminals().at(0);
+			Terminal *nozzle_east = pipe->terminals().at(1);
+			Terminal *other_nozzle = pipe_too->terminals().at(0);
+
+				// from x 5 to 195: the electrical terminal at x 10 and the
+				// three nozzles at x 90, 110 and 190
+			ConductorCreator::create(m_folio, QPolygonF(QRectF(5, 1695, 190, 10)));
+			QVERIFY(wire_end->conductors().isEmpty());
+			for (Terminal *t : {nozzle, nozzle_east, other_nozzle}) {
+				QVERIFY(t->conductors().isEmpty());
+			}
+				// from x 105 to 195: the two nozzles that face each other
+			ConductorCreator::create(m_folio, QPolygonF(QRectF(105, 1695, 90, 10)));
+			QVERIFY(joined(nozzle_east, other_nozzle));
+			QVERIFY(nozzle->conductors().isEmpty());
+			QVERIFY(wire_end->conductors().isEmpty());
+		}
+
+			// Two media in one lasso: each is joined apart, and the lasso
+			// undoes as one step
+		void theLassoJoinsEachMediumApartInOneStep()
+		{
+			Element *electrical = place(m_electrical, QPointF(0, 3000));
+			Element *electrical_too = place(m_electrical, QPointF(100, 3000));
+			Element *pipe = place(m_pipe, QPointF(0, 3100));
+			Element *pipe_too = place(m_pipe, QPointF(100, 3100));
+			QVERIFY(electrical && electrical_too && pipe && pipe_too);
+			Terminal *a = electrical->terminals().at(1);
+			Terminal *b = electrical_too->terminals().at(0);
+			Terminal *c = pipe->terminals().at(1);
+			Terminal *d = pipe_too->terminals().at(0);
+
+			QUndoStack &stack = m_folio->undoStack();
+			const int before = stack.count();
+			ConductorCreator::create(m_folio, QPolygonF(QRectF(5, 2995, 90, 110)));
+			QVERIFY(joined(a, b));
+			QVERIFY(joined(c, d));
+			QVERIFY(a->conductors().size() == 1 && c->conductors().size() == 1);
+			QCOMPARE(stack.count(), before + 1);
+			stack.undo();
+			QVERIFY(a->conductors().isEmpty() && c->conductors().isEmpty());
+			stack.redo();
+		}
+
+			// Removing a symbol whose terminal held two wires joins their
+			// other ends, as before, but never two media: they had been
+			// joined by hand. Each medium is joined apart, to its own
+			// terminal furthest left, even when the terminal furthest left
+			// of all is of another medium
+		void removingASymbolNeverJoinsTwoMedia_data()
+		{
+			QTest::addColumn<bool>("pipe_left");
+			QTest::addColumn<bool>("pipe_below");
+			QTest::addColumn<bool>("with_right");
+			QTest::newRow("electrical and pipe")     << false << true  << false;
+			QTest::newRow("two electrical")          << false << false << false;
+			QTest::newRow("pivot of another medium") << true  << false << true;
+		}
+
+		void removingASymbolNeverJoinsTwoMedia()
+		{
+			QFETCH(bool, pipe_left);
+			QFETCH(bool, pipe_below);
+			QFETCH(bool, with_right);
+			static int row = 0;
+			const qreal x = 400 * row++;
+			Element *left = place(pipe_left ? m_pipe : m_electrical, QPointF(x, 1900));
+			Element *middle = place(m_electrical, QPointF(x + 100, 1900));
+			Element *below = place(pipe_below ? m_pipe : m_electrical, QPointF(x + 100, 2000));
+			QVERIFY(left && middle && below);
+			Terminal *hub = middle->terminals().at(0);
+			Terminal *left_end = left->terminals().at(1);
+			Terminal *below_end = below->terminals().at(0);
+			DiagramContent content;
+			content.m_elements << middle;
+			for (Terminal *end : {left_end, below_end}) {
+				auto *wire = new Conductor(end, hub);
+				m_folio->addItem(wire);
+				content.m_other_conductors << wire;
+			}
+			Terminal *right_end = nullptr;
+			if (with_right) {
+				Element *right = place(m_electrical, QPointF(x + 200, 1900));
+				QVERIFY(right);
+				right_end = right->terminals().at(0);
+				auto *wire = new Conductor(right_end, hub);
+				m_folio->addItem(wire);
+				content.m_other_conductors << wire;
+			}
+
+			m_folio->undoStack().push(new DeleteQGraphicsItemCommand(m_folio, content));
+			QCOMPARE(joined(left_end, below_end), pipe_left == pipe_below);
+			if (with_right) {
+					// the two electrical ends, the pipe left alone
+				QVERIFY(joined(below_end, right_end));
+				QVERIFY(left_end->conductors().isEmpty());
+			}
+		}
+
+			// A project saved and opened again: its placed symbols keep the
+			// medium of each terminal
+		void aSavedProjectKeepsTheMediaOfItsTerminals()
+		{
+			const auto count = [](Diagram *folio) {
+				QMap<int, int> media;
+				for (Element *e : folio->elements())
+					for (Terminal *t : e->terminals())
+						++media[int(t->medium())];
+				return media;
+			};
+			const QMap<int, int> before = count(m_folio);
+			QVERIFY(before.value(TerminalData::Pipe) > 0);
+
+			QTemporaryDir dir;
+			QVERIFY(dir.isValid());
+			const QString path = dir.filePath(QStringLiteral("media.qet"));
+			QFile file(path);
+			QVERIFY(file.open(QIODevice::WriteOnly));
+			file.write(m_project.toXml().toByteArray());
+			file.close();
+
+			QETProject reopened(path);
+			QCOMPARE(reopened.state(), QETProject::Ok);
+			QCOMPARE(reopened.folios().size(), 1);
+			Diagram *folio = reopened.folios().first();
+			folio->ensureLoaded();
+			QCOMPARE(count(folio), before);
+		}
+
+			// Every format keeps the medium of the terminals and the rule of the
+			// project (fixture: two pumps with nozzles, an electrical and a
+			// signal terminal)
+		void everyFormatKeepsMediaAndRule_data()
+		{
+			QTest::addColumn<QString>("file");
+			for (const char *ext : {"qet", "qetz", "qetdb"})
+				QTest::newRow(ext) << QStringLiteral("medium.") + QLatin1String(ext);
+		}
+
+		void everyFormatKeepsMediaAndRule()
+		{
+			QFETCH(QString, file);
+			const auto check = [](QETProject &project) {
+				QCOMPARE(project.state(), QETProject::Ok);
+				QVERIFY(project.projectWiringRules().refuse_mixed_media);
+				QCOMPARE(project.folios().size(), 1);
+				Diagram *folio = project.folios().first();
+				folio->ensureLoaded();
+				QMap<int, int> media;
+				for (Element *e : folio->elements())
+					for (Terminal *t : e->terminals())
+						++media[int(t->medium())];
+				QCOMPARE(media.value(TerminalData::Electrical), 2);
+				QCOMPARE(media.value(TerminalData::Pipe), 4);
+				QCOMPARE(media.value(TerminalData::Signal), 2);
+			};
+
+			QTemporaryDir dir;
+			QVERIFY(dir.isValid());
+				//a copy: saving never touches the fixture
+			const QString copy = dir.filePath(QStringLiteral("copy.qet"));
+			QVERIFY(QFile::copy(QFINDTESTDATA("fixtures/terminal_medium.qet"), copy));
+			const QString path = dir.filePath(file);
+			{
+				QETProject project(copy);
+				check(project);
+				if (QTest::currentTestFailed()) return;
+				project.setFilePath(path);
+				QVERIFY(project.write().isOk());
+			}
+			QETProject again(path);
+			check(again);
 		}
 };
 

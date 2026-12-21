@@ -497,7 +497,9 @@ void Terminal::paint(
 			if (diagram() -> project() -> autoConductor())
 			{
 				Terminal *t = alignedWithTerminal();
-				if (t)
+					//green: these two would be wired automatically, which
+					//never joins two media
+				if (t && sameMediumAs(t))
 				{
 					line.setP2(t -> dockConductor());
 					pen.setColor(Qt::darkGreen);

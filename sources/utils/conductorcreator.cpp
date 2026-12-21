@@ -33,6 +33,8 @@
 #include <QPolygonF>
 #include <QStringList>
 
+#include <algorithm>
+
 /**
 	@brief ConductorCreator::ConductorCreator
 	Create an electrical potential between all terminals of terminals_list.
@@ -130,7 +132,8 @@ QString ConductorCreator::create(Diagram *d, const QPolygonF &polygon)
 	are never joined to a terminal of another medium, nor all to
 	one of them: that is a potential, which only wires have. Two terminals
 	of a medium get one conductor between them; more than two, none, since
-	which one goes with which cannot be guessed.
+	which one goes with which cannot be guessed. What it joins undoes as
+	one step, whatever the number of media.
 	@param d Diagram
 	@param terminals : the terminals, in any order
 	@return what to tell the user when terminals of another medium than
@@ -150,6 +153,17 @@ QString ConductorCreator::create(Diagram *d, const QList<Terminal *> &terminals)
 		} else {
 			others[int(t->medium())].append(t);
 		}
+	}
+
+		//The whole lasso undoes as one step
+	int media = electrical.size() > 1 ? 1 : 0;
+	for (const QList<Terminal *> &group : std::as_const(others)) {
+		if (group.size() == 2 && group.at(0)->canBeLinkedTo(group.at(1))) {
+			++media;
+		}
+	}
+	if (media > 1) {
+		d->undoStack().beginMacro(QObject::tr("Creation of conductors"));
 	}
 
 	if (electrical.size() > 1) {
@@ -196,6 +210,9 @@ QString ConductorCreator::create(Diagram *d, const QList<Terminal *> &terminals)
 		Conductor *conductor = new Conductor(from, to);
 		d->undoStack().push(new AddGraphicsObjectCommand(conductor, d));
 		++joined;
+	}
+	if (media > 1) {
+		d->undoStack().endMacro();
 	}
 
 		//Terminals left alone in their medium, nothing else joined: the

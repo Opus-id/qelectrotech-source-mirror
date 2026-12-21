@@ -110,7 +110,8 @@ void PartTerminal::paint(
 
 	t.setCosmetic(options && options -> levelOfDetailFromTransform(painter->worldTransform()) < 1.0);
 
-	// dessin de la borne en rouge, ou de la couleur de son médium.
+	// dessin de la borne en rouge
+	// Drawn in the color of its medium, red for an electrical terminal.
 	// A selected electrical terminal swaps its colors, as it always did;
 	// one of another medium keeps the color of its medium, which is what one
 	// looks at while choosing it, and shows the selection by its red

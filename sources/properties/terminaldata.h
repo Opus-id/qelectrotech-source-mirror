@@ -62,8 +62,6 @@ class TerminalData : public PropertiesInterface
 			/// default and is not written: a terminal that says nothing keeps
 			/// behaving as it always did. The others belong to process
 			/// symbols: a nozzle connects a pipe, an instrument a signal.
-			/// (No medium for a drive shaft: a motor is drawn in its symbol,
-			/// and a mechanical link would be a type of signal line.)
 		enum Medium {
 			Electrical,
 			Pipe,
@@ -270,7 +268,8 @@ class TerminalData : public PropertiesInterface
 			return labels;
 		}
 		static QString namePrefix(TerminalData::Medium medium);
-		static QString suggestedName(TerminalData::Medium medium,
+		static QString suggestedName(TerminalData::Medium from,
+					     TerminalData::Medium to,
 					     const QString &current,
 					     const QStringList &taken);
 

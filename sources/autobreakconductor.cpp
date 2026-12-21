@@ -787,13 +787,17 @@ QSet<Terminal *> autoBreakConductors(
 
 		used_terminals.insert(t);
 
+			//The terminal the far side of the cut goes to, sought first: when
+			//only a terminal of another medium faces it, the wire is left
+			//whole rather than cut with a loose end, as an automatic wire
+			//never joins two media
 		QPointF other_dock = best_other->dockConductor();
 		Terminal *other_terminal = nullptr;
+		bool other_medium_faces = false;
 		qreal best_dist = std::numeric_limits<qreal>::max();
 		foreach (Terminal *ot, element->terminals())
 		{
-			if (used_terminals.contains(ot) || !best_other->sameMediumAs(ot)
-				|| (ot->medium() == TerminalData::Pipe && !ot->hasRoomForWire()))
+			if (used_terminals.contains(ot))
 				continue;
 
 			QPointF ot_dock = ot->dockConductor();
@@ -814,12 +818,24 @@ QSet<Terminal *> autoBreakConductors(
 				if (!orientation_ok)
 					continue;
 			}
+			if (!best_other->sameMediumAs(ot)) {
+				other_medium_faces = true;
+				continue;
+			}
+			if (ot->medium() == TerminalData::Pipe && !ot->hasRoomForWire())
+				continue;
 
 			qreal dist = QLineF(ot_dock, other_dock).length();
 			if (dist < best_dist) {
 				best_dist = dist;
 				other_terminal = ot;
 			}
+		}
+
+			//A pipe has its own rules below, which never lose a piece of it
+		if (!other_terminal && other_medium_faces && t->medium() != TerminalData::Pipe) {
+			used_terminals.remove(t);
+			continue;
 		}
 
 			//P&ID (10-b-bis): no nozzle faces the one the pipe came in by, on

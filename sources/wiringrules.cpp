@@ -260,10 +260,10 @@ QList<int> WiringRules::chainOrder(const QList<QPointF> &points)
 	@param before, after : the rules in force before and after a change
 	@return true if the change turns on a rule that was off: QElectroTech
 	then warns that the rules are experimental (review of #1272).
+	Refusing to join two media is left out: it counts no wire.
 */
 bool WiringRules::turnsRuleOn(const Settings &before, const Settings &after)
 {
 	return (after.max_wires > 0 && before.max_wires <= 0)
-			|| (after.one_wire_per_report && !before.one_wire_per_report)
-			|| (after.refuse_mixed_media && !before.refuse_mixed_media);
+			|| (after.one_wire_per_report && !before.one_wire_per_report);
 }

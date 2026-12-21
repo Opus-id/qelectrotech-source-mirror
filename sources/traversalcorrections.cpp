@@ -28,10 +28,14 @@
 
 namespace {
 
-	/// Whether the path of @p line was changed by hand: one of its profiles
-	/// is kept (what DiagramView::resetConductors() looks at)
+	/// Whether @p line does not take the path it would take by itself: its
+	/// path was changed by hand, one of its profiles being kept, or it is
+	/// the one saved in the file (what DiagramView::resetConductors() looks at)
 bool drawnByHand(const Conductor *line)
 {
+	if (line->hasSavedRoute()) {
+		return true;
+	}
 	const ConductorProfilesGroup profiles = line->profiles();
 	for (auto it = profiles.cbegin() ; it != profiles.cend() ; ++it) {
 		if (!it.value().isNull()) {
@@ -97,6 +101,7 @@ QList<Proposal> proposals(QGraphicsItem *item)
 QUndoCommand *apply(const Proposal &proposal)
 {
 	QHash<Conductor *, ConductorProfilesGroup> profiles;
+	QHash<Conductor *, Conductor::SavedRoute> routed;
 	Diagram *folio = nullptr;
 	for (const QPointer<Conductor> &line : proposal.lines)
 	{
@@ -106,12 +111,15 @@ QUndoCommand *apply(const Proposal &proposal)
 		}
 		folio = line->diagram();
 		profiles.insert(line.data(), line->profiles());
+		if (line->hasSavedRoute()) {
+			routed.insert(line.data(), line->savedRoute());
+		}
 	}
 	if (profiles.isEmpty()) {
 		return nullptr;
 	}
 	auto *undo = new QUndoCommand(proposal.text);
-	new ResetConductorCommand(profiles, undo);
+	new ResetConductorCommand(profiles, routed, undo);
 	return undo;
 }
 
