@@ -6212,7 +6212,7 @@ bool Element::canChangeLocationTo(const ElementsLocation &location) const
 	for (const Terminal *terminal : m_terminals)
 	{
 		const QPointF pos = mapFromScene(terminal->dockConductor());
-		const Place key({pos.x(), pos.y()}, terminal->symbolOrientation());
+		const Place key({pos.x(), pos.y()}, terminal->definitionOrientation());
 		if (!new_names.contains(key)
 			|| new_names.value(key) != terminal->name()
 			|| new_media.value(key) != terminal->medium()) {
@@ -6473,7 +6473,7 @@ bool Element::changeLocation(const ElementsLocation &location)
 			{
 				const QPointF pos = mapFromScene(terminal->dockConductor());
 				if (qAbs(pos.x() - x) < 0.01 && qAbs(pos.y() - y) < 0.01
-					&& terminal->symbolOrientation() == facing) {
+					&& terminal->definitionOrientation() == facing) {
 					terminal->setUuid(uuid);
 					terminal->setSymbolDiameter(TerminalData::symbolDiameterFromXml(part));
 					terminal->setSymbolConnection(TerminalData::connectionFromXml(part));
