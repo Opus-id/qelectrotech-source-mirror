@@ -319,7 +319,7 @@ QPainterPath PartTerminal::connectionMark(QPainterPath *fills) const
 		if (auto *scene = qobject_cast<ElementScene *>(QGraphicsItem::scene())) {
 			const ElementData data = scene->elementData();
 			line_mark = ElementData::isLineMarkRole(data.m_pid_role);
-			if (data.m_pipe_inline) {
+			if (data.m_pid_inline) {
 				int nozzles = 0;
 				for (QGraphicsItem *item : scene->items()) {
 					const auto *other = qgraphicsitem_cast<PartTerminal *>(item);
@@ -668,7 +668,7 @@ bool PartTerminal::followsPipe() const
 		if (other != this) {
 			others << other->d->m_name;
 		}
-		if (data.m_pipe_run.isEmpty() ? data.m_pipe_inline : data.m_pipe_run.contains(other->d->m_name)) {
+		if (data.m_pid_run.isEmpty() ? data.m_pid_inline : data.m_pid_run.contains(other->d->m_name)) {
 			run << other->d->m_name;
 		}
 	}

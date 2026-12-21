@@ -159,12 +159,12 @@ void PipingBlockWidget::setData(const ElementData &data, const QStringList &nozz
 	m_large_cb->setCurrentIndex(m_large_cb->findData(data.m_pid_large));
 	updateLargeSide();
 
-	m_inline_cb->setChecked(data.m_pipe_inline);
+	m_inline_cb->setChecked(data.m_pid_inline);
 
 	qDeleteAll(m_run_cbs);
 	m_run_cbs.clear();
-	const QStringList effective = !data.m_pipe_run.isEmpty() ? data.m_pipe_run
-								: (data.m_pipe_inline ? nozzles : QStringList());
+	const QStringList effective = !data.m_pid_run.isEmpty() ? data.m_pid_run
+								: (data.m_pid_inline ? nozzles : QStringList());
 	for (const QString &name : nozzles) {
 		auto *cb = new QCheckBox(name, m_run_widget);
 		cb->setChecked(effective.contains(name));
@@ -180,7 +180,7 @@ void PipingBlockWidget::setData(const ElementData &data, const QStringList &nozz
 	}
 
 	setVisible(!nozzles.isEmpty() || !data.m_pid_family.isEmpty() || !data.m_pid_class.isEmpty()
-			   || data.m_pipe_inline || !data.m_pipe_run.isEmpty() || !data.m_pid_role.isEmpty());
+			   || data.m_pid_inline || !data.m_pid_run.isEmpty() || !data.m_pid_role.isEmpty());
 	m_locked = false;
 }
 
@@ -192,17 +192,17 @@ ElementData PipingBlockWidget::applyTo(ElementData data) const
 			checked << m_nozzles.at(i);
 		}
 	}
-	const QStringList before = !data.m_pipe_run.isEmpty() ? data.m_pipe_run
-							 : (data.m_pipe_inline ? m_nozzles : QStringList());
+	const QStringList before = !data.m_pid_run.isEmpty() ? data.m_pid_run
+							 : (data.m_pid_inline ? m_nozzles : QStringList());
 	auto sameSet = [](QStringList a, QStringList b) {
 		a.sort();
 		b.sort();
 		return a == b;
 	};
 	if (!sameSet(checked, before)) {
-		data.m_pipe_run = checked;
+		data.m_pid_run = checked;
 	}
-	data.m_pipe_inline = m_inline_cb->isChecked();
+	data.m_pid_inline = m_inline_cb->isChecked();
 	data.m_pid_family = m_family_cb->currentData().toString();
 	data.m_pid_class = m_class_edit->text().trimmed();
 	data.m_pid_role = m_role_cb->currentData().toString();

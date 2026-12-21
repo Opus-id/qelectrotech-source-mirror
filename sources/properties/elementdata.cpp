@@ -59,8 +59,8 @@ bool ElementData::fromXml(const QDomElement &xml_element)
 	m_options.fromXml(xml_element);
 	m_pid_family = xml_element.attribute(QStringLiteral("pid_family"));
 	m_pid_class = xml_element.attribute(QStringLiteral("pid_class")).trimmed();
-	m_pipe_inline = xml_element.attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
-	m_pipe_run = xml_element.attribute(QStringLiteral("pid_run")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+	m_pid_inline = xml_element.attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
+	m_pid_run = xml_element.attribute(QStringLiteral("pid_run")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
 	m_pid_role = xml_element.attribute(QStringLiteral("pid_role")).trimmed();
 	m_pid_large = xml_element.attribute(QStringLiteral("pid_large")).trimmed();
 	m_prefix =xml_element.attribute(QStringLiteral("prefix")).trimmed();
@@ -825,7 +825,7 @@ bool ElementData::operator==(const ElementData &data) const
 		return false;
 	}
 
-	if (data.m_pipe_inline != m_pipe_inline || data.m_pipe_run != m_pipe_run
+	if (data.m_pid_inline != m_pid_inline || data.m_pid_run != m_pid_run
 		|| data.m_pid_role != m_pid_role || data.m_pid_large != m_pid_large) {
 		return false;
 	}

@@ -1701,7 +1701,7 @@ class tst_nozzlediameter : public QObject
 								  QStringLiteral("pid_inline=\"true\" ")));
 			ElementData data;
 			data.fromXml(doc.documentElement());
-			QVERIFY(data.m_pipe_inline);
+			QVERIFY(data.m_pid_inline);
 			ElementScene scene(nullptr);
 			scene.fromXml(doc, QPointF(), true);
 			QCOMPARE(scene.toXml().documentElement().attribute(QStringLiteral("pid_inline")),
@@ -1711,7 +1711,7 @@ class tst_nozzlediameter : public QObject
 			doc.setContent(symbol(QStringLiteral("{7b666666-6666-6666-6666-666666666666}"), 0));
 			ElementData other;
 			other.fromXml(doc.documentElement());
-			QVERIFY(!other.m_pipe_inline);
+			QVERIFY(!other.m_pid_inline);
 			ElementScene other_scene(nullptr);
 			other_scene.fromXml(doc, QPointF(), true);
 			QVERIFY(!other_scene.toXml().documentElement().hasAttribute(QStringLiteral("pid_inline")));
@@ -1759,7 +1759,7 @@ class tst_nozzlediameter : public QObject
 			ElementScene scene(nullptr);
 			scene.fromXml(doc, QPointF(), true);
 			const ElementData data = scene.elementData();
-			QVERIFY(data.m_pipe_inline);
+			QVERIFY(data.m_pid_inline);
 			QCOMPARE(scene.pipeNozzleNames(), (QStringList{QStringLiteral("N1"), QStringLiteral("N2")}));
 
 			auto boxOf = [](PipingBlockWidget &block, const QString &name) {
@@ -1784,7 +1784,7 @@ class tst_nozzlediameter : public QObject
 			boxOf(block, QStringLiteral("N2"))->setChecked(false);
 			QCOMPARE(edited.count(), 1);
 			const ElementData changed = block.applyTo(data);
-			QCOMPARE(changed.m_pipe_run, QStringList{QStringLiteral("N1")});
+			QCOMPARE(changed.m_pid_run, QStringList{QStringLiteral("N1")});
 			QVERIFY(changed != data);
 
 				// the scene follows, and the nozzles with it

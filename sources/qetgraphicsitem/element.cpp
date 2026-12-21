@@ -845,7 +845,7 @@ void Element::setUnlinkedNozzles(NozzleLinks unlinked)
 */
 bool Element::isPipeInline() const
 {
-	if (!m_data.m_pipe_inline) {
+	if (!m_data.m_pid_inline) {
 		return false;
 	}
 	return std::count_if(m_terminals.cbegin(), m_terminals.cend(), [](const Terminal *terminal) {
@@ -869,7 +869,7 @@ QStringList Element::pipeRun() const
 		if (terminal->medium() != TerminalData::Pipe || name.isEmpty()) {
 			continue;
 		}
-		if (m_data.m_pipe_run.isEmpty() ? isPipeInline() : m_data.m_pipe_run.contains(name)) {
+		if (m_data.m_pid_run.isEmpty() ? isPipeInline() : m_data.m_pid_run.contains(name)) {
 			names << name;
 		}
 	}
@@ -6094,8 +6094,8 @@ Element::ReloadPictureResult Element::reloadPicture(bool adopt_frame)
 	m_data.m_options = options;
 	m_data.m_pid_family = definition.attribute(QStringLiteral("pid_family"));
 	m_data.m_pid_class = definition.attribute(QStringLiteral("pid_class")).trimmed();
-	m_data.m_pipe_inline = definition.attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
-	m_data.m_pipe_run = definition.attribute(QStringLiteral("pid_run")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+	m_data.m_pid_inline = definition.attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
+	m_data.m_pid_run = definition.attribute(QStringLiteral("pid_run")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
 	m_data.m_pid_role = definition.attribute(QStringLiteral("pid_role")).trimmed();
 	m_data.m_pid_large = definition.attribute(QStringLiteral("pid_large")).trimmed();
 	if (adopt_frame) {
@@ -6442,8 +6442,8 @@ bool Element::changeLocation(const ElementsLocation &location)
 	m_data.m_options = options;
 	m_data.m_pid_family = family;
 	m_data.m_pid_class = location.xml().attribute(QStringLiteral("pid_class")).trimmed();
-	m_data.m_pipe_inline = location.xml().attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
-	m_data.m_pipe_run = location.xml().attribute(QStringLiteral("pid_run")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+	m_data.m_pid_inline = location.xml().attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
+	m_data.m_pid_run = location.xml().attribute(QStringLiteral("pid_run")).split(QLatin1Char(' '), Qt::SkipEmptyParts);
 	m_data.m_pid_role = location.xml().attribute(QStringLiteral("pid_role")).trimmed();
 	m_data.m_pid_large = location.xml().attribute(QStringLiteral("pid_large")).trimmed();
 

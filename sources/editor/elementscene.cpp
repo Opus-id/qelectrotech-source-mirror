@@ -598,11 +598,11 @@ const QDomDocument ElementScene::toXml(bool all_parts)
 	if (!m_element_data.m_pid_class.isEmpty()) {
 		root.setAttribute(QStringLiteral("pid_class"), m_element_data.m_pid_class);
 	}
-	if (m_element_data.m_pipe_inline) {
+	if (m_element_data.m_pid_inline) {
 		root.setAttribute(QStringLiteral("pid_inline"), QStringLiteral("true"));
 	}
-	if (!m_element_data.m_pipe_run.isEmpty()) {
-		root.setAttribute(QStringLiteral("pid_run"), m_element_data.m_pipe_run.join(QLatin1Char(' ')));
+	if (!m_element_data.m_pid_run.isEmpty()) {
+		root.setAttribute(QStringLiteral("pid_run"), m_element_data.m_pid_run.join(QLatin1Char(' ')));
 	}
 	if (!m_element_data.m_pid_role.isEmpty()) {
 		root.setAttribute(QStringLiteral("pid_role"), m_element_data.m_pid_role);

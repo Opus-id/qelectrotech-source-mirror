@@ -390,12 +390,12 @@ class ElementData : public PropertiesInterface
 			/// A line runs through this symbol, as through a valve: it has one
 			/// DN, and a change of DN goes through it (attribute
 			/// pid_inline="true", Element::isPipeInline())
-		bool m_pipe_inline = false;
+		bool m_pid_inline = false;
 			/// The nozzles of one size a change of DN goes through, by name
 			/// (attribute pid_run="N1 N2 N3"): the run of a tee, and its
 			/// branch for an equal tee; none read as the two nozzles of a
 			/// symbol a line runs through (Element::pipeRun())
-		QStringList m_pipe_run;
+		QStringList m_pid_run;
 			/// What this P&ID symbol is to the lines (attribute pid_role):
 			/// "reducer", where the size of the line changes and a change
 			/// of DN stops (Element::isReducer()); "free_end", the free end
