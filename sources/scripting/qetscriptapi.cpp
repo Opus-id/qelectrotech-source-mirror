@@ -1540,6 +1540,11 @@ bool QetScriptApi::unbuiltConductorChange(int folioIndex, const QUuid &wire, con
 		return false;
 	}
 	ConductorProperties properties = database->conductorProperties(wire);
+		//Conductor::setProperties() keeps the fields of wires from a
+		//conductor of another medium: its folio is built
+	if (properties.m_medium != TerminalData::Electrical) {
+		return false;
+	}
 	if (!setConductorPropertyValue(properties, property, value)) {
 		*refused = true;
 		return false;
@@ -7059,7 +7064,8 @@ bool QetScriptApi::canRedo() const
 	@param kind "element_info" (field is an information key, e.g.
 	"label"), "conductor" (field is one of setConductorProperty()'s
 	property names -- replacing on one conductor of a potential updates
-	the whole potential, the same as setConductorProperty() always does),
+	the whole potential, the same as setConductorProperty() always does;
+	a conductor of another medium than electrical is left alone),
 	or "text" (independent texts; field is ignored)
 	@param field the information key or conductor property; ignored for
 	"text"
@@ -7161,6 +7167,8 @@ int QetScriptApi::searchAndReplace(const QString &kind, const QString &field,
 				DiagramContent content(diagrams.at(f), false);
 				const QList<Conductor *> all = content.conductors(DiagramContent::AnyConductor);
 				for (Conductor *c : all) {
+						//Wires only: not a pipe nor a signal line
+					if (c->medium() != TerminalData::Electrical) continue;
 					const QString current = conductorPropertyValue(c->properties(), field);
 					const auto updated = replaced(current);
 					if (!updated) continue;

@@ -434,7 +434,8 @@ class tst_conductormedium : public QObject
 			QVERIFY(wire->properties().text.isEmpty());
 		}
 
-			// A cable is made of wires: a pipe is never one of its cores
+			// A cable is made of wires: a pipe or a signal line is never one
+			// of its cores
 		void aPipeIsNoCoreOfACable()
 		{
 			const auto nozzles = pair(m_pipe, m_pipe);
@@ -443,6 +444,13 @@ class tst_conductormedium : public QObject
 			pipe->setCableReference(QStringLiteral("W2:bk"), cable, 1);
 			QVERIFY(pipe->properties().m_cable_uuid.isNull());
 			QVERIFY(pipe->properties().m_cable.isEmpty());
+
+			const auto ends = pair(m_signal, m_signal);
+			Conductor *line = draw(ends.first, ends.second);
+			QCOMPARE(line->medium(), TerminalData::Signal);
+			line->setCableReference(QStringLiteral("W2:bk"), cable, 1);
+			QVERIFY(line->properties().m_cable_uuid.isNull());
+			QVERIFY(line->properties().m_cable.isEmpty());
 
 			const auto wires = pair(m_electrical, m_electrical);
 			Conductor *wire = draw(wires.first, wires.second);
@@ -1398,6 +1406,17 @@ class tst_conductormedium : public QObject
 			ConductorAutoNumerotation numbering(pipe, m_folio);
 			numbering.numerate();
 			QVERIFY(pipe->properties() == drawn);
+
+				// nor does a signal line take any of them
+			const auto ends = pair(m_signal, m_signal);
+			Conductor *line = draw(ends.first, ends.second);
+			QCOMPARE(line->medium(), TerminalData::Signal);
+			QCOMPARE(line->properties().text, QString());
+			QCOMPARE(line->properties().color, QColor(Qt::black));
+			const ConductorProperties line_drawn = line->properties();
+			ConductorAutoNumerotation line_numbering(line, m_folio);
+			line_numbering.numerate();
+			QVERIFY(line->properties() == line_drawn);
 
 			m_folio->defaultConductorProperties = before;
 		}

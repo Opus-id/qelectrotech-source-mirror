@@ -352,6 +352,17 @@ namespace
 	}
 
 		/**
+		 * Whether @p conductor is a wire of its own: electrical, and no
+		 * core of a cable. A signal line drawn to a terminal is no wire
+		 * of the strip.
+		 */
+	bool isOwnWire(const Conductor *conductor)
+	{
+		return conductor->medium() == TerminalData::Electrical
+			&& !isCableCore(conductor->ownProperties());
+	}
+
+		/**
 		 * The wires of @p element which are no core of a cable: a cable
 		 * says where its cores go and what they are made of itself, and
 		 * is drawn under the strip with the rest of the cable. Every
@@ -368,7 +379,7 @@ namespace
 		{
 			for (const auto conductor : terminal->conductors())
 			{
-				if (!isCableCore(conductor->ownProperties())) {
+				if (isOwnWire(conductor)) {
 					wires << conductor;
 				}
 			}
@@ -1007,7 +1018,7 @@ QVector<RealTerminal::ClampedWire> RealTerminal::clampedWires() const
 	{
 		for (const Conductor *conductor : attached->conductors())
 		{
-			if (isCableCore(conductor->ownProperties())
+			if (!isOwnWire(conductor)
 				|| !conductor->terminal1 || !conductor->terminal2) {
 				continue;
 			}
@@ -1065,7 +1076,7 @@ QVector<QPair<QString, QStringList>> RealTerminal::wiresOfPin(Terminal *pin)
 	}
 	for (const Conductor *conductor : pin->conductors())
 	{
-		if (isCableCore(conductor->ownProperties()) || !conductor->terminal1 || !conductor->terminal2) {
+		if (!isOwnWire(conductor) || !conductor->terminal1 || !conductor->terminal2) {
 			continue;
 		}
 		Terminal *far_end = conductor->terminal1 == pin ? conductor->terminal2 : conductor->terminal1;
@@ -1545,14 +1556,16 @@ bool RealTerminal::hasEndStopAfter() const {
 
 /**
  * @brief RealTerminal::conductor
- * @return
+ * @return the number of the first wire of this terminal
  */
 QString RealTerminal::conductor() const {
 	if (m_element)
 	{
 		const auto conductors_{m_element->conductors()};
-		if (conductors_.size()) {
-			return conductors_.first()->properties().text;
+		for (const Conductor *conductor_ : conductors_) {
+			if (conductor_->medium() == TerminalData::Electrical) {
+				return conductor_->properties().text;
+			}
 		}
 	}
 	return QString();

@@ -17,6 +17,8 @@
 */
 #include "projectcheck.h"
 
+#include "pidcodification.h"
+
 #include "dataBase/projectdatabase.h"
 #include "diagramevent/macrolabels.h"
 #include "devicetype/devicetypecheck.h"
@@ -475,7 +477,8 @@ ProjectCheck::Result ProjectCheck::openWireEnds(QETProject *project)
 	listed (a report without a wire is not wired yet, not misdrawn), nor a
 	symbol with no terminal (a frame, a title); the unwiredSymbolsSkip...
 	options (the project's own or the application's, CheckSettings) leave
-	out more. Read from the database:
+	out more. Nor is a P&ID equipment which is a spare kept in its crate:
+	nothing is joined to it. Read from the database:
 	the terminals of each symbol from its definition, once, since the
 	terminal table has a row only for a terminal a wire ends on.
 */
@@ -503,9 +506,12 @@ ProjectCheck::Result ProjectCheck::unwiredSymbols(QETProject *project)
 		"LEFT JOIN wired w ON w.uuid = e.uuid "
 		"LEFT JOIN element_info i ON i.element_uuid = e.uuid "
 		"WHERE w.uuid IS NULL AND e.definition <> '' "
-		"AND COALESCE(e.type, '') NOT IN ('%1') %2"
+		"AND COALESCE(e.type, '') NOT IN ('%1') "
+		"AND e.uuid NOT IN (SELECT element_uuid FROM element_information "
+		"WHERE name = '%3' AND value = '%4') %2"
 		"ORDER BY (SELECT pos FROM diagram WHERE uuid = e.diagram_uuid), e.pos")
-		.arg(skipped_types.join(QStringLiteral("', '")), wireless));
+		.arg(skipped_types.join(QStringLiteral("', '")), wireless,
+			 PidCodification::standbyKey(), PidCodification::standbySpare()));
 	if (!query.exec()) return result;
 
 		// A definition's name, empty when it has no terminal
@@ -661,7 +667,8 @@ ProjectCheck::Result ProjectCheck::deviceTypes(QETProject *project)
 	@brief ProjectCheck::wiresPerTerminal
 	The terminals which already have more wires than WiringRules::limit():
 	the limit refuses a new wire, but not one drawn before it was set, nor
-	one from a project made elsewhere. Read from the conductor table.
+	one from a project made elsewhere. A pipe or a signal line is no wire.
+	Read from the conductor table.
 */
 ProjectCheck::Result ProjectCheck::wiresPerTerminal(QETProject *project)
 {
@@ -687,9 +694,11 @@ ProjectCheck::Result ProjectCheck::wiresPerTerminal(QETProject *project)
 		// rather than counted together. terminal_index counts from 0.
 	FolioTexts folios(project);
 	QSqlQuery query = project->dataBase()->newQuery(QStringLiteral(
-		"WITH ends AS ("
-		" SELECT terminal1_uuid AS tu, terminal1_element_uuid AS eu FROM conductor"
-		" UNION ALL SELECT terminal2_uuid, terminal2_element_uuid FROM conductor) "
+		"WITH wires AS (SELECT * FROM conductor WHERE uuid NOT IN ("
+		" SELECT conductor_uuid FROM conductor_properties WHERE name = 'medium' AND NOT %1)), "
+		"ends AS ("
+		" SELECT terminal1_uuid AS tu, terminal1_element_uuid AS eu FROM wires"
+		" UNION ALL SELECT terminal2_uuid, terminal2_element_uuid FROM wires) "
 		"SELECT e.uuid, e.diagram_uuid, e.pos, e.type, i.label, t.name, t.terminal_index, "
 		" COUNT(*) AS wires, ends.tu "
 		"FROM ends JOIN element e ON e.uuid = ends.eu "
@@ -697,7 +706,8 @@ ProjectCheck::Result ProjectCheck::wiresPerTerminal(QETProject *project)
 		"LEFT JOIN element_info i ON i.element_uuid = e.uuid "
 		"WHERE t.terminal_index IS NOT NULL "
 		"GROUP BY ends.eu, ends.tu HAVING COUNT(*) > 1 "
-		"ORDER BY (SELECT pos FROM diagram WHERE uuid = e.diagram_uuid), e.pos, i.label"));
+		"ORDER BY (SELECT pos FROM diagram WHERE uuid = e.diagram_uuid), e.pos, i.label")
+		.arg(projectDataBase::electricalWireSql(QStringLiteral("value"))));
 	while (query.next()) {
 		const QString type = query.value(3).toString();
 		const bool report = type == QLatin1String("next_report")
@@ -1701,7 +1711,9 @@ ProjectCheck::Result ProjectCheck::cableCoreColors(QETProject *project)
 	The terminals left free on a symbol that has wires: a strip terminal
 	wired on one side only, or a terminal of a device that nothing reaches.
 	A symbol with no wire at all is listed by unwiredSymbols(); folio
-	reports and junctions by openWireEnds(). Reads the built folios.
+	reports and junctions by openWireEnds(). A terminal of another medium
+	is not looked at: a tank has nozzles left free on purpose. Reads the
+	built folios.
 */
 ProjectCheck::Result ProjectCheck::unconnectedTerminals(QETProject *project)
 {
@@ -1716,6 +1728,7 @@ ProjectCheck::Result ProjectCheck::unconnectedTerminals(QETProject *project)
 			QStringList open;
 			bool wired = false;
 			for (int i = 0 ; i < terminals.count() ; ++i) {
+				if (terminals.at(i)->medium() != TerminalData::Electrical) continue;
 				if (terminals.at(i)->conductors().isEmpty())
 					open << terminalName(terminals.at(i), i);
 				else
