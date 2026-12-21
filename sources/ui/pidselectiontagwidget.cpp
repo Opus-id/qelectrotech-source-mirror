@@ -621,11 +621,6 @@ void PidSelectionTagWidget::setUnitText(const QString &text)
 	m_unit->setEditText(text);
 }
 
-void PidSelectionTagWidget::setTrainText(const QString &text)
-{
-	m_train->setText(text);
-}
-
 void PidSelectionTagWidget::setNumberAgain(bool again)
 {
 	m_again->setChecked(again);

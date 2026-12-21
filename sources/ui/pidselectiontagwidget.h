@@ -88,12 +88,10 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 
 			/// As the user would: type, tick
 		void setUnitText(const QString &text);
-		void setTrainText(const QString &text);
 		void setNumberAgain(bool again);
 		QString unitText() const;
 		QString trainText() const;
 		bool unitIsMixed() const {return m_unit_mixed;}
-		bool trainIsMixed() const {return m_train_mixed;}
 			/// The units offered, as their codes, in their order
 		QStringList offeredUnits() const;
 

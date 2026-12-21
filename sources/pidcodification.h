@@ -472,7 +472,6 @@ class PidCodification
 		static QString failMarkToString(FailMark mark);
 			/// false, @p mark unchanged, for a word not known
 		static bool failMarkFromString(const QString &text, FailMark &mark);
-		bool drawsFailArrow() const { return fail_mark == FailMark::Arrow || fail_mark == FailMark::Both; }
 		bool writesFailText() const { return fail_mark == FailMark::Text || fail_mark == FailMark::Both; }
 
 			/// The DN of the project which are the same size of line, by

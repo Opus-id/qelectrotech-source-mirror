@@ -350,7 +350,6 @@ class CustomElementGraphicPart : public QGraphicsObject, public CustomElementPar
 			//follows its symbol. Kept as read and saved with the styles,
 			//see stylesToXml(); the editor draws the part as it is.
 		QString readable() const {return m_readable;}
-		void setReadable(const QString &readable) {m_readable = readable;}
 
 	protected:
 		void stylesToXml  (QDomElement &) const;
