@@ -29,8 +29,8 @@ class RevisionCloudLabelItem;
 /**
 	@brief The RevisionCloudItem class
 	A cloud drawn around a part of a folio, of one of two kinds:
-	- a revision cloud: what changed since the previous index (as in
-	  Revit or AutoCAD), with that index written in a small triangle;
+	- a revision cloud: what changed since the previous index, with that
+	  index written in a small triangle;
 	- a review note: a remark of a reviewer, written next to the cloud,
 	  with its author, its date, whether it is done and the answer of the
 	  draughtsman.

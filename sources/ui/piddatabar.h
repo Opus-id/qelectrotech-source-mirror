@@ -59,8 +59,8 @@ class PidCodeList : public QComboBox
 
 /**
 	@brief The PidDataBar class
-	The widgets of the "P&ID data" toolbar (step 9b-2a of the P&ID fork), as
-	Revit shows the properties of what comes next: a title, then seven lists,
+	The widgets of the "P&ID data" toolbar (step 9b-2a of the P&ID fork),
+	the properties of what comes next: a title, then seven lists,
 	Fluid, Piping class, Material, PN, DN, Kind of line and Unit, each with
 	its short title. They show and set what the next pipe drawn and the next
 	symbol placed in the project shown take (PidNextPipe), by the rules of
@@ -72,8 +72,8 @@ class PidCodeList : public QComboBox
 	(DiagramToolbarSettings::widgetIds()); hidden by default since the panel
 	shows the next pipe (step 9b-2e).
 
-	With something selected on the folio shown, as the Properties palette of
-	Revit (decision of 06/12/2026): the lists show what the selection has in
+	With something selected on the folio shown (decision of 06/12/2026):
+	the lists show what the selection has in
 	common, none for a field which differs, and a choice changes it only, by
 	the functions of its panels: the pipes selected, and the line of an
 	inline symbol selected (ElementLineWidget::linePipes()), as the page of a

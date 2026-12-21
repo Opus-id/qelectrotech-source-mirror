@@ -32,7 +32,7 @@ class QETProject;
 /**
 	@brief The PidNextPipeWidget class
 	The panel "Next pipe" of the selection properties (step 9b-2e of the
-	P&ID fork), as the Properties palette of Revit shows what comes next:
+	P&ID fork), which shows what comes next:
 	the pipe as the folio would draw it (PidPipePreview), then seven lists:
 	Fluid, Piping class, Material, Diameter (a DN), Nominal pressure and Kind
 	of line under the title "Next pipe", in the words and the order of the

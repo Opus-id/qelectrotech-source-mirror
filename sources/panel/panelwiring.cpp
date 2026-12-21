@@ -257,7 +257,7 @@ PanelWiring PanelWiring::route(const PanelLayout &layout)
 	for (Diagram *folio : diagram->project()->diagrams()) {
 		if (!PanelLayout::surfaces(folio).isEmpty()) continue;
 		for (Conductor *c : folio->conductors()) {
-				// a pipe, a signal line or a drive of a P&ID is no wire:
+				// a pipe or a signal line of a P&ID is no wire:
 				// it joins no potential (Conductor::relatedPotentialConductors())
 			if (c->medium() != TerminalData::Electrical) continue;
 			unite(c->terminal1, c->terminal2);
