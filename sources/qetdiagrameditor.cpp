@@ -2939,7 +2939,6 @@ void QETDiagramEditor::setUpMenu()
 	paste_menu -> addAction(m_paste_element_info);
 	menu_edition -> addAction(m_duplicate);
 	menu_edition -> addAction(m_configure_duplicate);
-	menu_edition -> addAction(m_create_similar);
 	menu_edition -> addSeparator();
 	menu_edition -> addAction(m_insert_last_element);
 	menu_edition -> addAction(m_show_element_picker);
@@ -2985,6 +2984,7 @@ void QETDiagramEditor::setUpMenu()
 	texts_menu -> addAction(m_copy_text_format);
 	texts_menu -> addAction(m_apply_text_format);
 	QMenu *symbols_menu = menu_edition -> addMenu(QET::Icons::Element, tr("Symbols"));
+	symbols_menu -> addAction(m_create_similar);
 	symbols_menu -> addAction(m_replace_symbols);
 	symbols_menu -> addAction(m_show_as_dot);
 	symbols_menu -> addAction(m_find_element);
