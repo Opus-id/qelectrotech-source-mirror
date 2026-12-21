@@ -48,7 +48,7 @@ class ConfigDialog : public QDialog {
 		void addPage(ConfigPage *);
 		void setCurrentPage(const int index);
 		void setPageHidden(ConfigPage *page, bool hidden);
-
+	
 	private:
 		void buildPagesList();
 		void addPageToList(ConfigPage *);

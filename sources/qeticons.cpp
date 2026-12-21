@@ -462,7 +462,7 @@ void QET::Icons::initIcons()
 	PipeApply           = QIcon::fromTheme("pipe-apply");
 	PipeBubble          = QIcon::fromTheme("pipe-bubble");
 	PipeLineEnd         = QIcon::fromTheme("pipe-line-end");
-	Cancel             = QIcon::fromTheme("item-cancel");
+	Cancel              = QIcon::fromTheme("item-cancel");
 	ChainBroken         = QIcon::fromTheme("chain-broken");
 	ChainLinked         = QIcon::fromTheme("chain-linked");
 	Company             = QIcon::fromTheme("go-company");
@@ -601,7 +601,7 @@ void QET::Icons::initIcons()
 	RevisionCloud       = QIcon::fromTheme("revision-cloud");
 	ReviewNote          = QIcon::fromTheme("review-note");
 	StructureBox        = QIcon::fromTheme("structure-box");
-	PartCircle        = QIcon::fromTheme("circle");
+	PartCircle          = QIcon::fromTheme("circle");
 	PartEllipse         = QIcon::fromTheme("ellipse");
 	PartLine            = QIcon::fromTheme("line");
 	PartPolygon         = QIcon::fromTheme("polygon");

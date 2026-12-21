@@ -1422,7 +1422,7 @@ void ProjectAutoNumConfigPage::initWidgets()
 		//Hidden, not removed, in the P&ID interface profile: the indexes
 		//of the tabs stay (step 9b-1 of the P&ID fork)
 	tab_widget->setTabVisible(conductor_tab, PidInterfaceProfile::shows(QStringLiteral("autonum_conductor")));
-
+	
 		//Element tab
 	m_saw_element = new SelectAutonumW(0);
 	m_saw_element->setExplicitNaming();

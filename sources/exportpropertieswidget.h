@@ -43,7 +43,7 @@ class ExportPropertiesWidget : public QWidget {
 		/// ticked or not as the project asks, and that of what is reported
 		/// (the orange marks of the P&ID)
 	void offerNozzleNames(bool checked);
-
+	
 	public slots:
 	void slot_chooseADirectory();
 	

@@ -1120,7 +1120,7 @@ void DynamicElementTextItem::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
 			setToolTip(PidToolTip::wrapped(toolTip() + QLatin1Char('\n') + held.join(QLatin1Char('\n'))));
 		}
 	}
-
+	
 		//If the text is selected we set the real color, otherwise the editor will display the color of text as blue,
 		//but this is not the color set by the user.
 	if(isSelected())

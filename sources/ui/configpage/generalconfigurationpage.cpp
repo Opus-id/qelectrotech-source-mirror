@@ -127,7 +127,7 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 	ui->setupUi(this);
 		//A tab taller than the window scrolls on its own, not the page
 	scrollTabs(ui->tabWidget);
-
+	
 		//The interface profile, above the tabs: what the windows show
 		//(step 9b-1 of the P&ID fork)
 	{
@@ -693,7 +693,7 @@ GeneralConfigurationPage::GeneralConfigurationPage(QWidget *parent) :
 				   "checkbox label, interface profile showing everything")));
 	}
 
-	fillLang();
+	fillLang();	
 }
 
 GeneralConfigurationPage::~GeneralConfigurationPage()

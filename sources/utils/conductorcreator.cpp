@@ -112,7 +112,7 @@ ConductorCreator::ConductorCreator(Diagram *d, QList<Terminal *> terminals_list)
 QString ConductorCreator::create(Diagram *d, const QPolygonF &polygon)
 {
 	QList<Terminal *> t_list;
-
+	
 	for (QGraphicsItem *item : d->items(polygon))
 	{
 		if (item->type() == Terminal::Type) {
@@ -121,7 +121,7 @@ QString ConductorCreator::create(Diagram *d, const QPolygonF &polygon)
 	}
 	return create(d, t_list);
 }
-
+	
 /**
 	@brief ConductorCreator::create
 	Connect @p terminals, chosen together by the lasso of the folio.

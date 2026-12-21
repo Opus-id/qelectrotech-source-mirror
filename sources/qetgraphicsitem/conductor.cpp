@@ -2884,7 +2884,7 @@ void Conductor::drawTraversals(QPainter *painter, qreal line_width, qreal detail
 	painter->setBrush(Qt::NoBrush);
 	painter->setRenderHint(QPainter::Antialiasing, true);
 	painter->drawPath(m_traversal_path);
-	painter->restore();
+	painter -> restore();
 }
 
 /// @return le Diagram auquel ce conducteur appartient, ou 0 si ce conducteur est independant

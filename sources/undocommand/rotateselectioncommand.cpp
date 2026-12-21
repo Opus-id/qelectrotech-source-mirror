@@ -285,7 +285,7 @@ void RotateSelectionCommand::undo()
 		//The pipes back where they were take back their routes (5l-1h)
 	if (m_reattach)
 		m_reattach->restoreRoutes();
-
+	
 	for(const QPointer<ConductorTextItem>& cti : m_cond_text)
 	{
 		cti->forceRotateByUser(m_rotate_by_user.value(cti.data()));

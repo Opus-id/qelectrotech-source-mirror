@@ -629,10 +629,10 @@ class Conductor : public QGraphicsObject
 			/// Says on the status bar that the dragged segment stopped at
 			/// @p terminal; nullptr clears what it said
 		void showExitStop(const Terminal *terminal);
-
+		
 			/// The status bar says the dragged segment stopped (showExitStop())
 		bool m_exit_stop_shown = false;
-
+		
 		QVector<QetGraphicsHandlerItem *> m_handler_vector;
 		int m_vector_index = -1;
 			/// When and where the wire itself was last pressed: a press on

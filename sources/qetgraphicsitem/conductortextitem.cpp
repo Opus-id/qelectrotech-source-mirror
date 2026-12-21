@@ -249,7 +249,7 @@ void ConductorTextItem::mouseReleaseEvent(QGraphicsSceneMouseEvent *e) {
 						//enough, from this first move
 					parent_conductor_ -> updateLeader();
 				}
-
+				
 				diagram_ptr -> undoStack().push(undo_object);
 			}
 			

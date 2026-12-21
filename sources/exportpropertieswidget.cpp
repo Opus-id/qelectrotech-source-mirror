@@ -237,7 +237,7 @@ void ExportPropertiesWidget::build()
 	// dessiner les noms des bornes
 	draw_terminal_names = new QCheckBox(tr("Draw the names of the terminals"), groupbox_options);
 	optionshlayout -> addWidget(draw_terminal_names, 3, 0);
-
+	
 	// the names and diameters of the nozzles, set apart from those of the
 	// terminals; hidden where no project gives its start
 	draw_nozzle_names = new QCheckBox(tr("Draw the names and DN of the nozzles"), groupbox_options);
@@ -276,7 +276,7 @@ void ExportPropertiesWidget::build()
 	svg_small_pictures = new QCheckBox(tr("SVG: smaller pictures"), groupbox_options);
 	svg_small_pictures -> setToolTip(tr("Pictures are stored at four times the size they have on the folio instead of their full resolution: a much smaller file, still sharp when printed"));
 	optionshlayout -> addWidget(svg_small_pictures, 6, 0);
-
+	
 	// the review notes (revision clouds of the kind "review note"): always
 	// on the screen, in a picture when ticked
 	draw_review_notes = new QCheckBox(tr("Draw the review notes"), groupbox_options);
