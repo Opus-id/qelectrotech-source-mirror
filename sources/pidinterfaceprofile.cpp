@@ -137,12 +137,14 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 		case TerminalStrips:
 				//Edit menu: terminal plans and bridges; Project menu: the
 				//labels and bridges shown on the strips, bridges joining the
-				//potential; Numbering and Lists menus
+				//potential, terminals of one label joined; Numbering and
+				//Lists menus
 			return {QStringLiteral("diagrameditor.add_terminal_strip"),
 					QStringLiteral("diagrameditor.add_bridge"),
 					QStringLiteral("diagrameditor.terminal_strip_labels"),
 					QStringLiteral("diagrameditor.terminal_strip_bridges"),
 					QStringLiteral("diagrameditor.bridges_join_potential"),
+					QStringLiteral("diagrameditor.terminals_join_by_label"),
 					QStringLiteral("diagrameditor.terminal_numbering"),
 					QStringLiteral("diagrameditor.terminal_strip_dialog"),
 					QStringLiteral("diagrameditor.terminal_strip_plugin")};
@@ -161,8 +163,12 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 				//Connections toolbar (corners and tees of wires), the colour
 				//of a wire in one click (the colours of a P&ID are those of
 				//its project), the conductor line of the automatic numbering
-				//panel and the conductor tab of the project's numbering
+				//panel and the conductor tab of the project's numbering; the
+				//two commands of the Align toolbar for the wires that branch
+				//off one another
 			return {QStringLiteral("diagrameditor.show_as_dot"),
+					QStringLiteral("diagrameditor.straighten_branches"),
+					QStringLiteral("diagrameditor.spread_branches"),
 					QStringLiteral("diagrameditor.check_potential_types"),
 					QStringLiteral("diagrameditor.check_open_wire_ends"),
 					QStringLiteral("diagrameditor.export_conductor_names"),

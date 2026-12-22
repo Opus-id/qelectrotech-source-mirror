@@ -24,7 +24,6 @@
 #include "../pipediameter.h"
 
 #include <QColor>
-#include <QDebug>
 #include <QFont>
 #include <QFontMetrics>
 #include <QPointF>
@@ -123,8 +122,9 @@ class TerminalData : public PropertiesInterface
 		static QString typeToString(TerminalData::Type type);
 		static TerminalData::Type typeFromString(const QString &string);
 			/// The word the files use for @p medium, for a terminal and for a
-			/// conductor alike. Defined here, so that the conductor properties
-			/// can use it without the rest of the terminal code.
+			/// conductor alike. Defined here, as mediumFromString(), so that
+			/// ConductorProperties can use it without the rest of the terminal
+			/// code: several tests build it on its own.
 		static QString mediumToString(TerminalData::Medium medium)
 		{
 			switch (medium) {
@@ -144,8 +144,7 @@ class TerminalData : public PropertiesInterface
 			if (string == QLatin1String("pipe"))   return Pipe;
 			if (string == QLatin1String("signal")) return Signal;
 			if (!string.isEmpty() && string != QLatin1String("electrical")) {
-				qWarning().noquote() << QStringLiteral("Unknown medium \"%1\", read as electrical")
-										.arg(string);
+				qWarning("Unknown medium \"%s\", read as electrical", qUtf8Printable(string));
 			}
 			return Electrical;
 		}
@@ -280,7 +279,7 @@ class TerminalData : public PropertiesInterface
 			@brief m_orientation
 			Orientation of the terminal
 		*/
-		Qet::Orientation m_orientation;
+		Qet::Orientation m_orientation = Qet::North;
 		/**
 			@brief second_point
 			Position of the second point of the terminal

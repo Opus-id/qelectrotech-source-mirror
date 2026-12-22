@@ -238,9 +238,13 @@ Conductor::Conductor(Terminal *p1, Terminal* p2) :
 	conductor_profiles.insert(Qt::BottomLeftCorner,  ConductorProfile());
 	conductor_profiles.insert(Qt::BottomRightCorner, ConductorProfile());
 
+		//The medium of its terminals: a conductor between two nozzles is a
+		//pipe. Between two media, the medium of the terminal it starts from
+		//(the one it was drawn from). Kept by setProperties() below.
+	m_properties.m_medium = p1->medium();
+
 		//Generate the path of this conductor, knowing its medium already: a
 		//pipe leaves its nozzles farther (exitRoom())
-	m_properties.m_medium = p1->medium();
 	generateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
 	setFlags(QGraphicsItem::ItemIsSelectable | QGraphicsItem::ItemSendsScenePositionChanges);
 	setAcceptHoverEvents(true);
@@ -248,11 +252,6 @@ Conductor::Conductor(Terminal *p1, Terminal* p2) :
 		// Add the text field
 	m_text_item = new ConductorTextItem(m_properties.text, this);
 	connect(m_text_item, &ConductorTextItem::textEdited, this, &Conductor::displayedTextChanged);
-
-		//The medium of its terminals: a conductor between two nozzles is a
-		//pipe. Between two media, the medium of the terminal it starts from
-		//(the one it was drawn from). Kept by setProperties() below.
-	m_properties.m_medium = p1->medium();
 
 		//Set the default conductor properties. The color, specifically, is
 		//overridden by the last one applied via the F2 color editor this
@@ -3719,9 +3718,12 @@ bool Conductor::fromXml(QDomElement &dom_element)
 		if (const auto edited = diagram()->project()->dataBase()->takeUnbuiltWireEdit(m_uuid))
 			pr = *edited;
 		//The medium the file says, not the one of the terminals: opening a
-		//file changes nothing, a wire saved between two nozzles stays a wire
+		//file changes nothing, a wire saved between two nozzles stays a wire.
+		//Stored here, since setProperties() leaves at once when nothing else
+		//differs from the defaults of the folio
 	m_properties.m_medium = pr.m_medium;
 	setProperties(pr);
+	storeProperties();
 	refreshMediumMix();
 	storeLayout();
 	storePath();
@@ -5385,10 +5387,9 @@ void Conductor::setPropertyToPotential(const ConductorProperties &property,
 
 /**
 	@brief Conductor::setProperties
-	Set property as current property of conductor. The medium of the
-	conductor is kept: the defaults of the folio, the properties of a
-	potential or of another wire never turn a wire into a pipe or back
-	(setMedium() does).
+	Set the properties of this conductor. Its medium is kept: the defaults
+	of the folio, the properties of a potential or of another wire never
+	turn a wire into a pipe or back.
 	@param properties : properties
 */
 void Conductor::setProperties(const ConductorProperties &properties)
@@ -5484,43 +5485,6 @@ ConductorProperties Conductor::properties() const
 	if (projectDataBase *store = placedStore())
 		return store->conductorProperties(m_uuid);
 	return(m_properties);
-}
-
-/**
-	@brief Conductor::medium
-	@return the medium this conductor carries: electrical, or a pipe, a
-	signal (ConductorProperties::m_medium)
-*/
-TerminalData::Medium Conductor::medium() const
-{
-	return properties().m_medium;
-}
-
-/**
-	@brief Conductor::setMedium
-	Set the medium this conductor carries. The only way to change it once
-	the conductor exists: setProperties() keeps it.
-	@param medium
-*/
-void Conductor::setMedium(TerminalData::Medium medium)
-{
-	if (m_properties.m_medium == medium) return;
-	const ConductorProperties before = m_properties;
-	m_properties.m_medium = medium;
-		//applied again under the new medium: a conductor turned into a
-		//pipe loses its wire fields
-	setProperties(before);
-		//and routed again when it routes itself: a pipe leaves its nozzles
-		//farther
-	if (!modified_path && terminal1 && terminal2) {
-		generateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(),
-							  terminal2 -> dockConductor(), terminal2 -> orientation());
-		calculateTextItemPosition();
-	}
-	update();
-	storeProperties();
-	refreshMediumMix();
-	emit propertiesChange();
 }
 
 /**
@@ -5783,6 +5747,16 @@ void Conductor::displayedTextChanged()
 }
 
 
+Conductor *Conductor::firstWire(const QList<Conductor *> &conductors)
+{
+	for (Conductor *c : conductors) {
+		if (c->medium() == TerminalData::Electrical) {
+			return c;
+		}
+	}
+	return nullptr;
+}
+
 /**
 	@brief Conductor::relatedPotentialConductors
 	Return all conductors at the same potential of this conductor,
@@ -5798,10 +5772,8 @@ void Conductor::displayedTextChanged()
 	its two wires: a name written over the potential stays on the folio
 	it was written on (QETProject::chainsByWireFunction)
 	A potential is electrical: a conductor of another medium (a pipe, a
-	signal) has none, and the search never goes through one, even
-	when it shares a terminal with an electrical wire. Every use of the
-	potential -- numbering, properties shared over a potential, cables,
-	bridges, search and replace... -- leaves such a conductor alone.
+	signal) has none, and the search never goes through one, even when it
+	shares a terminal with an electrical wire.
 	@sa functionSeparatedConductors
 	@return  a QSet of conductor at the same potential.
 */
@@ -5847,8 +5819,7 @@ QSet<Conductor *> Conductor::relatedPotentialConductors(const bool all_diagram,
 			}
 
 			other_conductors_list_t.removeAll(this);
-				//Only electrical conductors have a potential (see above)
-			other_conductors_list_t.removeIf([](Conductor *c) {
+			other_conductors_list_t.removeIf([](const Conductor *c) {
 				return c->medium() != TerminalData::Electrical;
 			});
 				//Get the conductors at the same potential for each conductors of other_conductors_list_t

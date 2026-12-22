@@ -106,10 +106,12 @@
 #include "qetversion.h"
 #include <QApplication>
 #include <QDropEvent>
+#include <QMdiSubWindow>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
 #include <QDir>
+#include <QScrollBar>
 #include <QSet>
 #include <QStatusBar>
 #include <QStyleFactory>
@@ -202,12 +204,7 @@ DiagramView::DiagramView(Diagram *diagram, QWidget *parent) :
 	m_diagram -> project() -> undoStack() -> setClean();
 	setWindowIcon(QET::Icons::QETLogo);
 	setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
-		// A resize keeps the top left corner of the drawing where it is.
-		// Anchored under the mouse, QGraphicsView moved the point of the
-		// last mouse move to the pointer, or, with the pointer out of the
-		// view, centered the view on its center at the last scroll: a dock
-		// widened by its content after a choice in a menu made the drawing
-		// jump.
+		//A resize leaves the scroll bars to resizeEvent()
 	setResizeAnchor(QGraphicsView::NoAnchor);
 	setAlignment(Qt::AlignLeft | Qt::AlignTop);
 	setSelectionMode();
@@ -870,8 +867,8 @@ void DiagramView::zoomToRect(const QRectF &rect)
 {
 	fitInView(rect, Qt::KeepAspectRatio);
 		//Zooming in makes the scroll bars appear, which resizes the viewport
-		//from a queued call; that resize is anchored under the mouse and
-		//would scroll away from rect, so center again once it has run.
+		//from a queued call; that resize keeps the top left corner, not the
+		//center, so center again once it has run.
 	QMetaObject::invokeMethod(this, [this, rect]() {
 		centerOn(rect.center());
 	}, Qt::QueuedConnection);
@@ -3420,6 +3417,58 @@ bool DiagramView::viewportEvent(QEvent *event)
 		m_pointer = Pointer::System;
 	}
 	return PaletteGraphicsView::viewportEvent(event);
+}
+
+/**
+	@brief DiagramView::moveSinceLastResize
+	Note where the viewport stands in the window.
+	@return how far it moved there since the last call: a dock on the left,
+	a toolbar above or a ruler took or left room. Nothing for a folio in a
+	sub-window, which is moved by hand.
+*/
+QPoint DiagramView::moveSinceLastResize()
+{
+	const QWidget *sub = this;
+	while (sub && !qobject_cast<const QMdiSubWindow *>(sub)) {
+		sub = sub->parentWidget();
+	}
+		//In tabs, the sub-window fills the area, or more in a small window.
+		//Not isMaximized(): false while the sub-window is resized.
+	if (!isVisible() || (sub && sub->parentWidget()
+				 && !sub->geometry().contains(sub->parentWidget()->rect()))) {
+		m_place.reset();
+		return QPoint();
+	}
+
+	const QPoint place = viewport()->mapTo(window(), QPoint(0, 0));
+	const QPoint moved = m_place ? place - *m_place : QPoint();
+	m_place = place;
+	return moved;
+}
+
+/**
+	@brief DiagramView::resizeEvent
+	The drawing stays still on screen when a dock beside the view is
+	widened, narrowed or folded, as if the dock lay over it, as far as the
+	scroll bars allow. What they did not allow is caught up at the next
+	resize, so that folding and unfolding a dock changes nothing.
+	@param event
+*/
+void DiagramView::resizeEvent(QResizeEvent *event)
+{
+		//From what the last resize wanted, unless scrolled or zoomed since
+	const QPointF origin = viewportTransform() == m_resized_transform
+			? m_resized_origin : mapToScene(QPoint(0, 0));
+	const QPoint moved = moveSinceLastResize();
+	PaletteGraphicsView::resizeEvent(event);
+
+		//Measured, as the scroll bars may already have moved
+	const QPoint shift = mapFromScene(origin) + moved;
+	m_resized_origin = mapToScene(shift);
+	horizontalScrollBar()->setValue(horizontalScrollBar()->value()
+					+ (isRightToLeft() ? -shift.x() : shift.x()));
+	verticalScrollBar()->setValue(verticalScrollBar()->value() + shift.y());
+	m_resized_transform = viewportTransform();
 }
 
 /**

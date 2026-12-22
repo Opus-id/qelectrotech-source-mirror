@@ -557,6 +557,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/titleblocktemplaterenderer.h
   ${QET_DIR}/sources/projectorigin.cpp
   ${QET_DIR}/sources/projectorigin.h
+  ${QET_DIR}/sources/devicebyid.cpp
+  ${QET_DIR}/sources/devicebyid.h
 
   ${QET_DIR}/sources/autoNum/assignvariables.cpp
   ${QET_DIR}/sources/autoNum/assignvariables.h
@@ -694,6 +696,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagramevent/diagrameventaddtext.h
   ${QET_DIR}/sources/diagramevent/diagrameventinterface.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventinterface.h
+  ${QET_DIR}/sources/diagramevent/diagrameventspreadbranches.cpp
+  ${QET_DIR}/sources/diagramevent/diagrameventspreadbranches.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddmacro.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddmacro.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddpaste.cpp
@@ -1104,6 +1108,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/TerminalStrip/UndoCommand/changeterminalstripdata.h
   ${QET_DIR}/sources/TerminalStrip/UndoCommand/groupterminalscommand.cpp
   ${QET_DIR}/sources/TerminalStrip/UndoCommand/groupterminalscommand.h
+  ${QET_DIR}/sources/TerminalStrip/UndoCommand/jointerminalscommand.cpp
+  ${QET_DIR}/sources/TerminalStrip/UndoCommand/jointerminalscommand.h
   ${QET_DIR}/sources/TerminalStrip/UndoCommand/setstripbridgescommand.cpp
   ${QET_DIR}/sources/TerminalStrip/UndoCommand/setstripbridgescommand.h
   ${QET_DIR}/sources/TerminalStrip/UndoCommand/sortterminalstripcommand.cpp
@@ -1408,6 +1414,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/groupitemscommand.h
   ${QET_DIR}/sources/undocommand/alignselectioncommand.cpp
   ${QET_DIR}/sources/undocommand/alignselectioncommand.h
+  ${QET_DIR}/sources/undocommand/branchlayoutcommand.cpp
+  ${QET_DIR}/sources/undocommand/branchlayoutcommand.h
   ${QET_DIR}/sources/undocommand/mirrorselectioncommand.cpp
   ${QET_DIR}/sources/undocommand/mirrorselectioncommand.h
   ${QET_DIR}/sources/undocommand/pidrunreattachcommand.cpp
@@ -1431,6 +1439,7 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/movegraphicsitemcommand.cpp
   ${QET_DIR}/sources/undocommand/movegraphicsitemcommand.h
 
+  ${QET_DIR}/sources/utils/browserfile.h
   ${QET_DIR}/sources/utils/conductorcreator.cpp
   ${QET_DIR}/sources/utils/conductorcreator.h
   ${QET_DIR}/sources/utils/foliogroupselection.cpp

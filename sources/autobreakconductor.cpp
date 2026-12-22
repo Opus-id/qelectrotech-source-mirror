@@ -400,6 +400,20 @@ void joinNozzlesInContact(Diagram *diagram, Element *element, QUndoCommand *pare
 	}
 }
 
+	/// A pipe or a signal has no potential to take its properties from, as
+	/// numerate() does for a wire: @p piece has those of the line @p cut.
+	/// The data of a pipe are given before (dataFor()), with its designation
+	/// written once and the size of its nozzle (P&ID)
+void keepLineProperties(Conductor *piece, const Conductor *cut)
+{
+	if (piece->medium() == TerminalData::Electrical)
+		return;
+	piece->replaceSequenceNum(cut->sequenceNum());
+	if (piece->medium() == TerminalData::Pipe)
+		return;
+	piece->setProperties(cut->properties().withoutBlock());
+}
+
 /**
 	@brief The WiresOff class
 	Takes wires off their terminals while it lives. The old wires of a
@@ -936,6 +950,7 @@ QSet<Terminal *> autoBreakConductors(
 			}
 			new AddGraphicsObjectCommand(new_c, diagram, QPointF(), parent);
 			new_c->applySeparatedNodePropertiesIfEmpty();
+			keepLineProperties(new_c, m.conductor);
 			ConductorAutoNumerotation can(new_c, diagram, parent);
 			can.numerate();
 			if (diagram->freezeNewConductors() || diagram->project()->isFreezeNewConductors())
@@ -966,14 +981,14 @@ QSet<Terminal *> autoBreakConductors(
 			}
 			new AddGraphicsObjectCommand(new_c2, diagram, QPointF(), parent);
 			new_c2->applySeparatedNodePropertiesIfEmpty();
+			keepLineProperties(new_c2, matches.first().conductor);
 			ConductorAutoNumerotation can2(new_c2, diagram, parent);
 			can2.numerate();
 			if (diagram->freezeNewConductors() || diagram->project()->isFreezeNewConductors())
 				new_c2->setFreezeLabel(true);
 				//Two wires, two numbers; the two halves of a pipe or of a
 				//signal line are the same line, and keep its designation
-			if (broken && first_side
-				&& matches.first().conductor->medium() == TerminalData::Electrical)
+			if (broken && first_side && new_c2->medium() == TerminalData::Electrical)
 				broken->append(BrokenConductor {first_side, new_c2});
 
 			broken_endpoints.insert(best_other);

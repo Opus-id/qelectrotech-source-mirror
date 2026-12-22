@@ -126,6 +126,8 @@ class QETProject : public QObject
 		Q_PROPERTY(bool autoConductor READ autoConductor WRITE setAutoConductor)
 	Q_PROPERTY(bool autoBreakConductor READ autoBreakConductor WRITE setAutoBreakConductor)
 	Q_PROPERTY(bool bridgesJoinPotential READ bridgesJoinPotential WRITE setBridgesJoinPotential)
+	Q_PROPERTY(bool terminalsJoinByLabel READ terminalsJoinByLabel
+			WRITE setTerminalsJoinByLabel)
 
 		// constructors, destructor
 	public:
@@ -573,6 +575,12 @@ class QETProject : public QObject
 			/// Off by default: a bridge is then what it always was (#2048)
 		bool bridgesJoinPotential() const { return m_bridges_join_potential; }
 		void setBridgesJoinPotential(bool join);
+			///Terminals with the same label are joined as one terminal
+			///block drawn on several folios when they are assigned to a
+			///strip (issue #2136). Off by default: labels change with the
+			///numbering, so a join follows a label only on demand.
+		bool terminalsJoinByLabel() const { return m_terminals_join_by_label; }
+		void setTerminalsJoinByLabel(bool join);
 		void setAutoElement (bool ae);
 		void autoFolioNumberingNewFolios ();
 		void autoFolioNumberingSelectedFolios(int, int, const QString&);
@@ -992,6 +1000,7 @@ class QETProject : public QObject
 	bool m_terminal_strip_labels = false;
 	bool m_terminal_strip_bridges = false;
 	bool m_bridges_join_potential = false;
+	bool m_terminals_join_by_label = false;
 		XmlElementCollection *m_elements_collection = nullptr;
 		QTimer m_save_backup_timer,
 			   m_autosave_timer;

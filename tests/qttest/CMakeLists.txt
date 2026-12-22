@@ -274,6 +274,15 @@ if(Python3_Interpreter_FOUND AND CMAKE_GENERATOR STREQUAL "Ninja")
       --fixture ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/unlinked_contact_label.qet)
   set_tests_properties(tst_elementtextresizeintegration PROPERTIES TIMEOUT ${qet_probe_ctest_timeout}
     ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+  # Branches fuse - contactor - motor are straightened, and spread evenly
+  # along a line drawn with the mouse or over the sheet, as one undo step.
+  add_test(NAME tst_spreadbranchesintegration
+    COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/run_spread_branches_probe.py
+      --build ${CMAKE_BINARY_DIR} --binary $<TARGET_FILE:qelectrotech>
+      --source ${CMAKE_CURRENT_SOURCE_DIR}/spread_branches_probe.cpp
+      --fixture ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/motor_branches.qet)
+  set_tests_properties(tst_spreadbranchesintegration PROPERTIES TIMEOUT ${qet_probe_ctest_timeout}
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
   # The Sheet tab gives its free height to the title block widget and
   # the Template row keeps its own height -- on both pages, so a widget
   # added after it later cannot bring the empty band at the bottom back.
@@ -433,6 +442,13 @@ add_test(NAME tst_alignment COMMAND tst_alignment)
 target_include_directories(tst_alignment PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_alignment PRIVATE Qt::Test)
 
+# branchlayout.h is header-only: which symbols make up a branch, and where
+# straightening and spreading put them, tested without a scene.
+add_executable(tst_branchlayout tst_branchlayout.cpp)
+add_test(NAME tst_branchlayout COMMAND tst_branchlayout)
+target_include_directories(tst_branchlayout PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_branchlayout PRIVATE Qt::Test Qt::Gui)
+
 # terminalnamecheck.h is header-only: the terminal name rule applied by the
 # element editor on save and by --check-elements.
 add_executable(tst_terminalnamecheck tst_terminalnamecheck.cpp)
@@ -558,6 +574,9 @@ endfunction()
 # The Connections toolbar: a button per symbol on the wires, a click
 # places it, and the symbol of a button can be changed.
 qet_add_app_test(tst_connectionsymbols tst_connectionsymbols.cpp)
+
+# The Align toolbar: a button for every command of Edit > Align.
+qet_add_app_test(tst_aligntoolbar tst_aligntoolbar.cpp)
 
 # The junction element type: the connection symbol on a wire, which is never
 # numbered and never a terminal (#1500).
@@ -688,6 +707,8 @@ qet_add_app_test(tst_placepartsafterhead tst_placepartsafterhead.cpp)
 qet_add_app_test(tst_devicetypeeditor tst_devicetypeeditor.cpp)
 # A contact linked to a device with a type takes a free part of the type
 qet_add_app_test(tst_devicetypelink tst_devicetypelink.cpp)
+# Linking a contact by typing the ID of its device
+qet_add_app_test(tst_devicebyid tst_devicebyid.cpp)
 # Asking which device type a master placed is
 qet_add_app_test(tst_devicetypechooser tst_devicetypechooser.cpp)
 # The label and the part asked when a symbol is placed
@@ -763,6 +784,9 @@ qet_add_app_test(tst_exportquery tst_exportquery.cpp)
 # qet_cables: one row per cable, in its own place or its first folio's (tst_cablelist, above).
 # The labels file behind a symbol's prefix is read once, and again only when it changes.
 qet_add_app_test(tst_labelsfilecache tst_labelsfilecache.cpp)
+# The drawing does not move on screen when a dock beside the folio is
+# widened, narrowed or folded.
+qet_add_app_test(tst_diagramviewresize tst_diagramviewresize.cpp)
 # The medium of a terminal (electrical, pipe, signal): read, written
 # only when not electrical, kept by a placed element and by the project.
 qet_add_app_test(tst_terminalmedium tst_terminalmedium.cpp)
@@ -792,9 +816,6 @@ qet_add_app_test(tst_pipetool tst_pipetool.cpp)
 # grid along the line, at a bend, refusals, the pipe cut keeping its data,
 # one step to undo; wires never cut.
 qet_add_app_test(tst_pipetee tst_pipetee.cpp)
-# A resize of the folio view (a dock widened beside it) keeps the top left
-# corner of the drawing where it is.
-qet_add_app_test(tst_diagramviewresize tst_diagramviewresize.cpp)
 # A junction of pipes (a tee, a cross, an injection point): its lines drawn by
 # the folio as the pipes they go on, a free nozzle too; the arrow of an
 # injection point in the colour of its reagent; its thumbnail.
@@ -810,11 +831,11 @@ qet_add_app_test(tst_pipefreeend tst_pipefreeend.cpp)
 # nozzle or a free end, or the other way; a free end closed by the blind
 # flange of the project, which goes with its pipe; one step to undo.
 qet_add_app_test(tst_processconnection tst_processconnection.cpp)
-# The medium of a conductor: taken from the terminal it starts from, kept
-# whatever properties are applied to it, saved only when not electrical.
-qet_add_app_test(tst_conductormedium tst_conductormedium.cpp)
-add_dependencies(tst_conductormedium qelectrotech)
-target_compile_definitions(tst_conductormedium PRIVATE
+# What a pipe and a signal line do that a wire does not: the wire fields they
+# leave, one pipe per nozzle, their pieces when a symbol cuts them, their data.
+qet_add_app_test(tst_pidconductor tst_pidconductor.cpp)
+add_dependencies(tst_pidconductor qelectrotech)
+target_compile_definitions(tst_pidconductor PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 # Functions of wires from upstream leave pipes alone: Renumber conductors,
 # the duplicate check, potential_view; the electrical lists and exports leave
@@ -973,6 +994,10 @@ qet_add_app_test(tst_nozzleconnection tst_nozzleconnection.cpp)
 qet_add_app_test(tst_connectionmark tst_connectionmark.cpp)
 # The frame of a folio follows a new size at once.
 qet_add_app_test(tst_borderresize tst_borderresize.cpp)
+# The medium of a conductor (electrical, pipe, signal): taken from the
+# terminal it starts from, kept, saved only when not electrical; only an
+# electrical one has a potential and a wire number.
+qet_add_app_test(tst_conductormedium tst_conductormedium.cpp)
 # The prefix dialog names the folders the way the collection panel does (#1802).
 qet_add_app_test(tst_prefixdialogtitles tst_prefixdialogtitles.cpp)
 # The prefix dialog also edits the company collection, and shows where the
@@ -1000,6 +1025,7 @@ qet_add_app_test(tst_stripwires tst_stripwires.cpp)
 # The clamping point of each wire of a terminal block (issue #2136): the
 # manager and terminal list columns, and the plans' setting, off by default.
 qet_add_app_test(tst_terminalclamping tst_terminalclamping.cpp)
+qet_add_app_test(tst_terminaljoin tst_terminaljoin.cpp)
 # A copy of a conductor definition keeps the point its right-aligned texts
 # stand on, as a copy of a folio report does.
 qet_add_app_test(tst_conductordefcopy tst_conductordefcopy.cpp)
