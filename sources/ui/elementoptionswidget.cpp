@@ -33,6 +33,7 @@
 #include <QFormLayout>
 #include <QIcon>
 #include <QLabel>
+#include <QPainter>
 #include <QPalette>
 #include <QPointer>
 #include <QSignalBlocker>
@@ -40,6 +41,46 @@
 #include <QTimer>
 
 #include <algorithm>
+
+namespace {
+
+/**
+	The items of a list with their drawings, and the line of a separator
+	(QComboBox::insertSeparator()), which QStyledItemDelegate leaves blank
+*/
+class DrawingDelegate : public QStyledItemDelegate
+{
+	public:
+		using QStyledItemDelegate::QStyledItemDelegate;
+
+		void paint(QPainter *painter, const QStyleOptionViewItem &option,
+				   const QModelIndex &index) const override
+		{
+			if (!isSeparator(index)) {
+				QStyledItemDelegate::paint(painter, option, index);
+				return;
+			}
+			painter->save();
+			painter->setPen(option.palette.color(QPalette::Mid));
+			const int y = option.rect.center().y();
+			painter->drawLine(option.rect.left() + 2, y, option.rect.right() - 2, y);
+			painter->restore();
+		}
+
+		QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override
+		{
+			return isSeparator(index) ? QSize(1, 7) : QStyledItemDelegate::sizeHint(option, index);
+		}
+
+	private:
+			/// As QComboBox marks it
+		static bool isSeparator(const QModelIndex &index)
+		{
+			return index.data(Qt::AccessibleDescriptionRole).toString() == QLatin1String("separator");
+		}
+};
+
+}
 
 /**
 	@brief ElementOptionsWidget::ElementOptionsWidget
@@ -192,8 +233,18 @@ void ElementOptionsWidget::buildTypeList()
 */
 void ElementOptionsWidget::showLargeDrawings(QComboBox *list)
 {
-	list->setItemDelegate(new QStyledItemDelegate(list));
+	list->setItemDelegate(new DrawingDelegate(list));
 	list->view()->setIconSize(listIconSize());
+}
+
+/**
+	@brief ElementOptionsWidget::fitPopup
+	See the declaration
+*/
+void ElementOptionsWidget::fitPopup(QComboBox *list)
+{
+	list->view()->setMinimumWidth(list->view()->sizeHintForColumn(0)
+								  + 2 * list->view()->frameWidth() + 4);
 }
 
 /**
@@ -294,6 +345,50 @@ QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
 }
 
 /**
+	@brief ElementOptionsWidget::sharedOptions
+	See the declaration. Shared by the "Options" menu of the folio and the
+	P&ID tab of several symbols (PidSelectionOptionsWidget).
+	@param elements
+	@return those options, none when @p elements is empty
+*/
+QList<ElementOptions::Option> ElementOptionsWidget::sharedOptions(const QList<Element *> &elements)
+{
+	QList<ElementOptions::Option> shared;
+	if (elements.isEmpty()) {
+		return shared;
+	}
+	QList<ElementOptions::Choices> resolved;
+	for (const Element *element : elements) {
+		resolved << element->resolvedOptions();
+	}
+	for (ElementOptions::Option option : elements.first()->elementData().m_options.options())
+	{
+			//Only when every element offers it: none whose other options
+			//hide it (step 10-g-ter)
+		bool offered = true;
+		for (int i = 0 ; offered && i < elements.size() ; ++i) {
+			offered = elements.at(i)->elementData().m_options.isOffered(option.name, resolved.at(i));
+		}
+		if (!offered) {
+			continue;
+		}
+		const QString name = option.name;
+		option.values.erase(std::remove_if(option.values.begin(), option.values.end(),
+			[&elements, &name](const ElementOptions::Value &value) {
+				return !std::all_of(elements.cbegin(), elements.cend(),
+					[&name, &value](const Element *element) {
+						const ElementOptions::Option *own = element->elementData().m_options.option(name);
+						return own && own->hasValue(value.name);
+					});
+			}), option.values.end());
+		if (option.values.size() >= 2) {
+			shared << option;
+		}
+	}
+	return shared;
+}
+
+/**
 	@brief ElementOptionsWidget::typePicked
 	Swap the symbol of the element for the type picked, with undo; the
 	symbol being placed is swapped by its tool, without
@@ -359,11 +454,6 @@ void ElementOptionsWidget::updateUi()
 	}
 	const ElementOptions::Choices resolved = m_element->resolvedOptions();
 	const ElementsLocation location = m_element->location();
-		//The list shown is as wide as its drawings and names
-	const auto fitPopup = [](QComboBox *list) {
-		list->view()->setMinimumWidth(list->view()->sizeHintForColumn(0)
-									  + 2 * list->view()->frameWidth() + 4);
-	};
 	for (const auto &pair : std::as_const(m_lists))
 	{
 			//An option the others hide is not offered (step 10-g-ter)

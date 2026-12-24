@@ -60,6 +60,15 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 			/// its option @p option; nullptr when none changes
 		static QUndoCommand *choose(const QList<Element *> &elements,
 									const QString &option, const QString &value);
+			/// The options every one of @p elements offers now (same name),
+			/// each with the values they all have, at least two; in the order
+			/// of the first element
+		static QList<ElementOptions::Option> sharedOptions(const QList<Element *> &elements);
+			/// Drawings large enough to be read in the list shown of @p list,
+			/// the list closed keeping the height of the other fields
+		static void showLargeDrawings(QComboBox *list);
+			/// The list shown of @p list as wide as its drawings and names
+		static void fitPopup(QComboBox *list);
 			/// The size of the drawings in the list shown of a type or of an
 			/// option
 		static QSize listIconSize() { return QSize(64, 32); }
@@ -95,9 +104,6 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 	private:
 		void buildLists();
 		void buildTypeList();
-			/// Drawings large enough to be read in the list shown of @p list,
-			/// the list closed keeping the height of the other fields
-		static void showLargeDrawings(QComboBox *list);
 		void typePicked(int index);
 
 		QFormLayout *m_layout = nullptr;

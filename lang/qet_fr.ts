@@ -24043,12 +24043,40 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
 </context>
 <context>
-    <name>PidSelectionTagWidget</name>
+    <name>PidSelectionOptionsWidget</name>
     <message>
-        <location filename="../sources/ui/pidselectiontagwidget.cpp" line="121"/>
-        <source>P&amp;&amp;ID tag</source>
-        <translation>Repère P&amp;&amp;ID</translation>
+        <source>Type and options</source>
+        <translation>Type et options</translation>
     </message>
+    <message>
+        <source>Type:</source>
+        <comment>type of placed elements</comment>
+        <translation>Type :</translation>
+    </message>
+    <message>
+        <source>%1:</source>
+        <comment>label of the list of an option</comment>
+        <translation>%1 :</translation>
+    </message>
+    <message>
+        <source>Status of works:</source>
+        <translation>Statut de travaux :</translation>
+    </message>
+    <message>
+        <source>(several values)</source>
+        <translation>(plusieurs valeurs)</translation>
+    </message>
+    <message>
+        <source>The type of the symbols of the selection: another symbol of their folder, of the same size and with the same terminals, can replace them all. Their places, their tags and what is connected to them stay. Undo: Ctrl+Z.</source>
+        <translation>Le type des symboles de la sélection : un autre symbole de leur dossier, de même taille et aux mêmes bornes, peut tous les remplacer. Leur place, leur repère et ce qui y est raccordé restent. Annuler : Ctrl+Z.</translation>
+    </message>
+    <message>
+        <source>No other symbol of their folder can replace all the symbols of the selection: it takes the same size and the same terminals.</source>
+        <translation>Aucun autre symbole de leur dossier ne peut remplacer tous les symboles de la sélection : il faut la même taille et les mêmes bornes.</translation>
+    </message>
+</context>
+<context>
+    <name>PidSelectionTagWidget</name>
     <message>
         <location filename="../sources/ui/pidselectiontagwidget.cpp" line="133"/>
         <source>The functional unit of the P&amp;ID symbols of the selection, picked in the list of the project or typed; the same value as their plant</source>
@@ -24095,11 +24123,6 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <translation>Donne aux symboles P&amp;ID de la sélection les numéros suivants du projet, folio par folio, puis de gauche à droite, puis de haut en bas. Fait tout de suite, après ce qui était tapé.</translation>
     </message>
     <message>
-        <location filename="../sources/ui/pidselectiontagwidget.cpp" line="320"/>
-        <source>Multiple values</source>
-        <translation>Valeurs multiples</translation>
-    </message>
-    <message>
         <location filename="../sources/ui/pidselectiontagwidget.cpp" line="327"/>
         <source>P&amp;ID symbols edited: %1</source>
         <translation>Symboles P&amp;ID repérés : %1</translation>
@@ -24138,11 +24161,6 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         </translation>
     </message>
     <message>
-        <location filename="../sources/ui/pidselectiontagwidget.cpp" line="537"/>
-        <source>Tag and information</source>
-        <translation>Repère et informations</translation>
-    </message>
-    <message>
         <source>Apply the identifiers</source>
         <translation>Appliquer les identifiants</translation>
     </message>
@@ -24160,6 +24178,37 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
             <numerusform>%n symbole a changé d&apos;identifiant</numerusform>
             <numerusform>%n symboles ont changé d&apos;identifiant</numerusform>
         </translation>
+    </message>
+    <message>
+        <source>(several values)</source>
+        <translation>(plusieurs valeurs)</translation>
+    </message>
+    <message>
+        <source>Tag</source>
+        <translation>Repère</translation>
+    </message>
+</context>
+<context>
+    <name>PidSelectionWidget</name>
+    <message>
+        <source>Information</source>
+        <translation>Informations</translation>
+    </message>
+    <message>
+        <source>Symbols edited: %1</source>
+        <translation>Symboles modifiés : %1</translation>
+    </message>
+    <message>
+        <source>Other selected items, left unchanged: %1</source>
+        <translation>Autres objets sélectionnés, laissés tels quels : %1</translation>
+    </message>
+    <message>
+        <source>Change the selected symbols</source>
+        <translation>Modifier les symboles sélectionnés</translation>
+    </message>
+    <message>
+        <source>Properties of the selected symbols</source>
+        <translation>Propriétés des symboles sélectionnés</translation>
     </message>
 </context>
 <context>

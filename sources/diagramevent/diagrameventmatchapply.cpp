@@ -369,7 +369,7 @@ DiagramEventMatchApply::Outcome DiagramEventMatchApply::applyAt(
 	}
 	if (unit)
 	{
-		PidSelectionTagWidget page({tagged}, 0, window);
+		PidSelectionTagWidget page({tagged}, window);
 		page.hide();
 		page.setUnitText(setting.unit);
 		if (QUndoCommand *undo = page.associatedUndo()) {

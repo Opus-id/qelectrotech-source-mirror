@@ -506,7 +506,7 @@ void PidDataBar::changeSelection(Field field)
 		const QList<Element *> symbols = editedSymbols();
 		Diagram *diagram = symbols.isEmpty() ? nullptr : symbols.first()->diagram();
 		if (diagram) {
-			PidSelectionTagWidget page(symbols, 0, m_window);
+			PidSelectionTagWidget page(symbols, m_window);
 			page.setUnitText(code);
 			if (QUndoCommand *undo = page.associatedUndo()) {
 				diagram->undoStack().push(undo);

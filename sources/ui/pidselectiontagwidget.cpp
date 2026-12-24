@@ -18,7 +18,6 @@
 #include "pidselectiontagwidget.h"
 
 #include "elementtagwidget.h"
-#include "multielementinfowidget.h"
 
 #include <diagram.h>
 #include <pidcodification.h>
@@ -34,7 +33,6 @@
 #include <QComboBox>
 #include <QCompleter>
 #include <QFormLayout>
-#include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -43,7 +41,6 @@
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QUndoStack>
-#include <QVBoxLayout>
 
 namespace {
 
@@ -105,27 +102,21 @@ Changes numberingChanges(QETProject *project, const QList<Element *> &tagged, bo
 
 /**
 	@brief PidSelectionTagWidget::PidSelectionTagWidget
-	@param elements : the selected elements which take information
-	@param other_items : how many other selected items are left alone
+	@param elements : the selected elements
 	@param parent
 */
 PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
-											 int other_items,
 											 QWidget *parent) :
 	PropertiesEditorWidget(parent)
 {
-	auto *layout = new QVBoxLayout(this);
-	layout->setContentsMargins(0, 0, 0, 0);
+	auto *form = new QFormLayout(this);
 
-	auto *group = new QGroupBox(tr("P&&ID tag"), this);
-	auto *form = new QFormLayout(group);
-
-	m_header = new QLabel(group);
+	m_header = new QLabel(this);
 	m_header->setObjectName(QStringLiteral("header"));
 	m_header->setWordWrap(true);
 	form->addRow(m_header);
 
-	m_unit = new QComboBox(group);
+	m_unit = new QComboBox(this);
 	m_unit->setObjectName(QStringLiteral("unit"));
 	m_unit->setEditable(true);
 	m_unit->setInsertPolicy(QComboBox::NoInsert);
@@ -138,27 +129,27 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	}
 	form->addRow(tr("Functional unit:"), m_unit);
 
-	m_train = new QLineEdit(group);
+	m_train = new QLineEdit(this);
 	m_train->setObjectName(QStringLiteral("train"));
 		//Numbers or a letter, as the project writes trains (readElements())
 	ElementTagWidget::fitTrainField(m_train, false);
 	form->addRow(tr("Train:"), m_train);
 
-	m_again = new QCheckBox(tr("Number again the symbols which already have a number"), group);
+	m_again = new QCheckBox(tr("Number again the symbols which already have a number"), this);
 	m_again->setObjectName(QStringLiteral("again"));
 	m_again->setToolTip(PidToolTip::wrapped(tr("Unticked, only the symbols without a number get one. Ticked, every symbol of "
 						   "the selection is numbered again, the numbers it had being freed.")));
 	form->addRow(m_again);
 
-	m_number = new QPushButton(tr("Number"), group);
+	m_number = new QPushButton(tr("Number"), this);
 	m_number->setObjectName(QStringLiteral("number"));
 	m_number->setToolTip(PidToolTip::wrapped(tr("Give the P&ID symbols of the selection the next numbers of the project, "
 							"folio by folio, then from left to right and from top to bottom. "
 							"Done at once, the changes pending first.")));
-	m_result = new QLabel(group);
+	m_result = new QLabel(this);
 	m_result->setObjectName(QStringLiteral("result"));
 	m_result->setWordWrap(true);
-	m_identifiers = new QPushButton(tr("Apply the identifiers"), group);
+	m_identifiers = new QPushButton(tr("Apply the identifiers"), this);
 	m_identifiers->setObjectName(QStringLiteral("identifiers"));
 	m_identifiers->setToolTip(PidToolTip::wrapped(tr("Give the P&ID symbols of the selection the identifier the project gives "
 									 "them now: the one of the list of identifiers of its codification, else "
@@ -170,18 +161,13 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	number_row->addWidget(m_result, 1);
 	form->addRow(number_row);
 
-	layout->addWidget(group);
-
-	m_information = new MultiElementInfoWidget(elements, other_items, this);
-	layout->addWidget(m_information, 1);
-
 	connect(m_unit, &QComboBox::activated, this, &PidSelectionTagWidget::ownFieldDone);
 	connect(m_unit->lineEdit(), &QLineEdit::editingFinished, this, &PidSelectionTagWidget::ownFieldDone);
 	connect(m_train, &QLineEdit::editingFinished, this, &PidSelectionTagWidget::ownFieldDone);
 	connect(m_number, &QPushButton::clicked, this, [this]() { number(); });
 	connect(m_identifiers, &QPushButton::clicked, this, [this]() { applyIdentifiers(); });
 
-	setElements(elements, other_items);
+	setElements(elements);
 }
 
 /**
@@ -212,7 +198,7 @@ bool PidSelectionTagWidget::isWanted(const QList<Element *> &elements)
 	@brief PidSelectionTagWidget::setElements
 	Edit @p elements, forgetting any pending change
 */
-void PidSelectionTagWidget::setElements(const QList<Element *> &elements, int other_items)
+void PidSelectionTagWidget::setElements(const QList<Element *> &elements)
 {
 	for (const auto &element : std::as_const(m_tagged)) {
 		if (element) {
@@ -223,13 +209,12 @@ void PidSelectionTagWidget::setElements(const QList<Element *> &elements, int ot
 		disconnect(m_project, nullptr, this, nullptr);
 	}
 
-	m_information->setElements(elements, other_items);
 	m_selected = elements.size();
 	m_tagged.clear();
 	m_project = nullptr;
 	for (Element *element : taggedElements(elements)) {
 		m_tagged << QPointer<Element>(element);
-			//Undone, redone, or changed by the information below
+			//Undone, redone, or changed by another field of the panel
 		connect(element, &Element::elementInfoChange, this, &PidSelectionTagWidget::elementInfoChanged);
 		if (!m_project && element->diagram()) {
 			m_project = element->diagram()->project();
@@ -364,9 +349,9 @@ void PidSelectionTagWidget::readElements()
 			m_unit->setCurrentIndex(0);
 			m_unit->setEditText(m_unit_initial);
 		}
-		m_unit->lineEdit()->setPlaceholderText(m_unit_mixed ? tr("Multiple values") : QString());
+		m_unit->lineEdit()->setPlaceholderText(m_unit_mixed ? tr("(several values)") : QString());
 		m_train->setText(m_train_initial);
-		m_train->setPlaceholderText(m_train_mixed ? tr("Multiple values") : QString());
+		m_train->setPlaceholderText(m_train_mixed ? tr("(several values)") : QString());
 	}
 	m_updating = false;
 
@@ -376,6 +361,9 @@ void PidSelectionTagWidget::readElements()
 		m_header->setText(tr("P&ID symbols edited: %1 of %2 (the others have no model of tag)")
 						  .arg(list.size()).arg(m_selected));
 	}
+		//The panel says how many symbols it edits: this one says it when
+		//they are not all tagged
+	m_header->setVisible(list.size() != m_selected);
 	m_number->setEnabled(!list.isEmpty());
 	m_identifiers->setEnabled(!list.isEmpty());
 }
@@ -407,8 +395,7 @@ bool PidSelectionTagWidget::trainIsSet() const
 /**
 	@brief PidSelectionTagWidget::associatedUndo
 	@return the change the unit and the train make, or nullptr. "Number"
-	and the information below make their own (numberingUndo(),
-	MultiElementInfoWidget::associatedUndo()).
+	makes its own (numberingUndo()).
 */
 QUndoCommand *PidSelectionTagWidget::associatedUndo() const
 {
@@ -471,51 +458,16 @@ void PidSelectionTagWidget::push(QUndoCommand *undo)
 	list.first()->diagram()->undoStack().push(undo);
 	m_applying = false;
 	readElements();
-		//The information below reads the elements again at once: a field
-		//of it left alone gives back what it read, which would undo this
-		//change on its next apply. Nothing of it is pending here: it was
-		//applied before (apply()), or it applies itself (live edit).
-	m_information->updateUi();
+	emit applied();
 }
 
 /**
 	@brief PidSelectionTagWidget::apply
-	The unit, the train and the information below, as one undo step
+	The unit and the train, as one undo step
 */
 void PidSelectionTagWidget::apply()
 {
-	QUndoCommand *own = associatedUndo();
-	QUndoCommand *information = m_information->associatedUndo();
-	if (!information) {
-		push(own);
-		return;
-	}
-	delete information;
-	if (!own) {
-		m_information->apply();
-		return;
-	}
-	delete own;
-
-		//The information first, then the unit and the train on what it
-		//gave: a field of the information left alone gives back the value
-		//the elements had when it was filled
-	const QList<Element *> list = tagged();
-	if (list.isEmpty() || !list.first()->diagram()) {
-		m_information->apply();
-		return;
-	}
-	QUndoStack &stack = list.first()->diagram()->undoStack();
-	m_applying = true;
-	stack.beginMacro(tr("Tag the selected symbols"));
-	m_information->apply();
-	if (QUndoCommand *tag = associatedUndo()) {
-		stack.push(tag);
-	}
-	stack.endMacro();
-	m_applying = false;
-	readElements();
-	m_information->updateUi();
+	push(associatedUndo());
 }
 
 /**
@@ -524,11 +476,8 @@ void PidSelectionTagWidget::apply()
 */
 int PidSelectionTagWidget::number()
 {
-	if (m_live_edit) {
-		push(associatedUndo());
-	} else {
-		apply();
-	}
+	emit aboutToApply();
+	apply();
 	const Changes changes = numberingChanges(project(), tagged(), m_again->isChecked());
 	if (changes.isEmpty()) {
 		m_result->setText(m_again->isChecked()
@@ -547,11 +496,8 @@ int PidSelectionTagWidget::number()
 */
 int PidSelectionTagWidget::applyIdentifiers()
 {
-	if (m_live_edit) {
-		push(associatedUndo());
-	} else {
-		apply();
-	}
+	emit aboutToApply();
+	apply();
 	int changed = 0;
 	QUndoCommand *undo = PidTag::identifierUndo(project(), tagged(), &changed);
 	if (!undo) {
@@ -578,7 +524,7 @@ void PidSelectionTagWidget::ownFieldDone()
 /**
 	@brief PidSelectionTagWidget::elementInfoChanged
 	Something else than this editor changed a symbol (undo, the information
-	below): read them again once it is done
+	of the selection): read them again once it is done
 */
 void PidSelectionTagWidget::elementInfoChanged()
 {
@@ -594,25 +540,22 @@ void PidSelectionTagWidget::elementInfoChanged()
 
 void PidSelectionTagWidget::reset()
 {
-	m_information->reset();
 	readElements();
 }
 
 QString PidSelectionTagWidget::title() const
 {
-	return tr("Tag and information");
+	return tr("Tag");
 }
 
 void PidSelectionTagWidget::updateUi()
 {
-	m_information->updateUi();
 	readElements();
 }
 
 bool PidSelectionTagWidget::setLiveEdit(bool live_edit)
 {
 	m_live_edit = live_edit;
-	m_information->setLiveEdit(live_edit);
 	return true;
 }
 

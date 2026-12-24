@@ -47,7 +47,7 @@
 #include <ui/imagepropertieswidget.h>
 #include <ui/inditextpropertieswidget.h>
 #include <ui/multielementinfowidget.h>
-#include <ui/pidselectiontagwidget.h>
+#include <ui/pidselectionwidget.h>
 #include <ui/shapegraphicsitempropertieswidget.h>
 #include <ui/pipepropertieswidget.h>
 #include <ui/signalpropertieswidget.h>
@@ -169,22 +169,26 @@ PropertiesEditorWidget *PropertiesEditorFactory::propertiesEditor(
 	}
 	if (!same_type || (type_ == Element::Type && count_ > 1))
 	{
+			//P&ID symbols: a P&ID tab before the information. Those which
+			//take no information, such as the off-page connectors, have it
+			//too
+		const QList<Element *> symbols = PidSelectionWidget::elementsOf(items);
+		if (PidSelectionWidget::isWanted(symbols))
+		{
+			const int others = count_ - symbols.size();
+			if (class_name == PidSelectionWidget::staticMetaObject.className())
+			{
+				static_cast<PidSelectionWidget *>(editor)->setElements(symbols, others);
+				return editor;
+			}
+			return new PidSelectionWidget(symbols, others, parent);
+		}
 		const QList<Element *> elements =
 				MultiElementInfoWidget::informationElements(items);
 		if (elements.isEmpty()) {
 			return nullptr;
 		}
 		const int other_items = count_ - elements.size();
-			//P&ID symbols: their tag above the information
-		if (PidSelectionTagWidget::isWanted(elements))
-		{
-			if (class_name == PidSelectionTagWidget::staticMetaObject.className())
-			{
-				static_cast<PidSelectionTagWidget *>(editor)->setElements(elements, other_items);
-				return editor;
-			}
-			return new PidSelectionTagWidget(elements, other_items, parent);
-		}
 		if (class_name == MultiElementInfoWidget::staticMetaObject.className())
 		{
 			static_cast<MultiElementInfoWidget *>(editor)->setElements(elements, other_items);

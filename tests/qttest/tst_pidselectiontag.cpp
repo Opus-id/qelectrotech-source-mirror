@@ -17,6 +17,7 @@
 #include "ui/elementpropertieswidget.h"
 #include "ui/multielementinfowidget.h"
 #include "ui/pidselectiontagwidget.h"
+#include "ui/pidselectionwidget.h"
 
 #include <QComboBox>
 #include <QDomDocument>
@@ -340,29 +341,33 @@ class tst_pidselectiontag : public QObject
 			QVERIFY(!e->elementInformations().contains(PidTag::orderKey()));
 		}
 
-			// The selection panel and the Edit action take this editor for
-			// P&ID symbols of a model, the panel of upstream otherwise
-		void theFactoryGivesThisEditor()
+			// The selection panel has this section for P&ID symbols of a
+			// model; electrical symbols keep the panel of upstream
+		void theFactoryGivesThisSection()
 		{
 			Element *a = place(m_a, 0);
 			Element *b = place(m_a, 100);
 			Element *e = place(m_e, 200);
 			Element *f = place(m_e, 300);
 			std::unique_ptr<PropertiesEditorWidget> pid(PropertiesEditorFactory::propertiesEditor({a, b}, nullptr));
-			QVERIFY(qobject_cast<PidSelectionTagWidget *>(pid.get()));
+			auto *panel = qobject_cast<PidSelectionWidget *>(pid.get());
+			QVERIFY(panel);
+			QVERIFY(!panel->tagWidget()->isHidden());
 				// The same editor, given the new selection
 			QCOMPARE(PropertiesEditorFactory::propertiesEditor({a, e}, pid.get()), pid.get());
 			std::unique_ptr<PropertiesEditorWidget> wires(PropertiesEditorFactory::propertiesEditor({e, f}, nullptr));
 			QVERIFY(qobject_cast<MultiElementInfoWidget *>(wires.get()));
 
-				// No model of tag: the panel of upstream alone
+				// No model of tag: the panel without this section
 			m_project->setPidCodification(PidCodification());
 			std::unique_ptr<PropertiesEditorWidget> none(PropertiesEditorFactory::propertiesEditor({a, b}, nullptr));
-			QVERIFY(qobject_cast<MultiElementInfoWidget *>(none.get()));
+			panel = qobject_cast<PidSelectionWidget *>(none.get());
+			QVERIFY(panel);
+			QVERIFY(panel->tagWidget()->isHidden());
 		}
 
 			// The units offered: the plant of the folio first, then those of
-			// the codification; units which differ show "Multiple values"
+			// the codification; units which differ say so
 		void theUnitsOffered()
 		{
 			TitleBlockProperties block = m_folio->border_and_titleblock.exportTitleBlock();
@@ -380,14 +385,15 @@ class tst_pidselectiontag : public QObject
 		}
 
 			// In the window of a selection, the unit and the information
-			// below are applied as one undo step
+			// are applied as one undo step
 		void theWindowAppliesAllInOneStep()
 		{
 			Element *a = place(m_a, 0);
 			Element *b = place(m_a, 100);
-			PidSelectionTagWidget panel({a, b});
+			PidSelectionWidget panel({a, b});
+			panel.setLiveEdit(false);
 			panel.informationWidget()->setFieldText(QETInformation::ELMT_MANUFACTURER, QStringLiteral("ACME"));
-			panel.setUnitText(QStringLiteral("U02"));
+			panel.tagWidget()->setUnitText(QStringLiteral("U02"));
 			const int before = stack().index();
 			panel.apply();
 			QCOMPARE(stack().index(), before + 1);
@@ -396,19 +402,30 @@ class tst_pidselectiontag : public QObject
 			stack().undo();
 			QVERIFY(!a->elementInformations().contains(QETInformation::ELMT_MANUFACTURER));
 			QVERIFY(!b->elementInformations().contains(PidTag::unitKey()));
+
+				// "Number" gives what is typed in the information first, and
+				// the information read again does not undo it
+			panel.updateUi();
+			panel.informationWidget()->setFieldText(QETInformation::ELMT_MANUFACTURER, QStringLiteral("ACME"));
+			QCOMPARE(panel.tagWidget()->number(), 2);
+			panel.apply();
+			QCOMPARE(a->elementInformations().value(QETInformation::ELMT_MANUFACTURER).toString(), QStringLiteral("ACME"));
+			QCOMPARE(order(a), QStringLiteral("1"));
+			QCOMPARE(order(b), QStringLiteral("2"));
 		}
 
 			// In the selection panel (live), the unit is applied when it is
-			// left, and the Plant row below and the unit follow each other
+			// left, and the Plant row of the information and the unit follow
+			// each other
 		void livePanelAndPlantRowFollowEachOther()
 		{
 			Element *a = place(m_a, 0);
 			Element *b = place(m_a, 100);
-			PidSelectionTagWidget panel({a, b});
+			PidSelectionWidget panel({a, b});
 			panel.setLiveEdit(true);
 			auto *unit = panel.findChild<QComboBox *>(QStringLiteral("unit"));
 			QVERIFY(unit);
-			panel.setUnitText(QStringLiteral("U01"));
+			panel.tagWidget()->setUnitText(QStringLiteral("U01"));
 			const int before = stack().index();
 			emit unit->lineEdit()->editingFinished();
 			QCOMPARE(stack().index(), before + 1);
@@ -420,7 +437,7 @@ class tst_pidselectiontag : public QObject
 			panel.informationWidget()->setFieldText(QETInformation::ELMT_PLANT, QStringLiteral("U07"));
 			QCOMPARE(unitOf(b), QStringLiteral("U07"));
 			QCoreApplication::processEvents();
-			QCOMPARE(panel.unitText(), QStringLiteral("U07"));
+			QCOMPARE(panel.tagWidget()->unitText(), QStringLiteral("U07"));
 		}
 };
 

@@ -80,7 +80,7 @@
 #include "ui/duplicateoffsetdialog.h"
 #include "ui/elementoptionswidget.h"
 #include "ui/multielementinfowidget.h"
-#include "ui/pidselectiontagwidget.h"
+#include "ui/pidselectionwidget.h"
 #include "ui/multipastedialog.h"
 #include "undocommand/changeelementlocationcommand.h"
 #include "undocommand/changetitleblockcommand.h"
@@ -3602,18 +3602,20 @@ void DiagramView::editSelection()
 				break;
 			}
 		}
+			//P&ID symbols: a P&ID tab before the information
+		const QList<Element *> symbols = PidSelectionWidget::elementsOf(selection);
+		if (only_elements && PidSelectionWidget::isWanted(symbols))
+		{
+			PropertiesEditorDialog dialog(new PidSelectionWidget(symbols), this);
+			dialog.exec();
+			return;
+		}
 		const QList<Element *> elements = MultiElementInfoWidget::informationElements(selection);
 		if (only_elements && elements.size() > 1)
 		{
 			const int other_items = selection.size() - elements.size();
-				//P&ID symbols: their tag above the information
-			if (PidSelectionTagWidget::isWanted(elements)) {
-				PropertiesEditorDialog dialog(new PidSelectionTagWidget(elements, other_items), this);
-				dialog.exec();
-			} else {
-				PropertiesEditorDialog dialog(new MultiElementInfoWidget(elements, other_items), this);
-				dialog.exec();
-			}
+			PropertiesEditorDialog dialog(new MultiElementInfoWidget(elements, other_items), this);
+			dialog.exec();
 		}
 		return;
 	}
@@ -4688,40 +4690,15 @@ void DiagramView::updateOptionsMenu()
 
 	Element *first = elements.first();
 	const ElementOptions::Choices first_resolved = first->resolvedOptions();
-	for (const ElementOptions::Option &option : first->elementData().m_options.options())
+	const QList<ElementOptions::Option> shared = ElementOptionsWidget::sharedOptions(elements);
+	for (const ElementOptions::Option &option : shared)
 	{
-			//Only when every selected symbol offers it: none whose other
-			//options hide it (step 10-g-ter)
-		const bool offered = std::all_of(elements.cbegin(), elements.cend(),
-			[&option](const Element *element) {
-				return element->elementData().m_options.isOffered(option.name, element->resolvedOptions());
-			});
-		if (!offered) {
-			continue;
-		}
-			//The values every selected symbol offers for this option
-		QList<ElementOptions::Value> values;
-		for (const ElementOptions::Value &value : option.values) {
-			const bool everywhere = std::all_of(elements.cbegin(), elements.cend(),
-				[&option, &value](const Element *element) {
-					const ElementOptions::Option *offered =
-						element->elementData().m_options.option(option.name);
-					return offered && offered->hasValue(value.name);
-				});
-			if (everywhere) {
-				values << value;
-			}
-		}
-		if (values.size() < 2) {
-			continue;
-		}
-
 		auto *submenu = new QMenu(option.names.name(option.name), m_options_menu);
 		submenu->setStyle(largeMenuIconsStyle());
 			//Each value says what it means, and, for one symbol, what
 			//choosing it does to its data (step 9a-quinquies)
 		submenu->setToolTipsVisible(true);
-		for (const ElementOptions::Value &value : std::as_const(values))
+		for (const ElementOptions::Value &value : option.values)
 		{
 			ElementOptions::Choices choices = first_resolved;
 			choices.insert(option.name, value.name);

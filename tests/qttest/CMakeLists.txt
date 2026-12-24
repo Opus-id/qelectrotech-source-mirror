@@ -1371,6 +1371,9 @@ qet_add_app_test(tst_pidvalvetag tst_pidvalvetag.cpp)
 # The tag of several P&ID symbols at once: unit and train of a selection,
 # "Number" (the unnumbered ones, or all again), one undo step each.
 qet_add_app_test(tst_pidselectiontag tst_pidselectiontag.cpp)
+# The properties of several P&ID symbols at once (5l-1e): the P&ID tab before
+# the information, the type, the options and the status of works of a selection.
+qet_add_app_test(tst_pidselection tst_pidselection.cpp)
 # P&ID tags held twice in a project (9h): compared by their fields in the
 # whole project, folios not built included; the veil, the tool tip, "Give the
 # next number", and the duplicate list of upstream.

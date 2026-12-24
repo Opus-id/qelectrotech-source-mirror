@@ -23,7 +23,6 @@
 #include <QPointer>
 
 class Element;
-class MultiElementInfoWidget;
 class QCheckBox;
 class QComboBox;
 class QETProject;
@@ -33,13 +32,13 @@ class QPushButton;
 
 /**
 	@brief The PidSelectionTagWidget class
-	The tag of several P&ID symbols at once, above the information of the
-	selection (MultiElementInfoWidget, kept as it is): "on dessine d'abord,
-	on repère ensuite". It edits the symbols of the selection which a model
-	of tag of their project labels (taggedElements()), the others being left
-	alone:
+	The tag of several P&ID symbols at once, the "Tag" section of the P&ID
+	tab of a selection (PidSelectionWidget): "on dessine d'abord, on repère
+	ensuite". It edits the symbols of the selection which a model of tag of
+	their project labels (taggedElements()), the others being left alone:
 	- the functional unit, the plant of QElectroTech, the very key the
-	  "Plant" row below writes, the units of the codification offered;
+	  "Plant" row of the information writes, the units of the codification
+	  offered;
 	- the train;
 	- "Number": the symbols without an order get the next ones, folio by
 	  folio, then from left to right and from top to bottom
@@ -57,18 +56,15 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 
 	public:
 		explicit PidSelectionTagWidget(const QList<Element *> &elements,
-									   int other_items = 0,
 									   QWidget *parent = nullptr);
 
 			/// The elements of @p elements whose tag a model of their project
 			/// makes: equipments, valves and instruments
 		static QList<Element *> taggedElements(const QList<Element *> &elements);
-			/// @p elements has at least one of them: the selection takes this
-			/// editor rather than MultiElementInfoWidget alone
+			/// @p elements has at least one of them: this section is shown
 		static bool isWanted(const QList<Element *> &elements);
 
-		void setElements(const QList<Element *> &elements, int other_items = 0);
-		MultiElementInfoWidget *informationWidget() const {return m_information;}
+		void setElements(const QList<Element *> &elements);
 
 		void apply() override;
 		void reset() override;
@@ -77,7 +73,8 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 		void updateUi() override;
 		bool setLiveEdit(bool live_edit) override;
 
-			/// "Number", as the button: the pending changes applied first
+			/// "Number", as the button: the pending changes applied first,
+			/// those of the panel as well (aboutToApply())
 			/// @return how many symbols were given an order
 		int number();
 			/// The change "Number" would make, or nullptr when none
@@ -95,6 +92,14 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 			/// The units offered, as their codes, in their order
 		QStringList offeredUnits() const;
 
+	signals:
+			/// A button is about to change the symbols: what is pending
+			/// elsewhere in the panel goes first
+		void aboutToApply();
+			/// The symbols were changed by this section: the others read them
+			/// again
+		void applied();
+
 	private:
 		QList<Element *> tagged() const;
 		QETProject *project() const;
@@ -103,12 +108,10 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 		bool trainIsSet() const;
 		void fillUnits();
 		void readElements();
-		void showState();
 		void ownFieldDone();
 		void elementInfoChanged();
 		void push(QUndoCommand *undo);
 
-		MultiElementInfoWidget *m_information = nullptr;
 		QList<QPointer<Element>> m_tagged;
 		int m_selected = 0;
 		QPointer<QETProject> m_project;
