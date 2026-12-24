@@ -104,6 +104,7 @@ namespace QET {
 		extern QIcon DimensionLinear;
 		extern QIcon DimensionChain;
 		extern QIcon PidDiagram;
+		extern QIcon OnlineCatalog;
 		extern QIcon EditRedo;
 		extern QIcon EditRename;
 		extern QIcon EditSelectAll;

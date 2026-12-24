@@ -385,6 +385,7 @@ void CableManager::refreshLabels(QETProject *project)
 		QUuid cable;
 		int slot = -1;
 		QString label;
+		QString section;
 	};
 
 		//Without cables, the folios not built hold nothing this pass
@@ -402,6 +403,7 @@ void CableManager::refreshLabels(QETProject *project)
 			binding.cable = cable->uuid();
 			binding.slot = core.core;
 			binding.label = cable->labelOfCore(core.core);
+			binding.section = cable->crossSection();
 			bindings.insert(core.conductor, binding);
 		}
 	}
@@ -507,7 +509,7 @@ void CableManager::refreshLabels(QETProject *project)
 			if (it != bindings.constEnd())
 			{
 				const ConductorProperties &properties = conductor->properties();
-				conductor->setCableReference(it->label, it->cable, it->slot);
+				conductor->setCableReference(it->label, it->cable, it->slot, it->section);
 			}
 			else if (!conductor->properties().m_cable_uuid.isNull())
 			{

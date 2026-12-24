@@ -199,6 +199,8 @@ class tst_pidconductor : public QObject
 			p.m_cable_slot = 2;
 			p.m_wire_color = QStringLiteral("BN");
 			p.m_wire_section = QStringLiteral("1.5");
+			p.m_section_from_cable = true;
+			p.m_section_under_cable = QStringLiteral("2.5");
 			p.m_conductor_type = QStringLiteral("H07V-K");
 			p.m_potential_type = QStringLiteral("L1");
 			p.m_tension_protocol = QStringLiteral("400V");
@@ -221,6 +223,8 @@ class tst_pidconductor : public QObject
 			QCOMPARE(p.m_cable_slot, -1);
 			QVERIFY(p.m_wire_color.isEmpty());
 			QVERIFY(p.m_wire_section.isEmpty());
+			QVERIFY(!p.m_section_from_cable);
+			QVERIFY(p.m_section_under_cable.isEmpty());
 			QVERIFY(p.m_conductor_type.isEmpty());
 			QVERIFY(p.m_potential_type.isEmpty());
 			QVERIFY(p.m_tension_protocol.isEmpty());

@@ -575,6 +575,9 @@ endfunction()
 # places it, and the symbol of a button can be changed.
 qet_add_app_test(tst_connectionsymbols tst_connectionsymbols.cpp)
 
+# The hash of a .qet just saved, by which a change from outside is noticed.
+qet_add_app_test(tst_savedfilehash tst_savedfilehash.cpp)
+
 # The Align toolbar: a button for every command of Edit > Align.
 qet_add_app_test(tst_aligntoolbar tst_aligntoolbar.cpp)
 
@@ -593,6 +596,9 @@ add_dependencies(tst_duplicatelabels qelectrotech_lrelease)
 # the copy is numbered from its own folio, starting at 1 like the page it was
 # made from, and that folio's counter reads the numbers it has handed out.
 qet_add_app_test(tst_folioautonumcopy tst_folioautonumcopy.cpp)
+# Copying a folio, a plant or a selection with a table on it: the copy is a
+# table of its own, and the one it was made of keeps its list.
+qet_add_app_test(tst_copiedtables tst_copiedtables.cpp)
 # A folio's group and sub-group: named, or its plant and location; title
 # block variables, kept by .qet and .qetdb, absent from older files.
 qet_add_app_test(tst_foliogroup tst_foliogroup.cpp)
@@ -625,6 +631,9 @@ qet_add_app_test(tst_contactdirection tst_contactdirection.cpp)
 # Sheet shape widths in mm with the ISO 128-20 presets in a project drawn
 # to scale; px as before otherwise (discussion #1971, row 5.10).
 qet_add_app_test(tst_shapewidthmm tst_shapewidthmm.cpp)
+# Shape properties dialog (non-live-edit mode): geometry (width/height/length/angle)
+# and closed-polygon state apply cleanly and support undo.
+qet_add_app_test(tst_shapepropertiesdialog tst_shapepropertiesdialog.cpp)
 # Issue #2169: the symbol editor's tape measure in mm at the project's
 # scale, 2 px/mm otherwise, with the decimal separator of the language.
 qet_add_app_test(tst_elementmeasure tst_elementmeasure.cpp)
@@ -1435,6 +1444,13 @@ qet_add_app_test(tst_connectordeviceplan tst_connectordeviceplan.cpp)
 # dialog placing one lists the parts, says which of them are already placed
 # and can place them all at once, every part on a folio of its own.
 qet_add_app_test(tst_terminalstripbreak tst_terminalstripbreak.cpp)
+
+# The plans of terminal strips and the dimension lines of a folio are kept
+# in a project saved as .qetdb: as they were, edited, removed or pasted.
+qet_add_app_test(tst_qetdbdrawnplans tst_qetdbdrawnplans.cpp)
+target_compile_definitions(tst_qetdbdrawnplans
+  PRIVATE
+    "QET_FIXTURES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/fixtures\"")
 
 # An end stop after a terminal (issue #2136): the column of the terminal
 # block manager, the saved choice, and the room the realistic plan gives it.

@@ -1397,7 +1397,10 @@ Conductor *Terminal::connectTo(Terminal *other_terminal, QStringList *notes)
 		Conductor *other = conductors_list.values().first();
 		new_conductor->replaceSequenceNum(other->sequenceNum());
 			//A new conductor is never born blocking
-		new_conductor->setProperties(others_properties.withoutBlock());
+		ConductorProperties inherited = others_properties.withoutBlock();
+			//Nor the section a cable gives its core: the new wire is no core
+		inherited.dropCableSection();
+		new_conductor->setProperties(inherited);
 	}
 	else
 	{
@@ -1418,7 +1421,9 @@ Conductor *Terminal::connectTo(Terminal *other_terminal, QStringList *notes)
 	if (use_properties)
 	{
 		Conductor *other = conductors_list.values().first();
-		new_conductor->setProperties(other->properties().withoutBlock());
+		ConductorProperties inherited = other->properties().withoutBlock();
+		inherited.dropCableSection();
+		new_conductor->setProperties(inherited);
 	}
 	return new_conductor;
 }

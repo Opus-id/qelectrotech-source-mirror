@@ -745,6 +745,7 @@ class QETProject : public QObject
 		bool stampSaved();
 		void readProjectXml(QDomDocument &xml_project);
 		void fillDerivedUuids(QDomDocument &xml_project);
+		void renewSharedTableUuids(QDomDocument &xml_project);
 		void readDiagramsXml(QDomDocument &xml_project);
 		void readElementsCollectionXml(QDomDocument &xml_project);
 		void readProjectPropertiesXml(QDomDocument &xml_project);
@@ -919,7 +920,7 @@ class QETProject : public QObject
 		QString m_disk_path;
 		qint64 m_disk_size = -1;
 		QDateTime m_disk_mtime;
-		QByteArray m_disk_hash;
+		QFuture<QByteArray> m_disk_hash;
 			/// Saving a .qetz may copy the part of a folio not built
 			/// (toXml(), stage D4)
 		bool m_kept_parts_trusted = false;

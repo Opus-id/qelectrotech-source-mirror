@@ -96,6 +96,7 @@ namespace QET {
 		QIcon DimensionLinear;
 		QIcon DimensionChain;
 		QIcon PidDiagram;
+		QIcon OnlineCatalog;
 		QIcon EditRedo;
 		QIcon EditRename;
 		QIcon EditSelectAll;
@@ -524,6 +525,7 @@ void QET::Icons::initIcons()
 	DimensionLinear = QIcon(":/ico/dimension-linear.svg");
 	DimensionChain = QIcon(":/ico/dimension-chain.svg");
 	PidDiagram = QIcon::fromTheme("pid-diagram");
+	OnlineCatalog = QIcon::fromTheme("online-catalog");
 	if (rtl) {
 		EditRedo.addPixmap(QIcon::fromTheme("edit-redo").pixmap(16).transformed(reverse));
 		EditRedo.addPixmap(QIcon::fromTheme("edit-redo").pixmap(22).transformed(reverse));

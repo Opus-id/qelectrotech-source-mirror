@@ -3561,7 +3561,7 @@ bool QETProject::writeContainerFile(const QString &path, QString *error)
 QETResult QETProject::writeCopyForOlderVersions(const QString &path)
 {
 	QString error_message;
-	if (!QET::writeXmlText(copyForOlderVersions(), path, &error_message))
+	if (!QET::writeXmlText(copyForOlderVersions().toUtf8(), path, &error_message))
 		return(error_message);
 	return(QETResult());
 }
@@ -3602,7 +3602,8 @@ static QByteArray diskHash(const QString &path, const QByteArray *content)
 	Remember the size, modification time and content hash of the project
 	file, as this QET has just read or written it. changedOnDisk() compares
 	against them.
-	@param content the bytes just read from the file, if they are at hand
+	@param content the bytes just read or written, if they are at hand:
+	they are hashed in another thread, 0.7 s for a file of 62 MB
 	@param hash their hash, if already made
 */
 void QETProject::rememberDiskState(const QByteArray *content, const QByteArray *hash)
@@ -3611,7 +3612,20 @@ void QETProject::rememberDiskState(const QByteArray *content, const QByteArray *
 	m_disk_path = m_file_path;
 	m_disk_size = info.exists() ? info.size() : -1;
 	m_disk_mtime = info.exists() ? info.lastModified() : QDateTime();
-	m_disk_hash = !info.exists() ? QByteArray() : hash ? *hash : diskHash(m_file_path, content);
+	if (!info.exists())
+		m_disk_hash = QFuture<QByteArray>();
+	else if (content && !hash)
+		m_disk_hash = QtConcurrent::run([bytes = *content]() {
+			return diskHash(QString(), &bytes);
+		});
+	else
+#if QT_VERSION >= QT_VERSION_CHECK(6, 6, 0)
+		m_disk_hash = QtFuture::makeReadyValueFuture(
+					hash ? *hash : diskHash(m_file_path));
+#else
+		m_disk_hash = QtFuture::makeReadyFuture(
+					hash ? *hash : diskHash(m_file_path));
+#endif
 }
 
 /**
@@ -3636,7 +3650,9 @@ bool QETProject::changedOnDisk(QDateTime *when) const
 		return false;
 	if (info.size() == m_disk_size && info.lastModified() == m_disk_mtime)
 		return false;
-	if (!m_disk_hash.isEmpty() && diskHash(target) == m_disk_hash)
+	const QByteArray known = m_disk_hash.isValid() ? m_disk_hash.result()
+												   : QByteArray();
+	if (!known.isEmpty() && diskHash(target) == known)
 		return false;
 	if (when)
 		*when = info.lastModified();
@@ -3756,6 +3772,8 @@ QETResult QETProject::write(bool overwrite_changed)
 	QString error_message;
 		//The SHA-1 of a .qetdb written, made by its save (rememberDiskState())
 	QByteArray saved_hash;
+		//The text of a .qet written
+	QByteArray saved_text;
 	if (QetDbFile::isDatabasePath(m_file_path))
 	{
 			//Written from the project database, the saved date and path
@@ -3788,12 +3806,14 @@ QETResult QETProject::write(bool overwrite_changed)
 			//is what building them would write (toXml())
 		QHash<int, QByteArray> kept_folios;
 		QDomDocument xml_project(toXml(&kept_folios));
-		if (!QET::writeXmlText(spliceKeptFolios(xml_project.toString(4), kept_folios),
-						   m_file_path, &error_message))
+		saved_text = spliceKeptFolios(xml_project.toString(4), kept_folios).toUtf8();
+		if (!QET::writeXmlText(saved_text, m_file_path, &error_message))
 			return(failed_stamped(error_message));
 	}
 
-	if (saved_hash.isEmpty())
+	if (!saved_text.isEmpty())
+		rememberDiskState(&saved_text);
+	else if (saved_hash.isEmpty())
 		rememberDiskState();
 	else
 		rememberDiskState(nullptr, &saved_hash);
@@ -4596,6 +4616,7 @@ void QETProject::readProjectXml(QDomDocument &xml_project)
 		//would give, so that the database can be filled from it
 	if (lazyFolios())
 		fillDerivedUuids(xml_project);
+	renewSharedTableUuids(xml_project);
 
 		//The stores of symbol information, folio title blocks and wire
 		//properties are filled from the document before the folios are
@@ -4764,8 +4785,8 @@ static QList<QDomElement> folioElements(const QDomDocument &document)
 	their folio is built.
 	A symbol whose label follows a numbering scheme gets the scheme's id
 	(formula_id) as linkElementsToElementAutoNums() gives a built one, and
-	a text, picture or shape saved without a uuid the one Diagram::fromXml()
-	derives from its folio's.
+	a text, picture, shape, dimension line or terminal strip plan saved
+	without a uuid the one Diagram::fromXml() derives from its folio's.
 */
 void QETProject::fillDerivedUuids(QDomDocument &xml_project)
 {
@@ -4791,7 +4812,9 @@ void QETProject::fillDerivedUuids(QDomDocument &xml_project)
 		QSet<QUuid> used;
 		for (const auto &[list, item] : {std::pair{QStringLiteral("inputs"), QStringLiteral("input")},
 										 std::pair{QStringLiteral("images"), QStringLiteral("image")},
-										 std::pair{QStringLiteral("shapes"), QStringLiteral("shape")}}) {
+										 std::pair{QStringLiteral("shapes"), QStringLiteral("shape")},
+										 std::pair{QStringLiteral("dimensions"), QStringLiteral("dimension")},
+										 std::pair{QStringLiteral("terminal_strip_items"), QStringLiteral("terminal_strip_item")}}) {
 			int index = 0;
 			for (QDomElement xml : QET::findInDomElement(folio, list, item)) {
 				const QUuid saved(xml.attribute(QStringLiteral("uuid")));
@@ -4968,6 +4991,35 @@ void QETProject::fillDerivedUuids(QDomDocument &xml_project)
 			wire.setAttribute(QStringLiteral("uuid"),
 							  derivedItemUuid(QStringLiteral("conductor"), ends.join(QLatin1Char('\n'))).toString());
 		}
+}
+
+/**
+	@brief QETProject::renewSharedTableUuids
+	Versions that did not give a copied table a uuid of its own saved two
+	tables with one, and a .qetdb keeps one table per uuid. Write into
+	@p xml_project a uuid of its own for each table but the first: a copied
+	folio comes after its source, so a table naming the one before it still
+	names the source. Derived from the folio's uuid, so the same file gives
+	the same uuids on every open.
+*/
+void QETProject::renewSharedTableUuids(QDomDocument &xml_project)
+{
+	QSet<QUuid> used;
+	for (const QDomElement &folio : folioElements(xml_project)) {
+		const QUuid folio_uuid(folio.attribute(QStringLiteral("uuid")));
+		for (QDomElement table : QETXML::subChild(folio, QStringLiteral("tables"),
+												  QetGraphicsTableItem::xmlTagName())) {
+			const QUuid saved(table.attribute(QStringLiteral("uuid")));
+			if (saved.isNull()) continue;
+			QUuid uuid = saved;
+			for (int n = 0 ; used.contains(uuid) ; ++n)
+				uuid = QUuid::createUuidV5(folio_uuid, QStringLiteral("table\n%1\n%2")
+										   .arg(n).arg(saved.toString()));
+			if (uuid != saved)
+				table.setAttribute(QStringLiteral("uuid"), uuid.toString());
+			used.insert(uuid);
+		}
+	}
 }
 
 /**
