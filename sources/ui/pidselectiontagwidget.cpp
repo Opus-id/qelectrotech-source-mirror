@@ -18,14 +18,17 @@
 #include "pidselectiontagwidget.h"
 
 #include "elementtagwidget.h"
+#include "pidvaluelist.h"
 
 #include <diagram.h>
 #include <pidcodification.h>
+#include <piddataoptions.h>
 #include <pidtag.h>
 #include <pidtooltip.h>
 #include <placesuggestions.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/structureboxitem.h>
+#include <qetinformation.h>
 #include <qetproject.h>
 #include <undocommand/changeelementinformationcommand.h>
 
@@ -41,6 +44,8 @@
 #include <QSignalBlocker>
 #include <QTimer>
 #include <QUndoStack>
+
+#include <algorithm>
 
 namespace {
 
@@ -135,6 +140,26 @@ PidSelectionTagWidget::PidSelectionTagWidget(const QList<Element *> &elements,
 	ElementTagWidget::fitTrainField(m_train, false);
 	form->addRow(tr("Train:"), m_train);
 
+	const auto addValveField = [this, form](const QString &key, const QString &name, const QString &title,
+											const QString &tool_tip, const QString &example) {
+		ValveField field;
+		field.key = key;
+		field.example = example;
+		field.edit = new QLineEdit(this);
+		field.edit->setObjectName(name);
+		field.edit->setToolTip(PidToolTip::wrapped(tool_tip));
+		field.title = new QLabel(title, this);
+		form->addRow(field.title, field.edit);
+		connect(field.edit, &QLineEdit::editingFinished, this, &PidSelectionTagWidget::ownFieldDone);
+		m_valve_fields << field;
+	};
+	addValveField(PidTag::componentKey(), QStringLiteral("component"), tr("Item code:"),
+				  tr("The code of the item of the valves of the selection in their piping class or "
+					 "catalogue (66KL21), which a model of tag writes by {component}"), QString());
+	addValveField(QETInformation::PID_SET_PRESSURE, QStringLiteral("set_pressure"), tr("Set pressure:"),
+				  tr("The pressure at which the safety valves of the selection open, as it is to be read "
+					 "(6 barg), written under their tag"), QStringLiteral("6 barg"));
+
 	m_again = new QCheckBox(tr("Number again the symbols which already have a number"), this);
 	m_again->setObjectName(QStringLiteral("again"));
 	m_again->setToolTip(PidToolTip::wrapped(tr("Unticked, only the symbols without a number get one. Ticked, every symbol of "
@@ -191,7 +216,17 @@ QList<Element *> PidSelectionTagWidget::taggedElements(const QList<Element *> &e
 */
 bool PidSelectionTagWidget::isWanted(const QList<Element *> &elements)
 {
-	return !taggedElements(elements).isEmpty();
+	return !taggedElements(elements).isEmpty()
+			|| allHave(elements, PidTag::componentKey());
+}
+
+	/// Every symbol of @p elements has the information @p key in its tag
+bool PidSelectionTagWidget::allHave(const QList<Element *> &elements, const QString &key)
+{
+	return !elements.isEmpty()
+			&& std::all_of(elements.cbegin(), elements.cend(), [&key](const Element *element) {
+		return ElementTagWidget::shownKeys(element).contains(key);
+	});
 }
 
 /**
@@ -200,22 +235,25 @@ bool PidSelectionTagWidget::isWanted(const QList<Element *> &elements)
 */
 void PidSelectionTagWidget::setElements(const QList<Element *> &elements)
 {
-	for (const auto &element : std::as_const(m_tagged)) {
-		if (element) {
-			disconnect(element.data(), nullptr, this, nullptr);
-		}
+	for (Element *element : selected()) {
+		disconnect(element, nullptr, this, nullptr);
 	}
 	if (m_project) {
 		disconnect(m_project, nullptr, this, nullptr);
 	}
 
-	m_selected = elements.size();
+	m_selected.clear();
 	m_tagged.clear();
 	m_project = nullptr;
+	for (Element *element : elements) {
+		m_selected << QPointer<Element>(element);
+			//Undone, redone, or changed by another field of the panel; another
+			//type may be a safety valve or not
+		connect(element, &Element::elementInfoChange, this, &PidSelectionTagWidget::elementInfoChanged);
+		connect(element, &Element::symbolChanged, this, &PidSelectionTagWidget::elementInfoChanged);
+	}
 	for (Element *element : taggedElements(elements)) {
 		m_tagged << QPointer<Element>(element);
-			//Undone, redone, or changed by another field of the panel
-		connect(element, &Element::elementInfoChange, this, &PidSelectionTagWidget::elementInfoChanged);
 		if (!m_project && element->diagram()) {
 			m_project = element->diagram()->project();
 		}
@@ -225,6 +263,17 @@ void PidSelectionTagWidget::setElements(const QList<Element *> &elements)
 	}
 	m_result->clear();
 	readElements();
+}
+
+QList<Element *> PidSelectionTagWidget::selected() const
+{
+	QList<Element *> list;
+	for (const auto &element : m_selected) {
+		if (element) {
+			list << element.data();
+		}
+	}
+	return list;
 }
 
 QList<Element *> PidSelectionTagWidget::tagged() const
@@ -300,20 +349,22 @@ void PidSelectionTagWidget::fillUnits()
 
 /**
 	@brief PidSelectionTagWidget::readElements
-	Show the unit and the train the symbols share, or that they differ,
-	forgetting what was typed
+	Show the unit, the train and the fields of the valves the symbols share,
+	or that they differ, forgetting what was typed
 */
 void PidSelectionTagWidget::readElements()
 {
 	const QList<Element *> list = tagged();
+	const QList<Element *> all = selected();
 	static const PidCodification none;
 	const PidCodification &codification = m_project ? m_project->pidCodification() : none;
 		//A train as the project writes it: in letters, a 0 reads as none
-	auto shared = [&list, &codification](const QString &key, QString *initial, bool *mixed) {
+	auto shared = [&codification](const QList<Element *> &elements, const QString &key,
+								  QString *initial, bool *mixed) {
 		initial->clear();
 		*mixed = false;
 		bool first = true;
-		for (Element *element : list) {
+		for (const Element *element : elements) {
 			QString value = element->elementInformations().value(key).toString();
 			if (key == PidTag::trainKey()) {
 				value = PidTag::trainText(value, codification);
@@ -328,8 +379,18 @@ void PidSelectionTagWidget::readElements()
 			}
 		}
 	};
-	shared(PidTag::unitKey(), &m_unit_initial, &m_unit_mixed);
-	shared(PidTag::trainKey(), &m_train_initial, &m_train_mixed);
+	shared(list, PidTag::unitKey(), &m_unit_initial, &m_unit_mixed);
+	shared(list, PidTag::trainKey(), &m_train_initial, &m_train_mixed);
+	for (ValveField &field : m_valve_fields)
+	{
+		field.shown = allHave(all, field.key);
+		shared(field.shown ? all : QList<Element *>(), field.key, &field.initial, &field.mixed);
+		const QSignalBlocker blocker(field.edit);
+		field.edit->setText(field.initial);
+		field.edit->setPlaceholderText(field.mixed ? PidValueList::severalValues() : field.example);
+		field.title->setVisible(field.shown);
+		field.edit->setVisible(field.shown);
+	}
 
 	m_updating = true;
 	fillUnits();
@@ -349,23 +410,25 @@ void PidSelectionTagWidget::readElements()
 			m_unit->setCurrentIndex(0);
 			m_unit->setEditText(m_unit_initial);
 		}
-		m_unit->lineEdit()->setPlaceholderText(m_unit_mixed ? tr("(several values)") : QString());
+		m_unit->lineEdit()->setPlaceholderText(m_unit_mixed ? PidValueList::severalValues() : QString());
 		m_train->setText(m_train_initial);
-		m_train->setPlaceholderText(m_train_mixed ? tr("(several values)") : QString());
+		m_train->setPlaceholderText(m_train_mixed ? PidValueList::severalValues() : QString());
 	}
 	m_updating = false;
 
-	if (list.size() == m_selected) {
+	if (list.size() == all.size()) {
 		m_header->setText(tr("P&ID symbols edited: %1").arg(list.size()));
 	} else {
 		m_header->setText(tr("P&ID symbols edited: %1 of %2 (the others have no model of tag)")
-						  .arg(list.size()).arg(m_selected));
+						  .arg(list.size()).arg(all.size()));
 	}
 		//The panel says how many symbols it edits: this one says it when
 		//they are not all tagged
-	m_header->setVisible(list.size() != m_selected);
-	m_number->setEnabled(!list.isEmpty());
-	m_identifiers->setEnabled(!list.isEmpty());
+	m_header->setVisible(list.size() != all.size());
+		//Valves without a model of tag: their own fields only
+	for (QWidget *field : std::initializer_list<QWidget *>{m_unit, m_train, m_again, m_number, m_identifiers}) {
+		field->setEnabled(!list.isEmpty());
+	}
 }
 
 QString PidSelectionTagWidget::unitCode() const
@@ -392,23 +455,51 @@ bool PidSelectionTagWidget::trainIsSet() const
 	return m_train_mixed ? !train.isEmpty() : train != m_train_initial;
 }
 
+bool PidSelectionTagWidget::isSet(const ValveField &field)
+{
+	const QString text = field.edit->text().trimmed();
+	return field.shown && (field.mixed ? !text.isEmpty() : text != field.initial);
+}
+
 /**
 	@brief PidSelectionTagWidget::associatedUndo
-	@return the change the unit and the train make, or nullptr. "Number"
-	makes its own (numberingUndo()).
+	@return the change the unit, the train and the fields of the valves make,
+	or nullptr. "Number" makes its own (numberingUndo()).
 */
 QUndoCommand *PidSelectionTagWidget::associatedUndo() const
 {
 	const bool unit = unitIsSet();
 	const bool train = trainIsSet();
-	if (!unit && !train) {
+	if (!unit && !train && std::none_of(m_valve_fields.cbegin(), m_valve_fields.cend(), &isSet)) {
 		return nullptr;
 	}
 	Changes changes;
-	for (Element *element : tagged())
+		//The safety valves which come to have a set pressure: the text showing
+		//it is placed in the same change
+	QList<Element *> safety;
+	const QList<Element *> with_tag = tagged();
+	for (Element *element : selected())
 	{
 		const DiagramContext old_information = element->elementInformations();
 		DiagramContext information = old_information;
+			//Shown when every symbol selected has them, whether a model labels
+			//it or not: a model may be that of one kind of valve
+		for (const ValveField &field : m_valve_fields) {
+			if (isSet(field)) {
+				const QString text = field.edit->text().trimmed();
+				if (text.isEmpty()) information.remove(field.key);
+				else information.addValue(field.key, text);
+			}
+		}
+		if (PidDataOptions::needsSafetyText(element, old_information, information)) {
+			safety << element;
+		}
+		if (!with_tag.contains(element)) {
+			if (information != old_information) {
+				changes.insert(QPointer<Element>(element), qMakePair(old_information, information));
+			}
+			continue;
+		}
 		if (unit) {
 			const QString code = unitCode();
 			if (code.isEmpty()) information.remove(PidTag::unitKey());
@@ -428,7 +519,11 @@ QUndoCommand *PidSelectionTagWidget::associatedUndo() const
 	if (changes.isEmpty()) {
 		return nullptr;
 	}
-	return new PidSelectionTagCommand(changes, tr("Tag the selected symbols"));
+	auto *undo = new PidSelectionTagCommand(changes, tr("Tag the selected symbols"));
+	for (Element *element : std::as_const(safety)) {
+		PidDataOptions::addTextCommand(element, QETInformation::PID_SAFETY_TEXT, undo);
+	}
+	return undo;
 }
 
 /**
@@ -449,7 +544,7 @@ void PidSelectionTagWidget::push(QUndoCommand *undo)
 	if (!undo) {
 		return;
 	}
-	const QList<Element *> list = tagged();
+	const QList<Element *> list = selected();
 	if (list.isEmpty() || !list.first()->diagram()) {
 		delete undo;
 		return;
@@ -463,7 +558,7 @@ void PidSelectionTagWidget::push(QUndoCommand *undo)
 
 /**
 	@brief PidSelectionTagWidget::apply
-	The unit and the train, as one undo step
+	What is typed, as one undo step
 */
 void PidSelectionTagWidget::apply()
 {

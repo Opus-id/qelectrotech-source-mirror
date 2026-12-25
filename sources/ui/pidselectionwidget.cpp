@@ -19,6 +19,7 @@
 
 #include "elementpropertieswidget.h"
 #include "multielementinfowidget.h"
+#include "pidselectiondatawidget.h"
 #include "pidselectionoptionswidget.h"
 #include "pidselectiontagwidget.h"
 
@@ -70,6 +71,8 @@ PidSelectionWidget::PidSelectionWidget(const QList<Element *> &elements,
 	m_options_section = addSection(m_options);
 	m_tag = new PidSelectionTagWidget(QList<Element *>(), m_pid_tab);
 	m_tag_section = addSection(m_tag);
+	m_data = new PidSelectionDataWidget(QList<Element *>(), m_pid_tab);
+	m_data_section = addSection(m_data);
 	pid_layout->addStretch();
 
 	m_information = new MultiElementInfoWidget(QList<Element *>(), 0, m_tab);
@@ -90,6 +93,11 @@ PidSelectionWidget::PidSelectionWidget(const QList<Element *> &elements,
 		//(applyPending(), apply()), or it applies itself (live edit).
 	connect(m_tag, &PidSelectionTagWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
 	connect(m_options, &PidSelectionOptionsWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
+	connect(m_data, &PidSelectionDataWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
+		//Another type or other options may have other data
+	connect(m_data, &PidSelectionDataWidget::refreshed, this, [this]() {
+		showSection(m_data_section, m_data->hasLines());
+	});
 
 	setElements(elements, other_items);
 }
@@ -116,7 +124,8 @@ QList<Element *> PidSelectionWidget::elementsOf(const QList<QGraphicsItem *> &it
 bool PidSelectionWidget::isWanted(const QList<Element *> &elements)
 {
 	return PidSelectionOptionsWidget::isWanted(elements)
-			|| PidSelectionTagWidget::isWanted(elements);
+			|| PidSelectionTagWidget::isWanted(elements)
+			|| PidSelectionDataWidget::isWanted(elements);
 }
 
 /**
@@ -169,6 +178,8 @@ void PidSelectionWidget::setElements(const QList<Element *> &elements, int other
 	showSection(m_options_section, PidSelectionOptionsWidget::isWanted(elements));
 	m_tag->setElements(elements);
 	showSection(m_tag_section, PidSelectionTagWidget::isWanted(elements));
+		//Shown or hidden as it is read (refreshed())
+	m_data->setElements(elements);
 
 	m_information->setElements(informed, other_items + int(elements.size() - informed.size()));
 	m_tab->setTabVisible(m_tab->indexOf(m_information), !informed.isEmpty());
@@ -176,13 +187,20 @@ void PidSelectionWidget::setElements(const QList<Element *> &elements, int other
 
 /**
 	@brief PidSelectionWidget::apply
-	The tag and the information, as one undo step; the sections whose changes
-	are applied at once have nothing pending
+	The tag, the data and the information, as one undo step; the sections
+	whose changes are applied at once have nothing pending
 */
 void PidSelectionWidget::apply()
 {
-	const bool tag = std::unique_ptr<QUndoCommand>(m_tag->associatedUndo()) != nullptr;
-	const bool information = std::unique_ptr<QUndoCommand>(m_information->associatedUndo()) != nullptr;
+		//The information first, then the others on what it gave: a field of
+		//the information left alone gives back the value the elements had when
+		//it was filled
+	QList<PropertiesEditorWidget *> pending;
+	for (PropertiesEditorWidget *editor : std::initializer_list<PropertiesEditorWidget *>{m_information, m_tag, m_data}) {
+		if (std::unique_ptr<QUndoCommand>(editor->associatedUndo())) {
+			pending << editor;
+		}
+	}
 	Diagram *diagram = nullptr;
 	for (const auto &element : std::as_const(m_elements)) {
 		if (element && element->diagram()) {
@@ -190,19 +208,13 @@ void PidSelectionWidget::apply()
 			break;
 		}
 	}
-	const bool together = tag && information && diagram;
+	const bool together = pending.size() > 1 && diagram;
 
 	if (together) {
 		diagram->undoStack().beginMacro(tr("Change the selected symbols"));
 	}
-		//The information first, then the tag on what it gave: a field of the
-		//information left alone gives back the value the elements had when it
-		//was filled
-	if (information) {
-		m_information->apply();
-	}
-	if (tag) {
-		m_tag->apply();
+	for (PropertiesEditorWidget *editor : std::as_const(pending)) {
+		editor->apply();
 	}
 	if (together) {
 		diagram->undoStack().endMacro();
@@ -226,17 +238,21 @@ void PidSelectionWidget::reset()
 {
 	m_options->reset();
 	m_tag->reset();
+	m_data->reset();
 	m_information->reset();
 }
 
 /**
 	@brief PidSelectionWidget::associatedUndo
-	@return the change pending in the tag, else the one of the information,
-	or nullptr; apply() makes both one step
+	@return the change pending in the tag, else the one of the data, else the
+	one of the information, or nullptr; apply() makes them one step
 */
 QUndoCommand *PidSelectionWidget::associatedUndo() const
 {
 	if (QUndoCommand *undo = m_tag->associatedUndo()) {
+		return undo;
+	}
+	if (QUndoCommand *undo = m_data->associatedUndo()) {
 		return undo;
 	}
 	return m_information->associatedUndo();
@@ -251,6 +267,7 @@ void PidSelectionWidget::updateUi()
 {
 	m_options->updateUi();
 	m_tag->updateUi();
+	m_data->updateUi();
 	m_information->updateUi();
 }
 
@@ -259,6 +276,7 @@ bool PidSelectionWidget::setLiveEdit(bool live_edit)
 	m_live_edit = live_edit;
 	m_options->setLiveEdit(live_edit);
 	m_tag->setLiveEdit(live_edit);
+	m_data->setLiveEdit(live_edit);
 	m_information->setLiveEdit(live_edit);
 	if (m_live_edit && m_tab->isTabVisible(s_live_tab)) {
 		m_tab->setCurrentIndex(s_live_tab);

@@ -15,13 +15,16 @@
 #include "ui/elementoptionswidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/multielementinfowidget.h"
+#include "ui/pidselectiondatawidget.h"
 #include "ui/pidselectionoptionswidget.h"
 #include "ui/pidselectiontagwidget.h"
 #include "ui/pidselectionwidget.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDomDocument>
 #include <QLabel>
+#include <QLineEdit>
 #include <QTabWidget>
 #include <QUndoStack>
 #include <QWheelEvent>
@@ -29,9 +32,10 @@
 #include <memory>
 
 // The properties of several P&ID symbols at once (5l-1e): the P&ID tab before
-// the information, and its section "Type and options": the type, the options
-// and the status of works of a selection, given to every symbol in one undo
-// step, a list left alone changing nothing.
+// the information, and its sections "Type and options" (the type, the options
+// and the status of works of a selection) and "Data", each value given to
+// every symbol in one undo step, a field left alone changing nothing. The
+// section "Tag": tst_pidselectiontag.
 class tst_pidselection : public QObject
 {
 	Q_OBJECT
@@ -117,14 +121,58 @@ class tst_pidselection : public QObject
 		return element->optionChoices().value(PidStatus::option());
 	}
 
+	static QString datum(const Element *element, const QString &key)
+	{
+		return element->elementInformations().value(key).toString();
+	}
+
+		// Give @p element the information @p key, none when empty, no undo
+	static void give(Element *element, const QString &key, const QString &value)
+	{
+		DiagramContext information = element->elementInformations();
+		if (value.isEmpty()) information.remove(key);
+		else information.addValue(key, value);
+		element->setElementInformations(information);
+	}
+
+		// The data of the pumps and the blowers; "curve" of the pumps only,
+		// "bypass" and the starter "drive" with a variable speed only
+	void declareData()
+	{
+		const QStringList both{QStringLiteral("pump"), QStringLiteral("blower")};
+		PidCodification codification;
+		auto declare = [&codification](const QString &name, const QStringList &classes, PidCodification::DataKind kind,
+									   const QStringList &values = QStringList(),
+									   const QString &condition = QString()) {
+			PidCodification::DataField field;
+			field.name = name;
+			field.classes = classes;
+			field.kind = kind;
+			field.values = values;
+			field.condition = condition;
+			if (values.contains(QStringLiteral("drive"))) {
+				field.value_conditions.insert(QStringLiteral("drive"), QStringLiteral("speed=variable"));
+			}
+			QVERIFY(codification.addDataField(field));
+		};
+		declare(QStringLiteral("power"), both, PidCodification::DataKind::Number);
+		declare(QStringLiteral("starter"), both, PidCodification::DataKind::List, {"direct", "soft", "drive"});
+		declare(QStringLiteral("flooded"), both, PidCodification::DataKind::YesNo);
+		declare(QStringLiteral("bypass"), both, PidCodification::DataKind::YesNo, {}, QStringLiteral("speed=variable"));
+		declare(QStringLiteral("curve"), {QStringLiteral("pump")}, PidCodification::DataKind::Text);
+		declare(QStringLiteral("standby"), both, PidCodification::DataKind::List, PidCodification::standbyValues());
+		m_project->setPidCodification(codification);
+	}
+
 	QUndoStack &stack() { return m_folio->undoStack(); }
 
 	QETProject *m_project = nullptr;
 	Diagram *m_folio = nullptr;
 		// Gate, globe and ball: valves which replace each other, the gate with
 		// one value of "command" the others have not, the ball without "seal";
-		// tank: another size; report: an off-page connector; wired: electrical
-	ElementsLocation m_gate, m_globe, m_ball, m_tank, m_report, m_wired;
+		// tank: another size; report: an off-page connector; wired: electrical;
+		// pump and blower: equipments of two classes, with a speed
+	ElementsLocation m_gate, m_globe, m_ball, m_tank, m_report, m_wired, m_pump, m_blower;
 
 	private slots:
 		void init()
@@ -140,7 +188,10 @@ class tst_pidselection : public QObject
 			m_tank = add("Tank", simple + QStringLiteral("pid_family=\"equipment\""), QString(), 80);
 			m_report = add("Report", QStringLiteral("link_type=\"next_report\" pid_family=\"off_page\""), QString());
 			m_wired = add("Wired", simple, QString());
-			for (const ElementsLocation &location : {m_gate, m_globe, m_ball, m_tank, m_report, m_wired}) {
+			const QString machine = simple + QStringLiteral("pid_family=\"equipment\" pid_class=\"%1\"");
+			m_pump = add("Pump", machine.arg(QStringLiteral("pump")), options({"speed:fixed,variable"}), 60);
+			m_blower = add("Blower", machine.arg(QStringLiteral("blower")), options({"speed:fixed,variable"}), 60);
+			for (const ElementsLocation &location : {m_gate, m_globe, m_ball, m_tank, m_report, m_wired, m_pump, m_blower}) {
 				QVERIFY(location.exist());
 			}
 			m_folio = m_project->addNewDiagram();
@@ -307,10 +358,11 @@ class tst_pidselection : public QObject
 		}
 
 			// Two tabs, P&ID shown first; its sections in the order of the tab
-			// of one symbol, that of the tag with a model of tag only
+			// of one symbol, that of the tag with a model of tag only, that of
+			// the data with data
 		void theTwoTabs()
 		{
-			Element *a = place(m_gate, 0), *b = place(m_gate, 100);
+			Element *a = place(m_pump, 0), *b = place(m_pump, 100);
 			PidSelectionWidget panel({a, b});
 			auto *tabs = panel.findChild<QTabWidget *>();
 			QVERIFY(tabs);
@@ -321,24 +373,33 @@ class tst_pidselection : public QObject
 			QVERIFY(!panel.optionsWidget()->isHidden());
 			QVERIFY(panel.tagWidget()->isHidden());
 
-			PidCodification codification;
-			codification.tag_models.insert(QStringLiteral("valve"), QStringLiteral("{unit} {id} {order:2}"));
+			QVERIFY(panel.dataWidget()->isHidden());
+
+			declareData();
+			PidCodification codification = m_project->pidCodification();
+			codification.tag_models.insert(QStringLiteral("equipment"), QStringLiteral("{unit} {id} {order:2}"));
 			m_project->setPidCodification(codification);
 			panel.setElements({a, b});
 			QVERIFY(!panel.tagWidget()->isHidden());
+			QVERIFY(!panel.dataWidget()->isHidden());
 
+				// The titles of the sections shown
 			auto titles = [](QWidget *tab) {
 				QStringList list;
 				for (QLabel *label : tab->findChildren<QLabel *>(PidSection::titleName())) {
-					list << label->text();
+					if (!label->isHidden()) list << label->text();
 				}
 				return list;
 			};
 			ElementPropertiesWidget one(a);
 			const QStringList single = titles(one.findChild<QWidget *>(QStringLiteral("pid_tab")));
 			const QStringList several = titles(panel.findChild<QWidget *>(QStringLiteral("pid_tab")));
-			QCOMPARE(several.size(), 2);
-			QCOMPARE(single.mid(0, 2), several);
+			QCOMPARE(several.size(), 3);
+			QStringList same;
+			for (const QString &title : single) {
+				if (several.contains(title)) same << title;
+			}
+			QCOMPARE(same, several);
 		}
 
 			// Off-page connectors take no information but have a status: the
@@ -383,6 +444,219 @@ class tst_pidselection : public QObject
 				QCOMPARE(element->elementInformations().value(QETInformation::ELMT_MANUFACTURER).toString(),
 						 QStringLiteral("ACME"));
 			}
+		}
+
+			// The data: a line for each datum every symbol has; one filled in
+			// a symbol whose class does not have it is a line of this symbol
+		void theDataTheyAllHave()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100), *gate = place(m_gate, 200);
+			auto names = [](const QList<Element *> &elements) {
+				QStringList list;
+				for (const PidCodification::DataField &field : PidSelectionDataWidget::sharedFields(elements)) {
+					list << field.name;
+				}
+				return list;
+			};
+			QCOMPARE(names({pump}), QStringList({"power", "starter", "flooded", "curve", "standby"}));
+			QCOMPARE(names({pump, blower}), QStringList({"power", "starter", "flooded", "standby"}));
+			QCOMPARE(names({pump, gate}), QStringList());
+			QCOMPARE(names({}), QStringList());
+
+			give(blower, "pid_curve", "C1");
+			QVERIFY(names({pump, blower}).contains(QStringLiteral("curve")));
+				// As the project declares it, whichever comes first
+			for (const QList<Element *> &both : {QList<Element *>{pump, blower}, QList<Element *>{blower, pump}}) {
+				for (const PidCodification::DataField &field : PidSelectionDataWidget::sharedFields(both)) {
+					QVERIFY(!field.classes.isEmpty());
+				}
+			}
+
+				// The section follows: shown with lines only, a datum of some
+				// options once they all have them
+			PidSelectionWidget panel({pump, blower});
+			QVERIFY(!panel.dataWidget()->isHidden());
+			QVERIFY(!panel.dataWidget()->fieldOf(QStringLiteral("pid_bypass")));
+			stack().push(ElementOptionsWidget::choose({pump}, QStringLiteral("speed"), QStringLiteral("variable")));
+			QCoreApplication::processEvents();
+			QVERIFY(!panel.dataWidget()->fieldOf(QStringLiteral("pid_bypass")));
+			stack().push(ElementOptionsWidget::choose({blower}, QStringLiteral("speed"), QStringLiteral("variable")));
+			QCoreApplication::processEvents();
+			QVERIFY(panel.dataWidget()->fieldOf(QStringLiteral("pid_bypass")));
+			panel.setElements({pump, gate});
+			QVERIFY(panel.dataWidget()->isHidden());
+			panel.setElements({pump, blower});
+			QVERIFY(!panel.dataWidget()->isHidden());
+			m_project->setPidCodification(PidCodification());
+			give(blower, "pid_curve", "");
+			QCoreApplication::processEvents();
+			QVERIFY(panel.dataWidget()->isHidden());
+		}
+
+			// A number which differs: said in grey, left alone unchanged; typed
+			// with a comma, it goes to them all in one step; emptied where they
+			// share it, it goes
+		void aNumberOfSeveralSymbols()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			give(pump, "pid_power", "4");
+			give(blower, "pid_power", "11");
+			PidSelectionDataWidget section({pump, blower});
+			auto *power = qobject_cast<QLineEdit *>(section.fieldOf(QStringLiteral("pid_power")));
+			QVERIFY(power);
+			QCOMPARE(power->text(), QString());
+			QVERIFY(!power->placeholderText().isEmpty());
+			const int before = stack().index();
+			section.apply();
+			QCOMPARE(stack().index(), before);
+
+			power->setText(QStringLiteral("7,5"));
+			section.apply();
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(pump, "pid_power"), QStringLiteral("7.5"));
+			QCOMPARE(datum(blower, "pid_power"), QStringLiteral("7.5"));
+			QCoreApplication::processEvents();
+				// The same field, not a new one: it keeps the keyboard
+			QCOMPARE(section.fieldOf(QStringLiteral("pid_power")), static_cast<QWidget *>(power));
+			QVERIFY(!power->text().isEmpty());
+			QVERIFY(power->placeholderText().isEmpty());
+
+			power->clear();
+			section.apply();
+				// Never joined to the step before
+			QCOMPARE(stack().index(), before + 2);
+			QVERIFY(!pump->elementInformations().contains(QStringLiteral("pid_power")));
+			stack().undo();
+			stack().undo();
+			QCOMPARE(datum(pump, "pid_power"), QStringLiteral("4"));
+			QCOMPARE(datum(blower, "pid_power"), QStringLiteral("11"));
+			QCoreApplication::processEvents();
+			QCOMPARE(power->text(), QString());
+			QVERIFY(!power->placeholderText().isEmpty());
+		}
+
+			// A list: the values the options of every symbol allow, those they
+			// have first when they differ; a shared value the options do not
+			// allow is kept
+		void aListOfSeveralSymbols()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			stack().push(ElementOptionsWidget::choose({pump}, QStringLiteral("speed"), QStringLiteral("variable")));
+			give(pump, "pid_starter", "soft");
+			PidSelectionDataWidget section({pump, blower});
+			section.setLiveEdit(true);
+			auto *starter = qobject_cast<QComboBox *>(section.fieldOf(QStringLiteral("pid_starter")));
+			QVERIFY(starter);
+			QCOMPARE(starter->currentIndex(), -1);
+			QVERIFY(!starter->placeholderText().isEmpty());
+				// "drive" needs a variable speed, which the blower has not
+			QCOMPARE(lines(starter), QStringList({"", "soft", "-", "direct"}));
+
+			const int before = stack().index();
+			pick(starter, QStringLiteral("direct"));
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(pump, "pid_starter"), QStringLiteral("direct"));
+			QCOMPARE(datum(blower, "pid_starter"), QStringLiteral("direct"));
+			QCoreApplication::processEvents();
+			QCOMPARE(starter->currentText(), QStringLiteral("direct"));
+			QCOMPARE(lines(starter), QStringList({"", "direct", "soft"}));
+
+			pick(starter, QString());
+			QVERIFY(!blower->elementInformations().contains(QStringLiteral("pid_starter")));
+
+			give(pump, "pid_starter", "drive");
+			give(blower, "pid_starter", "drive");
+			QCoreApplication::processEvents();
+			QCOMPARE(starter->currentText(), QStringLiteral("drive"));
+			const int kept = stack().index();
+			section.apply();
+			QCOMPARE(stack().index(), kept);
+		}
+
+			// A check box which differs is half ticked; one click ticks it for
+			// them all, another clears it
+		void aCheckBoxOfSeveralSymbols()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			give(pump, "pid_flooded", "true");
+			PidSelectionDataWidget section({pump, blower});
+			section.setLiveEdit(true);
+			auto *flooded = qobject_cast<QCheckBox *>(section.fieldOf(QStringLiteral("pid_flooded")));
+			QVERIFY(flooded);
+			QCOMPARE(flooded->checkState(), Qt::PartiallyChecked);
+			const int before = stack().index();
+			section.apply();
+			QCOMPARE(stack().index(), before);
+
+			flooded->click();
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(pump, "pid_flooded"), QStringLiteral("true"));
+			QCOMPARE(datum(blower, "pid_flooded"), QStringLiteral("true"));
+			QCoreApplication::processEvents();
+			QCOMPARE(flooded->checkState(), Qt::Checked);
+			flooded->click();
+			QCOMPARE(stack().index(), before + 2);
+			QVERIFY(!pump->elementInformations().contains(QStringLiteral("pid_flooded")));
+			QVERIFY(!blower->elementInformations().contains(QStringLiteral("pid_flooded")));
+		}
+
+			// Symbols which become spares kept in their crate get the text
+			// saying so, in the same step, those which were one already not
+		void sparesGetTheirText()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			give(blower, "pid_standby", PidCodification::standbySpare());
+			PidSelectionDataWidget section({pump, blower});
+			section.setLiveEdit(true);
+			auto *standby = qobject_cast<QComboBox *>(section.fieldOf(PidCodification::standbyKey()));
+			QVERIFY(standby);
+			const int before = stack().index();
+			standby->setCurrentIndex(standby->findData(PidCodification::standbySpare()));
+			emit standby->activated(standby->currentIndex());
+			QCOMPARE(stack().index(), before + 1);
+			QVERIFY(pump->showsInformationText(QETInformation::PID_STANDBY_TEXT));
+			QVERIFY(!blower->showsInformationText(QETInformation::PID_STANDBY_TEXT));
+			stack().undo();
+			QVERIFY(!pump->showsInformationText(QETInformation::PID_STANDBY_TEXT));
+			QCOMPARE(datum(pump, "pid_standby"), QString());
+		}
+
+			// In the window, what is typed in the data and in the information
+			// is one step; an option picked gives it first
+		void theDataInTheWindow()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			PidSelectionWidget panel({pump, blower});
+			panel.setLiveEdit(false);
+			auto type = [&panel](const QString &power, const QString &manufacturer) {
+				qobject_cast<QLineEdit *>(panel.dataWidget()->fieldOf(QStringLiteral("pid_power")))->setText(power);
+				panel.informationWidget()->setFieldText(QETInformation::ELMT_MANUFACTURER, manufacturer);
+			};
+			const int before = stack().index();
+			type(QStringLiteral("3"), QStringLiteral("ACME"));
+			panel.apply();
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(blower, "pid_power"), QStringLiteral("3"));
+			QCOMPARE(datum(blower, QETInformation::ELMT_MANUFACTURER), QStringLiteral("ACME"));
+			stack().undo();
+			QCOMPARE(datum(pump, "pid_power"), QString());
+			QCOMPARE(datum(pump, QETInformation::ELMT_MANUFACTURER), QString());
+
+			QCoreApplication::processEvents();
+			type(QStringLiteral("5"), QStringLiteral("ACME"));
+			pick(panel.optionsWidget()->comboFor(QStringLiteral("speed")), QStringLiteral("variable"));
+			QCoreApplication::processEvents();
+			panel.apply();
+			QCOMPARE(stack().index(), before + 2);
+			QCOMPARE(datum(pump, "pid_power"), QStringLiteral("5"));
+			QCOMPARE(option(pump, "speed"), QStringLiteral("variable"));
+			QCOMPARE(datum(pump, QETInformation::ELMT_MANUFACTURER), QStringLiteral("ACME"));
 		}
 };
 

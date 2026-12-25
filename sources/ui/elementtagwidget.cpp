@@ -782,9 +782,7 @@ QUndoCommand *ElementTagWidget::associatedUndo() const
 	}
 		//and under a safety valve, its set pressure with the DN of its
 		//nozzles, in one text (step 10-f-2)
-	if (!new_information.value(QETInformation::PID_SET_PRESSURE).toString().isEmpty()
-		&& old_information.value(QETInformation::PID_SET_PRESSURE).toString().isEmpty()
-		&& !m_element->showsInformationText(QETInformation::PID_SAFETY_TEXT)) {
+	if (PidDataOptions::needsSafetyText(m_element, old_information, new_information)) {
 		placed << QETInformation::PID_SAFETY_TEXT;
 	}
 	if (placed.isEmpty()) {

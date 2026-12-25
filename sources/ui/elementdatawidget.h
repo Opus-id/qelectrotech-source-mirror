@@ -76,6 +76,11 @@ class ElementDataWidget : public AbstractElementPropertiesEditorWidget
 			/// The tool tip of the line of @p field, not yet cut into lines
 			/// (PidToolTip::wrapped()): what the datum is, then its key
 		static QString toolTipOf(const PidCodification::DataField &field);
+			/// The same for a list closed on @p value, with what it means
+		static QString listToolTip(const PidCodification::DataField &field, const QString &value);
+			/// The field where @p field is typed, picked or ticked, empty: a
+			/// QLineEdit, a QComboBox or a QCheckBox, named after its key
+		static QWidget *newEditor(const PidCodification::DataField &field, QWidget *parent);
 
 		void setElement(Element *element) override;
 		void apply() override;

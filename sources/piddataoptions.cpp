@@ -357,6 +357,26 @@ QUndoCommand *PidDataOptions::addTextCommand(Element *element, const QString &in
 	return new AddTextCommand(element, info_name, parent);
 }
 
+bool PidDataOptions::needsStandbyText(const Element *element, const DiagramContext &old_information,
+									  const DiagramContext &new_information)
+{
+	const QString key = PidCodification::standbyKey();
+	return element
+			&& new_information.value(key).toString() == PidCodification::standbySpare()
+			&& old_information.value(key).toString() != PidCodification::standbySpare()
+			&& !element->showsInformationText(QETInformation::PID_STANDBY_TEXT);
+}
+
+bool PidDataOptions::needsSafetyText(const Element *element, const DiagramContext &old_information,
+									 const DiagramContext &new_information)
+{
+	const QString key = QETInformation::PID_SET_PRESSURE;
+	return element
+			&& !new_information.value(key).toString().isEmpty()
+			&& old_information.value(key).toString().isEmpty()
+			&& !element->showsInformationText(QETInformation::PID_SAFETY_TEXT);
+}
+
 bool PidDataOptions::needsSpeedText(const Element *element, const ElementOptions::Choices &old_resolved,
 									const ElementOptions::Choices &new_resolved)
 {

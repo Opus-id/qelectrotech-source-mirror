@@ -117,6 +117,17 @@ namespace PidDataOptions {
 		/// of its fail position when its options say so; no undo
 	void takeFailText(Element *element);
 
+		/// @p element, whose information goes from @p old_information to
+		/// @p new_information, becomes a spare kept in its crate and has no
+		/// text saying so yet
+	bool needsStandbyText(const Element *element, const DiagramContext &old_information,
+						  const DiagramContext &new_information);
+		/// @p element, a safety valve whose information goes from
+		/// @p old_information to @p new_information, comes to have a set
+		/// pressure and has no text showing it yet (step 10-f-2)
+	bool needsSafetyText(const Element *element, const DiagramContext &old_information,
+						 const DiagramContext &new_information);
+
 		/// What is wrong with a datum of a symbol: a value its options do not
 		/// allow (Value), or a datum they do not have, filled (Datum)
 	struct Fault {

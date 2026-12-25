@@ -384,6 +384,85 @@ class tst_pidselectiontag : public QObject
 			QVERIFY(!panel.associatedUndo());
 		}
 
+			// The item code when every symbol is a valve, the set pressure
+			// when every one is a safety valve (5l-1e)
+		void theFieldsOfTheValves()
+		{
+			QDomDocument dv, ds;
+			const ElementsLocation valve = add(*m_project, "v.elmt", definition(dv, "77777777-7777-7777-7777-777777777777", "V",
+							QStringLiteral("pid_family=\"valve\" pid_class=\"valve\" prefix=\"V\"")));
+			const ElementsLocation safety = add(*m_project, "s.elmt", definition(ds, "88888888-8888-8888-8888-888888888888", "S",
+							QStringLiteral("pid_family=\"valve\" pid_class=\"safety_valve\" prefix=\"SV\"")));
+				// A model for the valves worked by hand only: the code goes to
+				// the safety valves of the selection too, their label unmade
+			PidCodification with_valves = codification();
+			with_valves.tag_models.insert(PidTag::manualValveKey(), QStringLiteral("{component}"));
+			m_project->setPidCodification(with_valves);
+			Element *v = place(valve, 0), *w = place(valve, 100);
+			Element *s = place(safety, 200), *t = place(safety, 300);
+			Element *a = place(m_a, 400);
+			auto field = [](PidSelectionTagWidget &panel, const QString &name) {
+				return panel.findChild<QLineEdit *>(name);
+			};
+			const QString code = QStringLiteral("component"), pressure = QStringLiteral("set_pressure");
+			auto info = [](const Element *element, const QString &key) {
+				return element->elementInformations().value(key).toString();
+			};
+
+			PidSelectionTagWidget panel({v, w, a});
+			QVERIFY(field(panel, code)->isHidden());
+			QVERIFY(field(panel, pressure)->isHidden());
+
+			tag(v, "", "", "")->setElementInformations([v]() {
+				DiagramContext information = v->elementInformations();
+				information.addValue(PidTag::componentKey(), QStringLiteral("11AA22"));
+				return information;
+			}());
+			panel.setElements({v, w, s});
+			QVERIFY(!field(panel, code)->isHidden());
+			QVERIFY(field(panel, pressure)->isHidden());
+			QCOMPARE(field(panel, code)->text(), QString());
+			QVERIFY(!field(panel, code)->placeholderText().isEmpty());
+			QVERIFY(!panel.associatedUndo());
+			const int before = stack().index();
+			field(panel, code)->setText(QStringLiteral("33BB44"));
+			panel.apply();
+			QCOMPARE(stack().index(), before + 1);
+			for (const Element *element : {v, w, s}) {
+				QCOMPARE(info(element, PidTag::componentKey()), QStringLiteral("33BB44"));
+			}
+			QCOMPARE(label(w), QStringLiteral("33BB44"));
+			QCOMPARE(label(s), QString());
+				// Emptied where they share it: it goes
+			field(panel, code)->clear();
+			panel.apply();
+			QVERIFY(!s->elementInformations().contains(PidTag::componentKey()));
+			stack().undo();
+			stack().undo();
+			QCOMPARE(info(v, PidTag::componentKey()), QStringLiteral("11AA22"));
+			QVERIFY(!w->elementInformations().contains(PidTag::componentKey()));
+
+				// The set pressure, with its text under each in the same step
+				// even without a model for them, which the unit needs
+			QVERIFY(PidSelectionTagWidget::isWanted({s, t}));
+			QVERIFY(!PidSelectionTagWidget::isWanted({s, place(m_e, 500)}));
+			panel.setElements({s, t});
+			QVERIFY(!field(panel, pressure)->isHidden());
+			QVERIFY(field(panel, pressure)->isEnabled());
+			QVERIFY(!field(panel, QStringLiteral("train"))->isEnabled());
+			const int then = stack().index();
+			field(panel, pressure)->setText(QStringLiteral("6 barg"));
+			panel.apply();
+			QCOMPARE(stack().index(), then + 1);
+			for (const Element *element : {s, t}) {
+				QCOMPARE(info(element, QETInformation::PID_SET_PRESSURE), QStringLiteral("6 barg"));
+				QVERIFY(element->showsInformationText(QETInformation::PID_SAFETY_TEXT));
+			}
+			stack().undo();
+			QVERIFY(!t->elementInformations().contains(QETInformation::PID_SET_PRESSURE));
+			QVERIFY(!t->showsInformationText(QETInformation::PID_SAFETY_TEXT));
+		}
+
 			// In the window of a selection, the unit and the information
 			// are applied as one undo step
 		void theWindowAppliesAllInOneStep()

@@ -24063,10 +24063,6 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         <translation>Statut de travaux :</translation>
     </message>
     <message>
-        <source>(several values)</source>
-        <translation>(plusieurs valeurs)</translation>
-    </message>
-    <message>
         <source>The type of the symbols of the selection: another symbol of their folder, of the same size and with the same terminals, can replace them all. Their places, their tags and what is connected to them stay. Undo: Ctrl+Z.</source>
         <translation>Le type des symboles de la sélection : un autre symbole de leur dossier, de même taille et aux mêmes bornes, peut tous les remplacer. Leur place, leur repère et ce qui y est raccordé restent. Annuler : Ctrl+Z.</translation>
     </message>
@@ -24180,12 +24176,46 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
         </translation>
     </message>
     <message>
-        <source>(several values)</source>
-        <translation>(plusieurs valeurs)</translation>
+        <source>Item code:</source>
+        <translation>Code d&apos;article :</translation>
+    </message>
+    <message>
+        <source>The code of the item of the valves of the selection in their piping class or catalogue (66KL21), which a model of tag writes by {component}</source>
+        <translation>Le code d&apos;article des vannes de la sélection dans leur classe de tuyauterie ou leur catalogue (66KL21), qu&apos;un modèle de repère écrit par {component}</translation>
+    </message>
+    <message>
+        <source>Set pressure:</source>
+        <translation>Pression de tarage :</translation>
+    </message>
+    <message>
+        <source>The pressure at which the safety valves of the selection open, as it is to be read (6 barg), written under their tag</source>
+        <translation>La pression à laquelle les soupapes de la sélection s&apos;ouvrent, telle qu&apos;elle doit se lire (6 barg), écrite sous leur repère</translation>
     </message>
     <message>
         <source>Tag</source>
         <translation>Repère</translation>
+    </message>
+</context>
+<context>
+    <name>PidSelectionDataWidget</name>
+    <message>
+        <source>Data</source>
+        <translation>Données</translation>
+    </message>
+    <message>
+        <source>%1:</source>
+        <translation>%1 :</translation>
+    </message>
+    <message>
+        <source>Change the data of the selected symbols</source>
+        <translation>Modifier les données des symboles sélectionnés</translation>
+    </message>
+</context>
+<context>
+    <name>PidValueList</name>
+    <message>
+        <source>(several values)</source>
+        <translation>(plusieurs valeurs)</translation>
     </message>
 </context>
 <context>

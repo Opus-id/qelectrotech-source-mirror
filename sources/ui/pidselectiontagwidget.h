@@ -20,6 +20,7 @@
 
 #include <PropertiesEditor/propertieseditorwidget.h>
 
+#include <QList>
 #include <QPointer>
 
 class Element;
@@ -40,7 +41,10 @@ class QPushButton;
 	  "Plant" row of the information writes, the units of the codification
 	  offered;
 	- the train;
-	- "Number": the symbols without an order get the next ones, folio by
+	- the item code when every symbol selected is a valve, the set pressure
+	  when every one is a safety valve; a safety valve which comes to have
+	  one gets the text showing it, as in the tag of one symbol;
+	- "Number":the symbols without an order get the next ones, folio by
 	  folio, then from left to right and from top to bottom
 	  (PidTag::newOrders()); with "Number again", every symbol of the
 	  selection, the orders it had being freed;
@@ -61,7 +65,8 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 			/// The elements of @p elements whose tag a model of their project
 			/// makes: equipments, valves and instruments
 		static QList<Element *> taggedElements(const QList<Element *> &elements);
-			/// @p elements has at least one of them: this section is shown
+			/// @p elements has at least one of them, or is made of valves,
+			/// which have an item code without any model: this section is shown
 		static bool isWanted(const QList<Element *> &elements);
 
 		void setElements(const QList<Element *> &elements);
@@ -101,24 +106,42 @@ class PidSelectionTagWidget : public PropertiesEditorWidget
 		void applied();
 
 	private:
+			/// A field shown when every symbol selected has the information
+			/// @a key in its tag (ElementTagWidget::shownKeys())
+		struct ValveField
+		{
+			QString key;
+			QLabel *title = nullptr;
+			QLineEdit *edit = nullptr;
+				/// What it shows in grey when the symbols have no value
+			QString example;
+			QString initial;
+			bool mixed = false;
+			bool shown = false;
+		};
+
+		QList<Element *> selected() const;
 		QList<Element *> tagged() const;
 		QETProject *project() const;
 		QString unitCode() const;
 		bool unitIsSet() const;
 		bool trainIsSet() const;
+		static bool isSet(const ValveField &field);
+		static bool allHave(const QList<Element *> &elements, const QString &key);
 		void fillUnits();
 		void readElements();
 		void ownFieldDone();
 		void elementInfoChanged();
 		void push(QUndoCommand *undo);
 
+		QList<QPointer<Element>> m_selected;
 		QList<QPointer<Element>> m_tagged;
-		int m_selected = 0;
 		QPointer<QETProject> m_project;
 
 		QLabel *m_header = nullptr;
 		QComboBox *m_unit = nullptr;
 		QLineEdit *m_train = nullptr;
+		QList<ValveField> m_valve_fields;
 		QCheckBox *m_again = nullptr;
 		QPushButton *m_number = nullptr;
 		QPushButton *m_identifiers = nullptr;

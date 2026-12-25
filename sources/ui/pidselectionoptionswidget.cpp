@@ -28,7 +28,6 @@
 #include <QEvent>
 #include <QFormLayout>
 #include <QLabel>
-#include <QSignalBlocker>
 #include <QTimer>
 #include <QUndoStack>
 
@@ -303,56 +302,8 @@ void PidSelectionOptionsWidget::updateUi()
 	const QList<Element *> edited = elements();
 	setEnabled(!edited.isEmpty() && edited.first()->diagram() && !edited.first()->diagram()->isReadOnly());
 	for (const Row &row : std::as_const(m_rows)) {
-		fillList(row);
+		PidValueList::fill(row.list, row.entries, row.present, row.mixed, row.tool_tip);
 	}
-}
-
-/**
-	@brief PidSelectionOptionsWidget::fillList
-	The value the elements share, among all in their order; or, when they
-	differ, that they do, the values they have first, a line, then the others
-*/
-void PidSelectionOptionsWidget::fillList(const Row &row)
-{
-	QComboBox *list = row.list;
-	const QSignalBlocker blocker(list);
-	list->clear();
-	list->setPlaceholderText(row.mixed ? tr("(several values)") : QString());
-	const auto add = [list](const Entry &entry) {
-		list->addItem(entry.icon, entry.text, entry.data);
-		if (!entry.tool_tip.isEmpty()) {
-			list->setItemData(list->count() - 1, entry.tool_tip, Qt::ToolTipRole);
-		}
-	};
-
-	int current = -1;
-	if (row.mixed)
-	{
-		for (int i = 0 ; i < row.entries.size() ; ++i) {
-			if (row.present.contains(i)) add(row.entries.at(i));
-		}
-		if (!row.present.isEmpty() && row.present.size() < row.entries.size()) {
-			list->insertSeparator(list->count());
-		}
-		for (int i = 0 ; i < row.entries.size() ; ++i) {
-			if (!row.present.contains(i)) add(row.entries.at(i));
-		}
-	}
-	else
-	{
-		for (int i = 0 ; i < row.entries.size() ; ++i) {
-			add(row.entries.at(i));
-			if (row.present.contains(i)) current = i;
-		}
-	}
-	list->setCurrentIndex(current);
-
-		//The list closed: what the value it shows means
-	list->setToolTip(!row.tool_tip.isEmpty() ? row.tool_tip
-					 : current >= 0 ? row.entries.at(current).tool_tip : QString());
-		//Nothing to pick: one type only, the one they all have
-	list->setEnabled(list->count() > (row.mixed ? 0 : 1));
-	ElementOptionsWidget::fitPopup(list);
 }
 
 QComboBox *PidSelectionOptionsWidget::listOf(const QString &key) const

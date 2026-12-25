@@ -19,10 +19,10 @@
 #define PIDSELECTIONOPTIONSWIDGET_H
 
 #include "../ElementsCollection/elementslocation.h"
+#include "pidvaluelist.h"
 
 #include <PropertiesEditor/propertieseditorwidget.h>
 
-#include <QIcon>
 #include <QList>
 #include <QPointer>
 #include <QSet>
@@ -85,14 +85,7 @@ class PidSelectionOptionsWidget : public PropertiesEditorWidget
 		bool eventFilter(QObject *watched, QEvent *event) override;
 
 	private:
-			/// A line of a list
-		struct Entry
-		{
-			QString text;
-			QVariant data;
-			QIcon icon;
-			QString tool_tip;
-		};
+		using Entry = PidValueList::Entry;
 			/// A list and what it edits
 		struct Row
 		{
@@ -117,7 +110,6 @@ class PidSelectionOptionsWidget : public PropertiesEditorWidget
 		Row typeRow();
 		QList<Row> optionRows() const;
 		Row statusRow() const;
-		void fillList(const Row &row);
 		QComboBox *listOf(const QString &key) const;
 		void picked(const QString &key, int index);
 		void refreshLater();

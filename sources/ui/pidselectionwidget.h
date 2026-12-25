@@ -25,6 +25,7 @@
 
 class Element;
 class MultiElementInfoWidget;
+class PidSelectionDataWidget;
 class PidSelectionOptionsWidget;
 class PidSelectionTagWidget;
 class QGraphicsItem;
@@ -38,7 +39,8 @@ class QTabWidget;
 	- "P&ID", shown first: the sections of the P&ID tab of one symbol
 	  (ElementPropertiesWidget), in the same order, each editing the symbols
 	  it means something for: "Type and options"
-	  (PidSelectionOptionsWidget), then "Tag" (PidSelectionTagWidget);
+	  (PidSelectionOptionsWidget), "Tag" (PidSelectionTagWidget), then
+	  "Data" (PidSelectionDataWidget);
 	- "Information": MultiElementInfoWidget, as it is for any selection,
 	  hidden when no symbol of the selection takes information.
 	A selection of electrical symbols alone keeps MultiElementInfoWidget.
@@ -65,6 +67,7 @@ class PidSelectionWidget : public PropertiesEditorWidget
 
 		PidSelectionOptionsWidget *optionsWidget() const {return m_options;}
 		PidSelectionTagWidget *tagWidget() const {return m_tag;}
+		PidSelectionDataWidget *dataWidget() const {return m_data;}
 		MultiElementInfoWidget *informationWidget() const {return m_information;}
 
 		void apply() override;
@@ -91,8 +94,10 @@ class PidSelectionWidget : public PropertiesEditorWidget
 		QLabel *m_header = nullptr;
 		Section m_options_section;
 		Section m_tag_section;
+		Section m_data_section;
 		PidSelectionOptionsWidget *m_options = nullptr;
 		PidSelectionTagWidget *m_tag = nullptr;
+		PidSelectionDataWidget *m_data = nullptr;
 		MultiElementInfoWidget *m_information = nullptr;
 };
 

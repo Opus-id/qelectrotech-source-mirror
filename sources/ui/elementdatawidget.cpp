@@ -178,6 +178,50 @@ QString ElementDataWidget::toolTipOf(const PidCodification::DataField &field)
 }
 
 /**
+	@brief ElementDataWidget::listToolTip
+	See the declaration
+*/
+QString ElementDataWidget::listToolTip(const PidCodification::DataField &field, const QString &value)
+{
+	QString tool_tip = toolTipOf(field);
+	const QString meaning = PidCodification::dataValueDescription(field, value);
+	if (!meaning.isEmpty()) {
+		const int key_line = tool_tip.lastIndexOf(QLatin1Char('\n')) + 1;
+		tool_tip.insert(key_line, tr("\"%1\": %2", "a value of a list and what it means")
+								  .arg(PidCodification::dataValueName(field, value), meaning) + QLatin1Char('\n'));
+	}
+	return tool_tip;
+}
+
+/**
+	@brief ElementDataWidget::newEditor
+	See the declaration
+*/
+QWidget *ElementDataWidget::newEditor(const PidCodification::DataField &field, QWidget *parent)
+{
+	QWidget *editor = nullptr;
+	if (field.kind == PidCodification::DataKind::YesNo) {
+		editor = new QCheckBox(parent);
+	}
+	else if (field.kind == PidCodification::DataKind::List) {
+		editor = new QComboBox(parent);
+	}
+	else
+	{
+		auto *edit = new QLineEdit(parent);
+		if (field.kind == PidCodification::DataKind::Number) {
+				//With a comma or a point, whatever the project writes
+			edit->setValidator(new QRegularExpressionValidator(
+				QRegularExpression(QStringLiteral("^-?[0-9]*([.,][0-9]*)?$")), edit));
+		}
+		editor = edit;
+	}
+	editor->setObjectName(field.key());
+	editor->setToolTip(PidToolTip::wrapped(toolTipOf(field)));
+	return editor;
+}
+
+/**
 	@brief ElementDataWidget::buildRows
 	Make the lines of @p fields, in place of those there are
 */
@@ -210,31 +254,14 @@ void ElementDataWidget::buildRows(const QList<PidCodification::DataField> &field
 		auto *holder = new QWidget(this);
 		auto *line = new QHBoxLayout(holder);
 		line->setContentsMargins(0, 0, 0, 0);
-		if (field.kind == PidCodification::DataKind::YesNo)
-		{
-			auto *box = new QCheckBox(holder);
+		row.editor = newEditor(field, holder);
+		if (auto *box = qobject_cast<QCheckBox *>(row.editor)) {
 			connect(box, &QCheckBox::clicked, this, &ElementDataWidget::fieldDone);
-			row.editor = box;
-		}
-		else if (field.kind == PidCodification::DataKind::List)
-		{
-			auto *list = new QComboBox(holder);
+		} else if (auto *list = qobject_cast<QComboBox *>(row.editor)) {
 			connect(list, &QComboBox::activated, this, &ElementDataWidget::fieldDone);
-			row.editor = list;
-		}
-		else
-		{
-			auto *edit = new QLineEdit(holder);
-			if (field.kind == PidCodification::DataKind::Number) {
-					//With a comma or a point, whatever the project writes
-				edit->setValidator(new QRegularExpressionValidator(
-					QRegularExpression(QStringLiteral("^-?[0-9]*([.,][0-9]*)?$")), edit));
-			}
+		} else if (auto *edit = qobject_cast<QLineEdit *>(row.editor)) {
 			connect(edit, &QLineEdit::editingFinished, this, &ElementDataWidget::fieldDone);
-			row.editor = edit;
 		}
-		row.editor->setObjectName(field.key());
-		row.editor->setToolTip(PidToolTip::wrapped(toolTipOf(field)));
 		line->addWidget(row.editor, 1);
 		if (!field.unit.isEmpty()) {
 			line->addWidget(new QLabel(field.unit, holder));
@@ -308,14 +335,7 @@ void ElementDataWidget::updateUi()
 			list->setCurrentIndex(index);
 				//The list closed: what the datum is, what the value chosen
 				//means, then the key
-			const QString meaning = PidCodification::dataValueDescription(row.field, held);
-			QString tool_tip = toolTipOf(row.field);
-			if (!meaning.isEmpty()) {
-				const int key_line = tool_tip.lastIndexOf(QLatin1Char('\n')) + 1;
-				tool_tip.insert(key_line, tr("\"%1\": %2", "a value of a list and what it means")
-										  .arg(list->itemText(index), meaning) + QLatin1Char('\n'));
-			}
-			list->setToolTip(PidToolTip::wrapped(tool_tip));
+			list->setToolTip(PidToolTip::wrapped(listToolTip(row.field, held)));
 		}
 		else if (auto *edit = qobject_cast<QLineEdit *>(row.editor))
 		{
@@ -428,11 +448,7 @@ QUndoCommand *ElementDataWidget::associatedUndo() const
 		//A symbol which becomes a spare kept in its crate says so on the
 		//folio: a text is placed under it, in the same change, unless one
 		//of its texts shows it already (one placed before, or its symbol's)
-	const QString key = PidCodification::standbyKey();
-	const bool becomes_spare = new_information.value(key).toString() == PidCodification::standbySpare()
-							   && old_information.value(key).toString() != PidCodification::standbySpare()
-							   && !m_element->showsInformationText(QETInformation::PID_STANDBY_TEXT);
-	if (!becomes_spare) {
+	if (!PidDataOptions::needsStandbyText(m_element, old_information, new_information)) {
 		auto *undo = new ChangeElementInformationCommand(m_element, old_information, new_information);
 		undo->setText(tr("Change the data of an element"));
 		return undo;
