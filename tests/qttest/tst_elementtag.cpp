@@ -21,6 +21,7 @@
 #include "scripting/qetscriptapi.h"
 #include "titleblockproperties.h"
 #include "ui/elementcommentwidget.h"
+#include "ui/elementdatawidget.h"
 #include "ui/elementinfopartwidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/elementtagwidget.h"
@@ -1999,6 +2000,8 @@ class tst_elementtag : public QObject
 					 QStringLiteral("5 mm/m"));
 				// one change: the slope and its text
 			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+				// filled, it has its line here: none more among the data
+			QVERIFY(!ElementDataWidget::isWanted(slope));
 			DynamicElementTextItem *text = nullptr;
 			for (DynamicElementTextItem *t : slope->dynamicTextItems()) {
 				if (t->infoName() == QETInformation::PID_SLOPE) {

@@ -17,6 +17,7 @@
 */
 #include "elementdatawidget.h"
 
+#include "elementcommentwidget.h"
 #include "elementtagwidget.h"
 
 #include <diagram.h>
@@ -84,6 +85,9 @@ QList<PidCodification::DataField> ElementDataWidget::fieldsOf(const Element *ele
 		//What is filled and has no line anywhere else gets one here, so that
 		//hides() never hides a value for good
 	QStringList shown = ElementTagWidget::shownKeys(element);
+	if (ElementCommentWidget::showsSlope(element)) {
+		shown << QETInformation::PID_SLOPE;
+	}
 	for (const PidCodification::DataField &field : std::as_const(fields)) {
 		shown << field.key();
 	}

@@ -801,6 +801,8 @@ class tst_pidselection : public QObject
 			QCOMPARE(datum(a, key), QStringLiteral("8 mm/m"));
 			QCOMPARE(datum(b, key), QStringLiteral("8 mm/m"));
 			QVERIFY(b->showsInformationText(key));
+				// Its line is here, not among the data too
+			QVERIFY(!PidSelectionDataWidget::isWanted({a, b}));
 			QCOMPARE(a->dynamicTextItems().size(), texts);
 			stack().undo();
 			QCOMPARE(datum(a, key), QStringLiteral("5 mm/m"));
