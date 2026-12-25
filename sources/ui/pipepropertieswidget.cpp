@@ -31,6 +31,7 @@
 #include "../qetproject.h"
 #include "../undocommand/changepidcodificationcommand.h"
 #include "diameterlist.h"
+#include "pidenterkey.h"
 #include "pidnextpipelists.h"
 #include "pidpipepreview.h"
 
@@ -103,6 +104,10 @@ PipePropertiesWidget::PipePropertiesWidget(const QList<Conductor *> &pipes, Fiel
 	m_live_edit = true;
 	buildUi();
 	setPipes(pipes);
+		//The fields of the line are a section of the tab of a symbol, which has it
+	if (m_fields == Fields::All) {
+		PidEnterKey::install(this);
+	}
 }
 
 /**

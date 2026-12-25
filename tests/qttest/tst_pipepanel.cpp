@@ -637,6 +637,64 @@ class tst_pipepanel : public QObject
 			m_project.setPidCodification(PidCodification());
 		}
 
+			// Enter gives what is typed and goes to the next line; the sizes
+			// of several pipes, gone through with nothing typed, are kept: the
+			// text shown, empty, is a line of the list, "nothing" (PidEnterKey)
+		void enterGoesFromLineToLine()
+		{
+			QList<Conductor *> pipes{draw(m_nozzles), draw(m_nozzles)};
+			QVERIFY(pipes.at(0) && pipes.at(1));
+			const QList<int> sizes{80, 100};
+			for (int i = 0 ; i < 2 ; ++i) {
+				ConductorProperties p = pipes.at(i)->properties();
+				p.m_pipe.nominal = PipeDiameter::nominal(sizes.at(i));
+				pipes.at(i)->setProperties(p);
+			}
+			PipePropertiesWidget page(pipes);
+			page.show();
+			page.activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(&page));
+			auto *line = page.findChild<QLineEdit *>(QStringLiteral("line_number"));
+			auto *fluid = page.findChild<QComboBox *>(QStringLiteral("fluid"));
+			auto *list = page.findChild<QComboBox *>(QStringLiteral("diameter_list"));
+			auto *pressure = page.findChild<QLineEdit *>(QStringLiteral("nominal_pressure"));
+			QVERIFY(line && fluid && list && pressure);
+			const int steps = m_folio->undoStack().count();
+
+			line->setFocus();
+			QTest::keyClicks(line, QStringLiteral("47"));
+			QTest::keyClick(line, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget *>(fluid));
+			QCOMPARE(pipes.at(1)->properties().m_pipe.line_number, QStringLiteral("47"));
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+
+			list->setFocus();
+			QVERIFY(list->lineEdit()->text().isEmpty());
+			QSignalSpy picked(list, &QComboBox::activated);
+			QTest::keyClick(list, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget *>(pressure));
+			QCOMPARE(picked.size(), 0);
+			QCOMPARE(m_folio->undoStack().count(), steps + 1);
+			for (int i = 0 ; i < 2 ; ++i) {
+				QCOMPARE(pipes.at(i)->properties().m_pipe.nominal, PipeDiameter::nominal(sizes.at(i)));
+			}
+
+				// typed: given to both, the line before with Shift
+			list->setFocus();
+			QTest::keyClicks(list, QStringLiteral("150"));
+			QTest::keyClick(list, Qt::Key_Return, Qt::ShiftModifier);
+			auto *material = page.findChild<QComboBox *>(QStringLiteral("material"));
+			QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget *>(material));
+			QCOMPARE(pipes.at(0)->properties().m_pipe.nominal, PipeDiameter::nominal(150));
+			QCOMPARE(m_folio->undoStack().count(), steps + 2);
+
+				// a list one types in has its text selected too
+			QTest::keyClick(material, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget *>(list));
+			QVERIFY(!list->lineEdit()->text().isEmpty());
+			QCOMPARE(list->lineEdit()->selectedText(), list->lineEdit()->text());
+		}
+
 			// The outside diameter chosen for a DN which has several may be
 			// remembered: it becomes the default one of this DN in the
 			// material, in the step of the pipe, and is no longer asked

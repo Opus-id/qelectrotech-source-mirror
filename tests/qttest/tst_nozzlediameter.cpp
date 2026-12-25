@@ -2270,9 +2270,9 @@ class tst_nozzlediameter : public QObject
 		}
 
 			// The size a side of a reducer has, given again by the user --
-			// typed, chosen in the list, validated by Enter -- gives its line,
-			// changed since, this size back, in one step; a field only entered
-			// and left changes nothing (step 5l-1j, j4c)
+			// typed or chosen in the list -- gives its line, changed since, this
+			// size back, in one step; a field only entered and left, or gone
+			// through with Enter, changes nothing (step 5l-1j, j4c)
 		void aSizeTypedAgainGivesItsLineThisSizeBack()
 		{
 			QETProject project;
@@ -2355,18 +2355,31 @@ class tst_nozzlediameter : public QObject
 			QCOMPARE(dn(b), 80);
 			QCOMPARE(folio->undoStack().count(), steps + 1);
 
-				// validated by Enter, nothing typed
+				// gone through with Enter, nothing typed: nothing (PidEnterKey)
 			setDn(b, 65);
 			emit field->returnPressed();
 			emit field->editingFinished();
-			QCOMPARE(dn(b), 80);
-			QCOMPARE(folio->undoStack().count(), steps + 2);
-
-				// then only left: nothing more
-			setDn(b, 65);
-			emit field->editingFinished();
 			QCOMPARE(dn(b), 65);
-			QCOMPARE(folio->undoStack().count(), steps + 2);
+			QCOMPARE(folio->undoStack().count(), steps + 1);
+
+				// the same with the key itself, in the tab of the symbol
+			ElementPropertiesWidget panel(reducer);
+			panel.setLiveEdit(true);
+			panel.show();
+			panel.activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(&panel));
+			auto *nozzles = panel.findChild<ElementNozzlesWidget *>();
+			QVERIFY(nozzles);
+			QWidget *first = nozzles->fieldFor(QStringLiteral("N1"))->parentWidget();
+			QWidget *second = nozzles->fieldFor(QStringLiteral("N2"))->parentWidget();
+			first->setFocus();
+			for (QWidget *size : {second, second}) {
+				QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+				QTest::qWait(50);
+				QCOMPARE(QApplication::focusWidget(), size);
+			}
+			QCOMPARE(dn(b), 65);
+			QCOMPARE(folio->undoStack().count(), steps + 1);
 		}
 
 			// "Follow the pipe", at the end of the row of a nozzle with a size

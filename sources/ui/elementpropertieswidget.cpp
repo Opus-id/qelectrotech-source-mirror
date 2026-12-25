@@ -45,6 +45,7 @@
 #include "elementdatawidget.h"
 #include "elementcommentwidget.h"
 #include "elementlinewidget.h"
+#include "pidenterkey.h"
 #include "linksingleelementwidget.h"
 #include "masterpropertieswidget.h"
 #include "plclinkwidget.h"
@@ -709,6 +710,7 @@ void ElementPropertiesWidget::updateUi()
 			layout->addWidget(section);
 		}
 		layout->addStretch();
+		PidEnterKey::install(m_pid_tab);
 	}
 
 	for (AbstractElementPropertiesEditorWidget *aepew : m_list_editor)

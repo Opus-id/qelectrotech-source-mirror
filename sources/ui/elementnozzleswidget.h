@@ -230,8 +230,8 @@ class ElementNozzlesWidget : public AbstractElementPropertiesEditorWidget
 
 		QGridLayout *m_layout = nullptr;
 			/// The fields given a value by the user since the last one
-			/// applied: typed, chosen in the list or validated by Enter;
-			/// not a field only entered and left
+			/// applied: typed or chosen in the list; not a field only
+			/// entered and left, by Enter either
 		mutable QSet<QString> m_typed;
 		std::function<int(const QString &, const QStringList &)> m_chooser;
 		QLabel *m_message = nullptr;

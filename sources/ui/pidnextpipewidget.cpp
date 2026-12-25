@@ -25,6 +25,7 @@
 #include "../pidinterfaceprofile.h"
 #include "../pidsection.h"
 #include "../pidtooltip.h"
+#include "pidenterkey.h"
 #include "pidpipepreview.h"
 #include "../qetproject.h"
 
@@ -91,6 +92,7 @@ PidNextPipeWidget::PidNextPipeWidget(QETProject *project, QWidget *parent) :
 		}
 	});
 	setProject(project);
+	PidEnterKey::install(this);
 }
 
 /**

@@ -12,6 +12,8 @@
 #include "qetgraphicsitem/element.h"
 #include "qetinformation.h"
 #include "qetproject.h"
+#include "PropertiesEditor/propertieseditordialog.h"
+#include "ui/elementdatawidget.h"
 #include "ui/elementoptionswidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/multielementinfowidget.h"
@@ -25,6 +27,7 @@
 #include <QDomDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QTabWidget>
 #include <QUndoStack>
 #include <QWheelEvent>
@@ -657,6 +660,113 @@ class tst_pidselection : public QObject
 			QCOMPARE(datum(pump, "pid_power"), QStringLiteral("5"));
 			QCOMPARE(option(pump, "speed"), QStringLiteral("variable"));
 			QCOMPARE(datum(pump, QETInformation::ELMT_MANUFACTURER), QStringLiteral("ACME"));
+		}
+
+			// Enter gives what is typed and goes to the next line, its text
+			// selected, Shift+Enter to the one before; a check box is gone
+			// through unticked, and the last line keeps the keyboard
+		void enterGoesFromLineToLine()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			PidSelectionWidget panel({pump, blower});
+			panel.setLiveEdit(true);
+			panel.show();
+			panel.activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(&panel));
+			auto field = [&panel](const char *key) {
+				return panel.dataWidget()->fieldOf(QLatin1String(key));
+			};
+			QWidget *power = field("pid_power"), *starter = field("pid_starter");
+			QWidget *flooded = field("pid_flooded"), *standby = field("pid_standby");
+			QVERIFY(power && starter && flooded && standby);
+			const int before = stack().index();
+
+			power->setFocus();
+			QTest::keyClicks(power, QStringLiteral("7,5"));
+			QTest::keyClick(power, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), starter);
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(blower, "pid_power"), QStringLiteral("7.5"));
+
+			QTest::keyClick(starter, Qt::Key_Enter, Qt::KeypadModifier);
+			QTRY_COMPARE(QApplication::focusWidget(), flooded);
+			QTest::keyClick(flooded, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), standby);
+			QTest::keyClick(standby, Qt::Key_Return);
+			QTest::qWait(50);
+			QCOMPARE(QApplication::focusWidget(), standby);
+
+			for (QWidget *line : {flooded, starter, power}) {
+				QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return, Qt::ShiftModifier);
+				QTRY_COMPARE(QApplication::focusWidget(), line);
+			}
+			auto *edit = qobject_cast<QLineEdit *>(power);
+			QVERIFY(!edit->text().isEmpty());
+			QCOMPARE(edit->selectedText(), edit->text());
+			QCOMPARE(stack().index(), before + 1);
+			QVERIFY(!pump->elementInformations().contains(QStringLiteral("pid_flooded")));
+		}
+
+			// In the window, Enter goes on too: it neither numbers the symbols
+			// nor applies nor closes; Apply does
+		void enterInTheWindow()
+		{
+			declareData();
+			PidCodification codification = m_project->pidCodification();
+			codification.tag_models.insert(QStringLiteral("equipment"), QStringLiteral("{unit} {id} {order:2}"));
+			m_project->setPidCodification(codification);
+			Element *pump = place(m_pump, 0), *blower = place(m_blower, 100);
+			auto *panel = new PidSelectionWidget({pump, blower});
+			panel->setLiveEdit(false);
+			PropertiesEditorDialog dialog(panel);
+			dialog.show();
+			dialog.activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(&dialog));
+			auto *unit = panel->findChild<QComboBox *>(QStringLiteral("unit"));
+			auto *train = panel->findChild<QLineEdit *>(QStringLiteral("train"));
+			auto *again = panel->findChild<QCheckBox *>(QStringLiteral("again"));
+			QWidget *power = panel->dataWidget()->fieldOf(QStringLiteral("pid_power"));
+			QVERIFY(unit && train && again && power);
+			const int before = stack().index();
+
+			unit->setFocus();
+			for (QWidget *line : QList<QWidget *>{train, again, power}) {
+				QTest::keyClick(QApplication::focusWidget(), Qt::Key_Return);
+				QTRY_COMPARE(QApplication::focusWidget(), line);
+			}
+			QVERIFY(!again->isChecked());
+			QTest::keyClicks(power, QStringLiteral("3"));
+			QTest::keyClick(power, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), panel->dataWidget()->fieldOf(QStringLiteral("pid_starter")));
+			QVERIFY(dialog.isVisible());
+			QCOMPARE(stack().index(), before);
+
+			dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Apply)->click();
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(blower, "pid_power"), QStringLiteral("3"));
+		}
+
+			// The tab of one symbol has the same key
+		void enterInTheTabOfOneSymbol()
+		{
+			declareData();
+			Element *pump = place(m_pump, 0);
+			ElementPropertiesWidget panel(pump);
+			panel.setLiveEdit(true);
+			panel.show();
+			panel.activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(&panel));
+			auto *data = panel.findChild<ElementDataWidget *>();
+			QVERIFY(data);
+			auto *power = data->findChild<QLineEdit *>();
+			auto *starter = data->findChild<QComboBox *>();
+			QVERIFY(power && starter);
+			power->setFocus();
+			QTest::keyClicks(power, QStringLiteral("4"));
+			QTest::keyClick(power, Qt::Key_Return);
+			QTRY_COMPARE(QApplication::focusWidget(), static_cast<QWidget *>(starter));
+			QCOMPARE(datum(pump, "pid_power"), QStringLiteral("4"));
 		}
 };
 

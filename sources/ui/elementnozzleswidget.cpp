@@ -235,10 +235,10 @@ void ElementNozzlesWidget::buildFields()
 		}
 			//A value given, not a field only entered and left: the size it
 			//has gives its line this size back (resizedSides()). Connected
-			//before what applies it, so that it is known then.
+			//before what applies it, so that it is known then. Not Enter
+			//alone, which goes from line to line (PidEnterKey).
 		const auto typed = [this, name]() { m_typed.insert(name); };
 		connect(edit, &QLineEdit::textEdited, this, typed);
-		connect(edit, &QLineEdit::returnPressed, this, typed);
 		connect(list, &QComboBox::activated, this, typed);
 		const auto applied = [this, field]() {
 			if (field.follows || !checkField(field)) {

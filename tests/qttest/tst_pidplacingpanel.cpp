@@ -668,6 +668,32 @@ class tst_pidplacingpanel : public QObject
 				//The model keeps its type
 			QCOMPARE(model->name(), QStringLiteral("Pump"));
 		}
+
+			// Enter goes to the next line, in this panel and in the one of the
+			// next pipe (PidEnterKey)
+		void enterGoesFromLineToLine()
+		{
+			DiagramEventAddElement *tool = start(m_pump);
+			QVERIFY(tool);
+			PidPlacingWidget panel(tool->pendingElement());
+			auto *tag = panel.section<ElementTagWidget>();
+			QVERIFY(tag);
+			PidNextPipeWidget next(&m_project);
+			struct Case { QWidget *panel; QWidget *from; QWidget *to; };
+			const QList<Case> cases{
+				{&panel, tag->unitField(), tag->trainField()},
+				{&next, next.list(PidNextPipeLists::Fluid), next.list(PidNextPipeLists::PipingClass)}};
+			for (const Case &c : cases) {
+				c.panel->show();
+				c.panel->activateWindow();
+				QVERIFY(QTest::qWaitForWindowActive(c.panel));
+				c.from->setFocus();
+				QTest::keyClick(c.from, Qt::Key_Return);
+				QTRY_COMPARE(QApplication::focusWidget(), c.to);
+				QTest::keyClick(c.to, Qt::Key_Return, Qt::ShiftModifier);
+				QTRY_COMPARE(QApplication::focusWidget(), c.from);
+			}
+		}
 };
 
 QET_APP_TEST_MAIN(tst_pidplacingpanel)

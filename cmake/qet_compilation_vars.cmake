@@ -1232,6 +1232,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/pidpipepreview.h
   ${QET_DIR}/sources/ui/pidplacingwidget.cpp
   ${QET_DIR}/sources/ui/pidplacingwidget.h
+  ${QET_DIR}/sources/ui/pidenterkey.cpp
+  ${QET_DIR}/sources/ui/pidenterkey.h
   ${QET_DIR}/sources/ui/pidvaluelist.cpp
   ${QET_DIR}/sources/ui/pidvaluelist.h
   ${QET_DIR}/sources/ui/pidselectiondatawidget.cpp

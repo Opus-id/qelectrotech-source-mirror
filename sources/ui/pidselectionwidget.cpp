@@ -19,6 +19,7 @@
 
 #include "elementpropertieswidget.h"
 #include "multielementinfowidget.h"
+#include "pidenterkey.h"
 #include "pidselectiondatawidget.h"
 #include "pidselectionoptionswidget.h"
 #include "pidselectiontagwidget.h"
@@ -74,6 +75,7 @@ PidSelectionWidget::PidSelectionWidget(const QList<Element *> &elements,
 	m_data = new PidSelectionDataWidget(QList<Element *>(), m_pid_tab);
 	m_data_section = addSection(m_data);
 	pid_layout->addStretch();
+	PidEnterKey::install(m_pid_tab);
 
 	m_information = new MultiElementInfoWidget(QList<Element *>(), 0, m_tab);
 

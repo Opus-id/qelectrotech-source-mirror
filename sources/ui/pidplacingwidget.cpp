@@ -26,6 +26,7 @@
 #include "elementnozzleswidget.h"
 #include "elementoptionswidget.h"
 #include "elementtagwidget.h"
+#include "pidenterkey.h"
 
 #include <QLayout>
 #include <QVBoxLayout>
@@ -69,6 +70,7 @@ PidPlacingWidget::PidPlacingWidget(Element *pending, QWidget *parent) :
 		section->setLiveEdit(true);
 	}
 	layout->addStretch();
+	PidEnterKey::install(this);
 }
 
 /**
