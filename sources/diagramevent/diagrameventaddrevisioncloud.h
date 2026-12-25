@@ -60,7 +60,7 @@ class DiagramEventAddRevisionCloud : public DiagramEventAddShape
 
 	protected:
 		QetShapeItem *createShapeItem(QPointF p1, QPointF p2, QetShapeItem::ShapeType shape_type) override;
-		bool keepShape(QetShapeItem *shape) override;
+		QUndoCommand *shapeDrawn(QetShapeItem *shape) override;
 
 	private:
 		void showHint() const;

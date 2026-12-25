@@ -212,6 +212,7 @@ namespace QET {
 		QIcon SymbolOptions;
 		QIcon SendBackward;
 		QIcon Settings;
+		QIcon Shield;
 		QIcon SinglePage;
 		QIcon SnapToGrid;
 		QIcon South;
@@ -666,6 +667,7 @@ void QET::Icons::initIcons()
 	SymbolOptions       = QIcon::fromTheme("view-list-details");
 	SendBackward        = QIcon::fromTheme("send_backward");
 	Settings            = QIcon::fromTheme("settings");
+	Shield              = QIcon::fromTheme("shield");
 	SinglePage          = QIcon::fromTheme("single_page");
 	SnapToGrid          = QIcon::fromTheme("snap-to-grid");
 	South               = QIcon::fromTheme("south");

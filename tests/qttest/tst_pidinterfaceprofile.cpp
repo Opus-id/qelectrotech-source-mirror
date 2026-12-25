@@ -230,6 +230,26 @@ class tst_pidinterfaceprofile : public QObject
 			}
 		}
 
+			// The settings of the terminals and of the contacts are hidden too;
+			// the one of the routes, good for pipes, stays, in P&ID words
+		void theSettingsOfTheRoutesStay()
+		{
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Pid);
+			QETProject project;
+			{
+				ProjectMainConfigPage page(&project);
+				auto *routes = page.findChild<QCheckBox *>(QStringLiteral("keepWireRoutes"));
+				auto *contacts = page.findChild<QCheckBox *>(QStringLiteral("contactsFollowId"));
+				QVERIFY(routes && contacts);
+				QVERIFY(!routes->isHidden());
+				QVERIFY(!routes->text().contains(QStringLiteral("wire")));
+				QVERIFY(contacts->isHidden());
+			}
+			project.setContactsFollowId(true);
+			ProjectMainConfigPage page(&project);
+			QVERIFY(!page.findChild<QCheckBox *>(QStringLiteral("contactsFollowId"))->isHidden());
+		}
+
 			// The New sheet page: the conductor, cross-reference and potential
 			// type tabs are hidden in the P&ID profile, and keep their index
 		void theNewSheetPageHidesTheWireTabs()

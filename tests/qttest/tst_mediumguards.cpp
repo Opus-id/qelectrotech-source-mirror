@@ -19,6 +19,7 @@
 #include "diagram.h"
 #include "diagramview.h"
 #include "duplicatelabels.h"
+#include "elementsmover.h"
 #include "factory/elementfactory.h"
 #include "factory/ui/listquerywidget.h"
 #include "panel/panelbuilder.h"
@@ -739,6 +740,67 @@ private slots:
 			QVERIFY2(!back, qPrintable(medium));
 			const bool pipe = medium == QLatin1String("pipe");
 			QVERIFY2((top <= from->dockConductor().y() - 20) == pipe, qPrintable(medium));
+		}
+	}
+
+		//In a project which keeps the routes (#2279), the bends of a pipe and
+		//of a signal line stay where they are, as those of a wire. A pipe
+		//leaves its nozzle on its room all the same: routed anew while the
+		//nozzle is too near the first bend, it finds its route again after
+	void aKeptRouteLeavesAPipeItsExit()
+	{
+		for (const QString &medium : {QString(), QStringLiteral("signal"), QStringLiteral("pipe")})
+		{
+			QETProject project;
+			project.setKeepsWireRoutes(true);
+			Diagram *d = project.addNewDiagram();
+			Element *a = symbol(d, {100, 300}, medium);
+			Element *b = symbol(d, {400, 300}, medium);
+			QVERIFY(a && b);
+			Terminal *from = a->terminals().first();
+			Terminal *to = b->terminals().first();
+			QCOMPARE(from->orientation(), Qet::North);
+			Conductor *c = draw(from, to, QString());
+			const QPointF p1 = from->dockConductor(), p2 = to->dockConductor();
+			const QList<QPointF> shape {p1, {p1.x(), 100}, {250, 100}, {250, 180}, {p2.x(), 180}, p2};
+			QVERIFY(c->setPathPoints(shape));
+
+			const auto drawn = [c]() {
+				QList<QPointF> points;
+				for (const QPointF &point : c->pathPoints()) points << c->mapToScene(point);
+				return points;
+			};
+			const auto drag = [d](Element *element, const QPointF &by) {
+				d->clearSelection();
+				element->setSelected(true);
+				ElementsMover mover;
+				mover.beginMovement(d);
+				mover.continueMovement(by);
+				mover.endMovement();
+			};
+			const auto exitOf = [&drawn]() {
+				const QList<QPointF> points = drawn();
+				qreal length = 0;
+				for (int i = 1 ; i < points.size() && qAbs(points.at(i).x() - points.at(0).x()) < 0.01 ; ++i)
+					length = points.at(0).y() - points.at(i).y();
+				return length;
+			};
+			const QList<QPointF> before = drawn();
+			QVERIFY(before.contains(QPointF(250, 100)) && before.contains(QPointF(250, 180)));
+
+			drag(b, {30, 0});
+			QVERIFY2(drawn().contains(QPointF(250, 100)) && drawn().contains(QPointF(250, 180)),
+					 qPrintable(medium));
+			drag(b, {-30, 0});
+			QCOMPARE(drawn(), before);
+
+				//The first nozzle 10 under its first bend
+			const QPointF near_bend(0, 110 - p1.y());
+			drag(a, near_bend);
+			const bool pipe = medium == QLatin1String("pipe");
+			QVERIFY2((exitOf() >= 20) == pipe, qPrintable(medium + QString::number(exitOf())));
+			drag(a, -near_bend);
+			QCOMPARE(drawn(), before);
 		}
 	}
 

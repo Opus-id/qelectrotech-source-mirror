@@ -92,6 +92,9 @@ namespace QETInformation
 		//(@sa PidValveTag::safetyText, PidValveTag::failText)
 	static QString PID_SAFETY_TEXT                   = "pid_safety_text";
 	static QString PID_FAIL_TEXT                     = "pid_fail_text";
+		//Where the other symbols joined to the same terminal block are
+		//drawn (issue #2136)
+	static QString ELMT_TERMINAL_STRIP_DRAWINGS      = "terminal_strip_other_drawings";
 	static QString ELMT_FORMULA                      = "formula";
 	/**
 		Uuid of the project's element numbering scheme the element's
@@ -115,6 +118,7 @@ namespace QETInformation
 	static QString ELMT_MANUFACTURER_REF             = "manufacturer_reference";
 	static QString ELMT_MACHINE_MANUFACTURER_REF     = "machine_manufacturer_reference";
 	static QString ELMT_SUPPLIER                     = "supplier";
+	static QString ELMT_EAN                          = "ean";
 	static QString ELMT_QUANTITY                     = "quantity";
 	static QString ELMT_MODEL                        = "model";
 	static QString ELMT_DEVICE_TYPE                  = "device_type";

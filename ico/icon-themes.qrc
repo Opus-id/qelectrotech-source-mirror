@@ -42,6 +42,7 @@
         <file alias="themes/qet/scalable/selection-add.svg">qet/scalable/selection-add.svg</file>
         <file alias="themes/qet/scalable/selection-remove.svg">qet/scalable/selection-remove.svg</file>
         <file alias="themes/qet/scalable/selection-replace.svg">qet/scalable/selection-replace.svg</file>
+        <file alias="themes/qet/scalable/shield.svg">qet/scalable/shield.svg</file>
         <file alias="themes/qet/scalable/snap-to-grid.svg">qet/scalable/snap-to-grid.svg</file>
         <file alias="themes/qet/scalable/structure-box.svg">qet/scalable/structure-box.svg</file>
         <file alias="themes/qet/scalable/configure-shortcuts.svg">qet/pages/configure-shortcuts.svg</file>
@@ -2535,6 +2536,18 @@
         <file alias="themes/qet/24x24/send_backward.svg">themes/generated/traced-24/send_backward.svg</file>
         <file alias="themes/qet/24x24@2/send_backward.svg">themes/generated/traced-large-24/send_backward.svg</file>
         <file alias="themes/qet/scalable/send_backward.svg">qet/traced/large22/send_backward.svg</file>
+        <file alias="themes/qet/16x16/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/22x22/shield.svg">themes/generated/scalable-22/shield.svg</file>
+        <file alias="themes/qet/32x32/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/48x48/shield.svg">qet/scalable/shield.svg</file>
+        <file alias="themes/qet/64x64/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/128x128/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/16x16@2/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/22x22@2/shield.svg">themes/generated/scalable-22/shield.svg</file>
+        <file alias="themes/qet/32x32@2/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/48x48@2/shield.svg">qet/scalable/shield.svg</file>
+        <file alias="themes/qet/64x64@2/shield.svg">qet/scalable/16/shield.svg</file>
+        <file alias="themes/qet/128x128@2/shield.svg">qet/scalable/16/shield.svg</file>
         <file alias="themes/qet/16x16/simplifyrichtext.svg">qet/traced/16/simplifyrichtext.svg</file>
         <file alias="themes/qet/16x16@2/simplifyrichtext.svg">qet/traced/large16/simplifyrichtext.svg</file>
         <file alias="themes/qet/22x22/simplifyrichtext.svg">qet/traced/22/simplifyrichtext.svg</file>
@@ -3070,6 +3083,7 @@
         <file>themes/qet-dark/scalable/selection-add.svg</file>
         <file>themes/qet-dark/scalable/selection-remove.svg</file>
         <file>themes/qet-dark/scalable/selection-replace.svg</file>
+        <file>themes/qet-dark/scalable/shield.svg</file>
         <file>themes/qet-dark/scalable/snap-to-grid.svg</file>
         <file>themes/qet-dark/scalable/structure-box.svg</file>
         <file>themes/qet-dark/scalable/configure-shortcuts.svg</file>
@@ -3710,6 +3724,8 @@
         <file>themes/qet-dark/traced/large22/send_backward.svg</file>
         <file>themes/qet-dark/traced-large-24/send_backward.svg</file>
         <file>themes/qet-dark/traced-24/send_backward.svg</file>
+        <file>themes/qet-dark/scalable-16/shield.svg</file>
+        <file>themes/qet-dark/scalable-22/shield.svg</file>
         <file>themes/qet-dark/traced/16/simplifyrichtext.svg</file>
         <file>themes/qet-dark/traced/large16/simplifyrichtext.svg</file>
         <file>themes/qet-dark/traced/22/simplifyrichtext.svg</file>
@@ -6064,6 +6080,18 @@
         <file alias="themes/qet-dark/24x24/send_backward.svg">themes/qet-dark/traced-24/send_backward.svg</file>
         <file alias="themes/qet-dark/24x24@2/send_backward.svg">themes/qet-dark/traced-large-24/send_backward.svg</file>
         <file alias="themes/qet-dark/scalable/send_backward.svg">themes/qet-dark/traced/large22/send_backward.svg</file>
+        <file alias="themes/qet-dark/16x16/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/22x22/shield.svg">themes/qet-dark/scalable-22/shield.svg</file>
+        <file alias="themes/qet-dark/32x32/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/48x48/shield.svg">themes/qet-dark/scalable/shield.svg</file>
+        <file alias="themes/qet-dark/64x64/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/128x128/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/16x16@2/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/22x22@2/shield.svg">themes/qet-dark/scalable-22/shield.svg</file>
+        <file alias="themes/qet-dark/32x32@2/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/48x48@2/shield.svg">themes/qet-dark/scalable/shield.svg</file>
+        <file alias="themes/qet-dark/64x64@2/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
+        <file alias="themes/qet-dark/128x128@2/shield.svg">themes/qet-dark/scalable-16/shield.svg</file>
         <file alias="themes/qet-dark/16x16/simplifyrichtext.svg">themes/qet-dark/traced/16/simplifyrichtext.svg</file>
         <file alias="themes/qet-dark/16x16@2/simplifyrichtext.svg">themes/qet-dark/traced/large16/simplifyrichtext.svg</file>
         <file alias="themes/qet-dark/22x22/simplifyrichtext.svg">themes/qet-dark/traced/22/simplifyrichtext.svg</file>

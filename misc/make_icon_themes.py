@@ -205,6 +205,7 @@ SVGS = [
     "qet/scalable/selection-add.svg",
     "qet/scalable/selection-remove.svg",
     "qet/scalable/selection-replace.svg",
+    "qet/scalable/shield.svg",
     "qet/scalable/snap-to-grid.svg",
     "qet/scalable/structure-box.svg",
 ]

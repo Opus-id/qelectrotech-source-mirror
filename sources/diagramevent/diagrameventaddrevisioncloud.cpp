@@ -78,16 +78,20 @@ void DiagramEventAddRevisionCloud::styleCloud(QetShapeItem *shape) const
 }
 
 /**
-	@brief DiagramEventAddRevisionCloud::keepShape
-	A review note asks for its comment at once: cancelled, no note.
+	@brief DiagramEventAddRevisionCloud::shapeDrawn
+	A review note asks for its comment at once.
+	@return the undo step of the cloud, or null for a note whose comment was
+	cancelled: no note then.
 */
-bool DiagramEventAddRevisionCloud::keepShape(QetShapeItem *shape)
+QUndoCommand *DiagramEventAddRevisionCloud::shapeDrawn(QetShapeItem *shape)
 {
 	auto cloud = qobject_cast<RevisionCloudItem *>(shape);
-	if (!cloud || cloud->kind() != RevisionCloudItem::Review)
-		return true;
-	const auto views = m_diagram->views();
-	return askComment(cloud, views.isEmpty() ? nullptr : views.first());
+	if (cloud && cloud->kind() == RevisionCloudItem::Review) {
+		const auto views = m_diagram->views();
+		if (!askComment(cloud, views.isEmpty() ? nullptr : views.first()))
+			return nullptr;
+	}
+	return DiagramEventAddShape::shapeDrawn(shape);
 }
 
 bool DiagramEventAddRevisionCloud::askComment(RevisionCloudItem *note, QWidget *parent)
@@ -168,9 +172,8 @@ void DiagramEventAddRevisionCloud::mouseDoubleClickEvent(QGraphicsSceneMouseEven
 	m_shape_item = nullptr;
 	if (shape->pointsCount() >= 3) {
 		shape->setClosed(true);
-		shapeDrawn(shape);
-		if (keepShape(shape)) {
-			m_diagram->undoStack().push(new AddGraphicsObjectCommand(shape, m_diagram));
+		if (QUndoCommand *step = shapeDrawn(shape)) {
+			m_diagram->undoStack().push(step);
 			shape = nullptr;
 		}
 	}

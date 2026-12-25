@@ -340,6 +340,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/conductordashpattern.h
   ${QET_DIR}/sources/conductorprofile.cpp
   ${QET_DIR}/sources/conductorprofile.h
+  ${QET_DIR}/sources/wireroute.cpp
+  ${QET_DIR}/sources/wireroute.h
   ${QET_DIR}/sources/conductorproperties.cpp
   ${QET_DIR}/sources/conductorproperties.h
   ${QET_DIR}/sources/pipediameter.h
@@ -428,6 +430,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagram.h
   ${QET_DIR}/sources/copyfragment.cpp
   ${QET_DIR}/sources/copyfragment.h
+  ${QET_DIR}/sources/cutpaste.cpp
+  ${QET_DIR}/sources/cutpaste.h
   ${QET_DIR}/sources/diagramposition.cpp
   ${QET_DIR}/sources/diagramposition.h
   ${QET_DIR}/sources/diagramview.cpp
@@ -561,6 +565,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/projectorigin.h
   ${QET_DIR}/sources/devicebyid.cpp
   ${QET_DIR}/sources/devicebyid.h
+  ${QET_DIR}/sources/waitingcontacts.cpp
+  ${QET_DIR}/sources/waitingcontacts.h
 
   ${QET_DIR}/sources/autoNum/assignvariables.cpp
   ${QET_DIR}/sources/autoNum/assignvariables.h
@@ -694,6 +700,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagramevent/diagrameventaddstructurebox.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddrevisioncloud.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddrevisioncloud.h
+  ${QET_DIR}/sources/diagramevent/diagrameventaddshield.cpp
+  ${QET_DIR}/sources/diagramevent/diagrameventaddshield.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddtext.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventaddtext.h
   ${QET_DIR}/sources/diagramevent/diagrameventinterface.cpp
@@ -1082,6 +1090,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/TerminalStrip/ui/freeterminaleditor.h
   ${QET_DIR}/sources/TerminalStrip/ui/freeterminalmodel.cpp
   ${QET_DIR}/sources/TerminalStrip/ui/freeterminalmodel.h
+  ${QET_DIR}/sources/TerminalStrip/ui/jointerminaldialog.cpp
+  ${QET_DIR}/sources/TerminalStrip/ui/jointerminaldialog.h
   ${QET_DIR}/sources/TerminalStrip/ui/terminalstripcreatordialog.cpp
   ${QET_DIR}/sources/TerminalStrip/ui/terminalstripcreatordialog.h
   ${QET_DIR}/sources/TerminalStrip/ui/terminalstripeditor.cpp
@@ -1320,6 +1330,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/plcchanneldialog.h
   ${QET_DIR}/sources/projectcheck/designationside.cpp
   ${QET_DIR}/sources/projectcheck/designationside.h
+  ${QET_DIR}/sources/projectcheck/livecheck.cpp
+  ${QET_DIR}/sources/projectcheck/livecheck.h
   ${QET_DIR}/sources/projectcheck/openwireends.cpp
   ${QET_DIR}/sources/projectcheck/openwireends.h
   ${QET_DIR}/sources/projectcheck/terminalbranches.cpp
@@ -1408,6 +1420,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/dissolvereportlinkscommand.h
   ${QET_DIR}/sources/undocommand/itemmodelcommand.cpp
   ${QET_DIR}/sources/undocommand/itemmodelcommand.h
+  ${QET_DIR}/sources/undocommand/keepwireroutescommand.cpp
+  ${QET_DIR}/sources/undocommand/keepwireroutescommand.h
   ${QET_DIR}/sources/undocommand/linkelementcommand.cpp
   ${QET_DIR}/sources/undocommand/linkelementcommand.h
   ${QET_DIR}/sources/undocommand/reportstarcommand.cpp
@@ -1452,6 +1466,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/promoteshapecommand.h
   ${QET_DIR}/sources/undocommand/rotatetextscommand.cpp
   ${QET_DIR}/sources/undocommand/rotatetextscommand.h
+  ${QET_DIR}/sources/undocommand/movedroutes.cpp
+  ${QET_DIR}/sources/undocommand/movedroutes.h
   ${QET_DIR}/sources/undocommand/movegraphicsitemcommand.cpp
   ${QET_DIR}/sources/undocommand/movegraphicsitemcommand.h
 
@@ -1548,6 +1564,14 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/bridge/bridgepart.h
   ${QET_DIR}/sources/bridge/bridgeundocommands.cpp
   ${QET_DIR}/sources/bridge/bridgeundocommands.h
+
+  ${QET_DIR}/sources/ui/shieldpropertieswidget.cpp
+  ${QET_DIR}/sources/ui/shieldpropertieswidget.h
+
+  ${QET_DIR}/sources/shield/shieldconnection.cpp
+  ${QET_DIR}/sources/shield/shieldconnection.h
+  ${QET_DIR}/sources/shield/shieldshapeitem.cpp
+  ${QET_DIR}/sources/shield/shieldshapeitem.h
 
   ${QET_DIR}/sources/cable/addcablecommand.cpp
   ${QET_DIR}/sources/cable/addcablecommand.h

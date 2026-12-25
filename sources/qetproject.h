@@ -67,6 +67,7 @@
 #include <memory>
 #include <optional>
 
+class WaitingContacts;
 class Diagram;
 class Element;
 class ReportElement;
@@ -339,6 +340,8 @@ class QETProject : public QObject
 			QUuid scheme;   ///< the element numbering scheme it follows
 			autonum::sequentialNumbers sequence;
 			bool numbered = false; ///< neither a slave nor a report
+				/// The label is the ID of the device a contact waits for
+			bool waits = false;
 		};
 		QList<SymbolNumbering> symbolNumbering() const;
 
@@ -393,6 +396,8 @@ class QETProject : public QObject
 		void setPlantAndLocationInherited(bool inherited);
 		bool keepsWireShapes() const;
 		void setKeepsWireShapes(bool keep);
+		bool keepsWireRoutes() const;
+		void setKeepsWireRoutes(bool keep);
 			/// What the label field of a symbol shows: its label only, or
 			/// its IEC 81346 reference designation, short or full
 		enum class DesignationDisplay {Label, Short, Full};
@@ -473,6 +478,8 @@ class QETProject : public QObject
 		void setDesignationDisplay(DesignationDisplay display);
 		bool followDeviceTypes() const;
 		void setFollowDeviceTypes(bool follow);
+		bool contactsFollowId() const;
+		void setContactsFollowId(bool follow);
 		const ProjectLanguages &languages() const {return m_languages;}
 		void setLanguages(const ProjectLanguages &languages);
 		const PotentialTypes &potentialTypes() const {return m_potential_types;}
@@ -520,6 +527,9 @@ class QETProject : public QObject
 		void removeDeviceType(const QString &name);
 		bool chainedReports() const;
 		void setChainedReports(bool enable);
+			/// The last cut, until it is pasted or undone (CutPaste)
+		QUuid pendingCut() const {return m_pending_cut;}
+		void setPendingCut(const QUuid &cut) {m_pending_cut = cut;}
 		bool hasChainedReportsAttribute() const;
 			/// What two folio reports must share to be chained together
 			/// (reportMatchKey()): the label each of them carries, or the
@@ -553,6 +563,9 @@ class QETProject : public QObject
 		void refreshReportTexts();
 		bool terminalLabelSplit() const;
 		void setTerminalLabelSplit(bool split);
+		bool terminalsNumberOnly() const;
+		void setTerminalsNumberOnly(bool number_only);
+		bool terminalNameHidden() const;
 		WiringRules::Settings wiringRules() const;
 		WiringRules::Settings projectWiringRules() const;
 		void setWiringRules(const WiringRules::Settings &rules);
@@ -668,10 +681,15 @@ class QETProject : public QObject
 		void projectInformationsChanged(QETProject *);
 			/// The revision list changed (setRevisions())
 		void revisionsChanged();
+			/// contactsFollowId() changed
+		void contactsFollowIdChanged();
 		void diagramAdded(QETProject *, Diagram *);
 		void diagramRemoved(QETProject *, Diagram *);
 		void projectModified(QETProject *, bool);
 		void undoStackIndexChanged(int index);
+			/// A setting of the project was stored, or one of the
+			/// application its checks go by was changed
+		void settingsChanged();
 		void projectDiagramsOrderChanged(QETProject *, int, int);
 		void diagramUsedTemplate(TitleBlockTemplatesCollection *, const QString &);
 		void readOnlyChanged(QETProject *, bool);
@@ -696,6 +714,9 @@ class QETProject : public QObject
 			/// The definition marks of this project are drawn
 			/// another way from now on
 		void definitionMarkStyleChanged();
+			/// The terminals show their label another way from now on
+			/// (terminalLabelSplit(), terminalsNumberOnly())
+		void terminalLabellingChanged();
 		void conductorAutoNumChanged();
 			/// A cable joined or left this project. Views over the
 			/// cables -- the cable list table -- listen to both to work
@@ -763,8 +784,10 @@ class QETProject : public QObject
 		void readContactDirectionXml(QDomDocument &xml_project);
 		void readPlantLocationXml(QDomDocument &xml_project);
 		void readWireShapesXml(QDomDocument &xml_project);
+		void readWireRoutesXml(QDomDocument &xml_project);
 		void readDesignationDisplayXml(QDomDocument &xml_project);
 		void readDeviceTypeRulesXml(QDomDocument &xml_project);
+		void readContactIdsXml(QDomDocument &xml_project);
 		void readLanguagesXml(QDomDocument &xml_project);
 		void readPotentialTypesXml(QDomDocument &xml_project);
 		void readRevisionsXml(QDomDocument &xml_project);
@@ -795,8 +818,10 @@ class QETProject : public QObject
 		void writeContactDirectionXml(QDomElement &);
 		void writePlantLocationXml(QDomElement &);
 		void writeWireShapesXml(QDomElement &);
+		void writeWireRoutesXml(QDomElement &);
 		void writeDesignationDisplayXml(QDomElement &);
 		void writeDeviceTypeRulesXml(QDomElement &);
+		void writeContactIdsXml(QDomElement &);
 		void writeLanguagesXml(QDomElement &);
 		void writePotentialTypesXml(QDomElement &);
 		void writeRevisionsXml(QDomElement &);
@@ -837,9 +862,7 @@ class QETProject : public QObject
 		QetzReader m_container;
 			/// File path this project is saved to
 		QString m_file_path;
-			/// Current state of the project; a new project, made without a
-			/// file, is Ok (else a value left in memory, which may say that
-			/// its XML is being read)
+			/// Current state of the project
 		ProjectState m_state = Ok;
 			/// Diagrams carried by the project
 		QList<Diagram *> m_diagrams_list;
@@ -958,12 +981,19 @@ class QETProject : public QObject
 			/// Wires routed automatically are saved with their path, see
 			/// keepsWireShapes()
 		bool m_keep_wire_shapes = false;
+			/// Whether a wire someone shaped keeps its corners when one of
+			/// its symbols moves, see keepsWireRoutes()
+		bool m_keep_wire_routes = false;
 			/// What the label field of a symbol shows (the label only for
 			/// a project saved without it), see designationDisplay()
 		DesignationDisplay m_designation_display = DesignationDisplay::Label;
 			/// Placing and linking follow the device types, see
 			/// followDeviceTypes()
 		bool m_follow_device_types = false;
+			/// Contacts keep the ID of a device not drawn yet, see
+			/// contactsFollowId()
+		bool m_contacts_follow_id = false;
+		WaitingContacts *m_waiting_contacts = nullptr;
 			/// The texts in other languages, see ProjectLanguages
 		ProjectLanguages m_languages;
 			/// The potential types and whether conductors are drawn from them
@@ -997,6 +1027,10 @@ class QETProject : public QObject
 			/// terminal number ("1") each in their own text field (off for
 			/// a project saved without it), see terminalLabelSplit()
 		bool m_terminal_label_split = false;
+			/// Terminals which have no "Show name" choice of their own
+			/// draw their number only (off for a project saved without
+			/// it), see terminalsNumberOnly()
+		bool m_terminals_number_only = false;
 		WiringRules::Settings m_wiring_rules;
 	bool m_terminal_strip_labels = false;
 	bool m_terminal_strip_bridges = false;
@@ -1016,6 +1050,7 @@ class QETProject : public QObject
 		QetDbFile::OutsideEdit m_outside_edit = QetDbFile::OutsideEdit::Refuse;
 		int m_next_backup_slot = 0;
 		QUuid m_uuid = QUuid::createUuid();
+		QUuid m_pending_cut;	///< see pendingCut()
 		QHash<QString, int> m_derived_uuid_keys;
 		QSet<QUuid> m_saved_item_uuids;
 			/// While opening: per uuid carried by several symbols, the copy

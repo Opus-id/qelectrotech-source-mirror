@@ -145,11 +145,13 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 					QStringLiteral("diagrameditor.terminal_strip_bridges"),
 					QStringLiteral("diagrameditor.bridges_join_potential"),
 					QStringLiteral("diagrameditor.terminals_join_by_label"),
+					QStringLiteral("diagrameditor.join_terminal"),
 					QStringLiteral("diagrameditor.terminal_numbering"),
 					QStringLiteral("diagrameditor.terminal_strip_dialog"),
 					QStringLiteral("diagrameditor.terminal_strip_plugin")};
 		case Cables:
 			return {QStringLiteral("diagrameditor.add_cable"),
+					QStringLiteral("diagrameditor.add_shield"),
 					QStringLiteral("export_cable_list"),
 					QStringLiteral("cable_numbering"),
 					QStringLiteral("add_cable_list")};
@@ -226,6 +228,7 @@ QStringList PidInterfaceProfile::checksOf(Family family)
 		case TerminalStrips:
 			return {QStringLiteral("TerminalBranches"),
 					QStringLiteral("LooseTerminals"),
+					QStringLiteral("ClampingPoints"),
 					QStringLiteral("unwired_skip_strip_terminals")};
 		case Cables:
 			return {QStringLiteral("WireInTwoCables"),
@@ -234,11 +237,13 @@ QStringList PidInterfaceProfile::checksOf(Family family)
 		case Devices:
 			return {QStringLiteral("DeviceTypes"),
 					QStringLiteral("UnlabelledDevices"),
-					QStringLiteral("PlcChannels")};
+					QStringLiteral("PlcChannels"),
+					QStringLiteral("PlcAddressTwice")};
 		case Wires:
 			return {QStringLiteral("PotentialTypes"),
 					QStringLiteral("OpenWireEnds"),
 					QStringLiteral("WiresPerTerminal"),
+					QStringLiteral("SeveralNumbers"),
 					QStringLiteral("ControlCircuit"),
 					QStringLiteral("WireProtection"),
 					QStringLiteral("ResidualCurrent"),
