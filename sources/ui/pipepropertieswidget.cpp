@@ -113,10 +113,10 @@ QList<PidValueList::Entry> codeEntries(const QList<PidCodification::Entry> &entr
 	return offered;
 }
 
-	/// "Nothing", then the sizes written as @p texts
+	/// DiameterList::noSize(), then the sizes written as @p texts
 QList<PidValueList::Entry> sizeEntries(const QStringList &texts)
 {
-	QList<PidValueList::Entry> offered{{QString(), QVariant(), QIcon(), QString()}};
+	QList<PidValueList::Entry> offered{{DiameterList::noSize(), QString(), QIcon(), QString()}};
 	for (const QString &text : texts) {
 		offered << PidValueList::Entry{text, QVariant(), QIcon(), QString()};
 	}

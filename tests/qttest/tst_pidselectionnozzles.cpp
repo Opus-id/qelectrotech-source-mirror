@@ -331,7 +331,7 @@ class tst_pidselectionnozzles : public QObject
 			QVERIFY(inlet->isEnabled());
 			QCOMPARE(inlet->lineEdit()->text(), QString());
 			QVERIFY(!inlet->lineEdit()->placeholderText().isEmpty());
-			QCOMPARE(lines(inlet).mid(0, 4), QStringList({"DN 50", "DN 80", "-", ""}));
+			QCOMPARE(lines(inlet).mid(0, 4), QStringList({"DN 50", "DN 80", "-", "(None)"}));
 			const int before = stack().index();
 			leave(inlet);
 			type(inlet, QString());
@@ -353,11 +353,13 @@ class tst_pidselectionnozzles : public QObject
 			QVERIFY(!section.message().isEmpty());
 			QCOMPARE(section.sizeFor("N2")->lineEdit()->text(), QStringLiteral("DN 100"));
 
-				// "Nothing", picked where they differ: none has a size
+				// "(None)", picked where they differ: none has a size, and the
+				// word is not left in the field
 			inlet->setCurrentIndex(3);
 			emit inlet->activated(3);
 			QCOMPARE(stack().index(), before + 2);
 			QVERIFY(!size(a, "N1").isSet() && !size(b, "N1").isSet());
+			QVERIFY(inlet->lineEdit()->text().isEmpty());
 			QCoreApplication::processEvents();
 			QVERIFY(section.message().isEmpty());
 

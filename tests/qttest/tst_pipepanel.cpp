@@ -1521,8 +1521,8 @@ class tst_pipepanel : public QObject
 			QCOMPARE(lines(list("fluid")), QStringList({"SL1 – Sludge", "A01 – Air", "-", none, "W01 – Raw water"}));
 			QCOMPARE(lines(list("material")), QStringList({"M02", "M03", "-", none, "M01"}));
 			QCOMPARE(lines(list("jacket_material")), lines(list("material")));
-			QCOMPARE(lines(list("diameter_list")), QStringList({"DN 80", "DN 100", "-", "", "DN 50", "DN 150"}));
-			QCOMPARE(lines(list("jacket_size_list")), QStringList({"DN 100", "DN 150", "-", "", "DN 50", "DN 80"}));
+			QCOMPARE(lines(list("diameter_list")), QStringList({"DN 80", "DN 100", "-", none, "DN 50", "DN 150"}));
+			QCOMPARE(lines(list("jacket_size_list")), QStringList({"DN 100", "DN 150", "-", none, "DN 50", "DN 80"}));
 			for (const char *name : {"line_kind", "status", "insulation_kind"}) {
 				QCOMPARE(list(name)->currentIndex(), -1);
 				QCOMPARE(list(name)->placeholderText(), QStringLiteral("(several values)"));
@@ -1541,6 +1541,26 @@ class tst_pipepanel : public QObject
 			}
 			QCOMPARE(stack.index(), steps);
 
+				// "(None)", picked where the sizes differ: neither has a size
+				// any more, in one step, and the word is not left in the field
+			for (const char *name : {"diameter_list", "jacket_size_list"})
+			{
+				list(name)->setCurrentIndex(3);
+				emit list(name)->activated(3);
+				QCOMPARE(stack.index(), steps + 1);
+				for (const Conductor *pipe : {a, b}) {
+					const PipeProperties p = pipe->properties().m_pipe;
+					const bool jacket = QLatin1String(name) == QLatin1String("jacket_size_list");
+					QVERIFY(!(jacket ? p.jacket_nominal : p.nominal).isSet());
+					QVERIFY((jacket ? p.nominal : p.jacket_nominal).isSet());
+				}
+				QVERIFY(list(name)->lineEdit()->text().isEmpty());
+				QVERIFY(list(name)->lineEdit()->placeholderText().isEmpty());
+				stack.undo();
+				QCOMPARE(b->properties().m_pipe.nominal, PipeDiameter::nominal(80));
+				QCOMPARE(b->properties().m_pipe.jacket_nominal, PipeDiameter::nominal(100));
+			}
+
 				// The first line, picked: given to both, and the list as it is
 			list("fluid")->setCurrentIndex(0);
 			emit list("fluid")->activated(0);
@@ -1557,6 +1577,14 @@ class tst_pipepanel : public QObject
 			list("fluid")->setCurrentIndex(0);
 			emit list("fluid")->activated(0);
 			QCOMPARE(b->properties().m_pipe.fluid, QStringLiteral("Something else"));
+
+				// The size they share, emptied by hand: both, in one step
+			give(a, [](PipeProperties &p) { p.nominal = PipeDiameter::nominal(80); });
+			const int before = stack.index();
+			QCOMPARE(list("diameter_list")->currentText(), QStringLiteral("DN 80"));
+			type(list("diameter_list")->lineEdit(), QString());
+			QCOMPARE(stack.index(), before + 1);
+			QVERIFY(!a->properties().m_pipe.nominal.isSet() && !b->properties().m_pipe.nominal.isSet());
 
 				// The section "Line" of a symbol offers them alike
 			PipePropertiesWidget line({a, b}, PipePropertiesWidget::Fields::Line);

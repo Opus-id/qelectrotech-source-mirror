@@ -263,10 +263,10 @@ void PidSelectionNozzlesWidget::buildRows(const QStringList &names, NozzleLinks 
 			}
 		});
 			//Picked in the list, the first line of which is no size
-		connect(row.size, &QComboBox::activated, this, [this, name](int index) {
+		connect(row.size, &QComboBox::activated, this, [this, name]() {
 			if (const Row *picked = rowOf(name)) {
 				Given &value = m_given[name];
-				value.size = picked->size->itemText(index);
+				value.size = picked->size->lineEdit()->text();
 				value.size_first = false;
 				given();
 			}
@@ -651,10 +651,10 @@ void PidSelectionNozzlesWidget::showRows()
 		}
 		row.mark->setEnabled(leads(NozzleLink::Mark));
 
-			//"Nothing", then the sizes the connections of them all take
+			//No size, then the sizes the connections of them all take
 		entries.clear();
 		present.clear();
-		entries << PidValueList::Entry{};
+		entries << PidValueList::Entry{DiameterList::noSize(), QVariant(), QIcon(), QString()};
 		for (const PipeDiameter &size : all_sizes)
 		{
 			const bool taken = std::all_of(connections.cbegin(), connections.cend(), [&size](int type) {
@@ -666,7 +666,7 @@ void PidSelectionNozzlesWidget::showRows()
 			}
 		}
 		for (int i = 0 ; i < entries.size() ; ++i) {
-			if (sizes.contains(entries.at(i).text)) {
+			if (sizes.contains(i ? entries.at(i).text : QString())) {
 				present.insert(i);
 			}
 		}

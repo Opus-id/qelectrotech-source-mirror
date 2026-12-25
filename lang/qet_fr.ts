@@ -9644,6 +9644,14 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
     </message>
 </context>
 <context>
+    <name>DiameterList</name>
+    <message>
+        <source>(None)</source>
+        <comment>no size, in a list of sizes</comment>
+        <translation>(Aucun)</translation>
+    </message>
+</context>
+<context>
     <name>ElementCommentWidget</name>
     <message>
         <location filename="../sources/ui/elementcommentwidget.cpp" line="38"/>

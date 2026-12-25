@@ -4419,7 +4419,8 @@ class tst_nozzlediameter : public QObject
 				// no DN, then the preferred values (a project without
 				// outside diameters offers none)
 			QCOMPARE(list->count(), PipeProperties::preferredDiameters().size() + 1);
-			QVERIFY(list->itemText(0).isEmpty());
+			QCOMPARE(list->itemText(0), QStringLiteral("(None)"));
+			QVERIFY(n1->text().isEmpty());
 
 				// picked in the list
 			const int index = list->findText(QStringLiteral("DN 150"));
@@ -4427,6 +4428,13 @@ class tst_nozzlediameter : public QObject
 			list->setCurrentIndex(index);
 			emit list->activated(index);
 			QCOMPARE(tank->nozzleDiameters().value(QStringLiteral("N1")), PipeDiameter::nominal(150));
+
+				// "(None)": no size, and the word is not left in the field
+			list->setCurrentIndex(0);
+			emit list->activated(0);
+			QVERIFY(tank->nozzleDiameters().isEmpty());
+			QVERIFY(n1->text().isEmpty());
+			QVERIFY(tab.message().isEmpty());
 
 				// a DN out of the lists of the project: the nearest one, and
 				// said; no completion turns 12 into 125 either

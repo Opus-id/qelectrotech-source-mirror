@@ -23,6 +23,7 @@
 #include "../pipeproperties.h"
 
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QLineEdit>
 #include <QRegularExpression>
 #include <QRegularExpressionValidator>
@@ -59,8 +60,20 @@ inline QString threadNominalText(const PipeDiameter &diameter, const QLocale &lo
 }
 
 /**
+	@brief noSize
+	@return the line of a list of sizes which empties its field: a word, an
+	empty line not being seen among the sizes, above all with several items
+	whose sizes differ (step 5l-1e). Picked, it is never left written in the
+	field, see setUp().
+*/
+inline QString noSize()
+{
+	return QCoreApplication::translate("DiameterList", "(None)", "no size, in a list of sizes");
+}
+
+/**
 	@brief fillTexts
-	Offer in @p list "nothing", then the sizes written as @p texts, keeping
+	Offer in @p list noSize(), then the sizes written as @p texts, keeping
 	the text shown
 */
 inline void fillTexts(QComboBox *list, const QStringList &texts)
@@ -68,7 +81,7 @@ inline void fillTexts(QComboBox *list, const QStringList &texts)
 	const QSignalBlocker blocker(list);
 	const QString text = list->lineEdit() ? list->lineEdit()->text() : QString();
 	list->clear();
-	list->addItem(QString());
+	list->addItem(noSize());
 	list->addItems(texts);
 	if (list->lineEdit()) {
 		list->lineEdit()->setText(text);
@@ -77,7 +90,7 @@ inline void fillTexts(QComboBox *list, const QStringList &texts)
 
 /**
 	@brief fill
-	Offer in @p list "nothing", then @p diameters, keeping the text shown; a
+	Offer in @p list noSize(), then @p diameters, keeping the text shown; a
 	thread tells its DN in its tool tip
 */
 inline void fill(QComboBox *list, const QList<PipeDiameter> &diameters,
@@ -92,7 +105,7 @@ inline void fill(QComboBox *list, const QList<PipeDiameter> &diameters,
 	for (int i = 0 ; i < diameters.size() ; ++i) {
 		const QString tip = threadNominalText(diameters.at(i), locale);
 		if (!tip.isEmpty()) {
-				//After the first line, "nothing"
+				//After the first line, noSize()
 			list->setItemData(i + 1, tip, Qt::ToolTipRole);
 		}
 	}
@@ -116,6 +129,14 @@ inline void setUp(QComboBox *list, const QList<PipeDiameter> &diameters = isoSiz
 		//Otherwise 12 typed becomes 125 when the field is left
 	list->setCompleter(nullptr);
 	fill(list, diameters, locale);
+		//No size picked: the field is empty, before anyone reads it (the slots
+		//are called in the order they were connected)
+	QObject::connect(list, &QComboBox::activated, list, [list](int index) {
+		if (list->itemText(index) == noSize()) {
+			const QSignalBlocker blocker(list->lineEdit());
+			list->lineEdit()->setText(QString());
+		}
+	});
 		//A DN or an outside diameter, or several DN a project says equal
 		//("DN 60/65"); or a thread, inches with a fraction
 	list->setValidator(new QRegularExpressionValidator(
