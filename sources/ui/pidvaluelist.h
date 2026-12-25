@@ -46,6 +46,13 @@ namespace PidValueList {
 		/// What a field says in grey when the items differ
 	QString severalValues();
 
+		/// Make @p list, in which one may type too, offer @p entries as
+		/// fill() does, without any signal: its line on the one they share,
+		/// on none when they differ. Its placeholder, its tool tip and
+		/// whether it is enabled are left to the caller, who shows the text
+		/// after.
+	void offer(QComboBox *list, const QList<Entry> &entries, const QSet<int> &present, bool mixed);
+
 		/// Fill @p list, without any signal, with @p entries, of which the
 		/// items have those of index @p present; @p mixed: they differ, though
 		/// one of their values only may be offered. @p tool_tip is that of the

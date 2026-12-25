@@ -1244,6 +1244,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/pidselectionoptionswidget.h
   ${QET_DIR}/sources/ui/pidselectiontagwidget.cpp
   ${QET_DIR}/sources/ui/pidselectiontagwidget.h
+  ${QET_DIR}/sources/ui/pidselectionnozzleswidget.cpp
+  ${QET_DIR}/sources/ui/pidselectionnozzleswidget.h
   ${QET_DIR}/sources/ui/pidselectionwidget.cpp
   ${QET_DIR}/sources/ui/pidselectionwidget.h
   ${QET_DIR}/sources/ui/pipepropertieswidget.cpp

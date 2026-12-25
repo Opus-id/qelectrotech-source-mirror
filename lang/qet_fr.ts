@@ -24235,6 +24235,17 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
 </context>
 <context>
+    <name>PidSelectionNozzlesWidget</name>
+    <message>
+        <source>The size of a side of a reducer is given with this reducer selected alone.</source>
+        <translation>La taille d&apos;un côté d&apos;une réduction se donne en sélectionnant cette réduction seule.</translation>
+    </message>
+    <message>
+        <source>Change the nozzles of the selected symbols</source>
+        <translation>Modifier les piquages des symboles sélectionnés</translation>
+    </message>
+</context>
+<context>
     <name>PidValueList</name>
     <message>
         <source>(several values)</source>

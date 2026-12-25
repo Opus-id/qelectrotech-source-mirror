@@ -145,6 +145,43 @@ class ElementNozzlesWidget : public AbstractElementPropertiesEditorWidget
 			/// the other ("chain-linked" of the theme) if @p linked, else
 			/// pulled apart ("chain-broken")
 		static QIcon linkIcon(bool linked);
+
+			//What the section of several symbols has in common with this one
+			//(PidSelectionNozzlesWidget, step 5l-1e)
+
+			/// The named nozzles of @p element by name, N10 after N9
+		static QList<Terminal *> nozzlesByName(const Element *element);
+			/// @p element has the link @p which: two named nozzles or more,
+			/// and of the size two or more with a size of their own, but on a
+			/// reducer
+		static bool hasLink(const Element *element, NozzleLink which);
+			/// The nozzles of @p element have one connection, one drawing,
+			/// those with a size of their own one size, as @p which says
+		static bool alike(const Element *element, NozzleLink which);
+			/// What stands before the lists of @p nozzle, and its tool tip in
+			/// @p tip: its name, or its side of a reducer
+		static QString labelOf(const Terminal *nozzle, QString *tip = nullptr);
+			/// The choices of the drawing of a connection, by their names
+		static QList<QPair<QString, PipeConnection::MarkChoice>> markChoices();
+		static QString markToolTip();
+			/// Why the size of a nozzle which follows its pipe is greyed
+		static QString followsToolTip();
+			/// The header of the column of @p which, with its link written in
+			/// @p link when @p with_link, else nullptr there
+		static QWidget *newHeader(NozzleLink which, bool with_link, QToolButton **link, QWidget *parent);
+			/// The sizes of the project a nozzle of @p connection takes
+		static QList<PipeDiameter> sizesOf(PipeConnection::Type connection, const PidCodification &codes);
+			/// Read @p typed as the size of a nozzle of @p connection, in
+			/// @p size: one of the lists of the project, or the nearest one.
+			/// @return false when it is refused; @p message says why, or
+			/// what it became, empty when nothing is to be said.
+		static bool readSize(const QString &typed, PipeConnection::Type connection,
+							 const PidCodification &codes, PipeDiameter *size, QString *message);
+			/// The size @p diameter of a nozzle given @p connection: itself
+			/// when the connection takes it, else the only size the materials
+			/// of the project join to it, else none; @p message says it
+		static PipeDiameter sizeIn(PipeConnection::Type connection, const PipeDiameter &diameter,
+								   const PidCodification &codes, QString *message);
 			/// What asks which size goes with another when a line is given
 			/// the size of a reducer (PipePropertiesWidget::setChooser()), a
 			/// list in a dialog unless a test says otherwise
@@ -191,11 +228,6 @@ class ElementNozzlesWidget : public AbstractElementPropertiesEditorWidget
 			/// others when their box is checked; nullptr if none
 		const Field *firstSized() const;
 		bool isFirstSized(const Field &field) const;
-			/// The nozzles of the element have one connection, one drawing;
-			/// those with a size of their own have one size
-		bool allSameConnection() const;
-		bool allSameMark() const;
-		bool allSameSize() const;
 			/// Give the others the connection, the drawing, the size of the
 			/// first nozzle, in the lists
 		void copyConnectionOfFirst();
@@ -206,11 +238,10 @@ class ElementNozzlesWidget : public AbstractElementPropertiesEditorWidget
 			/// Each link linked when the nozzles are alike and the user did
 			/// not undo it
 		void showLinks();
-			/// The header @p text of the column @p column, with the link
-			/// @p link beside it if @p tip is not empty: the link, else
+			/// The header of the column @p column, with the link @p link
+			/// beside it if the element has it (hasLink()): the link, else
 			/// nullptr
-		QToolButton *addHeader(int column, const QString &text, NozzleLink link,
-							   const QString &tip);
+		QToolButton *addHeader(int column, NozzleLink link);
 			/// Grey the lists the first nozzle fills
 		void updateLinkedFields();
 			/// The sides of a reducer which @p diameters give a size of

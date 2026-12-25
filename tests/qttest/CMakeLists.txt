@@ -1374,6 +1374,9 @@ qet_add_app_test(tst_pidselectiontag tst_pidselectiontag.cpp)
 # The properties of several P&ID symbols at once (5l-1e): the P&ID tab before
 # the information, the type, the options and the status of works of a selection.
 qet_add_app_test(tst_pidselection tst_pidselection.cpp)
+# The nozzles of several P&ID symbols at once (5l-1e): the lines they share,
+# the links and the rules of the section of one symbol, one undo step.
+qet_add_app_test(tst_pidselectionnozzles tst_pidselectionnozzles.cpp)
 # P&ID tags held twice in a project (9h): compared by their fields in the
 # whole project, folios not built included; the veil, the tool tip, "Give the
 # next number", and the duplicate list of upstream.

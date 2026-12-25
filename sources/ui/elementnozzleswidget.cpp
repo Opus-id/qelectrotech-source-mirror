@@ -50,13 +50,19 @@ bool linked(const QToolButton *link)
 {
 	return link && link->isChecked();
 }
+}
 
-	/// The named nozzles of @p element by name, N10 after N9: its terminals
-	/// come in the order of their place in its symbol, from the top then
-	/// from the left
-QList<Terminal *> nozzlesByName(const Element *element)
+/**
+	@brief ElementNozzlesWidget::nozzlesByName
+	See the declaration. The terminals of an element come in the order of
+	their place in its symbol, from the top then from the left.
+*/
+QList<Terminal *> ElementNozzlesWidget::nozzlesByName(const Element *element)
 {
 	QList<Terminal *> nozzles;
+	if (!element) {
+		return nozzles;
+	}
 	for (Terminal *terminal : element->terminals()) {
 		if (terminal->medium() == TerminalData::Pipe && !terminal->baseName().isEmpty()) {
 			nozzles << terminal;
@@ -67,6 +73,223 @@ QList<Terminal *> nozzlesByName(const Element *element)
 	});
 	return nozzles;
 }
+
+/**
+	@brief ElementNozzlesWidget::hasLink
+	See the declaration. A valve, a tee have no link of the size: their
+	nozzles have the size of the line; the two sides of a reducer differ by
+	nature.
+*/
+bool ElementNozzlesWidget::hasLink(const Element *element, NozzleLink which)
+{
+	const QList<Terminal *> named = nozzlesByName(element);
+	if (which != NozzleLink::Size) {
+		return named.size() >= 2;
+	}
+	return !named.isEmpty() && !element->isReducer()
+			&& std::count_if(named.cbegin(), named.cend(), [](const Terminal *terminal) {
+				return !terminal->followsPipe();
+			}) >= 2;
+}
+
+/**
+	@brief ElementNozzlesWidget::alike
+	See the declaration
+*/
+bool ElementNozzlesWidget::alike(const Element *element, NozzleLink which)
+{
+	const Terminal *first = nullptr;
+	for (const Terminal *terminal : nozzlesByName(element))
+	{
+		if (which == NozzleLink::Size && terminal->followsPipe()) {
+			continue;
+		}
+		if (!first) {
+			first = terminal;
+			continue;
+		}
+		const bool same = which == NozzleLink::Connection ? terminal->connection() == first->connection()
+						: which == NozzleLink::Mark ? terminal->markChoice() == first->markChoice()
+													: terminal->diameter() == first->diameter();
+		if (!same) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/**
+	@brief ElementNozzlesWidget::labelOf
+	See the declaration. A reducer which says its large side: the sides,
+	which say something, its names in the tool tip (step 10-h, E2).
+*/
+QString ElementNozzlesWidget::labelOf(const Terminal *nozzle, QString *tip)
+{
+	if (const Terminal *large = nozzle->reducerLargeSide()) {
+		if (tip) {
+			*tip = PidToolTip::wrapped(
+				tr("Nozzle %1 of the reducer, on the large or small side of its drawing.").arg(nozzle->baseName()));
+		}
+		return large == nozzle ? tr("Large side:", "a nozzle of a reducer")
+							   : tr("Small side:", "a nozzle of a reducer");
+	}
+	return tr("%1:", "label of the DN of a nozzle").arg(nozzle->baseName());
+}
+
+/**
+	@brief ElementNozzlesWidget::markChoices
+	See the declaration. Short words: the list must not widen the panel; its
+	tool tip says what it is (markToolTip()).
+*/
+QList<QPair<QString, PipeConnection::MarkChoice>> ElementNozzlesWidget::markChoices()
+{
+	return {{tr("Project", "drawing of the connection of a nozzle"), PipeConnection::MarkChoice::Project},
+			{tr("Always", "drawing of the connection of a nozzle"), PipeConnection::MarkChoice::Always},
+			{tr("Never", "drawing of the connection of a nozzle"), PipeConnection::MarkChoice::Never}};
+}
+
+QString ElementNozzlesWidget::markToolTip()
+{
+	return PidToolTip::wrapped(tr("Drawing of the connection: whether it is drawn at the end of the "
+								  "nozzle. Project: as the P&ID properties of the project say, which list "
+								  "the connections drawn. A connection \"Not specified\" is never drawn."));
+}
+
+QString ElementNozzlesWidget::followsToolTip()
+{
+	return PidToolTip::wrapped(tr("This nozzle has the size of its line: the size is given to "
+								  "the pipe line."));
+}
+
+/**
+	@brief ElementNozzlesWidget::newHeader
+	See the declaration
+*/
+QWidget *ElementNozzlesWidget::newHeader(NozzleLink which, bool with_link, QToolButton **link, QWidget *parent)
+{
+	QString text, tip, name;
+	switch (which)
+	{
+		case NozzleLink::Connection:
+			text = tr("Connection", "header of a column of the nozzles");
+			tip = tr("Same connection for all the nozzles: linked, in blue, "
+					 "the first nozzle gives its connection to the others.");
+			name = QStringLiteral("same_connection");
+			break;
+		case NozzleLink::Size:
+			text = tr("Size", "header of a column of the nozzles");
+			tip = tr("Same size for all the nozzles: linked, in blue, the "
+					 "first nozzle gives its size to the others.");
+			name = QStringLiteral("same_size");
+			break;
+		case NozzleLink::Mark:
+			text = tr("Drawing", "header of a column of the nozzles");
+			tip = tr("Same drawing of the connection for all the nozzles: "
+					 "linked, in blue, the first nozzle gives its drawing to "
+					 "the others.");
+			name = QStringLiteral("same_mark");
+			break;
+	}
+	auto *cell = new QWidget(parent);
+	auto *row = new QHBoxLayout(cell);
+	row->setContentsMargins(0, 0, 0, 0);
+	row->setSpacing(2);
+	row->addWidget(new QLabel(text, cell));
+	*link = nullptr;
+	if (with_link)
+	{
+		auto *button = new QToolButton(cell);
+		button->setObjectName(name);
+		button->setCheckable(true);
+		button->setAutoRaise(true);
+		button->setIcon(linkIcon(false));
+			//Read by a screen reader; an icon only, not to widen the panel
+		button->setText(tip);
+		button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+		button->setToolTip(PidToolTip::wrapped(tip));
+		row->addWidget(button);
+		*link = button;
+	}
+	row->addStretch(1);
+	return cell;
+}
+
+/**
+	@brief ElementNozzlesWidget::sizesOf
+	See the declaration
+*/
+QList<PipeDiameter> ElementNozzlesWidget::sizesOf(PipeConnection::Type connection, const PidCodification &codes)
+{
+	QList<PipeDiameter> sizes = codes.nozzleSizes();
+	sizes.erase(std::remove_if(sizes.begin(), sizes.end(), [connection](const PipeDiameter &size) {
+		return !PipeConnection::allows(connection, size);
+	}), sizes.end());
+	return sizes;
+}
+
+/**
+	@brief ElementNozzlesWidget::readSize
+	See the declaration
+*/
+bool ElementNozzlesWidget::readSize(const QString &typed, PipeConnection::Type connection,
+									const PidCodification &codes, PipeDiameter *size, QString *message)
+{
+	bool ok = false;
+	const QString text = typed.trimmed();
+	const QLocale locale = codes.locale();
+	const PipeDiameter diameter = PipeDiameter::fromText(
+				text, PipeConnection::kinds(connection).constFirst(), &ok);
+	message->clear();
+	if (ok && !PipeConnection::allows(connection, diameter)) {
+		*message = tr("%1 does not name a nozzle of this connection (%2).")
+				   .arg(text, PipeConnection::name(connection));
+		return false;
+	}
+	if (ok && codes.acceptsForNozzle(diameter)) {
+		*size = diameter;
+		return true;
+	}
+		//A size the lists have not: the nearest one of its kind
+	const PipeDiameter near = ok ? PidCodification::nearest(diameter, sizesOf(connection, codes))
+								 : PipeDiameter();
+	if (near.isSet()) {
+		*size = near;
+		*message = tr("%1 → %2: the nearest size of the lists of the project.")
+				   .arg(text, near.text(locale));
+		return true;
+	}
+	*message = tr("%1 is not in the lists of diameters of the project (P&ID properties "
+				  "of the project, Codification).").arg(text);
+	return false;
+}
+
+/**
+	@brief ElementNozzlesWidget::sizeIn
+	See the declaration
+*/
+PipeDiameter ElementNozzlesWidget::sizeIn(PipeConnection::Type connection, const PipeDiameter &diameter,
+										  const PidCodification &codes, QString *message)
+{
+	message->clear();
+	if (PipeConnection::allows(connection, diameter)) {
+		return diameter;
+	}
+	const QLocale locale = codes.locale();
+	QList<PipeDiameter> joined;
+	for (const PipeDiameter &size : sizesOf(connection, codes)) {
+		if (codes.compare(diameter, size) == PidCodification::DiameterMatch::Same) {
+			joined << size;
+		}
+	}
+	if (joined.size() == 1) {
+		*message = tr("%1 → %2: the size the materials of the project give it.")
+				   .arg(diameter.text(locale), joined.constFirst().text(locale));
+		return joined.constFirst();
+	}
+	*message = tr("%1 does not name a nozzle of this connection (%2): the nozzle "
+				  "has no size of its own.")
+			   .arg(diameter.text(locale), PipeConnection::name(connection));
+	return PipeDiameter();
 }
 
 /**
@@ -151,37 +374,11 @@ void ElementNozzlesWidget::buildFields()
 		return;
 	}
 
-		//Two nozzles or more: links of the connection and the drawing; two
-		//or more with a size of their own: of the size. A valve, a tee have
-		//none of the size: their nozzles have the size of the line; the two
-		//sides of a reducer differ by nature
-	const QList<Terminal *> named = nozzlesByName(m_element);
-	int sized = 0;
-	for (const Terminal *terminal : named) {
-		if (!terminal->followsPipe()) {
-			++sized;
-		}
-	}
-	const bool links = named.size() >= 2;
-	const bool size_link = sized >= 2 && !m_element->isReducer();
 		//The headers, even without a link: the columns are named alike
-	m_same_connection = addHeader(1, tr("Connection", "header of a column of the nozzles"),
-								  NozzleLink::Connection,
-								  links ? tr("Same connection for all the nozzles: linked, in blue, "
-											 "the first nozzle gives its connection to the others.")
-										: QString());
-	m_same_size = addHeader(2, tr("Size", "header of a column of the nozzles"), NozzleLink::Size,
-							size_link ? tr("Same size for all the nozzles: linked, in blue, the "
-										   "first nozzle gives its size to the others.")
-									  : QString());
-	m_same_mark = addHeader(3, tr("Drawing", "header of a column of the nozzles"), NozzleLink::Mark,
-							links ? tr("Same drawing of the connection for all the nozzles: "
-									   "linked, in blue, the first nozzle gives its drawing to "
-									   "the others.")
-								  : QString());
-	if (m_same_connection) m_same_connection->setObjectName(QStringLiteral("same_connection"));
-	if (m_same_size) m_same_size->setObjectName(QStringLiteral("same_size"));
-	if (m_same_mark) m_same_mark->setObjectName(QStringLiteral("same_mark"));
+	const QList<Terminal *> named = nozzlesByName(m_element);
+	m_same_connection = addHeader(1, NozzleLink::Connection);
+	m_same_size = addHeader(2, NozzleLink::Size);
+	m_same_mark = addHeader(3, NozzleLink::Mark);
 
 	const PidCodification codification = projectCodification();
 		//Counted here: the row count of a grid never goes down once its
@@ -197,17 +394,10 @@ void ElementNozzlesWidget::buildFields()
 		}
 		auto *mark = new QComboBox(this);
 		mark->setObjectName(QStringLiteral("mark_list"));
-			//Short words: the list must not widen the panel; its tool tip
-			//says what it is
-		mark->addItem(tr("Project", "drawing of the connection of a nozzle"),
-					  int(PipeConnection::MarkChoice::Project));
-		mark->addItem(tr("Always", "drawing of the connection of a nozzle"),
-					  int(PipeConnection::MarkChoice::Always));
-		mark->addItem(tr("Never", "drawing of the connection of a nozzle"),
-					  int(PipeConnection::MarkChoice::Never));
-		mark->setToolTip(PidToolTip::wrapped(tr("Drawing of the connection: whether it is drawn at the end of the "
-							"nozzle. Project: as the P&ID properties of the project say, which list "
-							"the connections drawn. A connection \"Not specified\" is never drawn.")));
+		for (const auto &choice : markChoices()) {
+			mark->addItem(choice.first, int(choice.second));
+		}
+		mark->setToolTip(markToolTip());
 		auto *list = new QComboBox(this);
 			//A nozzle has no material: the DN, then the outside diameters
 		DiameterList::setUp(list, codification.nozzleSizes(), codification.locale());
@@ -230,8 +420,7 @@ void ElementNozzlesWidget::buildFields()
 		const Field field{name, terminal->symbolDiameter(), terminal->symbolConnection(),
 						  connection, mark, list, edit, terminal, follows, follow};
 		if (field.follows) {
-			list->setToolTip(PidToolTip::wrapped(tr("This nozzle has the size of its line: the size is given to "
-								"the pipe line.")));
+			list->setToolTip(followsToolTip());
 		}
 			//A value given, not a field only entered and left: the size it
 			//has gives its line this size back (resizedSides()). Connected
@@ -279,16 +468,10 @@ void ElementNozzlesWidget::buildFields()
 		list->installEventFilter(this);
 		edit->installEventFilter(this);
 			//In columns under the headers
-			//A reducer which says its large side: the sides, which say
-			//something, its names in the tool tip (step 10-h, E2)
-		auto *label = new QLabel(tr("%1:", "label of the DN of a nozzle").arg(name), this);
+		QString tip;
+		auto *label = new QLabel(labelOf(terminal, &tip), this);
 		label->setObjectName(QStringLiteral("nozzle_name"));
-		if (const Terminal *large = terminal->reducerLargeSide()) {
-			label->setText(large == terminal ? tr("Large side:", "a nozzle of a reducer")
-											 : tr("Small side:", "a nozzle of a reducer"));
-			label->setToolTip(PidToolTip::wrapped(
-				tr("Nozzle %1 of the reducer, on the large or small side of its drawing.").arg(name)));
-		}
+		label->setToolTip(tip);
 		m_layout->addWidget(label, row, 0);
 		m_layout->addWidget(connection, row, 1);
 		m_layout->addWidget(list, row, 2);
@@ -312,34 +495,19 @@ void ElementNozzlesWidget::buildFields()
 	@brief ElementNozzlesWidget::addHeader
 	See the declaration
 */
-QToolButton *ElementNozzlesWidget::addHeader(int column, const QString &text, NozzleLink which,
-											 const QString &tip)
+QToolButton *ElementNozzlesWidget::addHeader(int column, NozzleLink which)
 {
-	auto *cell = new QWidget(this);
-	auto *row = new QHBoxLayout(cell);
-	row->setContentsMargins(0, 0, 0, 0);
-	row->setSpacing(2);
-	row->addWidget(new QLabel(text, cell));
 	QToolButton *link = nullptr;
-	if (!tip.isEmpty())
+	QWidget *cell = newHeader(which, hasLink(m_element, which), &link, this);
+	if (link)
 	{
-		link = new QToolButton(cell);
-		link->setCheckable(true);
-		link->setAutoRaise(true);
-		link->setIcon(linkIcon(false));
-			//Read by a screen reader; an icon only, not to widen the panel
-		link->setText(tip);
-		link->setToolButtonStyle(Qt::ToolButtonIconOnly);
-		link->setToolTip(PidToolTip::wrapped(tip));
 			//A click is the user's: unlinked, it stays so (chosenUnlinked())
 		connect(link, &QToolButton::toggled, this, [this, link, which](bool on) {
 			link->setIcon(linkIcon(on));
 			m_unlinked.setFlag(which, !on);
 			sameToggled();
 		});
-		row->addWidget(link);
 	}
-	row->addStretch(1);
 	m_layout->addWidget(cell, 0, column);
 	return link;
 }
@@ -361,9 +529,9 @@ void ElementNozzlesWidget::showLinks()
 			//Blocked, toggled() does not change the icon
 		link->setIcon(linkIcon(link->isChecked()));
 	};
-	show(m_same_connection, NozzleLink::Connection, m_same_connection && allSameConnection());
-	show(m_same_size, NozzleLink::Size, m_same_size && allSameSize());
-	show(m_same_mark, NozzleLink::Mark, m_same_mark && allSameMark());
+	show(m_same_connection, NozzleLink::Connection, m_same_connection && alike(m_element, NozzleLink::Connection));
+	show(m_same_size, NozzleLink::Size, m_same_size && alike(m_element, NozzleLink::Size));
+	show(m_same_mark, NozzleLink::Mark, m_same_mark && alike(m_element, NozzleLink::Mark));
 	updateLinkedFields();
 }
 
@@ -416,49 +584,6 @@ bool ElementNozzlesWidget::isFirstSized(const Field &field) const
 {
 	const Field *first = firstSized();
 	return first && first->name == field.name;
-}
-
-/**
-	@brief ElementNozzlesWidget::allSameConnection
-	See the declaration
-*/
-bool ElementNozzlesWidget::allSameConnection() const
-{
-	for (const Field &field : m_fields) {
-		if (field.terminal->connection() != m_fields.constFirst().terminal->connection()) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/**
-	@brief ElementNozzlesWidget::allSameMark
-	See the declaration
-*/
-bool ElementNozzlesWidget::allSameMark() const
-{
-	for (const Field &field : m_fields) {
-		if (field.terminal->markChoice() != m_fields.constFirst().terminal->markChoice()) {
-			return false;
-		}
-	}
-	return true;
-}
-
-/**
-	@brief ElementNozzlesWidget::allSameSize
-	See the declaration
-*/
-bool ElementNozzlesWidget::allSameSize() const
-{
-	const Field *first = firstSized();
-	for (const Field &field : m_fields) {
-		if (!field.follows && !(field.terminal->diameter() == first->terminal->diameter())) {
-			return false;
-		}
-	}
-	return true;
 }
 
 /**
@@ -592,40 +717,20 @@ PidCodification ElementNozzlesWidget::projectCodification() const
 */
 bool ElementNozzlesWidget::checkField(const Field &field)
 {
-	bool ok = false;
-	const QString text = field.edit->text().trimmed();
-	const PipeConnection::Type connection = pickedConnection(field);
-	const PipeDiameter diameter = PipeDiameter::fromText(
-				text, PipeConnection::kinds(connection).constFirst(), &ok);
 	const PidCodification codification = projectCodification();
-	if (ok && !PipeConnection::allows(connection, diameter)) {
-		m_message->setText(tr("%1 does not name a nozzle of this connection (%2).")
-						   .arg(text, PipeConnection::name(connection)));
+	PipeDiameter size;
+	QString said;
+	const bool read = readSize(field.edit->text(), pickedConnection(field), codification, &size, &said);
+	m_message->setText(said);
+	if (!read) {
 		showField(field);
 		return false;
 	}
-	if (ok && codification.acceptsForNozzle(diameter)) {
-		m_message->clear();
-			//Written as the lists write it, d110 as Ø 110: in the dialog
-			//too, where nothing is applied before Apply
-		const QSignalBlocker blocker(field.edit);
-		field.edit->setText(diameter.text(codification.locale()));
-		return true;
-	}
-		//A size the lists have not: the nearest one of its kind
-	const PipeDiameter near = ok ? PidCodification::nearest(diameter, sizesFor(field))
-								 : PipeDiameter();
-	if (near.isSet()) {
-		const QSignalBlocker blocker(field.edit);
-		field.edit->setText(near.text(codification.locale()));
-		m_message->setText(tr("%1 → %2: the nearest size of the lists of the project.")
-						   .arg(text, near.text(codification.locale())));
-		return true;
-	}
-	m_message->setText(tr("%1 is not in the lists of diameters of the project (P&ID properties "
-						  "of the project, Codification).").arg(text));
-	showField(field);
-	return false;
+		//Written as the lists write it, d110 as Ø 110: in the dialog too,
+		//where nothing is applied before Apply
+	const QSignalBlocker blocker(field.edit);
+	field.edit->setText(size.text(codification.locale()));
+	return true;
 }
 
 /**
@@ -843,12 +948,7 @@ PipeConnection::Type ElementNozzlesWidget::pickedConnection(const Field &field)
 */
 QList<PipeDiameter> ElementNozzlesWidget::sizesFor(const Field &field) const
 {
-	const QList<PipeDiameter::Kind> kinds = PipeConnection::kinds(pickedConnection(field));
-	QList<PipeDiameter> sizes = projectCodification().nozzleSizes();
-	sizes.erase(std::remove_if(sizes.begin(), sizes.end(), [&kinds](const PipeDiameter &size) {
-		return !kinds.contains(size.kind());
-	}), sizes.end());
-	return sizes;
+	return sizesOf(pickedConnection(field), projectCodification());
 }
 
 /**
@@ -871,27 +971,14 @@ void ElementNozzlesWidget::connectionPicked(const Field &field)
 	if (!diameter.isSet()) {
 		diameter = field.symbol_diameter;
 	}
-	m_message->clear();
+	QString said;
+	const PipeDiameter size = sizeIn(connection, diameter, codification, &said);
+	m_message->setText(said);
 	if (PipeConnection::allows(connection, diameter)) {
 		return;
 	}
-	QList<PipeDiameter> joined;
-	for (const PipeDiameter &size : sizesFor(field)) {
-		if (codification.compare(diameter, size) == PidCodification::DiameterMatch::Same) {
-			joined << size;
-		}
-	}
 	const QSignalBlocker blocker(field.edit);
-	if (joined.size() == 1) {
-		field.edit->setText(joined.constFirst().text(locale));
-		m_message->setText(tr("%1 → %2: the size the materials of the project give it.")
-						   .arg(diameter.text(locale), joined.constFirst().text(locale)));
-	} else {
-		field.edit->clear();
-		m_message->setText(tr("%1 does not name a nozzle of this connection (%2): the nozzle "
-							  "has no size of its own.")
-						   .arg(diameter.text(locale), PipeConnection::name(connection)));
-	}
+	field.edit->setText(size.text(locale));
 }
 
 /**

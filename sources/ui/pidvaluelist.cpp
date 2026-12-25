@@ -28,12 +28,10 @@ QString PidValueList::severalValues()
 	return QCoreApplication::translate("PidValueList", "(several values)");
 }
 
-void PidValueList::fill(QComboBox *list, const QList<Entry> &entries, const QSet<int> &present, bool mixed,
-						const QString &tool_tip)
+void PidValueList::offer(QComboBox *list, const QList<Entry> &entries, const QSet<int> &present, bool mixed)
 {
 	const QSignalBlocker blocker(list);
 	list->clear();
-	list->setPlaceholderText(mixed ? severalValues() : QString());
 	const auto add = [list](const Entry &entry) {
 		list->addItem(entry.icon, entry.text, entry.data);
 		if (!entry.tool_tip.isEmpty()) {
@@ -62,6 +60,14 @@ void PidValueList::fill(QComboBox *list, const QList<Entry> &entries, const QSet
 		}
 	}
 	list->setCurrentIndex(current);
+}
+
+void PidValueList::fill(QComboBox *list, const QList<Entry> &entries, const QSet<int> &present, bool mixed,
+						const QString &tool_tip)
+{
+	offer(list, entries, present, mixed);
+	list->setPlaceholderText(mixed ? severalValues() : QString());
+	const int current = list->currentIndex();
 
 		//The list closed: what the value it shows means
 	list->setToolTip(!tool_tip.isEmpty() ? tool_tip

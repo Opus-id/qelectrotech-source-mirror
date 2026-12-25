@@ -27,6 +27,7 @@ class Element;
 class MultiElementInfoWidget;
 class PidSelectionCommentWidget;
 class PidSelectionDataWidget;
+class PidSelectionNozzlesWidget;
 class PidSelectionOptionsWidget;
 class PidSelectionTagWidget;
 class QGraphicsItem;
@@ -41,8 +42,9 @@ class QTabWidget;
 	  (ElementPropertiesWidget), in the same order, each editing the symbols
 	  it means something for: "Type and options"
 	  (PidSelectionOptionsWidget), "Tag" (PidSelectionTagWidget), "Data"
-	  (PidSelectionDataWidget), then "Comment" or "Slope"
-	  (PidSelectionCommentWidget);
+	  (PidSelectionDataWidget), "Comment" or "Slope"
+	  (PidSelectionCommentWidget), then "Nozzles"
+	  (PidSelectionNozzlesWidget);
 	- "Information": MultiElementInfoWidget, as it is for any selection,
 	  hidden when no symbol of the selection takes information.
 	A selection of electrical symbols alone keeps MultiElementInfoWidget.
@@ -71,6 +73,7 @@ class PidSelectionWidget : public PropertiesEditorWidget
 		PidSelectionTagWidget *tagWidget() const {return m_tag;}
 		PidSelectionDataWidget *dataWidget() const {return m_data;}
 		PidSelectionCommentWidget *commentWidget() const {return m_comment;}
+		PidSelectionNozzlesWidget *nozzlesWidget() const {return m_nozzles;}
 		MultiElementInfoWidget *informationWidget() const {return m_information;}
 
 		void apply() override;
@@ -99,10 +102,12 @@ class PidSelectionWidget : public PropertiesEditorWidget
 		Section m_tag_section;
 		Section m_data_section;
 		Section m_comment_section;
+		Section m_nozzles_section;
 		PidSelectionOptionsWidget *m_options = nullptr;
 		PidSelectionTagWidget *m_tag = nullptr;
 		PidSelectionDataWidget *m_data = nullptr;
 		PidSelectionCommentWidget *m_comment = nullptr;
+		PidSelectionNozzlesWidget *m_nozzles = nullptr;
 		MultiElementInfoWidget *m_information = nullptr;
 };
 

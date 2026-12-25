@@ -25,6 +25,7 @@
 #include "../qetproject.h"
 
 #include <QCoreApplication>
+#include <QMap>
 
 #include <functional>
 
@@ -107,6 +108,8 @@ QList<FillUnsizedPipesCommand::Fill> FillUnsizedPipesCommand::plan(
 {
 	QList<Fill> fills;
 	QList<Conductor *> reached;
+		//By the name of the nozzle: that of several symbols is said once
+	QMap<QString, int> filled_by;
 	auto say = [notes](const QString &note) {
 		if (notes && !notes->contains(note)) {
 			*notes << note;
@@ -129,8 +132,15 @@ QList<FillUnsizedPipesCommand::Fill> FillUnsizedPipesCommand::plan(
 		}
 		const int filled = fillLine(line, size.second, codificationOf(nozzle), fills, reached, say);
 		if (filled) {
-			say(translated("%n pipe line(s) without a size took the size of %1.", filled)
-				.arg(nozzle->name()));
+			auto count = [&nozzle](int pipes) {
+				return translated("%n pipe line(s) without a size took the size of %1.", pipes).arg(nozzle->name());
+			};
+			int &total = filled_by[nozzle->name()];
+			if (notes && total) {
+				notes->removeAll(count(total));
+			}
+			total += filled;
+			say(count(total));
 		}
 	}
 	return fills;
