@@ -179,7 +179,6 @@ class PipePropertiesWidget : public PropertiesEditorWidget
 						const QString &material, bool one_material, QStringList &notes,
 						QUndoCommand *parent = nullptr);
 		void showText(QLineEdit *edit, const std::function<QString(const PipeProperties &)> &get);
-		void fillLists();
 		static QString codeOf(const QComboBox *list, const QString &text);
 			/// The codification of the project, an empty one without it
 		PidCodification codification() const;

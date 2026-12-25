@@ -5,6 +5,7 @@
 #include "conductorproperties.h"
 #include "diagram.h"
 #include "pidcodification.h"
+#include "pidstatus.h"
 #include "factory/elementfactory.h"
 #include "factory/propertieseditorfactory.h"
 #include "qetgraphicsitem/conductor.h"
@@ -30,6 +31,8 @@
 #include <QToolButton>
 #include <QUndoStack>
 #include <QValidator>
+
+#include <functional>
 
 // The page of a pipe in the properties panel. It is offered for pipes only,
 // whatever the option of the panel of the wires says; a change is one undo
@@ -1460,6 +1463,105 @@ class tst_pipepanel : public QObject
 			stack.undo();
 			QCOMPARE(a->properties().m_pipe.fluid, QStringLiteral("W01"));
 			QVERIFY(fluid->currentText().startsWith(QStringLiteral("W01")));
+			m_project.setPidCodification(saved);
+		}
+
+			// Several pipes whose values differ: those they have first in each
+			// list, a line, then the others in their order; a free text among
+			// them is offered too. The same value: the list as it is. Leaving a
+			// list changes nothing, a value picked reaches them all (5l-1e)
+		void theValuesOfThePipesComeFirst()
+		{
+			const PidCodification saved = m_project.pidCodification();
+			PidCodification codes = PidCodification::fromCsv(QStringLiteral(
+				"fluid;W01;Raw water;E\nfluid;SL1;Sludge;B\nfluid;A01;Air;A\n"));
+			for (const QString &code : {QStringLiteral("M01"), QStringLiteral("M02"), QStringLiteral("M03")}) {
+				PidCodification::Entry steel;
+				steel.code = code;
+				for (int dn : {50, 80, 100, 150}) {
+					steel.addSize(0, dn);
+				}
+				codes.materials << steel;
+			}
+			m_project.setPidCodification(codes);
+			Conductor *a = draw(m_nozzles), *b = draw(m_nozzles);
+			QVERIFY(a && b);
+			auto give = [](Conductor *pipe, const std::function<void(PipeProperties &)> &change) {
+				ConductorProperties p = pipe->properties();
+				change(p.m_pipe);
+				pipe->setProperties(p);
+			};
+			give(a, [](PipeProperties &p) {
+				p.fluid = QStringLiteral("A01");
+				p.material = p.jacket_material = QStringLiteral("M02");
+				p.nominal = PipeDiameter::nominal(100);
+				p.jacket_nominal = PipeDiameter::nominal(150);
+			});
+			give(b, [](PipeProperties &p) {
+				p.fluid = QStringLiteral("SL1");
+				p.material = p.jacket_material = QStringLiteral("M03");
+				p.nominal = PipeDiameter::nominal(80);
+				p.jacket_nominal = PipeDiameter::nominal(100);
+				p.line_kind = PipeProperties::Secondary;
+				p.insulation_kind = PipeProperties::insulationKinds().last().first;
+				p.status = PidStatus::statuses().last().first;
+			});
+				// The lines of a list, "-" for a separator
+			auto lines = [](const QComboBox *list) {
+				QStringList texts;
+				for (int i = 0 ; i < list->count() ; ++i) {
+					texts << (list->itemData(i, Qt::AccessibleDescriptionRole).toString() == QLatin1String("separator")
+							  ? QStringLiteral("-") : list->itemText(i));
+				}
+				return texts;
+			};
+			PipePropertiesWidget page({a, b});
+			auto list = [&page](const char *name) { return page.findChild<QComboBox *>(QLatin1String(name)); };
+			const QString none = PipePropertiesWidget::tr("(None)");
+			QCOMPARE(lines(list("fluid")), QStringList({"SL1 – Sludge", "A01 – Air", "-", none, "W01 – Raw water"}));
+			QCOMPARE(lines(list("material")), QStringList({"M02", "M03", "-", none, "M01"}));
+			QCOMPARE(lines(list("jacket_material")), lines(list("material")));
+			QCOMPARE(lines(list("diameter_list")), QStringList({"DN 80", "DN 100", "-", "", "DN 50", "DN 150"}));
+			QCOMPARE(lines(list("jacket_size_list")), QStringList({"DN 100", "DN 150", "-", "", "DN 50", "DN 80"}));
+			for (const char *name : {"line_kind", "status", "insulation_kind"}) {
+				QCOMPARE(list(name)->currentIndex(), -1);
+				QCOMPARE(list(name)->placeholderText(), QStringLiteral("(several values)"));
+				QCOMPARE(lines(list(name)).indexOf(QStringLiteral("-")), 2);
+				QVERIFY(list(name)->isEnabled());
+			}
+				// None of them has a class: the list as it is
+			QVERIFY(!lines(list("piping_class")).contains(QStringLiteral("-")));
+
+			QUndoStack &stack = m_folio->undoStack();
+			const int steps = stack.index();
+			for (const char *name : {"fluid", "material", "diameter_list", "jacket_material", "jacket_size_list"}) {
+				QCOMPARE(list(name)->currentIndex(), -1);
+				QVERIFY(list(name)->lineEdit()->text().isEmpty());
+				emit list(name)->lineEdit()->editingFinished();
+			}
+			QCOMPARE(stack.index(), steps);
+
+				// The first line, picked: given to both, and the list as it is
+			list("fluid")->setCurrentIndex(0);
+			emit list("fluid")->activated(0);
+			QCOMPARE(a->properties().m_pipe.fluid, QStringLiteral("SL1"));
+			QCOMPARE(stack.index(), steps + 1);
+			QCOMPARE(lines(list("fluid")), QStringList({none, "W01 – Raw water", "SL1 – Sludge", "A01 – Air"}));
+			QCOMPARE(list("fluid")->currentIndex(), 2);
+			QCOMPARE(list("fluid")->currentText(), QStringLiteral("SL1 – Sludge"));
+
+				// A free text, and no value: both among those they have
+			give(a, [](PipeProperties &p) { p.fluid = QStringLiteral("Something else"); });
+			give(b, [](PipeProperties &p) { p.fluid.clear(); });
+			QCOMPARE(lines(list("fluid")).mid(0, 3), QStringList({"Something else", none, "-"}));
+			list("fluid")->setCurrentIndex(0);
+			emit list("fluid")->activated(0);
+			QCOMPARE(b->properties().m_pipe.fluid, QStringLiteral("Something else"));
+
+				// The section "Line" of a symbol offers them alike
+			PipePropertiesWidget line({a, b}, PipePropertiesWidget::Fields::Line);
+			QCOMPARE(lines(line.findChild<QComboBox *>(QStringLiteral("material"))),
+					 QStringList({"M02", "M03", "-", none, "M01"}));
 			m_project.setPidCodification(saved);
 		}
 

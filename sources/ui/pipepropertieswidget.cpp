@@ -34,6 +34,7 @@
 #include "pidenterkey.h"
 #include "pidnextpipelists.h"
 #include "pidpipepreview.h"
+#include "pidvaluelist.h"
 
 #include <QCheckBox>
 #include <QColorDialog>
@@ -49,9 +50,12 @@
 #include <QPainter>
 #include <QPixmap>
 #include <QPushButton>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+#include <algorithm>
 
 namespace {
 
@@ -77,6 +81,88 @@ PipeDiameter nominalInMaterial(const PipeProperties &p, const QString &code,
 QString sizeKey(const QString &code, const PipeDiameter &dn)
 {
 	return PidCodification::choiceKey(code, dn);
+}
+
+	/// What @p get gives for each of @p pipes
+QStringList valuesOf(const QList<Conductor *> &pipes,
+					 const std::function<QString(const PipeProperties &)> &get)
+{
+	QStringList values;
+	for (const Conductor *pipe : pipes) {
+		values << get(pipe->properties().m_pipe);
+	}
+	return values;
+}
+
+	/// "(None)", to clear the field, then the codes @p entries of the project
+	/// with their names; without any, the texts @p fallback
+QList<PidValueList::Entry> codeEntries(const QList<PidCodification::Entry> &entries,
+									   const QStringList &fallback = QStringList())
+{
+	QList<PidValueList::Entry> offered{{PipePropertiesWidget::tr("(None)"), QString(), QIcon(), QString()}};
+	for (const PidCodification::Entry &entry : entries) {
+		offered << PidValueList::Entry{entry.name.isEmpty() ? entry.code
+															: entry.code + QStringLiteral(" – ") + entry.name,
+									   entry.code, QIcon(), QString()};
+	}
+	if (entries.isEmpty()) {
+		for (const QString &text : fallback) {
+			offered << PidValueList::Entry{text, text, QIcon(), QString()};
+		}
+	}
+	return offered;
+}
+
+	/// "Nothing", then the sizes written as @p texts
+QList<PidValueList::Entry> sizeEntries(const QStringList &texts)
+{
+	QList<PidValueList::Entry> offered{{QString(), QVariant(), QIcon(), QString()}};
+	for (const QString &text : texts) {
+		offered << PidValueList::Entry{text, QVariant(), QIcon(), QString()};
+	}
+	return offered;
+}
+
+	/// Offer @p entries in @p list; when @p values, those of the pipes, differ,
+	/// those they have first, a line, then the others (step 5l-1e). A value is
+	/// the data of its entry, its text without data. With @p free_text, a
+	/// value typed freely is offered too, then.
+	/// @return true when the values differ
+bool offerValues(QComboBox *list, const QList<PidValueList::Entry> &entries, const QStringList &values,
+				 bool free_text = false)
+{
+	const auto value_of = [](const PidValueList::Entry &entry) {
+		return entry.data.isValid() ? entry.data.toString() : entry.text;
+	};
+	const bool mixed = std::any_of(values.cbegin(), values.cend(), [&values](const QString &value) {
+		return value != values.constFirst();
+	});
+	QList<PidValueList::Entry> offered;
+	if (mixed && free_text)
+	{
+		QStringList known;
+		for (const PidValueList::Entry &entry : entries) {
+			known << value_of(entry);
+		}
+		for (const QString &value : values) {
+			if (!known.contains(value)) {
+				known << value;
+				offered << PidValueList::Entry{value, value, QIcon(), QString()};
+			}
+		}
+	}
+	offered << entries;
+	QSet<int> present;
+	for (int i = 0 ; i < offered.size() ; ++i) {
+		if (values.contains(value_of(offered.at(i)))) {
+			present.insert(i);
+		}
+	}
+	PidValueList::offer(list, offered, present, mixed);
+	if (!list->isEditable()) {
+		list->setPlaceholderText(mixed ? PidValueList::severalValues() : QString());
+	}
+	return mixed;
 }
 
 }
@@ -262,13 +348,9 @@ void PipePropertiesWidget::setPipes(const QList<Conductor *> &pipes)
 		}
 		m_project = project;
 		if (m_project) {
-			connect(m_project, &QETProject::pidCodificationChanged, this, [this]() {
-				fillLists();
-				updateUi();
-			});
+			connect(m_project, &QETProject::pidCodificationChanged, this, [this]() { updateUi(); });
 		}
 	}
-	fillLists();
 	updateUi();
 }
 
@@ -427,9 +509,6 @@ void PipePropertiesWidget::buildUi()
 
 	m_status = new QComboBox(this);
 	m_status->setObjectName(QStringLiteral("status"));
-	for (const auto &status : PidStatus::statuses()) {
-		m_status->addItem(status.second, status.first);
-	}
 	layout->addRow(tr("Status of works:"), m_status);
 	connect(m_status, &QComboBox::activated, this, [this](int index) {
 		const QString status = m_status->itemData(index).toString();
@@ -443,9 +522,6 @@ void PipePropertiesWidget::buildUi()
 		//where the insulated part begins and ends
 	m_insulation_kind = new QComboBox(this);
 	m_insulation_kind->setObjectName(QStringLiteral("insulation_kind"));
-	for (const auto &kind : PipeProperties::insulationKinds()) {
-		m_insulation_kind->addItem(kind.second, int(kind.first));
-	}
 	m_insulation_kind->setToolTip(PidToolTip::wrapped(
 		tr("Given to the whole line, through valves, tees and flow arrows, up to an "
 		   "insulation limit or equipment. A hatched stub (insulation), dashed (heat tracing) "
@@ -1572,39 +1648,6 @@ QString PipePropertiesWidget::diameterMessage() const
 }
 
 /**
-	@brief PipePropertiesWidget::fillLists
-	Offer in the lists of fluids and materials "(None)", to clear the field,
-	then the codification of the project; without one, the default fluids as
-	free text, and no material
-*/
-void PipePropertiesWidget::fillLists()
-{
-	const PidCodification codification = m_project ? m_project->pidCodification()
-												   : PidCodification();
-	auto fill = [this](QComboBox *list, const QList<PidCodification::Entry> &entries,
-					   const QStringList &fallback) {
-		const QSignalBlocker blocker(list);
-		list->clear();
-		list->addItem(tr("(None)"), QString());
-		for (const PidCodification::Entry &entry : entries) {
-			list->addItem(entry.name.isEmpty() ? entry.code
-											   : entry.code + QStringLiteral(" – ") + entry.name,
-						  entry.code);
-		}
-		if (entries.isEmpty()) {
-			for (const QString &text : fallback) {
-				list->addItem(text, text);
-			}
-		}
-	};
-	fill(m_fluid, codification.fluids, PipeProperties::defaultFluids());
-	fill(m_material, codification.materials, QStringList());
-	if (m_jacket_material) {
-		fill(m_jacket_material, codification.materials, QStringList());
-	}
-}
-
-/**
 	@brief PipePropertiesWidget::addTextField
 	Add a text field which shows @p get of the properties and, once edited,
 	does @p set to those of every pipe edited
@@ -1941,6 +1984,11 @@ void PipePropertiesWidget::updateUi()
 		const int index = list->findData(code);
 		return index >= 0 ? list->itemText(index) : code;
 	};
+	const PidCodification codes = codification();
+	offerValues(m_fluid, codeEntries(codes.fluids, PipeProperties::defaultFluids()),
+				valuesOf(list, [](const PipeProperties &p) { return p.fluid; }), true);
+	offerValues(m_material, codeEntries(codes.materials),
+				valuesOf(list, [](const PipeProperties &p) { return p.material; }), true);
 	showText(m_fluid->lineEdit(), [this, shown](const PipeProperties &p) { return shown(m_fluid, p.fluid); });
 	showText(m_material->lineEdit(), [this, shown](const PipeProperties &p) { return shown(m_material, p.material); });
 
@@ -1952,27 +2000,29 @@ void PipePropertiesWidget::updateUi()
 	const PidCodification::SizeRule rule = sizeRule(&sizes, &several);
 		//Written as the project writes them for this material: without
 		//material, or with several, the DN it says equal as one, "DN 60/65"
-	const PidCodification codes = codification();
 	const QString material = several ? QString() : list.first()->properties().m_pipe.material;
 		//The piping classes of the project, then those of the pipes it has
 		//not, said so (step 9f-b); in a project without classes, the code
 		//typed alone, as before
 	{
-		const QSignalBlocker class_blocker(m_piping_class);
-		m_piping_class->clear();
-		m_piping_class->addItem(tr("(None)"), QString());
+		QList<PidValueList::Entry> classes = codeEntries({});
 		for (const PidCodification::PipingClass &piping_class : codes.piping_classes) {
-			m_piping_class->addItem(piping_class.name.isEmpty()
-									? piping_class.code
-									: piping_class.code + QStringLiteral(" – ") + piping_class.name,
-									piping_class.code);
+			classes << PidValueList::Entry{piping_class.name.isEmpty()
+										   ? piping_class.code
+										   : piping_class.code + QStringLiteral(" – ") + piping_class.name,
+										   piping_class.code, QIcon(), QString()};
 		}
-		for (Conductor *pipe : list) {
-			const QString code = pipe->properties().m_pipe.piping_class;
-			if (!codes.piping_classes.isEmpty() && !code.isEmpty() && m_piping_class->findData(code) < 0) {
-				m_piping_class->addItem(tr("%1 (not in the project)", "a piping class").arg(code), code);
+		const QStringList values = valuesOf(list, [](const PipeProperties &p) { return p.piping_class; });
+		QStringList unknown;
+		for (const QString &code : values) {
+			if (!codes.piping_classes.isEmpty() && !code.isEmpty() && !codes.pipingClass(code)
+				&& !unknown.contains(code)) {
+				unknown << code;
+				classes << PidValueList::Entry{tr("%1 (not in the project)", "a piping class").arg(code), code,
+											   QIcon(), QString()};
 			}
 		}
+		offerValues(m_piping_class, classes, values, true);
 	}
 	showText(m_piping_class->lineEdit(), [this, shown](const PipeProperties &p) {
 		return shown(m_piping_class, p.piping_class);
@@ -1981,15 +2031,16 @@ void PipePropertiesWidget::updateUi()
 	for (const PipeDiameter &size : std::as_const(sizes)) {
 		size_texts << codes.text(size, material);
 	}
-	DiameterList::fillTexts(m_diameter, size_texts);
-	m_diameter->setEnabled(!sizes.isEmpty());
-	showText(m_diameter->lineEdit(), [codes, several](const PipeProperties &p) {
+	const auto size_text = [codes, several](const PipeProperties &p) {
 			//Several materials: the DN they share, the size of the line
 		if (several && p.nominal.isSet()) {
 			return codes.text(codes.nominalIn(p.nominal, QString()), QString());
 		}
 		return codes.text(writtenSize(p, codes), p.material);
-	});
+	};
+	offerValues(m_diameter, sizeEntries(size_texts), valuesOf(list, size_text));
+	m_diameter->setEnabled(!sizes.isEmpty());
+	showText(m_diameter->lineEdit(), size_text);
 		//What was just done or refused, then what is wrong now
 	QStringList lines;
 	if (!m_refused.isEmpty()) {
@@ -2029,57 +2080,44 @@ void PipePropertiesWidget::updateUi()
 		return;
 	}
 
-	const QSignalBlocker blocker(m_kind);
-	const PipeProperties::LineKind kind = PipeProperties::lineKindToString(
-				list.first()->properties().m_pipe.line_kind);
-	bool same_kind = true;
-	for (Conductor *pipe : list) {
-		if (PipeProperties::lineKindToString(pipe->properties().m_pipe.line_kind) != kind) {
-			same_kind = false;
-		}
-	}
 		//The kinds of the project, and the one of a pipe it does not know
-	m_kind->clear();
-	const QETProject *project = list.first()->diagram() ? list.first()->diagram()->project() : nullptr;
-	const PidCodification codification = project ? project->pidCodification() : PidCodification();
-	for (const PidCodification::LineKindEntry &entry : codification.line_kinds) {
-		m_kind->addItem(codification.lineKindName(entry.code), entry.code);
+	const QStringList kinds = valuesOf(list, [](const PipeProperties &p) {
+		return PipeProperties::lineKindToString(p.line_kind);
+	});
+	QList<PidValueList::Entry> entries;
+	QStringList known;
+	for (const PidCodification::LineKindEntry &entry : codes.line_kinds) {
+		known << entry.code;
+		entries << PidValueList::Entry{codes.lineKindName(entry.code), entry.code, QIcon(), QString()};
 	}
-	for (Conductor *pipe : list) {
-		const QString word = PipeProperties::lineKindToString(pipe->properties().m_pipe.line_kind);
-		if (m_kind->findData(word) < 0) {
-			m_kind->addItem(tr("%1 (not in the project)", "a kind of line").arg(word), word);
+	for (const QString &word : kinds) {
+		if (!known.contains(word)) {
+			known << word;
+			entries << PidValueList::Entry{tr("%1 (not in the project)", "a kind of line").arg(word), word,
+										   QIcon(), QString()};
 		}
 	}
-	m_kind->setCurrentIndex(same_kind ? m_kind->findData(kind) : -1);
+	offerValues(m_kind, entries, kinds);
 
-	const QSignalBlocker status_blocker(m_status);
-	const QString status = list.first()->properties().m_pipe.status;
-	bool same_status = true;
-	for (Conductor *pipe : list) {
-		if (pipe->properties().m_pipe.status != status) {
-			same_status = false;
-		}
+	entries.clear();
+	for (const auto &status : PidStatus::statuses()) {
+		entries << PidValueList::Entry{status.second, status.first, QIcon(), QString()};
 	}
-	m_status->setCurrentIndex(-1);
-	for (int i = 0 ; same_status && i < m_status->count() ; ++i) {
-		if (m_status->itemData(i).toString() == status) {
-			m_status->setCurrentIndex(i);
-		}
-	}
+	offerValues(m_status, entries, valuesOf(list, [](const PipeProperties &p) { return p.status; }));
 
-	const QSignalBlocker insulation_blocker(m_insulation_kind);
-	const PipeProperties::InsulationKind insulation = list.first()->properties().m_pipe.insulation_kind;
-	bool same_insulation = true;
+	entries.clear();
+	for (const auto &kind : PipeProperties::insulationKinds()) {
+		entries << PidValueList::Entry{kind.second, int(kind.first), QIcon(), QString()};
+	}
+	offerValues(m_insulation_kind, entries, valuesOf(list, [](const PipeProperties &p) {
+		return QString::number(int(p.insulation_kind));
+	}));
 	int marks = 0;
 	for (Conductor *pipe : list) {
-		const PipeProperties p = pipe->properties().m_pipe;
-		same_insulation = same_insulation && p.insulation_kind == insulation;
-		if (p.insulation_mark) {
+		if (pipe->properties().m_pipe.insulation_mark) {
 			++marks;
 		}
 	}
-	m_insulation_kind->setCurrentIndex(same_insulation ? m_insulation_kind->findData(int(insulation)) : -1);
 		//On some of them only: half checked, and a click draws it on all
 	const QSignalBlocker mark_blocker(m_insulation_mark);
 	const bool mixed_marks = marks && marks < list.size();
@@ -2225,6 +2263,8 @@ void PipePropertiesWidget::showJacket()
 		const int index = m_jacket_material->findData(code);
 		return index >= 0 ? m_jacket_material->itemText(index) : code;
 	};
+	offerValues(m_jacket_material, codeEntries(codes.materials),
+				valuesOf(list, [](const PipeProperties &p) { return p.jacket_material; }), true);
 	showText(m_jacket_material->lineEdit(),
 			 [shown](const PipeProperties &p) { return shown(p.jacket_material); });
 
@@ -2239,11 +2279,12 @@ void PipePropertiesWidget::showJacket()
 	for (const PipeDiameter &size : std::as_const(sizes)) {
 		size_texts << codes.text(size, material);
 	}
-	DiameterList::fillTexts(m_jacket_size, size_texts);
-	showText(m_jacket_size->lineEdit(), [codes](const PipeProperties &p) {
+	const auto size_text = [codes](const PipeProperties &p) {
 		const PipeDiameter size = p.jacketWrittenSize(codes.outsideDiameterFor(p.jacket_material));
 		return size.isSet() ? codes.text(size, p.jacket_material) : QString();
-	});
+	};
+	offerValues(m_jacket_size, sizeEntries(size_texts), valuesOf(list, size_text));
+	showText(m_jacket_size->lineEdit(), size_text);
 
 	int full = 0;
 	for (Conductor *pipe : list) {
