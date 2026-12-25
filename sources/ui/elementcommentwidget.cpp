@@ -41,11 +41,7 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 	auto *layout = new QVBoxLayout(this);
 		//The slope a slope symbol writes above its triangle (step 10-g, C5)
 	if (showsSlope(element)) {
-		m_slope = new QLineEdit(this);
-		m_slope->setObjectName(QStringLiteral("slope"));
-		m_slope->setPlaceholderText(QStringLiteral("5 mm/m"));
-		m_slope->setToolTip(PidToolTip::wrapped(tr("Written above the triangle of the symbol, as it is typed "
-												   "(5 mm/m, 0.5 %); nothing is written when it is empty.")));
+		m_slope = newSlopeField(this);
 		layout->addWidget(m_slope);
 		connect(m_slope, &QLineEdit::editingFinished, this, [this]() {
 			if (m_live_edit) {
@@ -57,21 +53,7 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 		setElement(element);
 		return;
 	}
-	m_comment = new QPlainTextEdit(this);
-	m_comment->setObjectName(QStringLiteral("comment"));
-	m_comment->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: where the fluid comes from or goes "
-							 "to, for an arrow of inlet or outlet. The comment of the Informations tab.")));
-		//Enter goes to the next line, Tab to the next field
-	m_comment->setTabChangesFocus(true);
-	m_comment->setLineWrapMode(QPlainTextEdit::NoWrap);
-		//Three lines seen, as the text of an arrow seldom takes more
-	const QFontMetrics metrics(m_comment->font());
-	m_comment->setFixedHeight(metrics.lineSpacing() * 3
-							  + 2 * (m_comment->frameWidth() + qRound(m_comment->document()->documentMargin())));
-		//A text box says it grows in height, fixed or not: the P&ID tab
-		//then shared its room left between this section and its end, and
-		//the field stood in the middle of a tall section
-	m_comment->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	m_comment = newCommentField(this);
 	layout->addWidget(m_comment);
 		//Applied when it is left, as a line edit is when its editing ends
 	m_comment->installEventFilter(this);
@@ -79,10 +61,7 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 		//connector, a battery limit: "to B01")
 	if (showsInformation(element, QETInformation::ELMT_NOTES)) {
 		layout->addWidget(new QLabel(tr("Tag on the other side"), this));
-		m_notes = new QLineEdit(this);
-		m_notes->setObjectName(QStringLiteral("notes"));
-		m_notes->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: the equipment the line goes to "
-							   "or comes from. The notes of the Informations tab.")));
+		m_notes = newNotesField(this);
 		layout->addWidget(m_notes);
 		connect(m_notes, &QLineEdit::editingFinished, this, [this]() {
 			if (m_live_edit) {
@@ -91,6 +70,57 @@ ElementCommentWidget::ElementCommentWidget(Element *element, QWidget *parent) :
 		});
 	}
 	setElement(element);
+}
+
+/**
+	@brief ElementCommentWidget::newCommentField
+	See the declaration
+*/
+QPlainTextEdit *ElementCommentWidget::newCommentField(QWidget *parent)
+{
+	auto *field = new QPlainTextEdit(parent);
+	field->setObjectName(QStringLiteral("comment"));
+	field->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: where the fluid comes from or goes "
+						 "to, for an arrow of inlet or outlet. The comment of the Informations tab.")));
+		//Enter goes to the next line, Tab to the next field
+	field->setTabChangesFocus(true);
+	field->setLineWrapMode(QPlainTextEdit::NoWrap);
+		//Three lines seen, as the text of an arrow seldom takes more
+	const QFontMetrics metrics(field->font());
+	field->setFixedHeight(metrics.lineSpacing() * 3
+						  + 2 * (field->frameWidth() + qRound(field->document()->documentMargin())));
+		//A text box says it grows in height, fixed or not: the P&ID tab
+		//then shared its room left between this section and its end, and
+		//the field stood in the middle of a tall section
+	field->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	return field;
+}
+
+/**
+	@brief ElementCommentWidget::newNotesField
+	See the declaration
+*/
+QLineEdit *ElementCommentWidget::newNotesField(QWidget *parent)
+{
+	auto *field = new QLineEdit(parent);
+	field->setObjectName(QStringLiteral("notes"));
+	field->setToolTip(PidToolTip::wrapped(tr("Shown on the folio by the symbol: the equipment the line goes to "
+						   "or comes from. The notes of the Informations tab.")));
+	return field;
+}
+
+/**
+	@brief ElementCommentWidget::newSlopeField
+	See the declaration
+*/
+QLineEdit *ElementCommentWidget::newSlopeField(QWidget *parent)
+{
+	auto *field = new QLineEdit(parent);
+	field->setObjectName(QStringLiteral("slope"));
+	field->setPlaceholderText(QStringLiteral("5 mm/m"));
+	field->setToolTip(PidToolTip::wrapped(tr("Written above the triangle of the symbol, as it is typed "
+											 "(5 mm/m, 0.5 %); nothing is written when it is empty.")));
+	return field;
 }
 
 bool ElementCommentWidget::eventFilter(QObject *watched, QEvent *event)
@@ -218,9 +248,7 @@ QUndoCommand *ElementCommentWidget::associatedUndo() const
 		//The slope filled the first time: its text is placed above the
 		//triangle in the same change (step 10-g), unless one shows it
 		//already. Emptied, the text stays and shows nothing.
-	if (m_slope && !new_information.value(QETInformation::PID_SLOPE).toString().isEmpty()
-		&& old_information.value(QETInformation::PID_SLOPE).toString().isEmpty()
-		&& !m_element->showsInformationText(QETInformation::PID_SLOPE)) {
+	if (m_slope && PidDataOptions::needsSlopeText(m_element, old_information, new_information)) {
 		auto *undo = new QUndoCommand(text);
 		new ChangeElementInformationCommand(m_element, old_information, new_information, undo);
 		PidDataOptions::addTextCommand(m_element, QETInformation::PID_SLOPE, undo);

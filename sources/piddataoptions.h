@@ -127,6 +127,11 @@ namespace PidDataOptions {
 		/// pressure and has no text showing it yet (step 10-f-2)
 	bool needsSafetyText(const Element *element, const DiagramContext &old_information,
 						 const DiagramContext &new_information);
+		/// @p element, whose information goes from @p old_information to
+		/// @p new_information, comes to have a slope and has no text showing
+		/// it yet (step 10-g)
+	bool needsSlopeText(const Element *element, const DiagramContext &old_information,
+						const DiagramContext &new_information);
 
 		/// What is wrong with a datum of a symbol: a value its options do not
 		/// allow (Value), or a datum they do not have, filled (Datum)

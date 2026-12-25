@@ -20,6 +20,7 @@
 #include "elementpropertieswidget.h"
 #include "multielementinfowidget.h"
 #include "pidenterkey.h"
+#include "pidselectioncommentwidget.h"
 #include "pidselectiondatawidget.h"
 #include "pidselectionoptionswidget.h"
 #include "pidselectiontagwidget.h"
@@ -74,6 +75,8 @@ PidSelectionWidget::PidSelectionWidget(const QList<Element *> &elements,
 	m_tag_section = addSection(m_tag);
 	m_data = new PidSelectionDataWidget(QList<Element *>(), m_pid_tab);
 	m_data_section = addSection(m_data);
+	m_comment = new PidSelectionCommentWidget(QList<Element *>(), m_pid_tab);
+	m_comment_section = addSection(m_comment);
 	pid_layout->addStretch();
 	PidEnterKey::install(m_pid_tab);
 
@@ -96,9 +99,14 @@ PidSelectionWidget::PidSelectionWidget(const QList<Element *> &elements,
 	connect(m_tag, &PidSelectionTagWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
 	connect(m_options, &PidSelectionOptionsWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
 	connect(m_data, &PidSelectionDataWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
+	connect(m_comment, &PidSelectionCommentWidget::applied, m_information, &MultiElementInfoWidget::updateUi);
 		//Another type or other options may have other data
 	connect(m_data, &PidSelectionDataWidget::refreshed, this, [this]() {
 		showSection(m_data_section, m_data->hasLines());
+	});
+	connect(m_comment, &PidSelectionCommentWidget::refreshed, this, [this]() {
+		m_comment_section.title->findChild<QLabel *>(PidSection::titleName())->setText(m_comment->title());
+		showSection(m_comment_section, m_comment->hasLines());
 	});
 
 	setElements(elements, other_items);
@@ -127,7 +135,8 @@ bool PidSelectionWidget::isWanted(const QList<Element *> &elements)
 {
 	return PidSelectionOptionsWidget::isWanted(elements)
 			|| PidSelectionTagWidget::isWanted(elements)
-			|| PidSelectionDataWidget::isWanted(elements);
+			|| PidSelectionDataWidget::isWanted(elements)
+			|| PidSelectionCommentWidget::isWanted(elements);
 }
 
 /**
@@ -182,6 +191,7 @@ void PidSelectionWidget::setElements(const QList<Element *> &elements, int other
 	showSection(m_tag_section, PidSelectionTagWidget::isWanted(elements));
 		//Shown or hidden as it is read (refreshed())
 	m_data->setElements(elements);
+	m_comment->setElements(elements);
 
 	m_information->setElements(informed, other_items + int(elements.size() - informed.size()));
 	m_tab->setTabVisible(m_tab->indexOf(m_information), !informed.isEmpty());
@@ -189,7 +199,7 @@ void PidSelectionWidget::setElements(const QList<Element *> &elements, int other
 
 /**
 	@brief PidSelectionWidget::apply
-	The tag, the data and the information, as one undo step; the sections
+	The tag, the data, the comment and the information, as one undo step; the sections
 	whose changes are applied at once have nothing pending
 */
 void PidSelectionWidget::apply()
@@ -198,7 +208,7 @@ void PidSelectionWidget::apply()
 		//the information left alone gives back the value the elements had when
 		//it was filled
 	QList<PropertiesEditorWidget *> pending;
-	for (PropertiesEditorWidget *editor : std::initializer_list<PropertiesEditorWidget *>{m_information, m_tag, m_data}) {
+	for (PropertiesEditorWidget *editor : std::initializer_list<PropertiesEditorWidget *>{m_information, m_tag, m_data, m_comment}) {
 		if (std::unique_ptr<QUndoCommand>(editor->associatedUndo())) {
 			pending << editor;
 		}
@@ -241,13 +251,14 @@ void PidSelectionWidget::reset()
 	m_options->reset();
 	m_tag->reset();
 	m_data->reset();
+	m_comment->reset();
 	m_information->reset();
 }
 
 /**
 	@brief PidSelectionWidget::associatedUndo
-	@return the change pending in the tag, else the one of the data, else the
-	one of the information, or nullptr; apply() makes them one step
+	@return the change pending in the tag, else the one of the data, of the
+	comment, of the information, or nullptr; apply() makes them one step
 */
 QUndoCommand *PidSelectionWidget::associatedUndo() const
 {
@@ -255,6 +266,9 @@ QUndoCommand *PidSelectionWidget::associatedUndo() const
 		return undo;
 	}
 	if (QUndoCommand *undo = m_data->associatedUndo()) {
+		return undo;
+	}
+	if (QUndoCommand *undo = m_comment->associatedUndo()) {
 		return undo;
 	}
 	return m_information->associatedUndo();
@@ -270,6 +284,7 @@ void PidSelectionWidget::updateUi()
 	m_options->updateUi();
 	m_tag->updateUi();
 	m_data->updateUi();
+	m_comment->updateUi();
 	m_information->updateUi();
 }
 
@@ -279,6 +294,7 @@ bool PidSelectionWidget::setLiveEdit(bool live_edit)
 	m_options->setLiveEdit(live_edit);
 	m_tag->setLiveEdit(live_edit);
 	m_data->setLiveEdit(live_edit);
+	m_comment->setLiveEdit(live_edit);
 	m_information->setLiveEdit(live_edit);
 	if (m_live_edit && m_tab->isTabVisible(s_live_tab)) {
 		m_tab->setCurrentIndex(s_live_tab);

@@ -24197,6 +24197,29 @@ Les importer ? Les éléments recevront alors les prochains numéros, à partir 
     </message>
 </context>
 <context>
+    <name>PidSelectionCommentWidget</name>
+    <message>
+        <source>Tag on the other side</source>
+        <translation>Repère d&apos;en face</translation>
+    </message>
+    <message>
+        <source>Change the comment of the selected symbols</source>
+        <translation>Modifier le commentaire des symboles sélectionnés</translation>
+    </message>
+    <message>
+        <source>Change the slope of the selected symbols</source>
+        <translation>Modifier la pente des symboles sélectionnés</translation>
+    </message>
+    <message>
+        <source>Slope</source>
+        <translation>Pente</translation>
+    </message>
+    <message>
+        <source>Comment</source>
+        <translation>Commentaire</translation>
+    </message>
+</context>
+<context>
     <name>PidSelectionDataWidget</name>
     <message>
         <source>Data</source>

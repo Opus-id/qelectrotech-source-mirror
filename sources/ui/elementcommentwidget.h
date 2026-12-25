@@ -60,6 +60,13 @@ class ElementCommentWidget : public AbstractElementPropertiesEditorWidget
 			/// (QETInformation::PID_SLOPE): the section has a line for it
 		static bool showsSlope(const Element *element);
 
+			/// The fields of this section, which that of several symbols has
+			/// too (PidSelectionCommentWidget): the comment, the tag on the
+			/// other side, the slope
+		static QPlainTextEdit *newCommentField(QWidget *parent);
+		static QLineEdit *newNotesField(QWidget *parent);
+		static QLineEdit *newSlopeField(QWidget *parent);
+
 		void setElement(Element *element) override;
 		void apply() override;
 		QUndoCommand *associatedUndo() const override;

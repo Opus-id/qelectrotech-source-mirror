@@ -377,6 +377,16 @@ bool PidDataOptions::needsSafetyText(const Element *element, const DiagramContex
 			&& !element->showsInformationText(QETInformation::PID_SAFETY_TEXT);
 }
 
+bool PidDataOptions::needsSlopeText(const Element *element, const DiagramContext &old_information,
+									const DiagramContext &new_information)
+{
+	const QString key = QETInformation::PID_SLOPE;
+	return element
+			&& !new_information.value(key).toString().isEmpty()
+			&& old_information.value(key).toString().isEmpty()
+			&& !element->showsInformationText(key);
+}
+
 bool PidDataOptions::needsSpeedText(const Element *element, const ElementOptions::Choices &old_resolved,
 									const ElementOptions::Choices &new_resolved)
 {

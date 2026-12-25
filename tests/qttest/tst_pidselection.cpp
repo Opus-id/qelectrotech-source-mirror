@@ -17,6 +17,7 @@
 #include "ui/elementoptionswidget.h"
 #include "ui/elementpropertieswidget.h"
 #include "ui/multielementinfowidget.h"
+#include "ui/pidselectioncommentwidget.h"
 #include "ui/pidselectiondatawidget.h"
 #include "ui/pidselectionoptionswidget.h"
 #include "ui/pidselectiontagwidget.h"
@@ -27,6 +28,7 @@
 #include <QDomDocument>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QTabWidget>
 #include <QUndoStack>
@@ -36,9 +38,9 @@
 
 // The properties of several P&ID symbols at once (5l-1e): the P&ID tab before
 // the information, and its sections "Type and options" (the type, the options
-// and the status of works of a selection) and "Data", each value given to
-// every symbol in one undo step, a field left alone changing nothing. The
-// section "Tag": tst_pidselectiontag.
+// and the status of works of a selection), "Data" and "Comment" or "Slope",
+// each value given to every symbol in one undo step, a field left alone
+// changing nothing. The section "Tag": tst_pidselectiontag.
 class tst_pidselection : public QObject
 {
 	Q_OBJECT
@@ -61,8 +63,9 @@ class tst_pidselection : public QObject
 	}
 
 		// A symbol of @p width x 40 with two terminals; @p attributes go in
-		// <definition>, @p content before <description>
-	ElementsLocation add(const QString &name, const QString &attributes, const QString &content, int width = 40)
+		// <definition>, @p content before <description>, @p text at its end
+	ElementsLocation add(const QString &name, const QString &attributes, const QString &content, int width = 40,
+						 const QString &text = QString())
 	{
 		QDomDocument doc;
 		doc.setContent(QStringLiteral(
@@ -73,14 +76,32 @@ class tst_pidselection : public QObject
 			"<ellipse x=\"-5\" y=\"-5\" width=\"10\" height=\"10\" style=\"line-style:normal;"
 			"line-weight:normal;filling:none;color:black\" antialias=\"false\"/>"
 			"<terminal uuid=\"%6\" name=\"N1\" x=\"-10\" y=\"0\" orientation=\"w\" type=\"Generic\"/>"
-			"<terminal uuid=\"%7\" name=\"N2\" x=\"10\" y=\"0\" orientation=\"e\" type=\"Generic\"/>"
+			"<terminal uuid=\"%7\" name=\"N2\" x=\"10\" y=\"0\" orientation=\"e\" type=\"Generic\"/>%8"
 			"</description></definition>")
 			.arg(attributes, QString::number(width), QUuid::createUuid().toString(), name, content,
-				 QUuid::createUuid().toString(), QUuid::createUuid().toString()));
+				 QUuid::createUuid().toString(), QUuid::createUuid().toString(), text));
 		const QString file = name + QStringLiteral(".elmt");
 		m_project->embeddedElementCollection()->addElementDefinition(
 					QStringLiteral("import/test"), file, doc.documentElement());
 		return ElementsLocation(QStringLiteral("embed://import/test/") + file, m_project);
+	}
+
+		// The text @p composite of a symbol
+	static QString compositeText(const QString &composite)
+	{
+		return QStringLiteral(
+			"<dynamic_text x=\"0\" y=\"0\" z=\"100\" text_width=\"-1\" Halignment=\"AlignLeft\" "
+			"Valignment=\"AlignTop\" frame=\"false\" rotation=\"0\" text_from=\"CompositeText\" "
+			"uuid=\"%1\" font=\"Liberation Sans,9,-1,5,50,0,0,0,0,0,Regular\"><text></text>"
+			"<composite_text>%2</composite_text></dynamic_text>").arg(QUuid::createUuid().toString(), composite);
+	}
+
+		// @p text typed in the comment @p field, then left
+	static void typeComment(QWidget *field, const QString &text)
+	{
+		qobject_cast<QPlainTextEdit *>(field)->setPlainText(text);
+		QFocusEvent left(QEvent::FocusOut);
+		QCoreApplication::sendEvent(field, &left);
 	}
 
 	Element *place(const ElementsLocation &location, qreal x)
@@ -174,8 +195,10 @@ class tst_pidselection : public QObject
 		// Gate, globe and ball: valves which replace each other, the gate with
 		// one value of "command" the others have not, the ball without "seal";
 		// tank: another size; report: an off-page connector; wired: electrical;
-		// pump and blower: equipments of two classes, with a speed
-	ElementsLocation m_gate, m_globe, m_ball, m_tank, m_report, m_wired, m_pump, m_blower;
+		// pump and blower: equipments of two classes, with a speed; arrow
+		// shows its comment, limit the tag on the other side too, slope its
+		// slope; of another size, not to be types of the valves
+	ElementsLocation m_gate, m_globe, m_ball, m_tank, m_report, m_wired, m_pump, m_blower, m_arrow, m_limit, m_slope;
 
 	private slots:
 		void init()
@@ -194,7 +217,12 @@ class tst_pidselection : public QObject
 			const QString machine = simple + QStringLiteral("pid_family=\"equipment\" pid_class=\"%1\"");
 			m_pump = add("Pump", machine.arg(QStringLiteral("pump")), options({"speed:fixed,variable"}), 60);
 			m_blower = add("Blower", machine.arg(QStringLiteral("blower")), options({"speed:fixed,variable"}), 60);
-			for (const ElementsLocation &location : {m_gate, m_globe, m_ball, m_tank, m_report, m_wired, m_pump, m_blower}) {
+			const QString pipe = simple + QStringLiteral("pid_family=\"pipe\"");
+			m_arrow = add("Arrow", pipe, QString(), 100, compositeText(QStringLiteral("%{comment}")));
+			m_limit = add("Limit", pipe, QString(), 100, compositeText(QStringLiteral("%{comment} to %{notes}")));
+			m_slope = add("Slope", pipe + QStringLiteral(" pid_inline=\"true\" pid_role=\"slope\""), QString(), 100);
+			for (const ElementsLocation &location : {m_gate, m_globe, m_ball, m_tank, m_report, m_wired, m_pump, m_blower,
+													 m_arrow, m_limit, m_slope}) {
 				QVERIFY(location.exist());
 			}
 			m_folio = m_project->addNewDiagram();
@@ -390,7 +418,7 @@ class tst_pidselection : public QObject
 			auto titles = [](QWidget *tab) {
 				QStringList list;
 				for (QLabel *label : tab->findChildren<QLabel *>(PidSection::titleName())) {
-					if (!label->isHidden()) list << label->text();
+					if (!label->parentWidget()->isHidden()) list << label->text();
 				}
 				return list;
 			};
@@ -660,6 +688,148 @@ class tst_pidselection : public QObject
 			QCOMPARE(datum(pump, "pid_power"), QStringLiteral("5"));
 			QCOMPARE(option(pump, "speed"), QStringLiteral("variable"));
 			QCOMPARE(datum(pump, QETInformation::ELMT_MANUFACTURER), QStringLiteral("ACME"));
+		}
+
+			// The comment, the tag on the other side and the slope: a field for
+			// each every symbol shows; the section follows, under its title
+		void theCommentTheyAllShow()
+		{
+			Element *arrow = place(m_arrow, 0), *limit = place(m_limit, 100), *other = place(m_limit, 200);
+			Element *slope = place(m_slope, 300), *steep = place(m_slope, 400), *gate = place(m_gate, 500);
+			const QString comment = QETInformation::ELMT_COMMENT, notes = QETInformation::ELMT_NOTES;
+			auto keys = &PidSelectionCommentWidget::sharedKeys;
+			QCOMPARE(keys({}), QStringList());
+			QCOMPARE(keys({arrow, limit}), QStringList(comment));
+			QCOMPARE(keys({limit, other}), QStringList({comment, notes}));
+			QCOMPARE(keys({slope, steep}), QStringList(QETInformation::PID_SLOPE));
+			QCOMPARE(keys({slope, arrow}), QStringList());
+			QCOMPARE(keys({arrow, gate}), QStringList());
+
+			PidSelectionWidget panel({arrow, limit});
+			PidSelectionCommentWidget *section = panel.commentWidget();
+			auto shown = [&panel](const QString &title) {
+				for (QLabel *label : panel.findChildren<QLabel *>(PidSection::titleName())) {
+					if (label->text() == title) return !label->parentWidget()->isHidden();
+				}
+				return false;
+			};
+			QVERIFY(!section->isHidden());
+			QVERIFY(shown(QStringLiteral("Comment")));
+			QVERIFY(section->fieldOf(comment) && !section->fieldOf(comment)->isHidden());
+			QVERIFY(!section->fieldOf(notes));
+			QVERIFY(section->findChild<QLineEdit *>(QStringLiteral("notes"))->isHidden());
+			QVERIFY(section->findChild<QLineEdit *>(QStringLiteral("slope"))->isHidden());
+			panel.setElements({limit, other});
+			QVERIFY(section->fieldOf(notes) && !section->fieldOf(notes)->isHidden());
+			panel.setElements({slope, steep});
+			QVERIFY(shown(QStringLiteral("Slope")));
+			QVERIFY(!shown(QStringLiteral("Comment")));
+			panel.setElements({arrow, gate});
+			QVERIFY(section->isHidden());
+			QVERIFY(!shown(QStringLiteral("Comment")));
+		}
+
+			// Comments which differ: said in grey, left alone unchanged; typed
+			// on two lines, it goes to them all in one step
+		void aCommentOfSeveralSymbols()
+		{
+			Element *a = place(m_limit, 0), *b = place(m_limit, 100);
+			const QString key = QETInformation::ELMT_COMMENT;
+			give(a, key, "Raw water");
+			give(b, key, "Sludge");
+			give(b, QETInformation::ELMT_NOTES, "B01");
+			PidSelectionCommentWidget section({a, b});
+			section.setLiveEdit(true);
+			auto *field = qobject_cast<QPlainTextEdit *>(section.fieldOf(key));
+			QVERIFY(field);
+			QCOMPARE(field->toPlainText(), QString());
+			QVERIFY(!field->placeholderText().isEmpty());
+			const int before = stack().index();
+			typeComment(field, QString());
+			QCOMPARE(stack().index(), before);
+
+			const QString text = QStringLiteral("Raw water\nfrom well F1");
+			typeComment(field, text);
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(a, key), text);
+			QCOMPARE(datum(b, key), text);
+				// The tag on the other side, which differs, is not touched
+			QVERIFY(!a->elementInformations().contains(QETInformation::ELMT_NOTES));
+			QCOMPARE(datum(b, QETInformation::ELMT_NOTES), QStringLiteral("B01"));
+			QCoreApplication::processEvents();
+			QCOMPARE(field->toPlainText(), text);
+			QVERIFY(field->placeholderText().isEmpty());
+
+			auto *notes = qobject_cast<QLineEdit *>(section.fieldOf(QETInformation::ELMT_NOTES));
+			QVERIFY(notes && !notes->placeholderText().isEmpty());
+			notes->setText(QStringLiteral("B02"));
+			emit notes->editingFinished();
+			QCOMPARE(stack().index(), before + 2);
+			QCOMPARE(datum(a, QETInformation::ELMT_NOTES), QStringLiteral("B02"));
+
+			stack().undo();
+			stack().undo();
+			QCOMPARE(datum(a, key), QStringLiteral("Raw water"));
+			QCOMPARE(datum(b, key), QStringLiteral("Sludge"));
+			QCOMPARE(datum(b, QETInformation::ELMT_NOTES), QStringLiteral("B01"));
+			QCoreApplication::processEvents();
+			QCOMPARE(field->toPlainText(), QString());
+		}
+
+			// The slope typed is written above each triangle, in the same step,
+			// where it is not yet
+		void theSlopeOfSeveralSymbols()
+		{
+			Element *a = place(m_slope, 0), *b = place(m_slope, 100);
+			const QString key = QETInformation::PID_SLOPE;
+			PidSelectionCommentWidget one({a});
+			one.setLiveEdit(true);
+			auto type = [&key](PidSelectionCommentWidget &section, const QString &text) {
+				auto *field = qobject_cast<QLineEdit *>(section.fieldOf(key));
+				field->setText(text);
+				emit field->editingFinished();
+			};
+			type(one, QStringLiteral("5 mm/m"));
+			QVERIFY(a->showsInformationText(key));
+			const auto texts = a->dynamicTextItems().size();
+
+			PidSelectionCommentWidget section({a, b});
+			section.setLiveEdit(true);
+			const int before = stack().index();
+			type(section, QStringLiteral("8 mm/m"));
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(a, key), QStringLiteral("8 mm/m"));
+			QCOMPARE(datum(b, key), QStringLiteral("8 mm/m"));
+			QVERIFY(b->showsInformationText(key));
+			QCOMPARE(a->dynamicTextItems().size(), texts);
+			stack().undo();
+			QCOMPARE(datum(a, key), QStringLiteral("5 mm/m"));
+			QVERIFY(datum(b, key).isEmpty());
+			QVERIFY(!b->showsInformationText(key));
+		}
+
+			// In the window, the comment waits for Apply, and is one step with
+			// the information, whose tab has the comment too
+		void theCommentInTheWindow()
+		{
+			Element *a = place(m_arrow, 0), *b = place(m_arrow, 100);
+			PidSelectionWidget panel({a, b});
+			panel.setLiveEdit(false);
+			const int before = stack().index();
+			typeComment(panel.commentWidget()->fieldOf(QETInformation::ELMT_COMMENT), QStringLiteral("Raw water"));
+			panel.informationWidget()->setFieldText(QETInformation::ELMT_MANUFACTURER, QStringLiteral("ACME"));
+			QCOMPARE(stack().index(), before);
+			panel.apply();
+			QCOMPARE(stack().index(), before + 1);
+			for (Element *element : {a, b}) {
+				QCOMPARE(datum(element, QETInformation::ELMT_COMMENT), QStringLiteral("Raw water"));
+				QCOMPARE(datum(element, QETInformation::ELMT_MANUFACTURER), QStringLiteral("ACME"));
+			}
+				// The information read again: its tab does not undo the comment
+			QCoreApplication::processEvents();
+			panel.apply();
+			QCOMPARE(stack().index(), before + 1);
+			QCOMPARE(datum(a, QETInformation::ELMT_COMMENT), QStringLiteral("Raw water"));
 		}
 
 			// Enter gives what is typed and goes to the next line, its text
