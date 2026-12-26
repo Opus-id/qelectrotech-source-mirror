@@ -1172,9 +1172,9 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 	// s'il s'agit d'une borne, on lui applique l'effet hover approprie
 	if (!canBeLinkedTo(other_terminal) || wiredAutomatically(other_terminal)) {
 		other_terminal -> m_hovered_color = forbiddenColor;
-	} else if (other_terminal -> conductorsCount() || !sameMediumAs(other_terminal)) {
+	} else if (other_terminal -> conductorsCount()) {
 			//orange: allowed, but worth a look (the terminal is already
-			//wired, or it connects another medium)
+			//wired)
 		other_terminal -> m_hovered_color = warningColor;
 	} else {
 		other_terminal -> m_hovered_color = allowedColor;
@@ -1280,6 +1280,10 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 		return;
 	}
 
+		//A click on a nozzle which has its pipe asks for no other
+	if (other_terminal == this && medium() == TerminalData::Pipe)
+		return;
+
 	//We stop her if we can't link this terminal with other terminal
 	if (!canBeLinkedTo(other_terminal))
 	{
@@ -1290,41 +1294,39 @@ void Terminal::mouseReleaseEvent(QGraphicsSceneMouseEvent *e)
 							 : !other_terminal->hasRoomForWire()
 							   && !other_terminal->isHiddenByOptions() ? other_terminal
 							 : nullptr;
-		if (full && full->medium() == TerminalData::Pipe) {
+		const bool wire_to_nozzle = !sameMediumAs(other_terminal)
+				&& medium() != TerminalData::Signal
+				&& other_terminal->medium() != TerminalData::Signal;
+		if (wire_to_nozzle) {
+			QToolTip::showText(e->screenPos(),
+							   tr("A wire cannot be connected to a nozzle: a nozzle takes a pipe.",
+								  "connection refused between an electrical terminal and a nozzle"));
+		} else if (full && full->medium() == TerminalData::Pipe) {
 			QToolTip::showText(e->screenPos(),
 							   tr("This nozzle is already connected: a nozzle takes one pipe. "
 								  "Draw a branch on the pipe instead.",
 								  "pipe refused by a nozzle already connected"));
+		} else if (!sameMediumAs(other_terminal)) {
+			QToolTip::showText(e->screenPos(),
+							   tr("A line joins two terminals of the same medium: "
+								  "these connect different media (%1, %2).",
+								  "connection refused between terminals of different media")
+							   .arg(mediumName(medium()), mediumName(other_terminal->medium())));
 		} else if (full) {
 			QToolTip::showText(e->screenPos(),
 							   tr("This terminal already has %n conductors, the project's "
 								  "limit. Add a terminal to connect one more conductor.",
 								  "wire refused by the wires-per-terminal limit",
 								  full->wireLimit()));
-		} else if (refusesMediumOf(other_terminal)) {
-			QToolTip::showText(e->screenPos(),
-							   tr("These terminals connect different media (%1, %2): the "
-								  "project's wiring rules do not join them.",
-								  "connection refused between terminals of different media")
-							   .arg(mediumName(medium()), mediumName(other_terminal->medium())));
 		}
 		return;
-	}
-
-		//Different media, and the project does not refuse it: joined, but
-		//say so, since it is seldom meant
-	if (!sameMediumAs(other_terminal)) {
-		QToolTip::showText(e->screenPos(),
-						   tr("These terminals connect different media (%1, %2).",
-							  "connection between terminals of different media")
-						   .arg(mediumName(medium()), mediumName(other_terminal->medium())));
 	}
 
 		//A pipe which gave its size to the pipes without one of its line
 		//says so (P&ID, step 10-h E3)
 	QStringList notes;
 	connectTo(other_terminal, &notes);
-	if (!notes.isEmpty() && sameMediumAs(other_terminal)) {
+	if (!notes.isEmpty()) {
 		QToolTip::showText(e->screenPos(), PidToolTip::wrapped(notes.join(QLatin1Char('\n'))));
 	}
 }
@@ -1474,8 +1476,9 @@ bool Terminal::isLinkedTo(Terminal *other_terminal) {
 	Reasons for not linable:
 	 - \p other_terminal is this terminal
 	 - this terminal is already connected to \p other_terminal
-	 - either terminal already has as many wires as the project allows
-	 - the terminals connect different media and the project refuses it
+	 - either terminal already has as many wires as the project allows,
+	   or is a nozzle with its pipe
+	 - they connect different media
 	@param other_terminal
 	@return true if this terminal can be linked to other_terminal,
 	otherwise false
@@ -1494,7 +1497,7 @@ bool Terminal::canBeLinkedTo(Terminal *other_terminal)
 	if (!hasRoomForWire() || !other_terminal->hasRoomForWire())
 		return false;
 
-	if (refusesMediumOf(other_terminal))
+	if (!sameMediumAs(other_terminal))
 		return false;
 
 	return true;
@@ -1504,32 +1507,12 @@ bool Terminal::canBeLinkedTo(Terminal *other_terminal)
 	@brief Terminal::sameMediumAs
 	@param other
 	@return true if this terminal and @p other connect the same medium
-	(TerminalData::Medium): two electrical terminals, two nozzles...
+	(TerminalData::Medium): two electrical terminals, two nozzles... A new
+	line joins no others; one of an older file stays as it is.
 */
 bool Terminal::sameMediumAs(const Terminal *other) const
 {
 	return other && d->m_medium == other->d->m_medium;
-}
-
-/**
-	@brief Terminal::refusesMediumOf
-	@param other
-	@return true if this terminal may not be joined to @p other because they
-	connect different media and the project's wiring rules refuse it. Off by
-	default: two terminals of different media are then joined, and the user
-	is only told while drawing.
-*/
-bool Terminal::refusesMediumOf(const Terminal *other) const
-{
-	if (!other || sameMediumAs(other)) {
-		return false;
-	}
-	const Diagram *parent_diagram = diagram();
-	if (!parent_diagram || !parent_diagram->project()) {
-		return false;
-	}
-	return WiringRules::refusesMixedMedia(parent_diagram->project()->wiringRules(),
-										  WiringRules::masterEnabled());
 }
 
 /**
@@ -3398,7 +3381,9 @@ static QList<Terminal *> walkPastJunctions(Terminal *end, QSet<QUuid> passed)
 	QList<Terminal *> reached;
 	for (const Conductor *conductor : next->conductors())
 	{
-		if (!conductor || !conductor->terminal1 || !conductor->terminal2) {
+			//A wire does not go on through a signal line
+		if (!conductor || !conductor->terminal1 || !conductor->terminal2
+				|| conductor->medium() != TerminalData::Electrical) {
 			continue;
 		}
 		Terminal *far = conductor->terminal1 == next

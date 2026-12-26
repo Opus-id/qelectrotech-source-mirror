@@ -296,7 +296,7 @@ class tst_circuitcheck : public QObject
 			}
 		}
 
-		/// Two signal lines of a P&ID drawn by hand to the two terminals
+		/// Two signal lines drawn by hand to the two terminals
 		/// of an interlock do not bridge it: they carry no potential
 		void aSignalLineJoinsNoPotential()
 		{

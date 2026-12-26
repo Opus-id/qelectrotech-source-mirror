@@ -1844,19 +1844,24 @@ QList<projectDataBase::FolioSymbol> projectDataBase::symbolsOnFolios(const QList
 	a folio not built yet (lazy folios) is listed without building it. A
 	symbol with no wire has empty wire fields; one the database does not
 	know has no entry.
+	@param wires : false leaves the wire fields empty, for a list that does
+	not show them: on a big project looking for the wires takes seconds
 */
-QHash<QUuid, projectDataBase::LinkRow> projectDataBase::linkRows(const QList<QUuid> &elements) const
+QHash<QUuid, projectDataBase::LinkRow> projectDataBase::linkRows(const QList<QUuid> &elements,
+																	bool wires) const
 {
 	QHash<QUuid, LinkRow> rows;
 	QSqlQuery device(m_data_base);
 	device.prepare(QStringLiteral("SELECT label, comment, sub_kind, position FROM qet_devices "
 								  "WHERE device_uuid = :uuid"));
-		//The first wire on it, as Element::conductors().first() finds
-		//the first one on a built folio report
+		//The first wire on it, else its first pipe or signal line, as the
+		//list finds it on a built folio report
 	QSqlQuery wire(m_data_base);
 	wire.prepare(QStringLiteral("SELECT wire_number, function, voltage, colour, section "
 								"FROM qet_wires WHERE from_device_uuid = :uuid "
-								"OR to_device_uuid = :uuid LIMIT 1"));
+								"OR to_device_uuid = :uuid "
+								"ORDER BY CASE WHEN %1 THEN 0 ELSE 1 END LIMIT 1")
+				 .arg(electricalWireSql(QStringLiteral("medium"))));
 	for (const QUuid &element : elements) {
 		device.bindValue(QStringLiteral(":uuid"), element.toString());
 		if (!device.exec() || !device.next()) {
@@ -1867,6 +1872,10 @@ QHash<QUuid, projectDataBase::LinkRow> projectDataBase::linkRows(const QList<QUu
 		row.comment = device.value(1).toString();
 		row.sub_kind = device.value(2).toString();
 		row.position = device.value(3).toString();
+		if (!wires) {
+			rows.insert(element, row);
+			continue;
+		}
 		wire.bindValue(QStringLiteral(":uuid"), element.toString());
 		if (wire.exec() && wire.next()) {
 			row.wire_number = wire.value(0).toString();
@@ -2677,6 +2686,8 @@ QList<TerminalBranches::Finding> projectDataBase::terminalBranches()
 	flushElementTexts();
 	flushElementPositions();
 	flushCollections();
+		//The medium of a wire is one of its properties
+	flushConductorProperties();
 	return TerminalBranches::check(m_data_base);
 }
 
@@ -6364,10 +6375,12 @@ QStringList projectDataBase::publicViewStatements()
 				"to_structure_id || CASE WHEN COALESCE(to_terminal, '') = '' "
 				"OR substr(to_structure_id, -length(to_terminal) - 1) = ':' || to_terminal "
 				"THEN '' ELSE ':' || to_terminal END AS other FROM qet_wires "
+				"WHERE COALESCE(medium, '') NOT IN ('pipe', 'signal') "
 				"UNION ALL SELECT to_device_uuid, wire_number, "
 				"from_structure_id || CASE WHEN COALESCE(from_terminal, '') = '' "
 				"OR substr(from_structure_id, -length(from_terminal) - 1) = ':' || from_terminal "
-				"THEN '' ELSE ':' || from_terminal END FROM qet_wires), "
+				"THEN '' ELSE ':' || from_terminal END FROM qet_wires "
+				"WHERE COALESCE(medium, '') NOT IN ('pipe', 'signal')), "
 			"numbers AS (SELECT element, group_concat(number, ', ') AS wires FROM "
 				"(SELECT DISTINCT element, number FROM ends WHERE COALESCE(number, '') <> '') "
 				"GROUP BY element), "

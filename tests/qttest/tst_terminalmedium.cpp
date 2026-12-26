@@ -27,13 +27,14 @@
 #include <QFile>
 #include <QGraphicsLineItem>
 #include <QGraphicsObject>
+#include <QGraphicsSceneMouseEvent>
 #include <QImage>
 #include <QPainter>
 #include <QPolygonF>
 #include <QScopeGuard>
-#include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
+#include <QToolTip>
 #include <QUndoStack>
 
 // The medium a terminal connects: electrical, as QET always did, or for a
@@ -150,26 +151,6 @@ class tst_terminalmedium : public QObject
 				"<terminal name=\"N1\" x=\"-20\" y=\"20\" orientation=\"w\" type=\"Generic\" medium=\"pipe\"/>"));
 			QVERIFY(m_electrical_signal.exist() && m_signal_electrical.exist() && m_corner_nozzle.exist());
 			m_folio = m_project.addNewDiagram();
-		}
-
-			// ---- the rule of the application ----
-			// Saved in the settings and read back from them. First of the
-			// tests: the rules are read from the settings once, then kept
-		void theApplicationRuleIsSavedAndRead()
-		{
-			const auto reset = qScopeGuard([] {
-				WiringRules::setApplicationSettings(WiringRules::Settings());
-			});
-			QSettings().setValue(WiringRules::refuse_mixed_media_key, true);
-			QVERIFY(WiringRules::applicationSettings().refuse_mixed_media);
-
-			WiringRules::Settings rules;
-			rules.refuse_mixed_media = false;
-			WiringRules::setApplicationSettings(rules);
-			QCOMPARE(QSettings().value(WiringRules::refuse_mixed_media_key).toBool(), false);
-			rules.refuse_mixed_media = true;
-			WiringRules::setApplicationSettings(rules);
-			QCOMPARE(QSettings().value(WiringRules::refuse_mixed_media_key).toBool(), true);
 		}
 
 			// ---- the data of the terminal ----
@@ -443,78 +424,176 @@ class tst_terminalmedium : public QObject
 		}
 
 			// ---- joining terminals of different media ----
-			// Joined, with a warning while drawing, unless the project's
-			// wiring rules refuse it; the master switch turns the rule off
-		void differentMediaAreJoinedUnlessTheProjectRefuses()
+			// Two terminals are joined only when they connect the same
+			// medium, with or without rules, the master switch off too
+		void onlyTheSameMediumIsJoined()
 		{
 			Element *electrical = place(m_electrical, QPointF(0, 200));
 			Element *pipe = place(m_pipe, QPointF(100, 200));
-			Element *pipe_too = place(m_pipe, QPointF(200, 200));
-			QVERIFY(electrical && pipe && pipe_too);
-			Terminal *wire_end = electrical->terminals().at(0);
-			Terminal *nozzle = pipe->terminals().at(0);
-			Terminal *other_nozzle = pipe_too->terminals().at(0);
-			QVERIFY(!wire_end->sameMediumAs(nozzle));
-			QVERIFY(nozzle->sameMediumAs(other_nozzle));
-			const auto reset = qScopeGuard([this] {
-				WiringRules::setMasterEnabled(true);
-				m_project.setWiringRules(WiringRules::Settings());
-			});
-
-				// by default: no rule, everything is joined as before
+			Element *both = place(m_signal_electrical, QPointF(200, 200));
+			Element *electrical_too = place(m_electrical, QPointF(0, 250));
+			Element *pipe_too = place(m_pipe, QPointF(100, 250));
+			Element *both_too = place(m_signal_electrical, QPointF(200, 250));
+			QVERIFY(electrical && pipe && both && electrical_too && pipe_too && both_too);
+			const auto signal = [](Element *symbol) -> Terminal * {
+				for (Terminal *t : symbol->terminals())
+					if (t->medium() == TerminalData::Signal) return t;
+				return nullptr;
+			};
+			const QList<Terminal *> ends {electrical->terminals().at(0),
+						      pipe->terminals().at(0), signal(both)};
+			const QList<Terminal *> others {electrical_too->terminals().at(0),
+							pipe_too->terminals().at(0), signal(both_too)};
+			QVERIFY(ends.at(2) && others.at(2));
+			const auto reset = qScopeGuard([] { WiringRules::setMasterEnabled(true); });
 			QVERIFY(m_project.wiringRules().isDefault());
-			QVERIFY(!wire_end->refusesMediumOf(nozzle));
-			QVERIFY(wire_end->canBeLinkedTo(nozzle));
-
-			WiringRules::Settings refuse;
-			refuse.own = true;
-			refuse.refuse_mixed_media = true;
-			m_project.setWiringRules(refuse);
-			QVERIFY(wire_end->refusesMediumOf(nozzle));
-			QVERIFY(nozzle->refusesMediumOf(wire_end));
-			QVERIFY(!wire_end->canBeLinkedTo(nozzle));
-				// the same medium is never refused
-			QVERIFY(!nozzle->refusesMediumOf(other_nozzle));
-			QVERIFY(nozzle->canBeLinkedTo(other_nozzle));
-
-				// the master switch turns every rule off
-			WiringRules::setMasterEnabled(false);
-			QVERIFY(wire_end->canBeLinkedTo(nozzle));
-			WiringRules::setMasterEnabled(true);
-
-			m_project.setWiringRules(WiringRules::Settings());
-			QVERIFY(wire_end->canBeLinkedTo(nozzle));
+			for (const bool master : {true, false}) {
+				WiringRules::setMasterEnabled(master);
+				for (int i = 0 ; i < ends.size() ; ++i) {
+					for (int j = 0 ; j < others.size() ; ++j) {
+						QCOMPARE(ends.at(i)->sameMediumAs(others.at(j)), i == j);
+						QCOMPARE(ends.at(i)->canBeLinkedTo(others.at(j)), i == j);
+					}
+				}
+			}
+			QVERIFY(!ends.at(0)->sameMediumAs(nullptr));
 		}
 
-			// A script wires as a hand does: two media are joined, unless
-			// the project's wiring rules refuse it
+			// A nozzle takes one pipe, whatever the wiring rules; an
+			// electrical terminal takes as many wires as before
+		void aNozzleTakesOnePipe()
+		{
+			for (const bool nozzles : {true, false}) {
+				const ElementsLocation &symbol = nozzles ? m_pipe : m_electrical;
+				const qreal y = nozzles ? 270 : 280;
+				Element *first = place(symbol, QPointF(0, y));
+				Element *second = place(symbol, QPointF(100, y));
+				Element *third = place(symbol, QPointF(200, y));
+				QVERIFY(first && second && third);
+				Terminal *end = first->terminals().at(1);
+				QVERIFY(end->hasRoomForWire());
+				m_folio->addItem(new Conductor(end, second->terminals().at(0)));
+				QCOMPARE(end->wireLimit(), nozzles ? 1 : 0);
+				QCOMPARE(end->hasRoomForWire(), !nozzles);
+				QCOMPARE(end->canBeLinkedTo(third->terminals().at(0)), !nozzles);
+				QCOMPARE(third->terminals().at(0)->canBeLinkedTo(end), !nozzles);
+			}
+		}
+
+			// Let go on a terminal which refuses it, no line is made and the
+			// reason is told; a click on a nozzle tells nothing
+		void aRefusedLineSaysWhy()
+		{
+			Element *electrical = place(m_electrical, QPointF(0, 2600));
+			Element *pipe = place(m_pipe, QPointF(100, 2600));
+			Element *pipe_too = place(m_pipe, QPointF(200, 2600));
+			Element *pipe_three = place(m_pipe, QPointF(300, 2600));
+			Element *both = place(m_signal_electrical, QPointF(400, 2600));
+			QVERIFY(electrical && pipe && pipe_too && pipe_three && both);
+			const auto drag = [this](Terminal *from, Terminal *to) {
+				QToolTip::hideText();
+				QTRY_VERIFY(QToolTip::text().isEmpty());
+				for (const QEvent::Type type : {QEvent::GraphicsSceneMousePress,
+								QEvent::GraphicsSceneMouseRelease}) {
+					const QPointF pos = (type == QEvent::GraphicsSceneMousePress
+							     ? from : to)->dockConductor();
+					QGraphicsSceneMouseEvent event(type);
+					event.setScenePos(pos);
+					event.setPos(from->mapFromScene(pos));
+					event.setButton(Qt::LeftButton);
+					m_folio->sendEvent(from, &event);
+				}
+			};
+			const QString no_wire = QStringLiteral("A wire cannot be connected to a nozzle");
+			const QString one_pipe = QStringLiteral("a nozzle takes one pipe");
+
+			drag(electrical->terminals().at(1), pipe->terminals().at(0));
+			QVERIFY2(QToolTip::text().contains(no_wire), qPrintable(QToolTip::text()));
+			drag(pipe->terminals().at(0), electrical->terminals().at(1));
+			QVERIFY2(QToolTip::text().contains(no_wire), qPrintable(QToolTip::text()));
+			QVERIFY(electrical->terminals().at(1)->conductors().isEmpty());
+
+				// a signal and a wire, from either side: which media these are
+			Terminal *signal = both->terminals().at(0);
+			if (signal->medium() != TerminalData::Signal) signal = both->terminals().at(1);
+			QCOMPARE(signal->medium(), TerminalData::Signal);
+			for (Terminal *end : {electrical->terminals().at(1)}) {
+				const QString media = QStringLiteral("different media (%1, %2)");
+				drag(signal, end);
+				QVERIFY2(QToolTip::text().contains(media.arg(Terminal::mediumName(TerminalData::Signal),
+									     Terminal::mediumName(end->medium()))),
+					 qPrintable(QToolTip::text()));
+				drag(end, signal);
+				QVERIFY2(QToolTip::text().contains(media.arg(Terminal::mediumName(end->medium()),
+									     Terminal::mediumName(TerminalData::Signal))),
+					 qPrintable(QToolTip::text()));
+				QVERIFY(end->conductors().isEmpty());
+			}
+			QVERIFY(signal->conductors().isEmpty());
+
+			drag(pipe->terminals().at(1), pipe_too->terminals().at(0));
+			QVERIFY(joined(pipe->terminals().at(1), pipe_too->terminals().at(0)));
+			drag(pipe_three->terminals().at(0), pipe->terminals().at(1));
+			QVERIFY2(QToolTip::text().contains(one_pipe), qPrintable(QToolTip::text()));
+			QVERIFY(pipe_three->terminals().at(0)->conductors().isEmpty());
+
+				// On the fork a signal and a free nozzle get a process
+				// connection, from either side; a full nozzle says it is full
+			drag(signal, pipe->terminals().at(1));
+			QVERIFY2(QToolTip::text().contains(one_pipe), qPrintable(QToolTip::text()));
+			QVERIFY(signal->conductors().isEmpty());
+			drag(signal, pipe_three->terminals().at(1));
+			drag(pipe_too->terminals().at(1), signal);
+			for (Terminal *end : {pipe_three->terminals().at(1), pipe_too->terminals().at(1)}) {
+				QCOMPARE(end->conductors().size(), 1);
+				QVERIFY(joined(signal, end));
+				QCOMPARE(end->conductors().first()->properties().m_signal.signal_type,
+					 SignalProperties::ProcessConnection);
+			}
+
+			drag(pipe->terminals().at(1), pipe->terminals().at(1));
+			QVERIFY2(!QToolTip::text().contains(one_pipe), qPrintable(QToolTip::text()));
+			QToolTip::hideText();
+		}
+
+			// A script wires as a hand does: never two media, nor a second
+			// pipe on a nozzle. On the fork, an instrument and a free nozzle
+			// get a process connection, in any order
 		void aScriptJoinsTwoMediaAsAHandDoes()
 		{
 			Element *electrical = place(m_electrical, QPointF(0, 300));
 			Element *pipe = place(m_pipe, QPointF(100, 300));
 			Element *pipe_too = place(m_pipe, QPointF(200, 300));
-			QVERIFY(electrical && pipe && pipe_too);
-			const auto reset = qScopeGuard([this] {
-				m_project.setWiringRules(WiringRules::Settings());
-			});
+			Element *pipe_three = place(m_pipe, QPointF(300, 300));
+			Element *both = place(m_signal_electrical, QPointF(400, 300));
+			QVERIFY(electrical && pipe && pipe_too && pipe_three && both);
 			QetScriptApi api(&m_project);
 			const int folio = m_project.folioIndex(m_folio);
+			const auto join = [&](Element *a, int i, Element *b, int j) {
+				return api.addConductor(folio, a->uuid().toString(), i, b->uuid().toString(), j);
+			};
 
-			WiringRules::Settings refuse;
-			refuse.own = true;
-			refuse.refuse_mixed_media = true;
-			m_project.setWiringRules(refuse);
-			QVERIFY(!api.addConductor(folio, electrical->uuid().toString(), 1,
-						  pipe->uuid().toString(), 0));
+			QVERIFY(!join(electrical, 1, pipe, 0));
+			QVERIFY(!join(pipe, 0, electrical, 1));
 			QVERIFY(electrical->terminals().at(1)->conductors().isEmpty());
-				// the same medium is joined all the same
-			QVERIFY(api.addConductor(folio, pipe->uuid().toString(), 1,
-						 pipe_too->uuid().toString(), 0));
+			QVERIFY(join(pipe, 1, pipe_too, 0));
+			QVERIFY(!join(pipe, 1, pipe_three, 0));
+			QCOMPARE(pipe->terminals().at(1)->conductors().size(), 1);
 
-			m_project.setWiringRules(WiringRules::Settings());
-			QVERIFY(api.addConductor(folio, electrical->uuid().toString(), 1,
-						 pipe->uuid().toString(), 0));
-			QVERIFY(joined(electrical->terminals().at(1), pipe->terminals().at(0)));
+			int signal = 0;
+			while (both->terminals().at(signal)->medium() != TerminalData::Signal) ++signal;
+			QVERIFY(!join(electrical, 1, both, signal));
+			QVERIFY(!join(both, signal, electrical, 1));
+			QVERIFY(electrical->terminals().at(1)->conductors().isEmpty());
+			for (const int i : {0, 1}) {
+				QVERIFY(i ? join(both, signal, pipe_three, i) : join(pipe_three, i, both, signal));
+				QCOMPARE(pipe_three->terminals().at(i)->conductors().size(), 1);
+				const Conductor *line = pipe_three->terminals().at(i)->conductors().first();
+				QCOMPARE(line->medium(), TerminalData::Signal);
+				QCOMPARE(line->properties().m_signal.signal_type, SignalProperties::ProcessConnection);
+				QVERIFY(!pipe_three->terminals().at(i)->joinsAnotherMedium());
+			}
+			QVERIFY(!join(both, signal, pipe, 1));
 		}
 
 			// ---- QElectroTech's own wiring never joins two media ----
@@ -788,7 +867,28 @@ class tst_terminalmedium : public QObject
 			}
 		}
 
-			// A project saved and opened again: its placed symbols keep the
+			// A script is told why two terminals are not joined
+	void aScriptIsToldWhy()
+	{
+		Element *wire = place(m_electrical, QPointF(0, 2500));
+		Element *valve = place(m_pipe, QPointF(200, 2500));
+		Element *vessel = place(m_pipe, QPointF(400, 2500));
+		QVERIFY(wire && valve && vessel);
+		m_folio->addItem(new Conductor(valve->terminals().at(1), vessel->terminals().at(0)));
+		QetScriptApi api(&m_project);
+		QStringList log;
+		api.setLive(&log);
+		const int folio = m_project.folioIndex(m_folio);
+		const auto refused = [&](Element *a, int i, Element *b, int j) {
+			log.clear();
+			return api.addConductor(folio, a->uuid().toString(), i, b->uuid().toString(), j)
+					? QStringLiteral("joined") : log.join(QLatin1Char('\n'));
+		};
+		QVERIFY2(refused(wire, 1, valve, 0).contains(QStringLiteral("different media")), qPrintable(log.join(QString())));
+		QVERIFY2(refused(vessel, 1, valve, 1).contains(QStringLiteral("a nozzle takes one pipe")), qPrintable(log.join(QString())));
+	}
+
+		// A project saved and opened again: its placed symbols keep the
 			// medium of each terminal
 		void aSavedProjectKeepsTheMediaOfItsTerminals()
 		{
@@ -818,22 +918,23 @@ class tst_terminalmedium : public QObject
 			QCOMPARE(count(folio), before);
 		}
 
-			// Every format keeps the medium of the terminals and the rule of the
-			// project (fixture: two pumps with nozzles, an electrical and a
-			// signal terminal)
-		void everyFormatKeepsMediaAndRule_data()
+			// Every format keeps the medium of the terminals (fixture: two
+			// pumps with nozzles, an electrical and a signal terminal). Its
+			// wiring rules hold refuse_mixed_media, a setting of an older
+			// version: the project opens all the same, its other rules kept
+		void everyFormatKeepsTheMedia_data()
 		{
 			QTest::addColumn<QString>("file");
 			for (const char *ext : {"qet", "qetz", "qetdb"})
 				QTest::newRow(ext) << QStringLiteral("medium.") + QLatin1String(ext);
 		}
 
-		void everyFormatKeepsMediaAndRule()
+		void everyFormatKeepsTheMedia()
 		{
 			QFETCH(QString, file);
 			const auto check = [](QETProject &project) {
 				QCOMPARE(project.state(), QETProject::Ok);
-				QVERIFY(project.projectWiringRules().refuse_mixed_media);
+				QVERIFY(project.projectWiringRules().own);
 				QCOMPARE(project.folios().size(), 1);
 				Diagram *folio = project.folios().first();
 				folio->ensureLoaded();

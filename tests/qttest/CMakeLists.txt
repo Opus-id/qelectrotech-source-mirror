@@ -755,8 +755,16 @@ qet_add_app_test(tst_pasteaxislock tst_pasteaxislock.cpp)
 qet_add_app_test(tst_pastepreviewlabels tst_pastepreviewlabels.cpp)
 # Cut and paste keeps the label and the links (discussion #1174).
 qet_add_app_test(tst_cutpastelinks tst_cutpastelinks.cpp)
+# A paste still on the mouse goes on to the folio shown (after #2260).
+qet_add_app_test(tst_pastetabchange tst_pastetabchange.cpp)
+target_compile_definitions(tst_pastetabchange PRIVATE
+  QET_EXAMPLES_DIR="${QET_DIR}/examples")
 # Split-view materials list dialog with inline editing and creation.
 qet_add_app_test(tst_materiallistedit tst_materiallistedit.cpp)
+# The picture of a device for a cabinet layout, on its symbol, and its
+# picker in the symbol editor.
+qet_add_app_test(tst_layoutreference tst_layoutreference.cpp)
+target_link_libraries(tst_layoutreference PRIVATE Qt::Svg)
 # Layers of the free drawing: kept, shown and hidden.
 qet_add_app_test(tst_drawinglayers tst_drawinglayers.cpp)
 # Saying once the device type of a part of the material list.
@@ -860,13 +868,6 @@ qet_add_app_test(tst_processconnection tst_processconnection.cpp)
 qet_add_app_test(tst_pidconductor tst_pidconductor.cpp)
 add_dependencies(tst_pidconductor qelectrotech)
 target_compile_definitions(tst_pidconductor PRIVATE
-  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
-# Functions of wires from upstream leave pipes alone: Renumber conductors,
-# the duplicate check, potential_view; the electrical lists and exports leave
-# out pipes, signal lines and P&ID symbols, and say how many (9l-bis).
-qet_add_app_test(tst_mediumguards tst_mediumguards.cpp)
-add_dependencies(tst_mediumguards qelectrotech)
-target_compile_definitions(tst_mediumguards PRIVATE
   "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 # The page of a pipe in the properties panel: only pipes get it, a change is
 # one undo step and reaches the field edited of the pipes selected, no other.
@@ -1022,6 +1023,12 @@ qet_add_app_test(tst_borderresize tst_borderresize.cpp)
 # terminal it starts from, kept, saved only when not electrical; only an
 # electrical one has a potential and a wire number.
 qet_add_app_test(tst_conductormedium tst_conductormedium.cpp)
+# The functions made for wires leave a pipe and a signal line alone: numbers,
+# lists and exports, cables, bridges, strips, search and replace, checks.
+qet_add_app_test(tst_mediumguards tst_mediumguards.cpp)
+add_dependencies(tst_mediumguards qelectrotech)
+target_compile_definitions(tst_mediumguards PRIVATE
+  "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 # The prefix dialog names the folders the way the collection panel does (#1802).
 qet_add_app_test(tst_prefixdialogtitles tst_prefixdialogtitles.cpp)
 # The prefix dialog also edits the company collection, and shows where the
@@ -1058,6 +1065,9 @@ qet_add_app_test(tst_jointerminaldialog tst_jointerminaldialog.cpp)
 # A copy of a conductor definition keeps the point its right-aligned texts
 # stand on, as a copy of a folio report does.
 qet_add_app_test(tst_conductordefcopy tst_conductordefcopy.cpp)
+# A wire shaped by hand is saved with its shape after moving a symbol to the
+# other side, shaping it there and undoing both.
+qet_add_app_test(tst_shapedwireundo tst_shapedwireundo.cpp)
 # The projects of the last session are opened again at start, and the
 # ones open when the editor closes are kept for the next start.
 qet_add_app_test(tst_autoconnecthand tst_autoconnecthand.cpp)

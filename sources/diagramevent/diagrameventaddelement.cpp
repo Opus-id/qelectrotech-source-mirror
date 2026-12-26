@@ -890,7 +890,8 @@ namespace {
 					continue;
 				Terminal *taker = nullptr;
 				for (Terminal *t : element->terminals())
-					if (QLineF(t->dockConductor(), at_old->dockConductor()).length() < 0.5)
+					if (QLineF(t->dockConductor(), at_old->dockConductor()).length() < 0.5
+					    && (t->sameMediumAs(other) || !at_old->sameMediumAs(other)))
 						taker = t;
 				if (!taker)
 					continue;

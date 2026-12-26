@@ -231,8 +231,7 @@ namespace DuplicateLabels
 		}
 
 		// Floods one potential from wire, numbering its terminals id. With
-		// as_joined, strip bridges join only when the project says so, and
-		// pipes and signals are no part of it.
+		// as_joined, strip bridges join only when the project says so.
 		QSet<Conductor*> connectedConductors(
 			Conductor*			   wire,
 			const QSet<Diagram*>&  diagrams,
@@ -260,10 +259,9 @@ namespace DuplicateLabels
 				{
 					// A potential is electrical: a pipe or a signal
 					// line is never part of one, even on the same terminal.
-					if (part->medium() != TerminalData::Electrical) continue;
+					if (! isElectrical(part)) continue;
 					if (connected.contains(part)
-						|| ! diagrams.contains(part->diagram())
-						|| (as_joined && ! isElectrical(part)))
+						|| ! diagrams.contains(part->diagram()))
 						continue;
 					connected.insert(part);
 					pending.append(part->terminal1);
@@ -364,7 +362,7 @@ namespace DuplicateLabels
 			{
 				// The number of a pipe line is shared by its pipes: no wire
 				// number, never a duplicate.
-				if (wire->medium() != TerminalData::Electrical) continue;
+				if (! isElectrical(wire)) continue;
 				if (visited_wires.contains(wire)) continue;
 				++potential;
 				// QET follows actual terminals, function separation and linked

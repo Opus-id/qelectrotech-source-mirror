@@ -25,13 +25,17 @@
 #include "panel/panelbuilder.h"
 #include "panel/panellayout.h"
 #include "panel/panelwiring.h"
+#include "lastusedstyle.h"
 #include "pidcodification.h"
 #include "projectcheck.h"
+#include "projectcheck/checkfixes.h"
 #include "projectview.h"
 #include "qetapptest.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/conductorendlabels.h"
+#include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/reportelement.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 #include "qetresult.h"
@@ -39,6 +43,9 @@
 #include "reports/projectreports.h"
 #include "scripting/qetscriptapi.h"
 #include "ui/conductorcolortoolbutton.h"
+#include "ui/conductorpropertiesdialog.h"
+#include "ui/conductorpropertieseditorwidget.h"
+#include "ui/linksingleelementwidget.h"
 #include "utils/qetsettings.h"
 #include "wiringlistdb.h"
 #include "wiringlistexport.h"
@@ -63,38 +70,16 @@
 #include <QUndoStack>
 #include <QUuid>
 #include <QtTest>
+#include <QLineEdit>
+#include <QFileInfo>
 
 /**
-	The functions of wires that came with upstream after the medium was
-	added leave the pipes alone, as every other function of wires does: a
-	potential is electrical, and a pipe or a signal line is never
-	part of one (Conductor::relatedPotentialConductors()).
-	- Renumber conductors gives no pipe a wire number, and the text of a
-	  pipe on a folio not chosen keeps no wire number from being given.
-	- The duplicate check never calls the pipes of one line duplicates,
-	  and never follows a potential through a pipe.
-	- potential_view lists no pipe.
-	- The electrical lists leave out pipes and signal lines (wiring list,
-	  --export-cables, wire numbers, --export-nets, the wire list of the
-	  reports and of a table on a folio) and the symbols of a P&ID (the
-	  nomenclature, --export-bom, the parts list of the reports and of a
-	  table on a folio); a command says how many it left out. qet_wires
-	  keeps every line and tells its medium in its last column (9l-bis).
-	- The cabinet layout (10-j): its wire list and duct fill follow no
-	  pipe and no signal line, and "Place devices" never offers a symbol
-	  of a P&ID, nor lets one hide a device of the same label.
-	- The numbers by a pattern (47th merge) number no pipe and no signal
-	  line, and the text of one reserves no number; a symbol put on a pipe
-	  never has it numbered anew, as the two sides of a cut wire may be.
-	- The stub taken out of a wire dragged back on its terminal (50th
-	  merge) is kept by a pipe, which leaves its nozzles straight.
-	- The text at each end of a wire and the colour of its cable core are
-	  for wires; the checks of circuits see no symbol of a P&ID (and no
-	  pipe nor signal line: tst_circuitcheck).
-	- A cable, a bridge, the terminal strips, Search and replace, the
-	  colour button and the scripts take wires only; so do the checks of
-	  the wires of a terminal and of the terminals left free. A spare kept
-	  in its crate is no symbol left without a wire.
+	A conductor carries a medium: electrical, as every conductor was, or a
+	pipe, a signal. The functions made for wires leave the two others alone:
+	numbers, duplicates, lists and exports, cables, bridges, terminal strips,
+	search and replace, colours, checks. qet_wires keeps every line and tells
+	its medium in its last column; a command says how many it left out.
+	What makes no sense is refused: tst_terminalmedium.
 */
 class tst_mediumguards : public QObject
 {
@@ -249,6 +234,75 @@ class tst_mediumguards : public QObject
 		return m;
 	}
 
+		//The editor, with a project of the lines of mixed() saved as @p name
+	QETDiagramEditor *opened(const QString &name)
+	{
+		QETProject::setBackupEnabled(false);
+		const QString path = m_dir.filePath(name);
+		{
+			QETProject project;
+			if (!mixed(project).signal_line) return nullptr;
+			project.setFilePath(path);
+			if (!project.write().isOk()) return nullptr;
+		}
+		QETDiagramEditor *editor = QetAppTest::editor();
+		return editor && editor->openAndAddProject(path, false) ? editor : nullptr;
+	}
+
+		//A folio report of @p type (next_report, previous_report) and
+		//@p medium, with a text showing the function of its wire
+	static Element *report(Diagram *diagram, QPointF at, const QString &type, const QString &medium = {})
+	{
+		auto *collection = diagram->project()->embeddedElementCollection();
+		const QString name = type + medium;
+		const QString file = QStringLiteral("import/%1.elmt").arg(name);
+		if (!collection->exist(file)) {
+			QDomDocument definition;
+			definition.setContent(QStringLiteral(
+				R"(<definition type="element" link_type="%1" uuid="%2" width="20" height="20" hotspot_x="10" hotspot_y="10">
+<names><name lang="en">Report</name></names>
+<description><line x1="0" y1="0" x2="5" y2="0"/><terminal x="0" y="0" orientation="w" uuid="%3"%4/>
+<dynamic_text x="0" y="5" z="1" uuid="%5" text_from="ElementInfo" text_width="-1"><text></text><info_name>function</info_name></dynamic_text>
+</description></definition>)").arg(type, QUuid::createUuid().toString(), QUuid::createUuid().toString(),
+								   medium.isEmpty() ? QString() : QStringLiteral(" medium=\"%1\"").arg(medium),
+								   QUuid::createUuid().toString()));
+			if (!collection->addElementDefinition(QStringLiteral("import"), name, definition.documentElement()))
+				return nullptr;
+		}
+		int state = 0;
+		Element *element = ElementFactory::Instance()->createElement(
+			ElementsLocation(QStringLiteral("embed://") + file, diagram->project()), nullptr, &state);
+		if (state || !element) return nullptr;
+		diagram->addItem(element);
+		element->setPos(at);
+		return element;
+	}
+
+		//On @p report a signal line named @p signal, then a wire named
+		//@p number, of the function "feed", to a device of label @p device.
+		//The signal line comes first, and from the symbol higher up
+	static bool drawBoth(Element *report, const QString &signal, const QString &number, const QString &device)
+	{
+		Diagram *d = report->diagram();
+		Element *sensor = symbol(d, report->pos() + QPointF(200, -60), QStringLiteral("signal"));
+		Element *relay = symbol(d, report->pos() + QPointF(200, 60));
+		if (!sensor || !relay) return false;
+		label(sensor, QStringLiteral("LT1"));
+		label(relay, device);
+		draw(sensor->terminals().last(), report->terminals().first(), signal);
+		Conductor *wire = draw(relay->terminals().first(), report->terminals().first(), number);
+		ConductorProperties p = wire->properties();
+		p.m_function = QStringLiteral("feed");
+		wire->setProperties(p);
+		return true;
+	}
+
+	static QString shown(Element *report)
+	{
+		const auto texts = report->dynamicTextItems();
+		return texts.isEmpty() ? QStringLiteral("no text") : texts.first()->toPlainText();
+	}
+
 		//The binary on @p args, in a sandbox of its own: its exit code and
 		//what it wrote on its standard output
 	QPair<int, QString> run(const QStringList &args)
@@ -396,34 +450,63 @@ private slots:
 		QCOMPARE(table.rows.first().first(), QStringLiteral("W1"));
 
 		QCOMPARE(rows(project, ListQueryWidget::queryStr(ListQueryWidget::Wiring)), 1);
+			//The table of the terminals of one device
+		for (Conductor *c : {m.wire, m.pipe, m.signal_line})
+			QCOMPARE(rows(project, ListQueryWidget::pinQueryStr(c->terminal1->parentElement()->uuid())),
+					 c == m.wire ? 1 : 0);
 	}
 
-		//The nomenclature (window, --export-bom, a nomenclature table), the
-		//parts list of the reports and of a table on a folio: K1 and K2,
-		//neither the pump nor the tee
-	void electricalNomenclatureLeavesPidSymbolsOut()
+		//A field of wires given to a pipe, by script, in the properties
+		//window and in the panel: nothing changes, and no undo step says
+		//that something did. Its text is its own
+	void aFieldOfWiresLeavesNoStepOnAPipe()
 	{
 		QETProject project;
 		const Mixed m = mixed(project);
 		QVERIFY(m.wire && m.pipe && m.signal_line);
+		const ConductorProperties before = m.pipe->properties();
+		QUndoStack *stack = project.undoStack();
+		const int steps = stack->count();
 
-		QCOMPARE(count(project, QStringLiteral("SELECT COUNT(*) FROM element_nomenclature_view "
-											   "WHERE label IN ('P01', 'T1')")), 0);
-		QCOMPARE(count(project, QStringLiteral("SELECT COUNT(*) FROM element_nomenclature_view "
-											   "WHERE label IN ('K1', 'K2')")), 2);
-		QCOMPARE(rows(project, BomExport::defaultQuery()), 4);	//K1, K2 and the two of signal
+		QetScriptApi api(&project);
+		QStringList log;
+		api.setLive(&log);
+		const QString pump = m.pipe->terminal1->parentElement()->uuid().toString();
+		const QString uuid = m.pipe->uuid().toString();
+		const QString function = QStringLiteral("function"), feed = QStringLiteral("feed");
+		QVERIFY(!api.setConductorPropertyByUuid(0, uuid, function, feed));
+		QVERIFY2(log.join(QString()).contains(QStringLiteral("takes no property made for wires")), qPrintable(log.join(QString())));
+		QVERIFY(!api.setConductorProperty(0, pump, 1, function, feed));
+		QVERIFY(api.setConductorPropertyByUuid(0, uuid, function, QString()));	//so already
 
-		const auto table = ProjectReports::read(&project, ProjectReports::report(QStringLiteral("parts")));
-		QVERIFY2(table.error.isEmpty(), qPrintable(table.error));
-		QCOMPARE(table.rows.size(), 2);
-		for (const QStringList &row : table.rows)
-			QVERIFY2(row.first().endsWith(QStringLiteral("K1")) || row.first().endsWith(QStringLiteral("K2")),
-					 qPrintable(row.first()));
+		const auto dialog = [](Conductor *conductor, const QString &field) {
+			QTimer::singleShot(0, conductor, [field]() {
+				auto *window = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+				if (!window) return;
+				if (auto *line = window->findChild<QLineEdit *>(field)) line->setText(QStringLiteral("feed"));
+				window->accept();
+			});
+			ConductorPropertiesDialog::PropertiesDialog(conductor);
+		};
+		dialog(m.pipe, QStringLiteral("m_function_le"));
+		{
+			ConductorPropertiesEditorWidget panel({m.pipe});
+			auto *line = panel.findChild<QLineEdit *>(QStringLiteral("m_function_le"));
+			QVERIFY(line);
+			line->setText(feed);
+			panel.apply();
+		}
+		QCOMPARE(stack->count(), steps);
+		QCOMPARE(m.pipe->properties(), before);
 
-		QCOMPARE(rows(project, ListQueryWidget::queryStr(ListQueryWidget::Device)), 2);
-			//The views other tools read keep them all
-		QCOMPARE(count(project, QStringLiteral("SELECT COUNT(*) FROM qet_device_list "
-											   "WHERE label IN ('P01', 'T1')")), 2);
+			//The text of a signal line is its own; on the fork that of a
+			//pipe is its designation
+		dialog(m.signal_line, QStringLiteral("m_text_le"));
+		QCOMPARE(stack->count(), steps + 1);
+		QCOMPARE(m.signal_line->properties().text, feed);
+		dialog(m.wire, QStringLiteral("m_function_le"));
+		QCOMPARE(stack->count(), steps + 2);
+		QCOMPARE(m.wire->properties().m_function, feed);
 	}
 
 		//The commands write the lists without them and say how many they
@@ -524,30 +607,6 @@ private slots:
 		QVERIFY2(!wiring.wireListCsv().contains(QStringLiteral("L100")), qPrintable(wiring.wireListCsv()));
 	}
 
-		//"Place devices" offers K1, K2 and the electrical P01, never the
-		//pump P01 nor the tee T1 of the P&ID
-	void cabinetCandidatesLeavePidSymbolsOut()
-	{
-		QETProject project;
-		const Mixed m = mixed(project);
-		QVERIFY(m.wire && m.pipe && m.signal_line);
-		Diagram *schematic = project.addNewDiagram();
-		Element *motor = symbol(schematic, {100, 100});
-		QVERIFY(motor);
-		label(motor, QStringLiteral("P01"));
-			//the pump first, so that without the guard it would take the label
-		QVERIFY(!m.pipe->terminal1->parentElement()->pidFamily().isEmpty());
-
-		QStringList labels;
-		Element *offered_p01 = nullptr;
-		for (const PanelBuilder::Candidate &c : PanelBuilder::candidates(schematic)) {
-			labels << c.label;
-			if (c.label == QStringLiteral("P01")) offered_p01 = c.element;
-		}
-		QCOMPARE(labels, QStringList({QStringLiteral("K1"), QStringLiteral("K2"), QStringLiteral("P01")}));
-		QCOMPARE(offered_p01, motor);
-	}
-
 		//Numbers by a pattern: the wire alone is numbered, the pipe and the
 		//signal line without a text get none
 	void numbersByPatternLeaveOtherMediaOut()
@@ -588,6 +647,13 @@ private slots:
 		const auto plan = WireNumberPattern::plan(&project, settings, {wire});
 		QCOMPARE(plan.changes.size(), 1);
 		QCOMPARE(plan.changes.first().new_text, QStringLiteral("1"));
+
+			//Nor one that goes with the step being made; a wire does
+		Conductor *going = lone(d, {500, 100}, QStringLiteral("1"), QStringLiteral("pipe"));
+		QVERIFY(going);
+		const auto after = WireNumberPattern::plan(&project, settings, {wire}, {going});
+		QCOMPARE(after.changes.size(), 1);
+		QCOMPARE(after.changes.first().new_text, QStringLiteral("1"));
 	}
 
 		//A symbol put on a line, both sides to be numbered anew: the two
@@ -686,6 +752,450 @@ private slots:
 			Conductor::setDrawsCoreColors(true);
 			QCOMPARE(c->drawnColor(), c == m.wire ? QColor(Qt::red) : own);
 		}
+	}
+
+		//Told by a cable that they are its cores: the wire alone is one
+	void aPipeIsNoCoreOfACable()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		for (Conductor *c : {m.wire, m.pipe, m.signal_line}) {
+			c->setCableReference(QStringLiteral("C1:RD"), QUuid::createUuid(), 0, QStringLiteral("1.5"));
+			QCOMPARE(c->properties().m_cable_uuid.isNull(), c != m.wire);
+			QCOMPARE(c->properties().m_wire_section.isEmpty(), c != m.wire);
+		}
+	}
+
+		//A potential type a file gives to a pipe is kept, and not drawn: a
+		//pipe has no potential
+	void aPotentialTypeIsForWires()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		PotentialTypes types;
+		types.setEnabled(true);
+		types.setTypes({{QStringLiteral("N"), QColor(0, 0, 255), Qt::SolidLine, 1.0}});
+		project.setPotentialTypes(types);
+		ConductorProperties p = m.wire->properties();
+		p.color = Qt::black;
+		p.m_potential_type = QStringLiteral("N");
+		m.wire->setProperties(p);
+		QDomDocument doc;
+		QHash<Terminal *, int> ids;
+		QDomElement xml = m.wire->toXml(doc, ids, {});
+		xml.setAttribute(QStringLiteral("medium"), QStringLiteral("pipe"));
+		QVERIFY(m.pipe->fromXml(xml));
+		QCOMPARE(m.pipe->medium(), TerminalData::Pipe);
+		QCOMPARE(m.pipe->properties().m_potential_type, QStringLiteral("N"));
+		QCOMPARE(m.wire->drawnColor(), QColor(0, 0, 255));
+		QCOMPARE(m.pipe->drawnColor(), QColor(Qt::black));
+	}
+
+		//A folio report with a signal line drawn first, then a wire: what is
+		//read there is the wire, for its texts, its name, its link and what
+		//the lists show of it
+	void aReportReadsItsWire()
+	{
+		QETProject project;
+		Diagram *here = project.addNewDiagram();
+		Diagram *there = project.addNewDiagram();
+		Element *next = report(here, {100, 200}, QStringLiteral("next_report"));
+		Element *previous = report(there, {100, 200}, QStringLiteral("previous_report"));
+		QVERIFY(next && previous);
+		QVERIFY(drawBoth(next, QStringLiteral("S1"), QStringLiteral("W1"), QStringLiteral("K1")));
+		QVERIFY(drawBoth(previous, QStringLiteral("S2"), QStringLiteral("W2"), QStringLiteral("K2")));
+		QCOMPARE(next->conductors().first()->medium(), TerminalData::Signal);
+		QCOMPARE(shown(next), QStringLiteral("feed"));
+			//Its name: the function of the wire, else its number
+		auto *named = static_cast<ReportElement *>(next);
+		QCOMPARE(QETProject::starReportName(named), QStringLiteral("feed"));
+		Conductor *wire = next->conductors().last();
+		const ConductorProperties with_function = wire->properties();
+		ConductorProperties without = with_function;
+		without.m_function.clear();
+		wire->setProperties(without);
+		QCOMPARE(QETProject::starReportName(named), QStringLiteral("W1"));
+		wire->setProperties(with_function);
+
+		project.dataBase()->updateDB();
+		const auto row = project.dataBase()->linkRows({previous->uuid()}).value(previous->uuid());
+		QCOMPARE(row.wire_number, QStringLiteral("W2"));
+
+			//The Check panel: the same function on both, linked in one click
+		ProjectCheck::Finding finding;
+		ProjectCheck::Place place;
+		place.element = next->uuid();
+		finding.places << place;
+		QVERIFY(!CheckFixes::label(&project, ProjectCheck::Kind::OpenWireEnds, finding).isEmpty());
+
+			//A report of a pipe with the same label is neither linked by it
+			//nor offered in the properties
+		Element *pipe = report(there, {500, 200}, QStringLiteral("previous_report"), QStringLiteral("pipe"));
+		QVERIFY(pipe);
+		for (Element *e : {next, previous, pipe}) label(e, QStringLiteral("R1"));
+		QVERIFY(!CheckFixes::label(&project, ProjectCheck::Kind::OpenWireEnds, finding).isEmpty());
+		LinkSingleElementWidget widget(next);
+		auto *tree = widget.findChild<QTreeWidget *>(QStringLiteral("m_tree_widget"));
+		QVERIFY(tree);
+		QCOMPARE(tree->topLevelItemCount(), 1);
+		QCOMPARE(tree->topLevelItem(0)->text(0), QStringLiteral("W2"));
+
+			//Chained by the function of their wires
+		project.setChainedReportsKey(QETProject::ReportLinkKey::Function);
+		project.setChainedReports(true);
+		QTRY_VERIFY(!next->isFree());
+		QCOMPARE(next->linkedElements(), QList<Element *>{previous});
+
+			//The wire of K1 goes on through the two reports to K2, not to
+			//the symbol of the signal line
+		Element *k1 = wire->terminal1->parentElement();
+		const auto ends = RealTerminal::wiresOfPin(k1->terminals().first());
+		QCOMPARE(ends.size(), 1);
+		QCOMPARE(ends.first().first, QStringLiteral("K2"));
+	}
+
+		//A report without a line of its own shows the wire of the other one
+	void aReportShowsTheWireOfTheOther()
+	{
+		QETProject project;
+		Element *next = report(project.addNewDiagram(), {100, 200}, QStringLiteral("next_report"));
+		Element *previous = report(project.addNewDiagram(), {100, 200}, QStringLiteral("previous_report"));
+		QVERIFY(next && previous);
+		QVERIFY(drawBoth(previous, QStringLiteral("S2"), QStringLiteral("W2"), QStringLiteral("K2")));
+		next->linkToElement(previous);
+		QCOMPARE(shown(next), QStringLiteral("feed"));
+	}
+
+		//A cable drawn across the three lines takes the wire for its core,
+		//neither the pipe nor the signal line
+	void aCableCrossesWiresOnly()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		const auto crossings = CableManager::crossedConductors(m.wire->diagram(), QLineF(50, 150, 600, 150));
+		QCOMPARE(crossings.size(), 1);
+		QCOMPARE(crossings.first().conductor, m.wire);
+	}
+
+		//A script gives a field of wires to a line of a folio not built
+		//(lazy folios): a wire takes it, folio left unbuilt; a pipe and a
+		//signal line take none, as when their folio is built
+	void aScriptGivesOtherMediaNoFieldOfAWire()
+	{
+		QVERIFY(m_dir.isValid());
+		QETProject::setBackupEnabled(false);
+		const QString path = m_dir.filePath(QStringLiteral("scripted.qetz"));
+		QString wire, pipe, signal_line;
+		int folio = -1;
+		{
+			QETProject project;
+			project.addNewDiagram();
+			project.addNewDiagram();
+			const Mixed m = mixed(project);
+			QVERIFY(m.wire && m.pipe && m.signal_line);
+			folio = project.folioIndex(m.wire->diagram());
+			wire = m.wire->uuid().toString();
+			pipe = m.pipe->uuid().toString();
+			signal_line = m.signal_line->uuid().toString();
+			QString error;
+			QVERIFY2(project.writeContainerFile(path, &error), qPrintable(error));
+		}
+		const QString color = QStringLiteral("conductor_color");
+		for (const QString &line : {wire, pipe, signal_line})
+		{
+			QETProject project(path);
+			QCOMPARE(project.state(), QETProject::Ok);
+			QVERIFY(!project.folios().at(folio)->isLoaded());
+			QetScriptApi api(&project);
+			api.setConductorPropertyByUuid(folio, line, color, QStringLiteral("BN"));
+			QCOMPARE(project.folios().at(folio)->isLoaded(), line != wire);
+			QCOMPARE(api.conductorPropertyByUuid(folio, line, color),
+					 line == wire ? QStringLiteral("BN") : QString());
+		}
+	}
+
+		//Search and replace, by a script: the wire alone
+	void searchAndReplaceLeavesOtherMediaAlone()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		QetScriptApi api(&project);
+		QCOMPARE(api.searchAndReplace(QStringLiteral("conductor"), QStringLiteral("num"),
+									  QStringLiteral("1"), QStringLiteral("9"), false, true), 1);
+		QCOMPARE(text(m.wire), QStringLiteral("W9"));
+		QCOMPARE(text(m.pipe), QStringLiteral("L100"));
+		QCOMPARE(text(m.signal_line), QStringLiteral("S1"));
+	}
+
+		//The panel lists the wire under "Conductors", so that it replaces
+		//nothing in the two others
+	void thePanelOfSearchListsWiresOnly()
+	{
+		QETDiagramEditor *editor = opened(QStringLiteral("searched.qet"));
+		QVERIFY(editor);
+		SearchAndReplaceWidget panel;
+		panel.setEditor(editor);
+		auto *reload = panel.findChild<QPushButton *>(QStringLiteral("m_reload_pb"));
+		auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("m_tree_widget"));
+		QVERIFY(reload && tree);
+		reload->click();
+		const auto found = tree->findItems(QStringLiteral("Conductors"), Qt::MatchExactly | Qt::MatchRecursive);
+		QCOMPARE(found.size(), 1);
+		QStringList listed;
+		for (int i = 0 ; i < found.first()->childCount() ; ++i)
+			listed << found.first()->child(i)->text(0);
+		QCOMPARE(listed, QStringList{QStringLiteral("W1")});
+	}
+
+		//The colour button, with everything selected: the wire alone is
+		//recoloured
+	void theColorButtonIsForWires()
+	{
+		QETDiagramEditor *editor = opened(QStringLiteral("coloured.qet"));
+		QVERIFY(editor && editor->currentProjectView() && editor->currentProjectView()->currentDiagram());
+		QCOMPARE(QFileInfo(editor->currentProjectView()->project()->filePath()).fileName(), QStringLiteral("coloured.qet"));
+		Diagram *d = editor->currentProjectView()->currentDiagram()->diagram();
+		QCOMPARE(d->conductors().size(), 3);
+		d->selectAll();
+		ConductorColorToolButton button(editor);
+		QVERIFY(!button.menu()->actions().isEmpty());
+		const QHash<Conductor *, QColor> before = [d]() {
+			QHash<Conductor *, QColor> colors;
+			for (Conductor *c : d->conductors()) colors.insert(c, c->properties().color);
+			return colors;
+		}();
+		QAction *red = nullptr;
+		for (QAction *action : button.menu()->actions())
+			if (action->text().contains(QStringLiteral("RD")) && !red) red = action;
+		QVERIFY(red);
+		red->trigger();
+		for (Conductor *c : d->conductors())
+			QCOMPARE(c->properties().color != before.value(c), c->medium() == TerminalData::Electrical);
+	}
+
+		//A bridge between two terminal blocks: it joins the numbers of
+		//wires, never the text of a signal line, and reads no value there
+	void aBridgeReadsWiresOnly()
+	{
+		QETProject project(QFINDTESTDATA("fixtures/bridge_tracks.qet"));
+		QCOMPARE(project.state(), QETProject::Ok);
+		project.setBridgesJoinPotential(true);
+		QVERIFY(!project.terminalStrip().isEmpty());
+		QList<Element *> blocks;
+		for (const auto &real : project.terminalStrip().first()->realTerminals())
+			if (real && real->element() && real->element()->conductors().isEmpty()) blocks << real->element();
+		QVERIFY(blocks.size() >= 2);
+		Element *first = blocks.at(0);
+		Element *second = blocks.at(1);
+		Diagram *d = first->diagram();
+		Element *device = symbol(d, {900, 900});
+		Element *sensor = symbol(d, {1000, 900}, QStringLiteral("signal"));
+		QVERIFY(device && sensor);
+		Conductor *line = draw(sensor->terminals().first(), second->terminals().last(), QStringLiteral("S1"));
+		QCOMPARE(line->medium(), TerminalData::Signal);
+
+		Bridge *bridge = project.newBridge();
+		BridgePartData part;
+		part.uuid = QUuid::createUuid();
+		part.diagram = d->uuid();
+		part.p1 = first->terminals().first()->dockConductor();
+		part.p2 = second->terminals().first()->dockConductor();
+		bridge->addPart(part);
+		QList<BridgeTerminal> landings;
+		for (Element *block : {second, first}) {
+			BridgeTerminal landing;
+			landing.element = block->uuid();
+			landing.terminal = block->terminals().first()->stableUuid().toString();
+			landings << landing;
+		}
+		bridge->setTerminals(landings);
+		QCOMPARE(BridgeManager::wireOfBridgeAt(&project, first), nullptr);
+
+		Conductor *wire = draw(device->terminals().first(), first->terminals().last(), QStringLiteral("101"));
+		QCOMPARE(BridgeManager::wireOfBridgeAt(&project, first), wire);
+
+			//Asked, the question is cancelled
+		bool asked = false;
+		QTimer closer;
+		connect(&closer, &QTimer::timeout, this, [&asked]() {
+			if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
+				asked = true;
+				dialog->reject();
+			}
+		});
+		closer.start(20);
+		BridgeManager::JoinedNumber answer;
+		QVERIFY(BridgeManager::chooseJoinedNumber(&project, {first, second}, &answer));
+		QVERIFY(!asked);
+		QVERIFY(answer.isEmpty());
+	}
+
+		//A terminal of a strip: its number, its wires and those of its pins
+		//are wires, a signal line drawn to it by hand is none
+	void aStripTerminalNamesWiresOnly()
+	{
+		QETProject project(QFINDTESTDATA("fixtures/bridge_tracks.qet"));
+		QCOMPARE(project.state(), QETProject::Ok);
+		QVERIFY(!project.terminalStrip().isEmpty());
+		QSharedPointer<RealTerminal> free;
+		for (const auto &real : project.terminalStrip().first()->realTerminals())
+			if (!free && real && real->element() && real->element()->conductors().isEmpty()) free = real;
+		QVERIFY(free);
+		Diagram *d = free->element()->diagram();
+		Terminal *pin = free->element()->terminals().first();
+
+		Element *sensor = symbol(d, {900, 900}, QStringLiteral("signal"));
+		QVERIFY(sensor);
+		Conductor *line = draw(sensor->terminals().first(), pin, QStringLiteral("S1"));
+		QCOMPARE(line->medium(), TerminalData::Signal);
+		QVERIFY(!free->hasWire());
+		QVERIFY(free->wires().isEmpty());
+		QVERIFY(free->clampedWires().isEmpty());
+		QVERIFY(RealTerminal::wiresOfPin(pin).isEmpty());
+		QCOMPARE(free->conductor(), QString());
+			//Its texts, and its row in the project database
+		const QString shown = QStringLiteral("conductor_text");
+		const QString row = QStringLiteral("SELECT COUNT(*) FROM qet_terminals WHERE "
+										   "wires LIKE '%%1%' OR connected_to LIKE '%%1%'");
+		QCOMPARE(free->element()->conductorInfoForDisplay(shown), QString());
+		QCOMPARE(count(project, QString(row).replace(QStringLiteral("%1"), QStringLiteral("S1"))), 0);
+
+		Element *device = symbol(d, {1000, 900});
+		QVERIFY(device);
+		QVERIFY(draw(device->terminals().first(), pin, QStringLiteral("W987")));
+		QVERIFY(free->hasWire());
+		QCOMPARE(free->wires().size(), 1);
+		QCOMPARE(free->clampedWires().size(), 1);
+		QCOMPARE(RealTerminal::wiresOfPin(pin).size(), 1);
+		QCOMPARE(free->conductor(), QStringLiteral("W987"));
+		QCOMPARE(free->element()->conductorInfoForDisplay(shown), QStringLiteral("W987"));
+		QCOMPARE(count(project, QString(row).replace(QStringLiteral("%1"), QStringLiteral("W987"))), 1);
+	}
+
+		//The limit of wires on a terminal counts its wires, not a signal
+		//line on the same terminal
+	void theLimitOfWiresCountsWiresOnly()
+	{
+		QETProject project;
+		Diagram *d = project.addNewDiagram();
+		Element *device = symbol(d, {100, 100});
+		Element *other = symbol(d, {100, 200});
+		Element *third = symbol(d, {200, 200});
+		Element *sensor = symbol(d, {300, 200}, QStringLiteral("signal"));
+		QVERIFY(device && other && third && sensor);
+		Terminal *pin = device->terminals().last();
+		QVERIFY(draw(other->terminals().first(), pin, QStringLiteral("W1")));
+		QVERIFY(draw(sensor->terminals().first(), pin, QStringLiteral("S1")));
+
+		const bool before = WiringRules::masterEnabled();
+		const auto restore = qScopeGuard([before]() { WiringRules::setMasterEnabled(before); });
+		WiringRules::setMasterEnabled(true);
+		WiringRules::Settings one;
+		one.own = true;
+		one.max_wires = 1;
+		project.setWiringRules(one);
+		project.dataBase()->updateDB();
+		auto result = ProjectCheck::run(&project, ProjectCheck::Kind::WiresPerTerminal);
+		QVERIFY2(result.note.isEmpty(), qPrintable(result.note));
+		QCOMPARE(result.findings.size(), 0);
+
+		QVERIFY(draw(third->terminals().first(), pin, QStringLiteral("W1")));
+		project.dataBase()->updateDB();
+		result = ProjectCheck::run(&project, ProjectCheck::Kind::WiresPerTerminal);
+		QCOMPARE(result.findings.size(), 1);
+	}
+
+		//The terminals left free are those of wires: a tank has nozzles
+		//free on purpose
+	void aFreeNozzleIsNoFreeTerminal()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		const auto result = ProjectCheck::run(&project, ProjectCheck::Kind::UnconnectedTerminals);
+		QSet<QGraphicsObject *> listed;
+		for (const auto &finding : result.findings)
+			for (const auto &place : finding.places) listed << place.item.data();
+		const QSet<QGraphicsObject *> wired {m.wire->terminal1->parentElement(),
+											 m.wire->terminal2->parentElement()};
+		QCOMPARE(listed, wired);
+
+			//The same asked by a script
+		QSet<QString> uuids, expected;
+		for (const QVariant &finding : QetScriptApi(&project).checkContinuity(-1))
+			uuids << finding.toMap().value(QStringLiteral("element")).toString();
+		for (QGraphicsObject *item : wired)
+			expected << static_cast<Element *>(item)->uuid().toString();
+		QCOMPARE(uuids, expected);
+	}
+
+		//The colour chosen last is for the next wires. Last here: it cannot
+		//be forgotten again
+	void theLastColourIsForWires()
+	{
+		LastUsedStyle::setConductorColor(Qt::red);
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		QCOMPARE(m.wire->properties().color, QColor(Qt::red));
+		QCOMPARE(m.pipe->properties().color, QColor(Qt::black));
+		QCOMPARE(m.signal_line->properties().color, QColor(Qt::black));
+	}
+
+		//The nomenclature (window, --export-bom, a nomenclature table), the
+		//parts list of the reports and of a table on a folio: K1 and K2,
+		//neither the pump nor the tee
+	void electricalNomenclatureLeavesPidSymbolsOut()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+
+		QCOMPARE(count(project, QStringLiteral("SELECT COUNT(*) FROM element_nomenclature_view "
+											   "WHERE label IN ('P01', 'T1')")), 0);
+		QCOMPARE(count(project, QStringLiteral("SELECT COUNT(*) FROM element_nomenclature_view "
+											   "WHERE label IN ('K1', 'K2')")), 2);
+		QCOMPARE(rows(project, BomExport::defaultQuery()), 4);	//K1, K2 and the two of signal
+
+		const auto table = ProjectReports::read(&project, ProjectReports::report(QStringLiteral("parts")));
+		QVERIFY2(table.error.isEmpty(), qPrintable(table.error));
+		QCOMPARE(table.rows.size(), 2);
+		for (const QStringList &row : table.rows)
+			QVERIFY2(row.first().endsWith(QStringLiteral("K1")) || row.first().endsWith(QStringLiteral("K2")),
+					 qPrintable(row.first()));
+
+		QCOMPARE(rows(project, ListQueryWidget::queryStr(ListQueryWidget::Device)), 2);
+			//The views other tools read keep them all
+		QCOMPARE(count(project, QStringLiteral("SELECT COUNT(*) FROM qet_device_list "
+											   "WHERE label IN ('P01', 'T1')")), 2);
+	}
+
+		//"Place devices" offers K1, K2 and the electrical P01, never the
+		//pump P01 nor the tee T1 of the P&ID
+	void cabinetCandidatesLeavePidSymbolsOut()
+	{
+		QETProject project;
+		const Mixed m = mixed(project);
+		QVERIFY(m.wire && m.pipe && m.signal_line);
+		Diagram *schematic = project.addNewDiagram();
+		Element *motor = symbol(schematic, {100, 100});
+		QVERIFY(motor);
+		label(motor, QStringLiteral("P01"));
+			//the pump first, so that without the guard it would take the label
+		QVERIFY(!m.pipe->terminal1->parentElement()->pidFamily().isEmpty());
+
+		QStringList labels;
+		Element *offered_p01 = nullptr;
+		for (const PanelBuilder::Candidate &c : PanelBuilder::candidates(schematic)) {
+			labels << c.label;
+			if (c.label == QStringLiteral("P01")) offered_p01 = c.element;
+		}
+		QCOMPARE(labels, QStringList({QStringLiteral("K1"), QStringLiteral("K2"), QStringLiteral("P01")}));
+		QCOMPARE(offered_p01, motor);
 	}
 
 		//The check of residual current devices knows a socket-outlet by its
@@ -802,264 +1312,6 @@ private slots:
 			drag(a, -near_bend);
 			QCOMPARE(drawn(), before);
 		}
-	}
-
-		//A cable drawn across the three lines takes the wire for its core,
-		//neither the pipe nor the signal line
-	void aCableCrossesWiresOnly()
-	{
-		QETProject project;
-		const Mixed m = mixed(project);
-		QVERIFY(m.wire && m.pipe && m.signal_line);
-		const auto crossings = CableManager::crossedConductors(m.wire->diagram(), QLineF(50, 150, 600, 150));
-		QCOMPARE(crossings.size(), 1);
-		QCOMPARE(crossings.first().conductor, m.wire);
-	}
-
-		//A script gives a field of wires to a line of a folio not built
-		//(lazy folios): a wire takes it, folio left unbuilt; a pipe and a
-		//signal line take none, as when their folio is built
-	void aScriptGivesOtherMediaNoFieldOfAWire()
-	{
-		QVERIFY(m_dir.isValid());
-		QETProject::setBackupEnabled(false);
-		const QString path = m_dir.filePath(QStringLiteral("scripted.qetz"));
-		QString wire, pipe, signal_line;
-		int folio = -1;
-		{
-			QETProject project;
-			project.addNewDiagram();
-			project.addNewDiagram();
-			const Mixed m = mixed(project);
-			QVERIFY(m.wire && m.pipe && m.signal_line);
-			folio = project.folioIndex(m.wire->diagram());
-			wire = m.wire->uuid().toString();
-			pipe = m.pipe->uuid().toString();
-			signal_line = m.signal_line->uuid().toString();
-			QString error;
-			QVERIFY2(project.writeContainerFile(path, &error), qPrintable(error));
-		}
-		const QString color = QStringLiteral("conductor_color");
-		for (const QString &line : {wire, pipe, signal_line})
-		{
-			QETProject project(path);
-			QCOMPARE(project.state(), QETProject::Ok);
-			QVERIFY(!project.folios().at(folio)->isLoaded());
-			QetScriptApi api(&project);
-			api.setConductorPropertyByUuid(folio, line, color, QStringLiteral("BN"));
-			QCOMPARE(project.folios().at(folio)->isLoaded(), line != wire);
-			QCOMPARE(api.conductorPropertyByUuid(folio, line, color),
-					 line == wire ? QStringLiteral("BN") : QString());
-		}
-	}
-
-		//Search and replace, by a script: the wire alone
-	void searchAndReplaceLeavesOtherMediaAlone()
-	{
-		QETProject project;
-		const Mixed m = mixed(project);
-		QVERIFY(m.wire && m.pipe && m.signal_line);
-		QetScriptApi api(&project);
-		QCOMPARE(api.searchAndReplace(QStringLiteral("conductor"), QStringLiteral("num"),
-									  QStringLiteral("1"), QStringLiteral("9"), false, true), 1);
-		QCOMPARE(text(m.wire), QStringLiteral("W9"));
-		QCOMPARE(text(m.pipe), QStringLiteral("L100"));
-		QCOMPARE(text(m.signal_line), QStringLiteral("S1"));
-	}
-
-		//The panel lists the wire under "Conductors", so that it replaces
-		//nothing in the two others
-	void thePanelOfSearchListsWiresOnly()
-	{
-		QVERIFY(m_dir.isValid());
-		QETProject::setBackupEnabled(false);
-		const QString path = m_dir.filePath(QStringLiteral("searched.qet"));
-		{
-			QETProject project;
-			const Mixed m = mixed(project);
-			QVERIFY(m.wire && m.pipe && m.signal_line);
-			project.setFilePath(path);
-			QVERIFY(project.write().isOk());
-		}
-		QETDiagramEditor *editor = QetAppTest::editor();
-		QVERIFY(editor);
-		QVERIFY(editor->openAndAddProject(path, false));
-		SearchAndReplaceWidget panel;
-		panel.setEditor(editor);
-		auto *reload = panel.findChild<QPushButton *>(QStringLiteral("m_reload_pb"));
-		auto *tree = panel.findChild<QTreeWidget *>(QStringLiteral("m_tree_widget"));
-		QVERIFY(reload && tree);
-		reload->click();
-		const auto found = tree->findItems(QStringLiteral("Conductors"), Qt::MatchExactly | Qt::MatchRecursive);
-		QCOMPARE(found.size(), 1);
-		QStringList listed;
-		for (int i = 0 ; i < found.first()->childCount() ; ++i)
-			listed << found.first()->child(i)->text(0);
-		QCOMPARE(listed, QStringList{QStringLiteral("W1")});
-	}
-
-		//The colour button, with everything selected: the wire alone is
-		//recoloured
-	void theColorButtonIsForWires()
-	{
-		QETDiagramEditor *editor = QetAppTest::editor();
-		QVERIFY(editor && editor->currentProjectView() && editor->currentProjectView()->currentDiagram());
-		Diagram *d = editor->currentProjectView()->currentDiagram()->diagram();
-		QCOMPARE(d->conductors().size(), 3);
-		d->selectAll();
-		ConductorColorToolButton button(editor);
-		QVERIFY(!button.menu()->actions().isEmpty());
-		const QHash<Conductor *, QColor> before = [d]() {
-			QHash<Conductor *, QColor> colors;
-			for (Conductor *c : d->conductors()) colors.insert(c, c->properties().color);
-			return colors;
-		}();
-		QAction *red = nullptr;
-		for (QAction *action : button.menu()->actions())
-			if (action->text().contains(QStringLiteral("RD")) && !red) red = action;
-		QVERIFY(red);
-		red->trigger();
-		for (Conductor *c : d->conductors())
-			QCOMPARE(c->properties().color != before.value(c), c->medium() == TerminalData::Electrical);
-	}
-
-		//A bridge between two terminal blocks: it joins the numbers of
-		//wires, never the text of a signal line, and reads no value there
-	void aBridgeReadsWiresOnly()
-	{
-		QETProject project(QFINDTESTDATA("fixtures/bridge_tracks.qet"));
-		QCOMPARE(project.state(), QETProject::Ok);
-		project.setBridgesJoinPotential(true);
-		QVERIFY(!project.terminalStrip().isEmpty());
-		QList<Element *> blocks;
-		for (const auto &real : project.terminalStrip().first()->realTerminals())
-			if (real && real->element() && real->element()->conductors().isEmpty()) blocks << real->element();
-		QVERIFY(blocks.size() >= 2);
-		Element *first = blocks.at(0);
-		Element *second = blocks.at(1);
-		Diagram *d = first->diagram();
-		Element *device = symbol(d, {900, 900});
-		Element *sensor = symbol(d, {1000, 900}, QStringLiteral("signal"));
-		QVERIFY(device && sensor);
-		Conductor *line = draw(sensor->terminals().first(), second->terminals().last(), QStringLiteral("S1"));
-		QCOMPARE(line->medium(), TerminalData::Signal);
-
-		Bridge *bridge = project.newBridge();
-		BridgePartData part;
-		part.uuid = QUuid::createUuid();
-		part.diagram = d->uuid();
-		part.p1 = first->terminals().first()->dockConductor();
-		part.p2 = second->terminals().first()->dockConductor();
-		bridge->addPart(part);
-		QList<BridgeTerminal> landings;
-		for (Element *block : {second, first}) {
-			BridgeTerminal landing;
-			landing.element = block->uuid();
-			landing.terminal = block->terminals().first()->stableUuid().toString();
-			landings << landing;
-		}
-		bridge->setTerminals(landings);
-		QCOMPARE(BridgeManager::wireOfBridgeAt(&project, first), nullptr);
-
-		Conductor *wire = draw(device->terminals().first(), first->terminals().last(), QStringLiteral("101"));
-		QCOMPARE(BridgeManager::wireOfBridgeAt(&project, first), wire);
-
-			//Asked, the question is cancelled
-		bool asked = false;
-		QTimer closer;
-		connect(&closer, &QTimer::timeout, this, [&asked]() {
-			if (auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget())) {
-				asked = true;
-				dialog->reject();
-			}
-		});
-		closer.start(20);
-		BridgeManager::JoinedNumber answer;
-		QVERIFY(BridgeManager::chooseJoinedNumber(&project, {first, second}, &answer));
-		QVERIFY(!asked);
-		QVERIFY(answer.isEmpty());
-	}
-
-		//A terminal of a strip: its number, its wires and those of its pins
-		//are wires, a signal line drawn to it by hand is none
-	void aStripTerminalNamesWiresOnly()
-	{
-		QETProject project(QFINDTESTDATA("fixtures/bridge_tracks.qet"));
-		QCOMPARE(project.state(), QETProject::Ok);
-		QVERIFY(!project.terminalStrip().isEmpty());
-		QSharedPointer<RealTerminal> free;
-		for (const auto &real : project.terminalStrip().first()->realTerminals())
-			if (!free && real && real->element() && real->element()->conductors().isEmpty()) free = real;
-		QVERIFY(free);
-		Diagram *d = free->element()->diagram();
-		Terminal *pin = free->element()->terminals().first();
-
-		Element *sensor = symbol(d, {900, 900}, QStringLiteral("signal"));
-		QVERIFY(sensor);
-		Conductor *line = draw(sensor->terminals().first(), pin, QStringLiteral("S1"));
-		QCOMPARE(line->medium(), TerminalData::Signal);
-		QVERIFY(!free->hasWire());
-		QVERIFY(free->wires().isEmpty());
-		QVERIFY(free->clampedWires().isEmpty());
-		QVERIFY(RealTerminal::wiresOfPin(pin).isEmpty());
-		QCOMPARE(free->conductor(), QString());
-
-		Element *device = symbol(d, {1000, 900});
-		QVERIFY(device);
-		QVERIFY(draw(device->terminals().first(), pin, QStringLiteral("W1")));
-		QVERIFY(free->hasWire());
-		QCOMPARE(free->wires().size(), 1);
-		QCOMPARE(free->clampedWires().size(), 1);
-		QCOMPARE(RealTerminal::wiresOfPin(pin).size(), 1);
-		QCOMPARE(free->conductor(), QStringLiteral("W1"));
-	}
-
-		//The limit of wires on a terminal counts its wires, not a signal
-		//line on the same terminal
-	void theLimitOfWiresCountsWiresOnly()
-	{
-		QETProject project;
-		Diagram *d = project.addNewDiagram();
-		Element *device = symbol(d, {100, 100});
-		Element *other = symbol(d, {100, 200});
-		Element *third = symbol(d, {200, 200});
-		Element *sensor = symbol(d, {300, 200}, QStringLiteral("signal"));
-		QVERIFY(device && other && third && sensor);
-		Terminal *pin = device->terminals().last();
-		QVERIFY(draw(other->terminals().first(), pin, QStringLiteral("W1")));
-		QVERIFY(draw(sensor->terminals().first(), pin, QStringLiteral("S1")));
-
-		const bool before = WiringRules::masterEnabled();
-		const auto restore = qScopeGuard([before]() { WiringRules::setMasterEnabled(before); });
-		WiringRules::setMasterEnabled(true);
-		WiringRules::Settings one;
-		one.own = true;
-		one.max_wires = 1;
-		project.setWiringRules(one);
-		project.dataBase()->updateDB();
-		auto result = ProjectCheck::run(&project, ProjectCheck::Kind::WiresPerTerminal);
-		QVERIFY2(result.note.isEmpty(), qPrintable(result.note));
-		QCOMPARE(result.findings.size(), 0);
-
-		QVERIFY(draw(third->terminals().first(), pin, QStringLiteral("W1")));
-		project.dataBase()->updateDB();
-		result = ProjectCheck::run(&project, ProjectCheck::Kind::WiresPerTerminal);
-		QCOMPARE(result.findings.size(), 1);
-	}
-
-		//The terminals left free are those of wires: a tank has nozzles
-		//free on purpose
-	void aFreeNozzleIsNoFreeTerminal()
-	{
-		QETProject project;
-		const Mixed m = mixed(project);
-		QVERIFY(m.wire && m.pipe && m.signal_line);
-		const auto result = ProjectCheck::run(&project, ProjectCheck::Kind::UnconnectedTerminals);
-		QSet<QGraphicsObject *> listed;
-		for (const auto &finding : result.findings)
-			for (const auto &place : finding.places) listed << place.item.data();
-		QCOMPARE(listed, QSet<QGraphicsObject *>({m.wire->terminal1->parentElement(),
-												  m.wire->terminal2->parentElement()}));
 	}
 
 		//A pump joined to nothing is listed as a symbol without a wire, but

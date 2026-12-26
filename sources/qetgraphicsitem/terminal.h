@@ -361,8 +361,8 @@ class Terminal : public QGraphicsObject
 		bool isKeptByWire() const;
 			/// A line of another medium ends on this terminal (step 10-d-1):
 			/// a pipe on a signal or an electrical terminal, a signal line
-			/// or a wire on a nozzle... It is allowed, seldom meant, and
-			/// nothing else shows it once drawn: the terminal is marked
+			/// or a wire on a nozzle... Only a file of an older version has
+			/// one (canBeLinkedTo()), kept as it is: the terminal is marked
 			/// with an orange disc on the screen (on paper when the options
 			/// of rendering ask for it), and its tool tip says it. Never a
 			/// process connection on a nozzle (SignalProperties::ProcessConnection):
@@ -375,7 +375,6 @@ class Terminal : public QGraphicsObject
 		QString replaces() const { return d->m_replaces; }
 		Terminal *replacement() const;
 		bool sameMediumAs(const Terminal *other) const;
-		bool refusesMediumOf(const Terminal *other) const;
 			/// The nozzle a pipe drawn from this nozzle is caught by when it
 			/// is released near it rather than on it
 		Terminal *magnetTarget(const QPointF &scene_pos, qreal radius);

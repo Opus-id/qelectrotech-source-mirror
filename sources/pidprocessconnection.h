@@ -45,9 +45,9 @@ class Terminal;
 	- any other free nozzle (equipment, valve, tee...): the line ends on the
 	  nozzle itself, which keeps its size, its connection and its flange, and
 	  takes no pipe any more.
-	The terminals of different media are joined there whatever the wiring
-	rules of the project say (Terminal::refusesMediumOf()), without a word:
-	that is what a process connection is. Everything is one undo step.
+	It is the only new line which joins two media: Terminal::canBeLinkedTo()
+	refuses any other, so what draws a line asks mayJoin() first. Everything
+	is one undo step.
 */
 class PidProcessConnection
 {

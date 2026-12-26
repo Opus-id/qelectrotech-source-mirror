@@ -241,7 +241,7 @@ namespace ProjectReports
 						 {pin(QStringLiteral("from_structure_id"), QStringLiteral("from_terminal")), Text::tr("From")},
 						 {pin(QStringLiteral("to_structure_id"), QStringLiteral("to_terminal")), Text::tr("To")},
 						 {QStringLiteral("cable"), Text::tr("Cable")},
-						 {sheet(r.source), Text::tr("Sheet")}};
+						 {sheet(QStringLiteral("qet_wires")), Text::tr("Sheet")}};
 			list << r;
 		}
 		{

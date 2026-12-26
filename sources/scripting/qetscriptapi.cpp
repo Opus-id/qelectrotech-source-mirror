@@ -105,6 +105,7 @@
 #include <titleblock/templatescollection.h>
 #include <diagramcommands.h>
 #include <placerename.h>
+#include <pidprocessconnection.h>
 #include <pidtag.h>
 #include <symboltextplacement.h>
 #include <qetgraphicsitem/terminal.h>
@@ -1250,6 +1251,27 @@ bool QetScriptApi::addConductor(int folioIndex,
 		log(QStringLiteral("qet.addConductor: those two terminals are already wired together"));
 		return false;
 	}
+		//P&ID: an instrument and the process, the only two media a new line
+		//joins, by a process connection as by hand
+	if (PidProcessConnection::mayJoin(t1, t2)) {
+		QString message;
+		const bool drawn = PidProcessConnection::draw(t1, t2, &message);
+		if (!message.isEmpty()) {
+			log(QStringLiteral("qet.addConductor: %1").arg(message));
+		}
+		return drawn;
+	}
+	if (!t1->sameMediumAs(t2)) {
+		log(QStringLiteral("qet.addConductor: those two terminals connect different media (%1, %2)")
+			.arg(Terminal::mediumName(t1->medium()), Terminal::mediumName(t2->medium())));
+		return false;
+	}
+	for (const Terminal *t : {t1, t2}) {
+		if (t->medium() == TerminalData::Pipe && !t->hasRoomForWire()) {
+			log(QStringLiteral("qet.addConductor: a nozzle takes one pipe, and one is already connected"));
+			return false;
+		}
+	}
 	if (!t1->hasRoomForWire() || !t2->hasRoomForWire()) {
 		log(QStringLiteral("qet.addConductor: a terminal already has as many wires as the "
 						   "project's wires-per-terminal limit allows"));
@@ -1410,21 +1432,29 @@ bool QetScriptApi::setConductorProperty(int folioIndex, const QString &elementUu
 		log(refusedConductorValue(caller, conductor->properties(), property, value));
 		return false;
 	}
-	return applyConductorProperties(conductor, properties);
+	return applyConductorProperties(conductor, properties, caller);
 }
 
 /**
 	@brief QetScriptApi::applyConductorProperties
 	Give @p conductor and every wire at its potential the properties
-	@p properties, one undo step
+	@p properties, one undo step. Refused for a field of wires (section,
+	function, cable...) on a pipe or a signal line, which takes none.
 */
-bool QetScriptApi::applyConductorProperties(Conductor *conductor, const ConductorProperties &properties)
+bool QetScriptApi::applyConductorProperties(Conductor *conductor, const ConductorProperties &properties,
+											const QString &caller)
 {
 	//Captured before the pushes below: QPropertyUndoCommand applies on
 	//push, so reading the properties afterwards would already give back
 	//@a properties.
 	const ConductorProperties before = conductor->properties();
 	if (properties == before) return true; // already so
+	if (conductor->medium() != TerminalData::Electrical
+			&& properties.withElectricalFieldsOf(before) == before) {
+		log(QStringLiteral("qet.%1: this line is a pipe or a signal line, it takes no property made for wires")
+			.arg(caller));
+		return false;
+	}
 
 	QSet<Conductor *> potential = conductor->relatedPotentialConductors(true);
 	potential << conductor;
@@ -1644,7 +1674,7 @@ bool QetScriptApi::setConductorPropertyByUuid(int folioIndex, const QString &con
 		log(refusedConductorValue(caller, conductor->properties(), property, value));
 		return false;
 	}
-	return applyConductorProperties(conductor, properties);
+	return applyConductorProperties(conductor, properties, caller);
 }
 
 /**
@@ -7318,6 +7348,8 @@ QVariantList QetScriptApi::checkContinuity(int folioIndex)
 			for (int ti = 0; ti < terminals.count(); ++ti) {
 				Terminal *t = terminals.at(ti);
 				if (!t->conductors().isEmpty()) continue;
+					//A nozzle may be left free on purpose, as in the checks
+				if (t->medium() != TerminalData::Electrical) continue;
 				QVariantMap finding;
 				finding.insert(QStringLiteral("kind"), QStringLiteral("unconnected_terminal"));
 				finding.insert(QStringLiteral("severity"), QStringLiteral("info"));

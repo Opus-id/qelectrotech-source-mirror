@@ -684,6 +684,9 @@ QSet<Terminal *> autoBreakConductors(
 			continue;
 		if (!all_media && t->medium() != TerminalData::Pipe)
 			continue;
+			//A nozzle which has its pipe takes no other
+		if (t->medium() == TerminalData::Pipe && !t->hasRoomForWire())
+			continue;
 
 		QPointF t_dock = t->dockConductor();
 
@@ -792,11 +795,8 @@ QSet<Terminal *> autoBreakConductors(
 		}
 
 		const QList<ConductorMatch> &matches = groups[best_other];
-
-			//A nozzle takes one pipe (Terminal::wireLimit()): one already
-			//connected, or dropped on several, breaks none
-		if (t->medium() == TerminalData::Pipe
-			&& (t->conductorsCount() > 0 || matches.size() > 1))
+			//Two pipes one nozzle has from an older file: this one takes one
+		if (t->medium() == TerminalData::Pipe && matches.size() > 1)
 			continue;
 
 		used_terminals.insert(t);

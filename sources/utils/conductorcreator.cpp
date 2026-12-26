@@ -45,6 +45,17 @@
 ConductorCreator::ConductorCreator(Diagram *d, QList<Terminal *> terminals_list) :
 	m_terminals_list(terminals_list)
 {
+		//Two terminals are asked for by name (a script); more are those of
+		//a lasso, where the pipe goes from one symbol to the next along a
+		//line, not from the inlet of a valve to its outlet
+	const bool from_symbol_to_symbol = m_terminals_list.size() > 2;
+		//One medium, the one of the first terminal: no line joins two.
+		//A nozzle takes one pipe: one which has its own is passed over
+	const Terminal *first = m_terminals_list.value(0);
+	m_terminals_list.removeIf([first](const Terminal *t) {
+		return !t->sameMediumAs(first)
+				|| (t->medium() == TerminalData::Pipe && !t->hasRoomForWire());
+	});
 	if (m_terminals_list.size() <= 1) {
 		return;
 	}
@@ -53,12 +64,27 @@ ConductorCreator::ConductorCreator(Diagram *d, QList<Terminal *> terminals_list)
 	if (!setUpPropertieToUse()) {
 		return;
 	}
+		//Nozzles are joined one after another too
+	const bool nozzles = std::any_of(m_terminals_list.cbegin(), m_terminals_list.cend(),
+									 [](const Terminal *t) { return t->medium() == TerminalData::Pipe; });
+	const bool chain = nozzles || (d->project()
+			&& WiringRules::chainsWires(d->project()->wiringRules(), WiringRules::masterEnabled()));
+	auto pairs = terminalPairs(chain);
+	if (nozzles)
+	{
+		pairs.removeIf([from_symbol_to_symbol](const QPair<Terminal *, Terminal *> &pair) {
+			return !pair.first->canBeLinkedTo(pair.second)
+					|| (from_symbol_to_symbol
+						&& pair.first->parentElement() == pair.second->parentElement());
+		});
+		if (pairs.isEmpty()) {
+			return;
+		}
+	}
 	d->undoStack().beginMacro(QObject::tr("Creation of conductors"));
-	
-	const bool chain = d->project()
-			&& WiringRules::chainsWires(d->project()->wiringRules(), WiringRules::masterEnabled());
+
 	QList<Conductor *> c_list;
-	for (const auto &pair : terminalPairs(chain))
+	for (const auto &pair : std::as_const(pairs))
 	{
 			//Checked as the chain is built: the wire before this one may
 			//have just filled a terminal.
@@ -131,7 +157,8 @@ QString ConductorCreator::create(Diagram *d, const QPolygonF &polygon)
 	they always did. The terminals of another medium (nozzles, signal)
 	are never joined to a terminal of another medium, nor all to
 	one of them: that is a potential, which only wires have. Two terminals
-	of a medium get one conductor between them; more than two, none, since
+	of a medium get one conductor between them, but for the two nozzles of
+	one symbol; more than two, none, since
 	which one goes with which cannot be guessed. What it joins undoes as
 	one step, whatever the number of media.
 	@param d Diagram
@@ -154,11 +181,17 @@ QString ConductorCreator::create(Diagram *d, const QList<Terminal *> &terminals)
 			others[int(t->medium())].append(t);
 		}
 	}
+		//One valve alone has nowhere to go: no pipe from its inlet to its outlet
+	const auto joinable = [](const QList<Terminal *> &group) {
+		return group.size() == 2 && group.at(0)->canBeLinkedTo(group.at(1))
+				&& !(group.at(0)->medium() == TerminalData::Pipe
+					 && group.at(0)->parentElement() == group.at(1)->parentElement());
+	};
 
 		//The whole lasso undoes as one step
 	int media = electrical.size() > 1 ? 1 : 0;
 	for (const QList<Terminal *> &group : std::as_const(others)) {
-		if (group.size() == 2 && group.at(0)->canBeLinkedTo(group.at(1))) {
+		if (joinable(group)) {
 			++media;
 		}
 	}
@@ -195,7 +228,7 @@ QString ConductorCreator::create(Diagram *d, const QList<Terminal *> &terminals)
 
 		Terminal *from = group.at(0);
 		Terminal *to = group.at(1);
-		if (!from->canBeLinkedTo(to))
+		if (!joinable(group))
 		{
 			messages << ((nozzles && (!from->hasRoomForWire() || !to->hasRoomForWire()))
 					? QObject::tr("This nozzle is already connected: a nozzle takes one pipe. "
@@ -437,7 +470,9 @@ QList<QPair<Terminal *, Terminal *>> ConductorCreator::terminalPairs(bool chain)
 	{
 		QList<QPointF> points;
 		for (Terminal *t : std::as_const(m_terminals_list)) {
-			points << t->scenePos();
+				//The item of a terminal stands where its symbol does: the
+				//ends tell the inlet of a valve from its outlet
+			points << (t->medium() == TerminalData::Pipe ? t->dockConductor() : t->scenePos());
 		}
 		const QList<int> order = WiringRules::chainOrder(points);
 		for (int i = 1 ; i < order.size() ; ++i)

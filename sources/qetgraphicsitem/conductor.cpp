@@ -15,6 +15,7 @@
 	You should have received a copy of the GNU General Public License
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
+#include <algorithm>
 #include <qetgraphicsitem/conductor.h>
 #include <palettegraphicsview.h>
 #include <shownkinds.h>
@@ -264,14 +265,16 @@ Conductor::Conductor(Terminal *p1, Terminal* p2) :
 	if (dia)
 	{
 		ConductorProperties properties = ConductorProperties::defaultsFor(
-					m_properties.m_medium, dia->defaultConductorProperties);
-		if (m_properties.m_medium == TerminalData::Electrical
-			&& LastUsedStyle::hasConductorColor())
-			properties.color = LastUsedStyle::conductorColor();
-			//A colour code from the toolbar also gives the colour text
-			//and, for green-yellow, the stripes
-		if (const auto *code = ConductorColorCodes::find(LastUsedStyle::conductorColorCode()))
-			ConductorColorCodes::apply(*code, properties);
+					medium(), dia->defaultConductorProperties);
+			//The colour chosen for the next wires is not for a pipe
+		if (medium() == TerminalData::Electrical) {
+			if (LastUsedStyle::hasConductorColor())
+				properties.color = LastUsedStyle::conductorColor();
+				//A colour code from the toolbar also gives the colour text
+				//and, for green-yellow, the stripes
+			if (const auto *code = ConductorColorCodes::find(LastUsedStyle::conductorColorCode()))
+				ConductorColorCodes::apply(*code, properties);
+		}
 		setProperties(properties);
 	}
 		//The spec of its line first: the outside diameter taken with the
@@ -3878,6 +3881,10 @@ bool Conductor::fromXml(QDomElement &dom_element)
 		//Stored here, since setProperties() leaves at once when nothing else
 		//differs from the defaults of the folio
 	m_properties.m_medium = pr.m_medium;
+		//As are the fields of a wire a file gives to a pipe: it keeps them,
+		//though it takes none
+	if (pr.m_medium != TerminalData::Electrical)
+		m_properties = m_properties.withElectricalFieldsOf(pr);
 	setProperties(pr);
 	storeProperties();
 	refreshMediumMix();
@@ -5407,7 +5414,11 @@ void Conductor::setProfile(const ConductorProfile &cp, Qt::Corner path_type) {
 	if (currentPathType() == path_type) {
 		if (conductor_profiles[path_type].isNull()) {
 			generateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
-			modified_path = false;
+				//Shaped all the same when it has a shape for its symbols
+				//standing another way: undoing their move brings it back
+			modified_path = std::any_of(
+						conductor_profiles.cbegin(), conductor_profiles.cend(),
+						[](const ConductorProfile &profile) {return !profile.isNull();});
 			storePath();
 		} else {
 			updateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
@@ -5562,7 +5573,7 @@ void Conductor::setProperties(const ConductorProperties &properties)
 		//A conductor of another medium takes none of the wire fields
 		//(cable, definition mark, single-line symbols, wire color...)
 	if (property.m_medium != TerminalData::Electrical)
-		property = property.withoutElectricalFields();
+		property = property.withElectricalFieldsOf(m_properties);
 		//and only a pipe has the data of a pipe
 	if (property.m_medium != TerminalData::Pipe)
 		property.m_pipe = PipeProperties();

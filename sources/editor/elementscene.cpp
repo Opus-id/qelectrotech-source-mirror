@@ -673,6 +673,13 @@ const QDomDocument ElementScene::toXml(bool all_parts)
 		root.appendChild(m_element_data.m_options.toXml(xml_document));
 	}
 
+		//The picture of the device for a cabinet layout
+	if (!m_element_data.m_layout_reference.isEmpty()) {
+		root.appendChild(ElementData::referenceDataToXml(
+							 xml_document, m_element_data.m_layout_reference,
+							 QStringLiteral("layoutReference")));
+	}
+
 	QDomElement description = xml_document.createElement("description");
 
 	//the graphic description of the element

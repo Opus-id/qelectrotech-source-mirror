@@ -121,9 +121,9 @@ class ListQueryWidget : public QWidget, public TitleVariablesSource
 				"FROM terminal t "
 				"LEFT JOIN ends e ON e.terminal_uuid = t.uuid AND e.element_uuid = t.element_uuid "
 				"LEFT JOIN qet_wires w ON w.wire_uuid = e.wire_uuid "
-				"WHERE t.element_uuid = '%1' "
+				"WHERE t.element_uuid = '%1' AND %2 "
 				"ORDER BY t.terminal_index, t.name, w.folio_number, w.wire_number")
-				.arg(device.toString());
+				.arg(device.toString(), projectDataBase::electricalWireSql(QStringLiteral("w.medium")));
 		}
 
 		static QString modelIdentifier(Kind kind)

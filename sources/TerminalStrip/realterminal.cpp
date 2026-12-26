@@ -171,7 +171,8 @@ namespace
 			visited.insert(pin);
 			for (const Conductor *wire : pin->conductors())
 			{
-				if (!wire || !wire->terminal1 || !wire->terminal2) {
+				if (!wire || !wire->terminal1 || !wire->terminal2
+					|| wire->medium() != TerminalData::Electrical) {
 					continue;
 				}
 				Terminal *far = wire->terminal1 == pin ? wire->terminal2 : wire->terminal1;
@@ -350,6 +351,7 @@ namespace
 									  : element->terminals();
 			for (auto *exit : exits) {
 				for (auto *wire : exit->conductors()) {
+					if (wire->medium() != TerminalData::Electrical) continue;
 					const auto properties = wire->ownProperties();
 					const bool same_core = !reference.m_cable_uuid.isNull()
 						&& properties.m_cable_uuid == reference.m_cable_uuid
@@ -1042,7 +1044,8 @@ namespace {
 			}
 			for (const Conductor *conductor : connection->conductors())
 			{
-				if (!conductor || !conductor->terminal1 || !conductor->terminal2) {
+				if (!conductor || !conductor->terminal1 || !conductor->terminal2
+					|| conductor->medium() != TerminalData::Electrical) {
 					continue;
 				}
 				Terminal *far = conductor->terminal1 == connection

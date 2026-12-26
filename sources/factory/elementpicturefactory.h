@@ -179,6 +179,7 @@ class ElementPictureFactory
 			/// text has its own rule (getReadablePictures()).
 		static bool readablePivot(const QDomElement &part, QPointF &pivot);
 		QPixmap pixmap(const ElementsLocation &location, const Choices &choices = Choices());
+		QByteArray getSvg(const ElementsLocation &location);
 			/// The side of the square thumbnail of every P&ID symbol, framed
 			/// on what it draws (pixmap()): one size for all, so that the
 			/// names of a collection stand in line

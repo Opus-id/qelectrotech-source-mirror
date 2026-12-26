@@ -1367,41 +1367,41 @@ bool ConductorProperties::usesDashPattern() const
 }
 
 /**
-	@brief ConductorProperties::withoutElectricalFields
-	These properties without the fields that only mean something for an
-	electrical wire: the single-line symbols (ground, neutral), the
+	@brief ConductorProperties::withElectricalFieldsOf
+	These properties with, from @p own, the fields that only mean something
+	for an electrical wire: the single-line symbols (ground, neutral), the
 	definition mark, the text at each end, the cable, the wire color,
-	section and type, the
-	potential type, the voltage / protocol, the bus, the function and the
-	second color of a bicolor wire.
-	What a pipe or a signal uses too -- the color and style of the
-	line, its width, its text and formula -- is kept.
-	@return the properties a conductor of another medium may have
+	section and type, the potential type, the voltage / protocol, the bus,
+	the function and the second color of a bicolor wire.
+	What any line uses -- its color, style and width, its text and
+	formula -- stays the one of these properties.
+	@param own : the properties of a conductor of another medium, which
+	takes none of these fields and loses none a file gives it
+	@return the properties to give that conductor
 */
-ConductorProperties ConductorProperties::withoutElectricalFields() const
+ConductorProperties ConductorProperties::withElectricalFieldsOf(const ConductorProperties &own) const
 {
 	ConductorProperties properties = *this;
-	const ConductorProperties none;
-	properties.type = Multi;
-	properties.singleLineProperties = none.singleLineProperties;
-	properties.m_definition_mark = none.m_definition_mark;
-	properties.m_definition_mark_at = none.m_definition_mark_at;
-	properties.m_definition_mark_hides_text = none.m_definition_mark_hides_text;
-	properties.m_end_labels = none.m_end_labels;
-	properties.m_cable.clear();
-	properties.m_cable_uuid = QUuid();
-	properties.m_cable_slot = none.m_cable_slot;
-	properties.m_section_from_cable = none.m_section_from_cable;
-	properties.m_section_under_cable.clear();
-	properties.m_wire_color.clear();
-	properties.m_wire_section.clear();
-	properties.m_conductor_type.clear();
-	properties.m_potential_type.clear();
-	properties.m_tension_protocol.clear();
-	properties.m_bus.clear();
-	properties.m_function.clear();
-	properties.m_bicolor = none.m_bicolor;
-	properties.m_color_2 = none.m_color_2;
+	properties.type = own.type;
+	properties.singleLineProperties = own.singleLineProperties;
+	properties.m_definition_mark = own.m_definition_mark;
+	properties.m_definition_mark_at = own.m_definition_mark_at;
+	properties.m_definition_mark_hides_text = own.m_definition_mark_hides_text;
+	properties.m_end_labels = own.m_end_labels;
+	properties.m_cable = own.m_cable;
+	properties.m_cable_uuid = own.m_cable_uuid;
+	properties.m_cable_slot = own.m_cable_slot;
+	properties.m_section_from_cable = own.m_section_from_cable;
+	properties.m_section_under_cable = own.m_section_under_cable;
+	properties.m_wire_color = own.m_wire_color;
+	properties.m_wire_section = own.m_wire_section;
+	properties.m_conductor_type = own.m_conductor_type;
+	properties.m_potential_type = own.m_potential_type;
+	properties.m_tension_protocol = own.m_tension_protocol;
+	properties.m_bus = own.m_bus;
+	properties.m_function = own.m_function;
+	properties.m_bicolor = own.m_bicolor;
+	properties.m_color_2 = own.m_color_2;
 	return properties;
 }
 
