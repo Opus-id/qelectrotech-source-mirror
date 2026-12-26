@@ -31,10 +31,11 @@ files carry. The overview, the pictures and how to try it are in
   terminal takes the color of its medium; *Type* and *Potential* are
   hidden for a non-electrical terminal; its name follows its medium (N1,
   N2… for nozzles, S1… for signals).
-- Joining two terminals of different media by hand is allowed but
-  signalled (orange terminal, tooltip). A wiring rule, **off by default**,
-  refuses it (*Refuse to join terminals of different media*, with the other
-  conductors-per-terminal rules). Automatic wiring never joins two media.
+- A line joins two terminals of the **same medium**: any other is refused,
+  by hand (red terminal, a tooltip says why), by the lasso, by automatic
+  wiring and by a script. The one exception is the process connection,
+  between an instrument and a free nozzle. A line of an older file which
+  joins two media is kept as it is, and its terminal is marked.
 - A nozzle takes **one** pipe: a branch is made with a tee symbol.
 - **A junction** (a tee, a cross, an injection point, the tap of an
   instrument on a pipe: `pid_role` = `junction`) draws none of its lines. The folio draws one from the origin
