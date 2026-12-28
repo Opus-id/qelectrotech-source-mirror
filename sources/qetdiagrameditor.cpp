@@ -5806,6 +5806,18 @@ void QETDiagramEditor::slot_updateModeActions()
 	}
 		//P&ID fork (step 9b-2e): the panel of the selection, the next pipe
 		//of the folio shown
+	panelFollowsShownFolio();
+}
+
+/**
+	@brief QETDiagramEditor::panelFollowsShownFolio
+	See the declaration
+*/
+void QETDiagramEditor::panelFollowsShownFolio()
+{
+	if (!m_selection_properties_editor || !currentProjectView()) {
+		return;
+	}
 	DiagramView *shown_view = currentDiagramView();
 	m_selection_properties_editor->followShownDiagram(shown_view ? shown_view->diagram() : nullptr);
 }
@@ -7862,10 +7874,7 @@ void QETDiagramEditor::applyInterfaceProfile()
 	}
 		//The panel of the selection shows the next pipe of the folio shown
 		//out of the Electric profile (step 9b-2e)
-	if (m_selection_properties_editor) {
-		DiagramView *shown_view = currentDiagramView();
-		m_selection_properties_editor->followShownDiagram(shown_view ? shown_view->diagram() : nullptr);
-	}
+	panelFollowsShownFolio();
 	updateSelectionFilterButton();
 }
 

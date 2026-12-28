@@ -13,6 +13,8 @@
 #include "pidnextpipe.h"
 #include "pidscale.h"
 #include "pidsection.h"
+#include "qetgraphicsitem/ViewItem/projectdbmodel.h"
+#include "qetgraphicsitem/ViewItem/qetgraphicstableitem.h"
 #include "qetgraphicsitem/element.h"
 #include "qetproject.h"
 #include "ui/diagrampropertieseditordockwidget.h"
@@ -22,6 +24,7 @@
 #include "ui/pidnextpipewidget.h"
 
 #include <QComboBox>
+#include <QDialog>
 #include <QFormLayout>
 #include <QImage>
 #include <QLabel>
@@ -29,9 +32,13 @@
 #include <QDomDocument>
 #include <QLineEdit>
 #include <QPointer>
+#include <QPushButton>
 #include <QSignalSpy>
+#include <QTimer>
 #include <QUndoStack>
 #include <QWidget>
+
+#include <qpa/qwindowsysteminterface.h>
 
 // Step 9b-2e: the panel "Next pipe" of the selection properties. Out of the
 // Electric profile, the panel shows the next pipe as the folio would draw it
@@ -552,6 +559,82 @@ class tst_pidnextpipewidget : public QObject
 			QCOMPARE(nextPipe(*dock)->project(), QetAppTest::diagram()->project());
 			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Electric);
 			QVERIFY(!shown(*dock));
+		}
+
+			// QET left for another program, then come back to, while a dialog
+			// opened from the panel is up: no project is active meanwhile, and
+			// the panel, the parent of the dialog, is not taken away
+		void theWindowLeftWithADialogOpen_data()
+		{
+			QTest::addColumn<int>("profile");
+				//The window the system gives the focus to on the way back
+			QTest::addColumn<bool>("to_dialog");
+			QTest::newRow("Electric, dialog") << int(PidInterfaceProfile::Electric) << true;
+			QTest::newRow("Electric, editor") << int(PidInterfaceProfile::Electric) << false;
+			QTest::newRow("Pid, dialog") << int(PidInterfaceProfile::Pid) << true;
+			QTest::newRow("Pid, editor") << int(PidInterfaceProfile::Pid) << false;
+			QTest::newRow("All, dialog") << int(PidInterfaceProfile::All) << true;
+		}
+		void theWindowLeftWithADialogOpen()
+		{
+			QFETCH(int, profile);
+			QFETCH(bool, to_dialog);
+			PidInterfaceProfile::setCurrent(PidInterfaceProfile::Profile(profile));
+			QETDiagramEditor *editor = QetAppTest::editor();
+			QVERIFY(editor);
+			auto *dock = editor->findChild<DiagramPropertiesEditorDockWidget *>(
+						QStringLiteral("diagram_properties_editor_dock_widget"));
+			QVERIFY(dock);
+			Diagram *folio = QetAppTest::diagram();
+			QVERIFY(folio);
+			editor->show();
+			editor->activateWindow();
+			QVERIFY(QTest::qWaitForWindowActive(editor));
+
+			auto *model = new ProjectDBModel(folio->project(), folio->project());
+			model->setIdentifier(QStringLiteral("summary"));
+			model->setQuery(QStringLiteral("SELECT title FROM project_summary_view"));
+			auto *table = new QetGraphicsTableItem();
+			table->setModel(model);
+			folio->addItem(table);
+			folio->clearSelection();
+			table->setSelected(true);
+			QPointer<PropertiesEditorWidget> panel = shown(*dock);
+			QVERIFY(panel);
+				//An editor the panel has replaced is still there until then
+			QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+			auto *request = panel->findChild<QPushButton *>(QStringLiteral("m_edit_query_pb"));
+			QVERIFY(request);
+
+			bool opened = false, panel_kept = false, dialog_kept = false;
+			QTimer::singleShot(0, this, [&]() {
+				QPointer<QDialog> dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+					//Not qWaitForWindowActive(): a dialog also counts as active
+					//while its parent has the focus
+				opened = dialog && QTest::qWaitFor([&]() { return QApplication::activeWindow() == dialog; });
+				if (!opened) {
+					if (dialog) dialog->reject();
+					return;
+				}
+				QWindow *back = to_dialog ? dialog->windowHandle() : editor->windowHandle();
+				for (QWindow *window : {static_cast<QWindow *>(nullptr), back}) {
+					QWindowSystemInterface::handleFocusWindowChanged<QWindowSystemInterface::SynchronousDelivery>(
+								window, Qt::ActiveWindowFocusReason);
+					QCoreApplication::processEvents();
+				}
+				panel_kept = panel;
+				dialog_kept = dialog;
+				if (dialog) dialog->reject();
+			});
+			request->click();
+			QVERIFY(opened);
+			QVERIFY(panel_kept);
+			QVERIFY(dialog_kept);
+				//Back on the folio: still the panel of the table
+			QCOMPARE(shown(*dock), panel.data());
+
+			folio->removeItem(table);
+			delete table;
 		}
 };
 

@@ -249,6 +249,13 @@ class QETDiagramEditor : public QETMainWindow
 		void showError(const QETResult &);
 		void showError(const QString &);
 		void subWindowActivated(QMdiSubWindow *subWindows);
+			/// P&ID fork (step 9b-2e): the panel of the selection follows the
+			/// folio shown. While QET is left for another program with a dialog
+			/// up, QMdiArea has no active project: the panel then stays as it
+			/// is. Emptied, it took away the dialog opened from it, still
+			/// running (crash). A project which closes empties it by itself,
+			/// see projectWasClosed()
+		void panelFollowsShownFolio();
 		void copyTextFormat();
 		void applyTextFormat();
 		void placeSymbolTexts(Qt::Alignment where);
