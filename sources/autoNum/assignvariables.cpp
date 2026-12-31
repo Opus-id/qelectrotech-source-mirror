@@ -448,6 +448,7 @@ namespace autonum
 		str.replace("%{width}", dc.value("width").toString());
 		str.replace("%{height}", dc.value("height").toString());
 		str.replace("%{depth}", dc.value("depth").toString());
+		str.replace("%{rail_axis}", dc.value("rail_axis").toString());
 		str.replace("%{unit_price}", dc.value("unit_price").toString());
 		str.replace("%{labour_time}", dc.value("labour_time").toString());
 
