@@ -54,6 +54,8 @@
 #include "qetgraphicsitem/independenttextitem.h"
 #include "qetgraphicsitem/qetshapeitem.h"
 #include "qetgraphicsitem/dimensionitem.h"
+#include "qetgraphicsitem/cabinetlayoutreferenceitem.h"
+#include "QPropertyUndoCommand/qpropertyundocommand.h"
 #include "qetgraphicsitem/structureboxitem.h"
 #include "qetgraphicsitem/revisionclouditem.h"
 #include "shield/shieldshapeitem.h"
@@ -1730,6 +1732,7 @@ QDomDocument Diagram::toXml(bool whole_content, bool is_copy_command) {
 	QVector<QetGraphicsTableItem *> table_vector;
 	QVector<TerminalStripItem *> strip_vector;
 	QVector<DimensionItem *> list_dimensions;
+	QVector<CabinetLayoutReferenceItem *> list_layout_boxes;
 
 	//Ckeck graphics item to "XMLise"
 	for(QGraphicsItem *qgi : items())
@@ -1800,6 +1803,13 @@ QDomDocument Diagram::toXml(bool whole_content, bool is_copy_command) {
 				auto dim = static_cast<DimensionItem *>(qgi);
 				if (whole_content || dim->isSelected()) {
 					list_dimensions << dim;
+				}
+				break;
+			}
+			case CabinetLayoutReferenceItem::Type: {
+				auto box = static_cast<CabinetLayoutReferenceItem *>(qgi);
+				if (whole_content || box->isSelected()) {
+					list_layout_boxes << box;
 				}
 				break;
 			}
@@ -1911,6 +1921,7 @@ QDomDocument Diagram::toXml(bool whole_content, bool is_copy_command) {
 		}
 	}
 	appendInStackingOrder(document, dom_root, QStringLiteral("dimensions"), list_dimensions, stack_rank);
+	appendInStackingOrder(document, dom_root, QStringLiteral("layout_boxes"), list_layout_boxes, stack_rank);
 
 	if (!strip_vector.isEmpty()) {
 			//As they are stacked, like the items above
@@ -1953,6 +1964,17 @@ void Diagram::appendValuesXml(QDomDocument &document, QDomElement &dom_root) con
 	dom_root.setAttribute(QStringLiteral("freezeNewConductor"),
 				  m_freeze_new_conductors_
 				  ? QStringLiteral("true") : QStringLiteral("false"));
+
+		//A cabinet layout folio: written only on one, so that a folio of
+		//any other kind saves as before
+	if (m_cabinet_layout_enabled) {
+		dom_root.setAttribute(QStringLiteral("cabinetLayout"), QStringLiteral("true"));
+		dom_root.setAttribute(QStringLiteral("cabinetLayoutScale"),
+							  QString::number(m_cabinet_layout_scale, 'g', 10));
+		dom_root.setAttribute(QStringLiteral("cabinetLayoutView"),
+							  m_cabinet_layout_view == CabinetLayoutSide
+							  ? QStringLiteral("side") : QStringLiteral("front"));
+	}
 }
 
 /**
@@ -2571,6 +2593,14 @@ bool Diagram::fromXml(QDomElement &document,
 		m_freeze_new_conductors_ = root.attribute(QStringLiteral("freezeNewConductor"))
 				== QLatin1String("true");
 
+			// Load the cabinet layout settings
+		m_cabinet_layout_enabled = root.attribute(QStringLiteral("cabinetLayout"))
+				== QLatin1String("true");
+		const qreal layout_scale = root.attribute(QStringLiteral("cabinetLayoutScale")).toDouble();
+		m_cabinet_layout_scale = layout_scale > 0 ? layout_scale : 10.0;
+		m_cabinet_layout_view = root.attribute(QStringLiteral("cabinetLayoutView"))
+				== QLatin1String("side") ? CabinetLayoutSide : CabinetLayoutFront;
+
 			//Load Element Folio Sequential
 		folioSequentialsFromXml(root,
 					&m_elmt_unitfolio_max,
@@ -2843,6 +2873,30 @@ bool Diagram::fromXml(QDomElement &document,
 		added_dimensions << dim;
 	}
 
+		// Load the boxes of a cabinet layout. A pasted box whose device has
+		//a box of that view already is left out: a device has one front
+		//box and one side box.
+	QList<CabinetLayoutReferenceItem *> added_layout_boxes;
+	for (auto box_xml : QET::findInDomElement(root,
+											  QStringLiteral("layout_boxes"),
+											  QStringLiteral("layout_box"))) {
+		auto *box = new CabinetLayoutReferenceItem();
+		box->fromXml(box_xml);
+		if (!consider_informations
+				&& CabinetLayoutReferenceItem::existsReferenceFor(
+					project(), box->sourceElementUuid(), box->isSideView())) {
+			delete box;
+			continue;
+		}
+		settle_uuid(box, box_xml, QStringLiteral("layout_box"), added_layout_boxes.size());
+		ItemGroups::setGroup(box, ItemGroups::read(box_xml));
+		addItem(box);
+		box->recomputeBoxSize();
+		if (!consider_informations)
+			box->linkToSource(project());
+		added_layout_boxes << box;
+	}
+
 		//Load tables
 	QVector<QetGraphicsTableItem *> added_tables;
 	for (const auto &dom_table : QETXML::subChild(root,
@@ -2905,6 +2959,7 @@ bool Diagram::fromXml(QDomElement &document,
 		for (const auto &strip : std::as_const(added_strips)) added_items << strip;
 		for (const auto &cable : std::as_const(added_cables)) added_items << cable;
 		for (auto dim     : std::as_const(added_dimensions )) added_items << dim;
+		for (auto box     : std::as_const(added_layout_boxes)) added_items << box;
 		for (Bridge *bridge : std::as_const(added_bridges)) {
 			for (BridgePart *part : BridgePart::allParts()) {
 				if (part && part->bridge() == bridge) {
@@ -3076,6 +3131,9 @@ bool Diagram::fromXml(QDomElement &document,
 		content_ptr -> m_dimensions	= QSet<DimensionItem *>(
 					added_dimensions.begin(),
 					added_dimensions.end());
+		content_ptr -> m_layout_boxes = QSet<CabinetLayoutReferenceItem *>(
+					added_layout_boxes.begin(),
+					added_layout_boxes.end());
 	}
 
 	adjustSceneRect();
@@ -3182,6 +3240,12 @@ void Diagram::refreshContents()
 	for (auto &strip :std::as_const(dc_.m_terminal_strip)) {
 		strip->refreshPending();
 	}
+
+		//The boxes of a cabinet layout find their devices, once every
+		//folio is read
+	for (auto *box : std::as_const(dc_.m_layout_boxes)) {
+		box->linkToSource(project());
+	}
 }
 
 /**
@@ -3198,6 +3262,16 @@ void Diagram::refreshTerminalStrips()
 	if (!QetSettings::stripWiresShown()) {
 		return;
 	}
+	refreshTerminalStripPlans();
+}
+
+/**
+	@brief Diagram::refreshTerminalStripPlans
+	Draw the terminal strips placed on this folio again, whose size may
+	have changed too
+*/
+void Diagram::refreshTerminalStripPlans()
+{
 	for (QGraphicsItem *item : items())
 	{
 		if (item && item->type() == TerminalStripItem::Type) {
@@ -3243,6 +3317,10 @@ void Diagram::addItem(QGraphicsItem *item)
 					DrawingLayers::apply(elmt, m_project->drawingLayers());
 				}
 			}
+				//A device back on its folio (an undone deletion): its boxes
+				//on a cabinet layout are no longer orphans
+			if (!reading && m_project->state() != QETProject::ProjectParsingRunning)
+				CabinetLayoutReferenceItem::sourceSceneChanged(m_project, elmt);
 			if ((elmt->linkType() & Element::AllReport) && m_project->chainedReports()) {
 				m_project->scheduleAutoLink();
 			}
@@ -3285,6 +3363,7 @@ void Diagram::addItem(QGraphicsItem *item)
 		case QetShapeItem::Type:
 		case StructureBoxItem::Type:
 		case DimensionItem::Type:
+		case CabinetLayoutReferenceItem::Type:
 		case IndependentTextItem::Type:
 		case DiagramImageItem::Type:
 		case QetGraphicsTableItem::Type:
@@ -3315,6 +3394,7 @@ void Diagram::removeItem(QGraphicsItem *item)
 		case QetShapeItem::Type:
 		case StructureBoxItem::Type:
 		case DimensionItem::Type:
+		case CabinetLayoutReferenceItem::Type:
 		case IndependentTextItem::Type:
 		case DiagramImageItem::Type:
 				//A deletion is an edit of the folio too (#2069): noted
@@ -3352,6 +3432,7 @@ void Diagram::removeItem(QGraphicsItem *item)
 		case QetShapeItem::Type:
 		case StructureBoxItem::Type:
 		case DimensionItem::Type:
+		case CabinetLayoutReferenceItem::Type:
 		case IndependentTextItem::Type:
 		case DiagramImageItem::Type:
 		case QetGraphicsTableItem::Type:
@@ -3369,6 +3450,8 @@ void Diagram::removeItem(QGraphicsItem *item)
 		//the symbols themselves drops the row it had for this element
 	if (removed_element) {
 		emit elementRemoved(removed_element);
+			//Its boxes on a cabinet layout become orphans
+		CabinetLayoutReferenceItem::sourceSceneChanged(m_project, removed_element);
 	}
 }
 /**
@@ -3786,13 +3869,16 @@ void Diagram::loadFolioSeqHash(QHash<QString,
 			       const QString& type,
 			       NumerotationContext *nc) {
 		int j = 0;
+		const QStringList given = hash->value(title);
 		for (int i = 0; i < nc->size(); i++) {
 			if (nc->itemAt(i).at(0) == type) {
-				QString new_value;
-				new_value =
-					QString::number(
-						hash->value(title).at(j).toInt()
-						+ nc->itemAt(i).at(2).toInt());
+					//A part the rule did not have when this folio
+					//was last numbered begins at its start
+				const QString new_value = QString::number(
+					j < given.size()
+					? given.at(j).toInt()
+					  + nc->itemAt(i).at(2).toInt()
+					: nc->itemAt(i).at(3).toInt());
 				nc->replaceValue(i,new_value);
 				j++;
 			}
@@ -3810,6 +3896,8 @@ void Diagram::loadFolioSeqHash(QHash<QString,
 	do, and it is what keeps a counter the user put back, or one which
 	went down because the folio was numbered over from the start, from
 	being overwritten by the value saved for it.
+
+	No @p values: this folio has handed out none, and keeps no entry.
 */
 void Diagram::setFolioSeqValues(const QString &owner,
 				const QString &level,
@@ -3832,7 +3920,11 @@ void Diagram::setFolioSeqValues(const QString &owner,
 	if (!hash) {
 		return;
 	}
-	hash->insert(title, values);
+	if (values.isEmpty()) {
+		hash->remove(title);
+	} else {
+		hash->insert(title, values);
+	}
 	if (project() && project()->dataBase()) {
 		project()->dataBase()->setFolioCounterValues(
 				uuid(), owner, level, title, values);
@@ -4009,7 +4101,8 @@ void Diagram::loadElmtFolioSeq()
 void Diagram::loadCndFolioSeq()
 {
 	//Conductor
-	QString title = project()->conductorCurrentAutoNum();
+		//The numbering this folio follows, not the one chosen last
+	QString title = conductorsAutonumName();
 	NumerotationContext nc = project()->conductorAutoNum(title);
 	QString formula = autonum::numerotationContextToFormula(nc);
 
@@ -4238,6 +4331,55 @@ void Diagram::setFreezeNewConductors(bool b) {
 bool Diagram::freezeNewConductors()
 {
 	return m_freeze_new_conductors_;
+}
+
+/**
+	@brief Diagram::setCabinetLayoutEnabled
+	@param enabled : true makes this folio a cabinet layout: the boxes of
+	the devices of the project are placed on it
+*/
+void Diagram::setCabinetLayoutEnabled(bool enabled)
+{
+	if (enabled == m_cabinet_layout_enabled) return;
+	m_cabinet_layout_enabled = enabled;
+	queueValuesStore();
+}
+
+/**
+	@brief Diagram::setCabinetLayoutScale
+	@param scale : n of the scale 1:n the boxes of this folio are drawn
+	at. The boxes already placed are sized again.
+*/
+void Diagram::setCabinetLayoutScale(qreal scale)
+{
+	if (scale <= 0 || qFuzzyCompare(scale, m_cabinet_layout_scale)) return;
+	m_cabinet_layout_scale = scale;
+	resizeCabinetLayoutBoxes();
+	queueValuesStore();
+}
+
+/**
+	@brief Diagram::setCabinetLayoutView
+	@param view : the view of the devices that a box placed from now on
+	shows. A box placed already keeps its own.
+*/
+void Diagram::setCabinetLayoutView(CabinetLayoutView view)
+{
+	if (view == m_cabinet_layout_view) return;
+	m_cabinet_layout_view = view;
+	queueValuesStore();
+}
+
+/**
+	@brief Diagram::resizeCabinetLayoutBoxes
+	Sizes the boxes of this folio again: its scale or the project's px per
+	mm changed
+*/
+void Diagram::resizeCabinetLayoutBoxes()
+{
+	for (QGraphicsItem *item : items())
+		if (auto *box = qgraphicsitem_cast<CabinetLayoutReferenceItem *>(item))
+			box->recomputeBoxSize();
 }
 
 /**
@@ -4728,7 +4870,8 @@ bool Diagram::canRotateSelection() const
 			qgi->type() == ConductorTextItem::Type ||
 			qgi->type() == DiagramImageItem::Type ||
 			qgi->type() == Element::Type ||
-			qgi->type() == DynamicElementTextItem::Type)
+			qgi->type() == DynamicElementTextItem::Type ||
+			qgi->type() == CabinetLayoutReferenceItem::Type)
 			return true;
 
 		if(qgi->type() == QGraphicsItemGroup::Type)

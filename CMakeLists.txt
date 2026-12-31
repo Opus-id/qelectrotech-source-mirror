@@ -382,6 +382,15 @@ if(EMSCRIPTEN)
         "SHELL:--preload-file ${QET_DIR}/elements@${qet_wasm_data_dir}elements"
         "SHELL:--preload-file ${QET_DIR}/titleblocks@${qet_wasm_data_dir}titleblocks"
         "SHELL:--preload-file ${CMAKE_CURRENT_BINARY_DIR}/lang@${qet_wasm_data_dir}lang")
+    # The parts of manufacturers are 70 of the 100 MB of the collection and
+    # half of its symbols: too much for a tablet with little memory. The
+    # projects which use them open all the same, they carry their symbols.
+    option(QET_WASM_LIGHT
+        "WebAssembly: leave the manufacturers' parts out of the collection" OFF)
+    if(QET_WASM_LIGHT)
+        target_link_options(${PROJECT_NAME} PRIVATE
+            "SHELL:--exclude-file ${QET_DIR}/elements/10_electric/20_manufacturers_articles")
+    endif()
     # Asyncify: without it the browser's event loop cannot be re-entered,
     # and every modal QDialog::exec(), QMessageBox or QFileDialog aborts
     # the program (Qt for WebAssembly documentation, "Asyncify"). It makes
@@ -530,7 +539,7 @@ install(DIRECTORY templates   DESTINATION ${QET_DATA_PATH})
 # from here: <prefix>/share/qelectrotech/mcp -> <prefix>/bin, or on Windows
 # <prefix>/mcp -> <prefix>/bin.
 install(PROGRAMS misc/qet-mcp/qet_mcp.py DESTINATION ${QET_DATA_PATH}mcp)
-install(FILES misc/qet-mcp/README.md DESTINATION ${QET_DATA_PATH}mcp)
+install(FILES misc/qet-mcp/README.md misc/qet-mcp/drawing-guide.md DESTINATION ${QET_DATA_PATH}mcp)
 # The EPLAN import program (File > Import EPLAN project), run with Python 3:
 # the dialog finds it in <data>/eplan_import/eplan_zw1, and it finds the MCP
 # module beside it in <data>/mcp.

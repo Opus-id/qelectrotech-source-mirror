@@ -166,24 +166,29 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 				//of a wire in one click (the colours of a P&ID are those of
 				//its project), the conductor line of the automatic numbering
 				//panel and the conductor tab of the project's numbering; the
-				//two commands of the Align toolbar for the wires that branch
-				//off one another
+				//commands of the Align toolbar for the wires that branch off
+				//one another or lie on one another, the potential type of the
+				//next wires
 			return {QStringLiteral("diagrameditor.show_as_dot"),
 					QStringLiteral("diagrameditor.straighten_branches"),
 					QStringLiteral("diagrameditor.spread_branches"),
+					QStringLiteral("diagrameditor.separate_wires"),
 					QStringLiteral("diagrameditor.check_potential_types"),
 					QStringLiteral("diagrameditor.check_open_wire_ends"),
 					QStringLiteral("diagrameditor.export_conductor_names"),
 					QStringLiteral("diagrameditor.wire_number_pattern"),
 					QStringLiteral("connections"),
 					QStringLiteral("widget:conductor_color"),
+					QStringLiteral("widget:potential_type"),
 					QStringLiteral("autonum_conductor")};
 		case Relays:
 			return {QStringLiteral("diagrameditor.contact_display")};
 		case Designation:
 			return {};
 		case CabinetLayout:
-			return {QStringLiteral("cabinet_layout_menu")};
+			return {QStringLiteral("cabinet_layout_menu"),
+					QStringLiteral("cabinet_layout_dock_view"),
+					QStringLiteral("diagrameditor.place_on_cabinet_layout")};
 		case ElectricImports:
 				//File menu, the import of manufacturer parts also in the
 				//collections
@@ -275,7 +280,8 @@ QStringList PidInterfaceProfile::electricInfoKeys()
 	return {QETInformation::ELMT_TERMINAL_NUMBER,
 			QETInformation::ELMT_DEVICE_TYPE,
 			QETInformation::ELMT_VOLTAGE_RATING,
-			QETInformation::ELMT_CURRENT_RATING};
+			QETInformation::ELMT_CURRENT_RATING,
+			QETInformation::ELMT_RAIL_AXIS};
 }
 
 PidInterfaceProfile::Family PidInterfaceProfile::familyOfInfo(const QString &key)

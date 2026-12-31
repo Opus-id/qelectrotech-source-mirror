@@ -160,6 +160,10 @@ QVector<Element *> ElementAutoNumSchemeCommand::editBlockedBy(
 	sequential numbers (its title)
 	@param final_context : if not null, receives the context after the
 	last element, to store as the scheme's counter
+	@param folio_counters : receives, for each folio whose own counter the
+	numbers move, where it was and where it goes. The counters themselves
+	are left as they are: they move when the command is done, so that a
+	command built and then given up changes nothing.
 	@return one change per element
 */
 QVector<RenumberElementsCommand::ElementChange> ElementAutoNumSchemeCommand::renumberChanges(
@@ -168,6 +172,7 @@ QVector<RenumberElementsCommand::ElementChange> ElementAutoNumSchemeCommand::ren
 		QVector<Element *> elements,
 		const QString &formula,
 		NumerotationContext *final_context,
+		QVector<autonum::FolioCounterChange> *folio_counters,
 		bool from_start,
 		const QUuid &scheme_id,
 		const QSet<QString> &reserved)
@@ -190,18 +195,27 @@ QVector<RenumberElementsCommand::ElementChange> ElementAutoNumSchemeCommand::ren
 	Diagram *counted_folio = nullptr;
 	autonum::sequentialNumbers folio_seq;
 	bool gave_numbers = false;
+	QVector<autonum::FolioCounterChange> counters;
 
 	for (Element *el : std::as_const(elements))
 	{
 		if (per_folio && el->diagram() && el->diagram() != counted_folio) {
 				//The folio counted up to here has been given its numbers
 			if (gave_numbers && counted_folio) {
-				autonum::storeFolioSequential(counted_folio, hash_key, folio_seq);
+				autonum::storeFolioSequential(
+					counted_folio, hash_key, folio_seq,
+					autonum::FolioCounterOwner::Element);
 			}
 			counted_folio = el->diagram();
 			gave_numbers = false;
+			counters << autonum::FolioCounterChange{
+						autonum::folioCounterState(
+							counted_folio, hash_key,
+							autonum::FolioCounterOwner::Element), {}};
 			nc = from_start ? autonum::resetFolioCounters(nc)
-							: autonum::folioCounters(nc, counted_folio, hash_key);
+							: autonum::folioCounters(
+									nc, counted_folio, hash_key,
+									autonum::FolioCounterOwner::Element);
 		}
 
 		RenumberElementsCommand::ElementChange ch;
@@ -220,7 +234,9 @@ QVector<RenumberElementsCommand::ElementChange> ElementAutoNumSchemeCommand::ren
 		for (int attempt = 0 ; ; ++attempt)
 		{
 			new_seq = autonum::sequentialNumbers();
-			autonum::setSequential(formula, new_seq, nc, el->diagram(), hash_key);
+			autonum::setSequential(
+						formula, new_seq, nc, el->diagram(), hash_key,
+						autonum::FolioCounterOwner::Element);
 			label = autonum::AssignVariables::formulaToLabel(
 						formula, new_seq, el->diagram(), el, nullptr);
 			if (label.isEmpty() || !reserved.contains(label) || attempt >= 100000) {
@@ -258,7 +274,18 @@ QVector<RenumberElementsCommand::ElementChange> ElementAutoNumSchemeCommand::ren
 		//numbering on it reads -- setSequential() only ever raises it, which
 		//kept the old high value and made every reset short-lived.
 	if (gave_numbers && counted_folio) {
-		autonum::storeFolioSequential(counted_folio, hash_key, folio_seq);
+		autonum::storeFolioSequential(
+					counted_folio, hash_key, folio_seq,
+					autonum::FolioCounterOwner::Element);
+	}
+	for (auto &change : counters) {
+		change.after = autonum::folioCounterState(
+					change.before.diagram, hash_key,
+					autonum::FolioCounterOwner::Element);
+		autonum::restoreFolioCounters(change.before);
+	}
+	if (folio_counters) {
+		*folio_counters << counters;
 	}
 
 	if (final_context) {
@@ -390,6 +417,7 @@ RenumberElementsCommand *ElementAutoNumSchemeCommand::renumber(
 	QVector<RenumberElementsCommand::ElementChange> changes;
 	QHash<QString, NumerotationContext> old_ctx;
 	QHash<QString, NumerotationContext> new_ctx;
+	QVector<autonum::FolioCounterChange> folio_counters;
 
 	QStringList titles = title.isEmpty() ? QStringList(project->elementAutoNum().keys())
 										 : QStringList{title};
@@ -421,7 +449,7 @@ RenumberElementsCommand *ElementAutoNumSchemeCommand::renumber(
 		NumerotationContext final_ctx;
 		changes << renumberChanges(key, tmpl, elements,
 								   autonum::numerotationContextToFormula(tmpl),
-								   &final_ctx, true, QUuid(),
+								   &final_ctx, &folio_counters, true, QUuid(),
 								   reservedLabels(project, key, elements));
 		old_ctx.insert(key, tmpl);
 		new_ctx.insert(key, final_ctx);
@@ -429,7 +457,10 @@ RenumberElementsCommand *ElementAutoNumSchemeCommand::renumber(
 	if (changes.isEmpty()) {
 		return nullptr;
 	}
-	return new RenumberElementsCommand(project, changes, old_ctx, new_ctx, text);
+	auto *cmd = new RenumberElementsCommand(
+				project, changes, old_ctx, new_ctx, text);
+	cmd->setFolioCounters(folio_counters);
+	return cmd;
 }
 
 /**
@@ -643,7 +674,8 @@ QString ElementAutoNumSchemeCommand::labelForNumber(const QETProject *project,
 	context.replaceValue(support.partIndex, QString::number(number));
 	const QString formula = autonum::numerotationContextToFormula(context);
 	autonum::sequentialNumbers seq;
-	autonum::setSequential(formula, seq, context, element->diagram(), title);
+	autonum::setSequential(formula, seq, context, element->diagram(), title,
+						   autonum::FolioCounterOwner::Element);
 	return autonum::AssignVariables::formulaToLabel(formula, seq, element->diagram(), element, nullptr);
 }
 
@@ -748,7 +780,8 @@ RenumberElementsCommand *ElementAutoNumSchemeCommand::assignNumber(QETProject *p
 	NumerotationContext at = context;
 	at.replaceValue(support.partIndex, QString::number(number));
 	autonum::sequentialNumbers seq;
-	autonum::setSequential(formula, seq, at, element->diagram(), title);
+	autonum::setSequential(formula, seq, at, element->diagram(), title,
+						   autonum::FolioCounterOwner::Element);
 
 	RenumberElementsCommand::ElementChange change;
 	change.element = element;
@@ -879,10 +912,12 @@ RenumberElementsCommand *ElementAutoNumSchemeCommand::numberElements(
 
 	const NumerotationContext context = project->elementAutoNum().value(title);
 	NumerotationContext final_context;
+	QVector<autonum::FolioCounterChange> folio_counters;
 	QVector<RenumberElementsCommand::ElementChange> changes = renumberChanges(
 				title, context, todo,
 				autonum::numerotationContextToFormula(context),
-				&final_context, false, project->elementAutoNumId(title),
+				&final_context, &folio_counters, false,
+				project->elementAutoNumId(title),
 				reservedLabels(project, title, todo, source_folio));
 	for (auto &change : changes) {
 		change.new_frozen = freeze == FreezeRule::NewElementPolicy
@@ -891,10 +926,12 @@ RenumberElementsCommand *ElementAutoNumSchemeCommand::numberElements(
 					|| project->isFreezeNewElements());
 	}
 
-	return new RenumberElementsCommand(
+	auto *cmd = new RenumberElementsCommand(
 				project, changes,
 				{{title, context}}, {{title, final_context}},
 				text, parent);
+	cmd->setFolioCounters(folio_counters);
+	return cmd;
 }
 
 /**
@@ -1318,7 +1355,9 @@ ElementAutoNumSchemeCommand *ElementAutoNumSchemeCommand::edit(
 		{
 			cmd->m_changes = renumberChanges(old_title, after.context,
 											 elements, new_formula,
-											 &after.context, true, QUuid(),
+											 &after.context,
+											 &cmd->m_folio_counters,
+											 true, QUuid(),
 											 reservedLabels(project, old_title, elements));
 		}
 	}
@@ -1372,9 +1411,33 @@ ElementAutoNumSchemeCommand *ElementAutoNumSchemeCommand::remove(
 	return cmd;
 }
 
+/**
+	@brief ElementAutoNumSchemeCommand::keepFolioCounters
+	Removing the scheme @p title forgets the folios' counters: keep them
+	to give them back with it
+*/
+void ElementAutoNumSchemeCommand::keepFolioCounters(const QString &title)
+{
+	m_folio_counters.clear();
+	const auto folios = m_project->folios();
+	for (Diagram *folio : folios) {
+		m_folio_counters << autonum::FolioCounterChange{
+					autonum::folioCounterState(
+						folio, title, autonum::FolioCounterOwner::Element), {}};
+	}
+}
+
 void ElementAutoNumSchemeCommand::redo()
 {
 	if (!m_project) return;
+
+	if (m_before && !m_after) {
+		keepFolioCounters(m_before->title);
+	} else if (m_before) {
+		for (const auto &change : std::as_const(m_folio_counters)) {
+			autonum::moveFolioCounters(change.before, change.after);
+		}
+	}
 
 	if (m_before && m_after) {
 		m_project->renameElementAutoNum(m_before->title, m_after->title);
@@ -1383,6 +1446,11 @@ void ElementAutoNumSchemeCommand::redo()
 	}
 	if (m_after) {
 		m_project->addElementAutoNum(m_after->title, m_after->context, m_after->id);
+	}
+	if (!m_before) {
+		for (const auto &change : std::as_const(m_folio_counters)) {
+			autonum::restoreFolioCounters(change.before);
+		}
 	}
 	m_project->setCurrrentElementAutonum(m_current_after);
 
@@ -1402,10 +1470,18 @@ void ElementAutoNumSchemeCommand::undo()
 	if (m_before && m_after) {
 		m_project->renameElementAutoNum(m_after->title, m_before->title);
 	} else if (m_after) {
+		keepFolioCounters(m_after->title);
 		m_project->removeElementAutoNum(m_after->title);
 	}
 	if (m_before) {
 		m_project->addElementAutoNum(m_before->title, m_before->context, m_before->id);
+		for (const auto &change : std::as_const(m_folio_counters)) {
+			if (m_after) {
+				autonum::moveFolioCounters(change.after, change.before);
+			} else {
+				autonum::restoreFolioCounters(change.before);
+			}
+		}
 	}
 	m_project->setCurrrentElementAutonum(m_current_before);
 }

@@ -39,6 +39,7 @@
 #include "../qetproject.h"
 #include "../qetversion.h"
 #include "../undocommand/addgraphicsobjectcommand.h"
+#include "../undocommand/changeelementinformationcommand.h"
 #include "../undocommand/promoteshapecommand.h"
 
 #include <QHash>
@@ -67,6 +68,39 @@ bool isRound(const PanelData &data)
 			&& (data.cutout.type == PanelHole::Drill || data.cutout.type == PanelHole::Thread);
 }
 
+	/// the informations of a symbol that hold its sizes, in the order of
+	/// PanelBuilder::Sizes, and those of its main article
+QStringList ownSizeKeys()
+{
+	return {QStringLiteral("width_mm"), QStringLiteral("height_mm"),
+			QStringLiteral("depth_mm"), QStringLiteral("rail_axis_mm")};
+}
+
+QStringList partSizeKeys()
+{
+	return {QETInformation::ELMT_WIDTH, QETInformation::ELMT_HEIGHT,
+			QETInformation::ELMT_DEPTH, QETInformation::ELMT_RAIL_AXIS};
+}
+
+PanelBuilder::Sizes sizesOf(Element *e, const QStringList &keys)
+{
+	const auto size = [e](const QString &key) {return qMax(0.0, PanelLayout::infoNumber(e, key));};
+	return {size(keys.at(0)), size(keys.at(1)), size(keys.at(2)), size(keys.at(3))};
+}
+
+	/// a size of @p e is written, but not as a plain number: "57,5 mm"
+bool hasUnreadableSize(Element *e)
+{
+	const auto info = e->elementInformations();
+	for (const QString &key : ownSizeKeys() + partSizeKeys()) {
+		QString value = info.value(key).toString().trimmed();
+		bool ok = false;
+		value.replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&ok);
+		if (!ok && !value.isEmpty()) return true;
+	}
+	return false;
+}
+
 	/// width of a 35 mm DIN rail (EN 60715)
 const double kRailWidthMm = 35;
 
@@ -76,11 +110,15 @@ struct Rail
 	QRectF r;          ///< scene
 	double cursor = 0; ///< scene x where the next device goes
 	double room = 0;   ///< scene height a device centred on it may have
+	double up = 0;     ///< how far above its middle an off-centre one may reach
+	double down = 0;   ///< and how far below
 };
 
 	/// the horizontal DIN rails of @p layout, top to bottom, each with the
 	/// free run after what lies on it already and the room between the
-	/// parts above and below it
+	/// parts above and below it. An off-centre device may reach the next
+	/// part too, but only half way to another rail, which has devices of
+	/// its own
 QList<Rail> railsOf(const PanelLayout &layout)
 {
 	const double k = layout.mmPerUnit();
@@ -91,16 +129,25 @@ QList<Rail> railsOf(const PanelLayout &layout)
 		const QRectF r = sceneRectOf(p.shape);
 		if (r.width() < r.height()) continue;
 		double above = r.top() - plate.top(), below = plate.bottom() - r.bottom();
+		double up = above, down = below;
 		for (const PanelProfile &o : layout.profiles()) {
 			if (!o.shape || o.shape == p.shape) continue;
 			const QRectF q = sceneRectOf(o.shape);
 			if (q.right() <= r.left() || q.left() >= r.right()) continue;
-			if (q.bottom() <= r.top()) above = qMin(above, r.top() - q.bottom());
-			else if (q.top() >= r.bottom()) below = qMin(below, q.top() - r.bottom());
+			const double share = o.data.role == PanelData::DinRail && q.width() >= q.height() ? 0.5 : 1;
+			if (q.bottom() <= r.top()) {
+				above = qMin(above, r.top() - q.bottom());
+				up = qMin(up, share * (r.top() - q.bottom()));
+			} else if (q.top() >= r.bottom()) {
+				below = qMin(below, q.top() - r.bottom());
+				down = qMin(down, share * (q.top() - r.bottom()));
+			}
 		}
 		Rail rail;
 		rail.r = r;
 		rail.room = r.height() + 2 * qMin(above, below);
+		rail.up = r.height() / 2 + up;
+		rail.down = r.height() / 2 + down;
 		rail.cursor = r.left() + 5 / k;
 		for (const PanelDevice &d : layout.devices()) {
 			const QRectF dr = layout.toSceneRect(d.rect_mm);
@@ -113,15 +160,22 @@ QList<Rail> railsOf(const PanelLayout &layout)
 }
 
 	/// the place of a device of ws x hs scene units on the first rail
-	/// with room for it, centred on the rail
-bool railSpot(QList<Rail> &rails, double ws, double hs, double k, QPointF *pos)
+	/// with room for it: its rail axis @p axis (scene units from its top)
+	/// on the middle of the rail, else centred on the rail, which
+	/// @p centred tells
+bool railSpot(QList<Rail> &rails, double ws, double hs, double k, QPointF *pos,
+			   double axis = 0, bool *centred = nullptr)
 {
-	for (Rail &rail : rails)
-		if (rail.cursor + ws <= rail.r.right() - 2 / k && hs <= rail.room) {
-			*pos = QPointF(rail.cursor, rail.r.center().y() - hs / 2);
+	for (Rail &rail : rails) {
+		const bool fits = axis > 0 && axis < hs && axis <= rail.up
+				&& hs - axis <= rail.down;
+		if (rail.cursor + ws <= rail.r.right() - 2 / k && (fits || hs <= rail.room)) {
+			if (centred) *centred = !fits;
+			*pos = QPointF(rail.cursor, rail.r.center().y() - (fits ? axis : hs / 2));
 			rail.cursor += ws;
 			return true;
 		}
+	}
 	return false;
 }
 }
@@ -325,19 +379,17 @@ QList<PanelBuilder::Candidate> PanelBuilder::candidates(Diagram *diagram)
 				// The sizes width_mm, height_mm and depth_mm of the device,
 				// else those of its main article (the Parts tab); keeping
 				// footprints in sync prefers the article. All three come
-				// from the same place, never one from each.
-			const QStringList own{QStringLiteral("width_mm"), QStringLiteral("height_mm"),
-								  QStringLiteral("depth_mm")};
-			const QStringList article{QETInformation::ELMT_WIDTH, QETInformation::ELMT_HEIGHT,
-									  QETInformation::ELMT_DEPTH};
-			const auto any = [e](const QStringList &keys) {
-				return std::any_of(keys.cbegin(), keys.cend(),
-								   [e](const QString &key) {return PanelLayout::infoNumber(e, key) > 0;});
-			};
-			const QStringList &keys = any(article) && (sync || !any(own)) ? article : own;
-			c.width_mm = PanelLayout::infoNumber(e, keys.at(0));
-			c.height_mm = PanelLayout::infoNumber(e, keys.at(1));
-			c.depth_mm = PanelLayout::infoNumber(e, keys.at(2));
+				// from the same place, never one from each, and so does
+				// the rail axis.
+			c.information = sizesOf(e, ownSizeKeys());
+			c.parts = sizesOf(e, partSizeKeys());
+			c.unreadable = hasUnreadableSize(e);
+			c.from_parts = !c.parts.isNull() && (sync || c.information.isNull());
+			const Sizes &from = c.from_parts ? c.parts : c.information;
+			c.width_mm = from.width_mm;
+			c.height_mm = from.height_mm;
+			c.depth_mm = from.depth_mm;
+			c.rail_axis_mm = from.rail_axis_mm;
 			c.placed = placed.contains(label) || placedIds.contains(e->uuid());
 			out << c;
 		}
@@ -351,6 +403,40 @@ QList<PanelBuilder::Candidate> PanelBuilder::candidates(Diagram *diagram)
 		return QString::localeAwareCompare(a.label, b.label) < 0;
 	});
 	return out;
+}
+
+int PanelBuilder::moveSizesToParts(Diagram *diagram, const QList<Candidate> &devices)
+{
+	if (!diagram) return 0;
+	const QStringList own = ownSizeKeys(), article = partSizeKeys();
+	QMap<QPointer<Element>, QPair<DiagramContext, DiagramContext>> changes;
+	for (const Candidate &c : devices) {
+			// what cannot be read cannot be compared nor moved
+		if (!c.element || c.information.isNull() || hasUnreadableSize(c.element)) continue;
+		QList<double> sizes{c.width_mm, c.height_mm, c.depth_mm, c.rail_axis_mm};
+			// all emptied: the device would be left without any size
+		if (sizes.at(0) <= 0 && sizes.at(1) <= 0 && sizes.at(2) <= 0) continue;
+		const DiagramContext before = c.element->elementInformations();
+		DiagramContext after = before;
+		for (int i = 0; i < own.size(); ++i) {
+				// neither given nor in the article: the information is the
+				// only one to hold it, so it moves instead of being lost
+			if (sizes.at(i) <= 0 && PanelLayout::infoNumber(c.element, article.at(i)) <= 0)
+				sizes[i] = PanelLayout::infoNumber(c.element, own.at(i));
+			after.remove(own.at(i));
+				// a size the article has already keeps the way it is written
+			if (sizes.at(i) > 0 && sizes.at(i) != PanelLayout::infoNumber(c.element, article.at(i)))
+				after.addValue(article.at(i), QString::number(sizes.at(i), 'g', 12));
+		}
+		changes.insert(c.element, qMakePair(before, after));
+	}
+	if (changes.isEmpty()) return 0;
+		// a step of its own: alone, the command would merge into an edit of
+		// the same devices made just before
+	auto *cmd = new QUndoCommand(tr("move the sizes to the Parts tab"));
+	new ChangeElementInformationCommand(changes, cmd);
+	diagram->undoStack().push(cmd);
+	return int(changes.size());
 }
 
 int PanelBuilder::placeDevices(QetShapeItem *surface, const QList<Candidate> &devices, QStringList *report)
@@ -367,7 +453,7 @@ int PanelBuilder::placeDevices(QetShapeItem *surface, const QList<Candidate> &de
 
 	auto *macro = new QUndoCommand(tr("place devices on %1").arg(layout.name()));
 	int created = 0;
-	QStringList no_size, too_big;
+	QStringList no_size, too_big, axis_unused;
 	for (const Candidate &c : devices)
 	{
 		if (c.width_mm <= 0 || c.height_mm <= 0) {no_size << c.label; continue;}
@@ -390,7 +476,8 @@ int PanelBuilder::placeDevices(QetShapeItem *surface, const QList<Candidate> &de
 		}
 		const double ws = c.width_mm / k, hs = c.height_mm / k;
 		QPointF pos;
-		if (!railSpot(rails, ws, hs, k, &pos)) {
+		bool centred = false;
+		if (!railSpot(rails, ws, hs, k, &pos, c.rail_axis_mm / k, &centred)) {
 			if (free_pos.x() + ws > plate.right() - 20 / k) {
 				free_pos = QPointF(plate.left() + 20 / k, free_pos.y() + free_row_h + 10 / k);
 				free_row_h = 0;
@@ -398,6 +485,8 @@ int PanelBuilder::placeDevices(QetShapeItem *surface, const QList<Candidate> &de
 			pos = free_pos;
 			free_pos.rx() += ws + 10 / k;
 			free_row_h = qMax(free_row_h, hs);
+		} else if (centred && c.rail_axis_mm > 0) {
+			axis_unused << c.label;
 		}
 		if (auto *view = addDevice(d, def, c.label, pos, macro)) {
 			if (sync) PanelFootprint::bind(view, c.element);
@@ -411,6 +500,8 @@ int PanelBuilder::placeDevices(QetShapeItem *surface, const QList<Candidate> &de
 			*report << tr("Without a size, not placed: %1").arg(no_size.join(QStringLiteral(", ")));
 		if (!too_big.isEmpty())
 			*report << tr("Larger than the mounting surface, not placed: %1").arg(too_big.join(QStringLiteral(", ")));
+		if (!axis_unused.isEmpty())
+			*report << tr("Rail axis does not fit, centred on the rail: %1").arg(axis_unused.join(QStringLiteral(", ")));
 	}
 	return created;
 }

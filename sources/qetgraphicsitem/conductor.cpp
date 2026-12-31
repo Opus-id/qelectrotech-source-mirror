@@ -15,7 +15,6 @@
 	You should have received a copy of the GNU General Public License
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
-#include <algorithm>
 #include <qetgraphicsitem/conductor.h>
 #include <palettegraphicsview.h>
 #include <shownkinds.h>
@@ -56,6 +55,7 @@
 #include <leaderline.h>
 #include <pidscale.h>
 #include <qetapp.h>
+#include <bridge/bridgemanager.h>
 #include <QSettings>
 #include <QtMath>
 #include <algorithm>
@@ -151,6 +151,16 @@ namespace {
 		}
 		s_traversal_candidates_diagram = folio;
 		s_traversal_candidates_generation = symbols;
+	}
+
+		/// Whether someone shaped the wire, for its symbols standing as
+		/// they do now or another way: undoing their move brings it back
+	bool hasShape(const ConductorProfilesGroup &profiles)
+	{
+		return std::any_of(profiles.cbegin(), profiles.cend(),
+						   [](const ConductorProfile &profile) {
+			return !profile.isNull();
+		});
 	}
 }
 
@@ -710,6 +720,25 @@ bool Conductor::moveEnd(Terminal *from, Terminal *to)
 }
 
 /**
+	@brief Conductor::routeAgain
+	Route this wire again, as when the way the project routes its wires
+	changes: a path saved with the project was routed the former way and is
+	forgotten. A wire reshaped by hand is left as it is, and so is a pipe:
+	it leaves its nozzles straight whatever the project says.
+*/
+void Conductor::routeAgain()
+{
+	if (exitRoom() > 0) return;
+		//As updatePath() routes it: a shape for its symbols standing another
+		//way does not count, except in a project whose wires keep their route
+	if (modified_path
+			&& (keepsRoute() || !conductor_profiles[currentPathType()].isNull()))
+		return;
+	forgetRoutedPath();
+	updatePath();
+}
+
+/**
 	@brief Conductor::keepsRoute
 	@return true in a project whose wires keep their route when a symbol
 	moves (QETProject::keepsWireRoutes())
@@ -840,8 +869,7 @@ void Conductor::restoreProfiles(const ConductorProfilesGroup &profiles)
 */
 void Conductor::applyKeptRoute()
 {
-	modified_path = std::any_of(conductor_profiles.cbegin(), conductor_profiles.cend(),
-								[](const ConductorProfile &profile) {return !profile.isNull();});
+	modified_path = hasShape(conductor_profiles);
 	if (const ConductorProfile *route = keptRoute())
 		followRoute(*route);
 	else
@@ -1098,6 +1126,46 @@ QHash<ConductorSegmentProfile *, qreal> Conductor::shareOffsetBetweenSegments(
 }
 
 /**
+	@brief Conductor::turnsAtTerminals
+	@return true if the project lets a wire turn right at a terminal
+	(QETProject::wiresTurnAtTerminals()). A wire is routed as soon as it is
+	made, before it is on a folio: its terminals then tell the project.
+*/
+bool Conductor::turnsAtTerminals() const
+{
+	Diagram *dia = diagram();
+	if (!dia) dia = terminal1 -> diagram();
+	if (!dia) dia = terminal2 -> diagram();
+	return turnsAtTerminals(dia);
+}
+
+/**
+	@brief Conductor::turnsAtTerminals
+	@return true if the project of @p folio lets a wire turn right at a
+	terminal, for the previews of a line which is not made yet
+*/
+bool Conductor::turnsAtTerminals(const Diagram *folio)
+{
+	return folio && folio -> project() && folio -> project() -> wiresTurnAtTerminals();
+}
+
+namespace {
+		/// Whether a wire that leaves a terminal by @p inward goes against
+		/// the way the terminal faces: back through its symbol. Less than a
+		/// pixel does not show.
+	bool goesBackwards(const QPointF &inward, Qet::Orientation facing)
+	{
+		switch (facing) {
+			case Qet::North: return inward.y() > 1;
+			case Qet::East:  return inward.x() < -1;
+			case Qet::South: return inward.y() < -1;
+			case Qet::West:  return inward.x() > 1;
+		}
+		return false;
+	}
+}
+
+/**
 	Calcule un trajet "par defaut" pour le conducteur
 	@param p1 Coordonnees du point d'amarrage de la borne 1
 	@param o1 Orientation de la borne 1
@@ -1135,7 +1203,7 @@ void Conductor::generateConductorPath(const QPointF &p1, Qet::Orientation o1, co
 		}
 	}
 
-	pointsToSegments(defaultRoute(sp1, o1, sp2, o2, exitRoom()));
+	pointsToSegments(defaultRoute(sp1, o1, sp2, o2, exitRoom(), turnsAtTerminals()));
 	segmentsToPath();
 }
 
@@ -1146,8 +1214,10 @@ void Conductor::generateConductorPath(const QPointF &p1, Qet::Orientation o1, co
 */
 QList<QPointF> Conductor::defaultRoute(const QPointF &sp1, Qet::Orientation o1,
 									   const QPointF &sp2, Qet::Orientation o2,
-									   qreal exit_room)
+									   qreal exit_room, bool turns_at_terminals)
 {
+		//A pipe always leaves its nozzles straight
+	if (exit_room > 0) turns_at_terminals = false;
 	QPointF depart, newp1, newp2, arrivee, depart0, arrivee0;
 	Qet::Orientation ori_depart, ori_arrivee;
 
@@ -1162,8 +1232,9 @@ QList<QPointF> Conductor::defaultRoute(const QPointF &sp1, Qet::Orientation o1,
 	}
 
 	// prolonge les bornes
-	newp1 = extendTerminal(sp1, o1);
-	newp2 = extendTerminal(sp2, o2);
+	// extend the terminals, unless the project lets wires turn right there
+	newp1 = turns_at_terminals ? sp1 : extendTerminal(sp1, o1);
+	newp2 = turns_at_terminals ? sp2 : extendTerminal(sp2, o2);
 		//A pipe leaves a nozzle straight far enough for the mark of any
 		//connection and the part it brings, whatever the connection: the
 		//same route for the same symbols (straight between two nozzles
@@ -1303,6 +1374,37 @@ QList<QPointF> Conductor::defaultRoute(const QPointF &sp1, Qet::Orientation o1,
 		QList<QPointF> points2;
 		for (int i = points.size() - 1 ; i >= 0 ; -- i) points2 << points.at(i);
 		points = points2;
+	}
+
+	if (turns_at_terminals) {
+		// The first and last segments, which a drag holds fixed, have no
+		// length here. Keep only the corners between them: a point in line
+		// with the ones beside it would give an editing handle that moves
+		// nothing, or two handles on the same straight run.
+		for (int i = points.size() - 3 ; i > 1 ; -- i) {
+			const QPointF before = points.at(i - 1);
+			const QPointF at     = points.at(i);
+			const QPointF after  = points.at(i + 1);
+			if ((before.x() == at.x() && at.x() == after.x()) ||
+				(before.y() == at.y() && at.y() == after.y()))
+				points.removeAt(i);
+		}
+		// No bridge was made for two terminals less than a pixel out of
+		// line: a corner keeps every segment horizontal or vertical.
+		if (points.size() == 4 &&
+			points.at(1).x() != points.at(2).x() &&
+			points.at(1).y() != points.at(2).y())
+			points.insert(2, QPointF(points.at(2).x(), points.at(1).y()));
+
+		// A wire that would go back through the symbol of one of its
+		// terminals runs straight out of them first, to go round it.
+		QPointF end, inward;
+		if ((ConductorEndLabels::endOf(points, true, &end, &inward) &&
+			 goesBackwards(inward, o1)) ||
+			(ConductorEndLabels::endOf(points, false, &end, &inward) &&
+			 goesBackwards(inward, o2))) {
+			return defaultRoute(sp1, o1, sp2, o2, exit_room, false);
+		}
 	}
 
 	return points;
@@ -2968,7 +3070,8 @@ QList<Element *> Conductor::defaultRouteTraversedSymbols() const
 		//As setProfiles() draws it once its profiles are reset
 	const QList<QPointF> points = defaultRoute(
 				terminal1->dockConductor(), terminal1->orientation(),
-				terminal2->dockConductor(), terminal2->orientation(), exitRoom());
+				terminal2->dockConductor(), terminal2->orientation(), exitRoom(),
+				turnsAtTerminals());
 	return traversalsAlong(QVector<QPointF>(points.cbegin(), points.cend()), nullptr);
 }
 
@@ -4219,8 +4322,8 @@ Conductor::SavedRoute Conductor::savedRoute() const
 /**
 	@brief Conductor::restoreSavedRoute
 	Remember @p route as this wire's saved path again (undoing Reset
-	conductors), and draw it if the wire is not reshaped and its ends are
-	where the path was saved.
+	conductors), and draw it if the wire has no shape for the way its ends
+	stand now and they are where the path was saved.
 */
 void Conductor::restoreSavedRoute(const SavedRoute &route)
 {
@@ -4229,9 +4332,16 @@ void Conductor::restoreSavedRoute(const SavedRoute &route)
 	m_routed_end2 = route.end2;
 	m_routed_o1 = route.o1;
 	m_routed_o2 = route.o2;
-	if (!modified_path && useRoutedPath(terminal1 -> dockConductor(), terminal1 -> orientation(),
-										terminal2 -> dockConductor(), terminal2 -> orientation()))
+		//As updatePath() routes it: a shape for its symbols standing another
+		//way does not count, except in a project whose wires keep their route
+	const bool automatic = !modified_path
+			|| (!keepsRoute() && conductor_profiles[currentPathType()].isNull());
+	if (automatic && useRoutedPath(terminal1 -> dockConductor(), terminal1 -> orientation(),
+								   terminal2 -> dockConductor(), terminal2 -> orientation())) {
 		storePath();
+			//Its texts were placed by the path drawn until now
+		calculateTextItemPosition();
+	}
 }
 
 /**
@@ -4256,6 +4366,38 @@ QVector<QPointF> Conductor::handlerPoints() const
 		middle_points.append(segment->middle());
 
 	return middle_points;
+}
+
+/**
+	@brief Conductor::scenePoints
+	@return the corners of this wire's path, in scene coordinates
+*/
+QList<QPointF> Conductor::scenePoints() const
+{
+	QList<QPointF> points = segmentsToPoints();
+	for (QPointF &point : points)
+		point = mapToScene(point);
+	return points;
+}
+
+/**
+	@brief Conductor::automaticScenePoints
+	@return the corners of the path this wire would find by itself; the
+	one it has does not change
+*/
+QList<QPointF> Conductor::automaticScenePoints()
+{
+	const QList<QPointF> own = segmentsToPoints();
+	const bool routed = m_routed_path;
+	generateConductorPath(terminal1->dockConductor(), terminal1->orientation(),
+						  terminal2->dockConductor(), terminal2->orientation());
+	const QList<QPointF> result = scenePoints();
+	m_routed_path = routed;
+	if (own.size() > 1) {
+		pointsToSegments(own);
+		segmentsToPath();
+	}
+	return result;
 }
 
 /// @return les segments de ce conducteur
@@ -5414,11 +5556,7 @@ void Conductor::setProfile(const ConductorProfile &cp, Qt::Corner path_type) {
 	if (currentPathType() == path_type) {
 		if (conductor_profiles[path_type].isNull()) {
 			generateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
-				//Shaped all the same when it has a shape for its symbols
-				//standing another way: undoing their move brings it back
-			modified_path = std::any_of(
-						conductor_profiles.cbegin(), conductor_profiles.cend(),
-						[](const ConductorProfile &profile) {return !profile.isNull();});
+			modified_path = hasShape(conductor_profiles);
 			storePath();
 		} else {
 			updateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
@@ -6111,6 +6249,30 @@ void Conductor::applySeparatedNodeProperties(ConductorProperties &properties)
 	for (Conductor *c : functionSeparatedConductors()) {
 		separated << c->properties();
 	}
+		//And over a bridge, the way a function separation lets the node
+		//through: the voltage and the drawing of the wire describe the
+		//node the bridge joins, so a wire drawn onto that node takes
+		//them however the terminals it lands on are built. Only where
+		//the project has bridges join the circuit: without the box a
+		//bridge is documentation only and gives nothing to anybody.
+		//What the wires behind the bridge do not agree on is nobody's
+		//to give. A wire being created stands on no folio yet, so the
+		//project is asked for at the terminals it ends on
+	QETProject *project = nullptr;
+	for (Terminal *end : {terminal1, terminal2}) {
+		Element *holder = end ? end->parentElement() : nullptr;
+		if (holder && holder->diagram()) {
+			project = holder->diagram()->project();
+			break;
+		}
+	}
+	if (project && project->bridgesJoinPotential()) {
+		const auto bridged =
+				BridgeManager::conductorsOverBridges(project, {this});
+		for (Conductor *c : bridged) {
+			separated << c->properties();
+		}
+	}
 	properties.applyAgreedNodeProperties(separated);
 }
 
@@ -6142,6 +6304,30 @@ void Conductor::applySeparatedNodePropertiesIfEmpty()
 	ConductorProperties properties = this->properties();
 	applySeparatedNodeProperties(properties);
 	if (properties != this->properties()) {
+		setProperties(properties);
+	}
+}
+
+/**
+	@brief Conductor::applyNextPotentialType
+	Give this wire the potential type chosen on the toolbar for the next
+	wires (@see QETProject::applyNextPotentialType). A wire that joins a
+	potential takes what that potential has instead, so this does nothing
+	when there is one.
+
+	Only wires being created are meant, before they are numbered: the
+	pieces of a wire that is split, or a wire made anew in place of
+	another, are not new to the user and keep what they had.
+*/
+void Conductor::applyNextPotentialType()
+{
+	Diagram *folio = terminal1->diagram();
+	if (medium() != TerminalData::Electrical || !folio || !folio->project()
+			|| !relatedPotentialConductors().isEmpty()) {
+		return;
+	}
+	ConductorProperties properties = this->properties();
+	if (folio->project()->applyNextPotentialType(properties)) {
 		setProperties(properties);
 	}
 }
@@ -6952,7 +7138,7 @@ void Conductor::setProfiles(const ConductorProfilesGroup &cpg) {
 	}
 	if (conductor_profiles[currentPathType()].isNull()) {
 		generateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());
-		modified_path = false;
+		modified_path = hasShape(conductor_profiles);
 		storePath();
 	} else {
 		updateConductorPath(terminal1 -> dockConductor(), terminal1 -> orientation(), terminal2 -> dockConductor(), terminal2 -> orientation());

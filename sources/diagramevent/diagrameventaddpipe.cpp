@@ -357,7 +357,8 @@ void DiagramEventAddPipe::showSignalPreview(Terminal *target, const QPointF &sce
 			//past it, out of the blind flange which will close it
 		route = Conductor::defaultRoute(from, PidProcessConnection::wayOut(start),
 										target->dockConductor(),
-										PidProcessConnection::wayOut(target), 0);
+										PidProcessConnection::wayOut(target), 0,
+										Conductor::turnsAtTerminals(m_diagram));
 	} else if (QLineF(from, scene_pos).length() >= 0.5) {
 		route << from << scene_pos;
 	}

@@ -249,6 +249,10 @@ class DiagramView : public PaletteGraphicsView
 			/// 0 shows the whole folio
 		static int jumpZoom();
 		static void setJumpZoom(int percent);
+			/// Whether double-clicking the middle mouse button fits the
+			/// whole folio into the view (off by default)
+		static bool middleDoubleClickZoomFit();
+		static void setMiddleDoubleClickZoomFit(bool enabled);
 			/// Show @a target after a jump: the whole folio, or at the
 			/// jump zoom at least, @a target in the middle
 		void showJumpTarget(const QRectF &target);
@@ -334,6 +338,8 @@ class DiagramView : public PaletteGraphicsView
 			*/
 		bool cableCoreMenu(const QPoint &menu_pos, const QPoint &global_pos);
 		void handleTitleBlockDrop(QDropEvent *);
+		void handleCabinetLayoutDrop(QDropEvent *);
+		bool acceptsCabinetLayoutDrop();
 		void handleTextDrop(QDropEvent *);
 		void handleImageFilesDrop(QDropEvent *);
 		void scrollOnMovement(QKeyEvent *);

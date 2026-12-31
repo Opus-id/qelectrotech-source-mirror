@@ -24,6 +24,7 @@
 #include "ElementsCollection/elementslocation.h"
 #include "NameList/nameslist.h"
 #include "project/projectpropertieshandler.h"
+#include "project/textcolors.h"
 #include "borderproperties.h"
 #include "conductorproperties.h"
 #include "pidcodification.h"
@@ -111,6 +112,7 @@ struct GuideProperties {
 class QETProject : public QObject
 {
 		friend class AddDiagramCommand;
+		friend class NumberFoliosCommand;
 		friend class RemoveDiagramCommand;
 		Q_OBJECT
 	public :
@@ -129,6 +131,7 @@ class QETProject : public QObject
 	Q_PROPERTY(bool bridgesJoinPotential READ bridgesJoinPotential WRITE setBridgesJoinPotential)
 	Q_PROPERTY(bool terminalsJoinByLabel READ terminalsJoinByLabel
 			WRITE setTerminalsJoinByLabel)
+	Q_PROPERTY(bool terminalSides READ terminalSides WRITE setTerminalSides)
 
 		// constructors, destructor
 	public:
@@ -187,6 +190,8 @@ class QETProject : public QObject
 														   bool free_only) const;
 		Element *buildSymbol(const QUuid &symbol);
 		void buildFoliosHoldingSymbols(const QSet<QUuid> &symbols);
+		void buildFoliosCopiedIn(const QDomElement &fragment);
+		void buildFoliosHoldingElement(const ElementsLocation &location);
 		void buildFoliosHoldingTables();
 		QSet<QUuid> symbolsOnUnbuiltFolios() const;
 		QDomDocument folioXml(Diagram *folio);
@@ -259,6 +264,8 @@ class QETProject : public QObject
 		void addFolioAutoNum     (const QString& key, const NumerotationContext& context);
 		void removeConductorAutoNum (const QString& key);
 		void removeElementAutoNum (const QString& key);
+		void forgetFolioCounters(const QString &key,
+					 autonum::FolioCounterOwner owner);
 		void removeFolioAutoNum (const QString& key);
 		NumerotationContext conductorAutoNum(const QString &key) const;
 		NumerotationContext folioAutoNum(const QString &key)     const;
@@ -396,8 +403,14 @@ class QETProject : public QObject
 		void setPlantAndLocationInherited(bool inherited);
 		bool keepsWireShapes() const;
 		void setKeepsWireShapes(bool keep);
+		bool wiresTurnAtTerminals() const;
+		void setWiresTurnAtTerminals(bool turn);
 		bool keepsWireRoutes() const;
 		void setKeepsWireRoutes(bool keep);
+			/// The colors of the cable texts and terminal strip labels,
+			/// black unless chosen
+		const TextColors &textColors() const { return m_text_colors; }
+		void setTextColors(const TextColors &colors);
 			/// What the label field of a symbol shows: its label only, or
 			/// its IEC 81346 reference designation, short or full
 		enum class DesignationDisplay {Label, Short, Full};
@@ -444,8 +457,9 @@ class QETProject : public QObject
 			/// 0 for Scale::Px. A caller tests it for > 0 and keeps its
 			/// own pixel fallback.
 		qreal paperPxPerMm() const;
-			/// The project properties that hold the drawing scale and the
-			/// module M, as they are stored in the file
+			/// The project properties that hold the drawing standard, the
+			/// drawing scale and the module M, as they are stored in the file
+		static QString drawingStandardKey();
 		static QString drawingScaleKey();
 		static QString drawingModuleKey();
 		static QString wireTextsClearKey();
@@ -493,6 +507,11 @@ class QETProject : public QObject
 			/// QUuid::toString(); none without an open revision (#2069)
 		const QSet<QString> &openRevisionItems() const {return m_open_revision_items;}
 		void setPotentialTypes(const PotentialTypes &potential_types);
+			/// The type new wires are drawn with, chosen on the toolbar.
+			/// Kept while the project is open, never saved
+		QString nextPotentialType() const;
+		void setNextPotentialType(const QString &name);
+		bool applyNextPotentialType(ConductorProperties &properties) const;
 			/// How the definition marks of this project's conductors
 			/// are drawn; carried by the project, so it looks the
 			/// same wherever it is opened
@@ -594,6 +613,13 @@ class QETProject : public QObject
 			///numbering, so a join follows a label only on demand.
 		bool terminalsJoinByLabel() const { return m_terminals_join_by_label; }
 		void setTerminalsJoinByLabel(bool join);
+			/// Each connection point of a terminal is on the internal or
+			/// the external side of its strip, or takes a jumper
+			/// (RealTerminal::sideOf()): the terminal list and the drawn
+			/// plans follow it. Off by default: nothing reads the sides
+			/// then, and lists and plans are what they always were.
+		bool terminalSides() const { return m_terminal_sides; }
+		void setTerminalSides(bool sides);
 		void setAutoElement (bool ae);
 		void autoFolioNumberingNewFolios ();
 		void autoFolioNumberingSelectedFolios(int, int, const QString&);
@@ -691,6 +717,9 @@ class QETProject : public QObject
 			/// application its checks go by was changed
 		void settingsChanged();
 		void projectDiagramsOrderChanged(QETProject *, int, int);
+			/// The sides of the terminals are read, or not any more
+			/// (setTerminalSides())
+		void terminalSidesChanged();
 		void diagramUsedTemplate(TitleBlockTemplatesCollection *, const QString &);
 		void readOnlyChanged(QETProject *, bool);
 		void reportPropertiesChanged(const QString &old_str, const QString &new_str);
@@ -784,6 +813,7 @@ class QETProject : public QObject
 		void readContactDirectionXml(QDomDocument &xml_project);
 		void readPlantLocationXml(QDomDocument &xml_project);
 		void readWireShapesXml(QDomDocument &xml_project);
+		void readWireEndsXml(QDomDocument &xml_project);
 		void readWireRoutesXml(QDomDocument &xml_project);
 		void readDesignationDisplayXml(QDomDocument &xml_project);
 		void readDeviceTypeRulesXml(QDomDocument &xml_project);
@@ -818,6 +848,7 @@ class QETProject : public QObject
 		void writeContactDirectionXml(QDomElement &);
 		void writePlantLocationXml(QDomElement &);
 		void writeWireShapesXml(QDomElement &);
+		void writeWireEndsXml(QDomElement &);
 		void writeWireRoutesXml(QDomElement &);
 		void writeDesignationDisplayXml(QDomElement &);
 		void writeDeviceTypeRulesXml(QDomElement &);
@@ -981,9 +1012,13 @@ class QETProject : public QObject
 			/// Wires routed automatically are saved with their path, see
 			/// keepsWireShapes()
 		bool m_keep_wire_shapes = false;
+			/// Wires routed automatically may turn right at a terminal, see
+			/// wiresTurnAtTerminals()
+		bool m_wires_turn_at_terminals = false;
 			/// Whether a wire someone shaped keeps its corners when one of
 			/// its symbols moves, see keepsWireRoutes()
 		bool m_keep_wire_routes = false;
+		TextColors m_text_colors;
 			/// What the label field of a symbol shows (the label only for
 			/// a project saved without it), see designationDisplay()
 		DesignationDisplay m_designation_display = DesignationDisplay::Label;
@@ -998,6 +1033,8 @@ class QETProject : public QObject
 		ProjectLanguages m_languages;
 			/// The potential types and whether conductors are drawn from them
 		PotentialTypes m_potential_types;
+			/// See nextPotentialType()
+		QString m_next_potential_type;
 		RevisionList m_revisions;
 			/// The folio that last asked for the undo stack, until the
 			/// event loop runs again (folioAboutToBeEdited())
@@ -1036,6 +1073,7 @@ class QETProject : public QObject
 	bool m_terminal_strip_bridges = false;
 	bool m_bridges_join_potential = false;
 	bool m_terminals_join_by_label = false;
+	bool m_terminal_sides = false;
 		XmlElementCollection *m_elements_collection = nullptr;
 		QTimer m_save_backup_timer,
 			   m_autosave_timer;

@@ -223,6 +223,7 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			QStringLiteral("diagrameditor.add_cable"),
 			QStringLiteral("diagrameditor.add_bridge"),
 			QStringLiteral("widget:conductor_color"),
+			QStringLiteral("widget:potential_type"),
 			sep,
 			QStringLiteral("diagrameditor.place_symbol_texts")};
 	}
@@ -272,7 +273,9 @@ QStringList DiagramToolbarSettings::defaultIds(const QString &name)
 			QStringLiteral("diagrameditor.align_bottom"),
 			separatorId(),
 			QStringLiteral("diagrameditor.straighten_branches"),
-			QStringLiteral("diagrameditor.spread_branches")};
+			QStringLiteral("diagrameditor.spread_branches"),
+			separatorId(),
+			QStringLiteral("diagrameditor.separate_wires")};
 	}
 	if (name == QLatin1String("diagram_depth_toolbar")) {
 		return {QStringLiteral("depth.forward"),
@@ -350,6 +353,7 @@ QStringList DiagramToolbarSettings::widgetIds()
 		QStringLiteral("widget:text_grid"),
 		QStringLiteral("widget:background_color"),
 		QStringLiteral("widget:conductor_color"),
+		QStringLiteral("widget:potential_type"),
 			//P&ID fork (step 9b-2a): the "P&ID data" toolbar (PidDataBar)
 		QStringLiteral("widget:pid_data_title"),
 		QStringLiteral("widget:pid_fluid"),
@@ -380,6 +384,8 @@ QString DiagramToolbarSettings::widgetTitle(const QString &id)
 		return QCoreApplication::translate("DiagramToolbarSettings", "Sheet background color");
 	if (id == QLatin1String("widget:conductor_color"))
 		return QCoreApplication::translate("DiagramToolbarSettings", "Conductor color");
+	if (id == QLatin1String("widget:potential_type"))
+		return QCoreApplication::translate("DiagramToolbarSettings", "Potential type");
 		//P&ID fork (step 9b-2a)
 	const QHash<QString, const char *> pid {
 		{QStringLiteral("widget:pid_data_title"), QT_TRANSLATE_NOOP("DiagramToolbarSettings", "P&ID data: what they set")},

@@ -41,6 +41,7 @@
 #include "utils/colordialogdoubleclick.h"
 #include "qetproject.h"
 #include "undocommand/changepidcodificationcommand.h"
+#include "ui/cabinetlayoutdockwidget.h"
 #include "dataBase/projectdatabase.h"
 #include "QPropertyUndoCommand/qpropertyundocommand.h"
 #include "TerminalStrip/GraphicsItem/terminalstripitem.h"
@@ -59,6 +60,7 @@
 #include "cable/cablepart.h"
 #include "cable/editcablecommand.h"
 #include "diagramevent/diagrameventadddimension.h"
+#include "diagramevent/diagrameventaddcabinetlayoutreference.h"
 #include "diagramevent/diagrameventaddelement.h"
 #include "diagramevent/diagrameventaddmacro.h"
 #include "diagramevent/diagrameventaddpipe.h"
@@ -102,6 +104,7 @@
 #include "elementdialog.h"
 #include "genericdevice/genericdevicewizard.h"
 #include "qetapp.h"
+#include "qetgraphicsitem/cabinetlayoutreferenceitem.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetinformation.h"
@@ -402,6 +405,9 @@ void DiagramView::dragEnterEvent(QDragEnterEvent *e) {
 		e -> acceptProposedAction();
 	} else if (e -> mimeData() -> hasFormat("application/x-qet-titleblock-uri")) {
 		e -> acceptProposedAction();
+	} else if (e -> mimeData() -> hasFormat(CabinetLayoutDeviceModel::MimeType)) {
+		if (acceptsCabinetLayoutDrop()) e -> acceptProposedAction();
+		else e -> ignore();
 	} else if (e -> mimeData() -> hasText()) {
 		e -> acceptProposedAction();
 	} else {
@@ -416,8 +422,23 @@ void DiagramView::dragEnterEvent(QDragEnterEvent *e) {
 void DiagramView::dragMoveEvent(QDragMoveEvent *e) {
 	if (!ImageDrop::imageFiles(e -> mimeData()).isEmpty()) e -> acceptProposedAction();
 	else if (ImageDrop::hasOnlyOtherUrls(e -> mimeData())) e -> ignore();
+	else if (e -> mimeData() -> hasFormat(CabinetLayoutDeviceModel::MimeType)) {
+		if (acceptsCabinetLayoutDrop()) e -> acceptProposedAction();
+		else e -> ignore();
+	}
 	else if (e -> mimeData() -> hasFormat("text/plain")) e -> acceptProposedAction();
 	else e-> ignore();
+}
+
+/**
+	@brief DiagramView::acceptsCabinetLayoutDrop
+	@return true if a device of the Cabinet layout dock may be dropped on
+	this folio: it is a cabinet layout, and not read only
+*/
+bool DiagramView::acceptsCabinetLayoutDrop()
+{
+	return diagram() && diagram()->cabinetLayoutEnabled()
+			&& !diagram()->isReadOnly() && diagram()->project();
 }
 
 /**
@@ -434,9 +455,43 @@ void DiagramView::dropEvent(QDropEvent *e) {
 		handleElementDrop(e);
 	} else if (e -> mimeData() -> hasFormat("application/x-qet-titleblock-uri")) {
 		handleTitleBlockDrop(e);
+	} else if (e -> mimeData() -> hasFormat(CabinetLayoutDeviceModel::MimeType)) {
+		handleCabinetLayoutDrop(e);
 	} else if (e -> mimeData() -> hasText()) {
 		handleTextDrop(e);
 	}
+}
+
+/**
+	@brief DiagramView::handleCabinetLayoutDrop
+	A device dragged from the Cabinet layout dock: its box appears where
+	it is dropped and follows the mouse until a click puts it down, as a
+	symbol dropped from the collections does. Nothing happens if the
+	device has no size for the folio's view or already has a box in it.
+	@param event the QDropEvent describing the current drag'n drop
+*/
+void DiagramView::handleCabinetLayoutDrop(QDropEvent *event)
+{
+	if (!acceptsCabinetLayoutDrop()) return;
+	QETProject *project = diagram()->project();
+	const QUuid uuid = CabinetLayoutDeviceModel::device(event->mimeData());
+	const bool side = diagram()->cabinetLayoutView() == Diagram::CabinetLayoutSide;
+	Element *device = CabinetLayoutReferenceItem::sourceElement(project, uuid);
+	if (!device || !CabinetLayoutReferenceItem::hasSize(device, side)
+		|| CabinetLayoutReferenceItem::existsReferenceFor(project, uuid, side))
+		return;
+
+	auto *placement = new DiagramEventAddCabinetLayoutReference(
+						  diagram(), uuid, side,
+						  mapToScene(event->position().toPoint()));
+	if (!placement->isRunning()) {
+		delete placement;
+		return;
+	}
+	diagram()->setEventInterface(placement);
+	event->acceptProposedAction();
+		//The keys (Escape) and the clicks go to the folio, not the dock
+	QTimer::singleShot(0, this, [this]() { setFocus(); });
 }
 
 /**
@@ -985,6 +1040,10 @@ void DiagramView::paste(const QPointF &pos, QClipboard::Mode clipboard_mode) {
 	QDomDocument document_xml;
 	if (!document_xml.setContent(text_clipboard)) return;
 
+		//Before the copies take the uuids of the originals
+	if (m_diagram->project())
+		m_diagram->project()->buildFoliosCopiedIn(document_xml.documentElement());
+
 	const bool move = CutPaste::isMove(m_diagram->project(), document_xml);
 	DiagramContent content_pasted;
 		//A cable line is not part of a DiagramContent: it comes back
@@ -1208,7 +1267,8 @@ void DiagramView::duplicateBy(const QPointF &offset, bool learns)
 	const int movable = DiagramContent::Elements | DiagramContent::TextFields
 					   | DiagramContent::Images | DiagramContent::Shapes
 					   | DiagramContent::Tables | DiagramContent::TerminalStrip
-					   | DiagramContent::Dimensions;
+					   | DiagramContent::Dimensions
+					   | DiagramContent::LayoutBoxes;
 		//Still on its source here: where the source stands
 	QGraphicsObject *moving = nullptr;
 	QPointF source;
@@ -2825,6 +2885,7 @@ namespace {
 	int s_grid_only_placing = -1;
 	int s_terminal_help_lines = -1;
 	int s_zoom_step = -1;
+	int s_middle_double_click_zoom_fit = -1;
 	int s_selection_rectangle = -1;
 }
 
@@ -3027,6 +3088,32 @@ void DiagramView::setZoomStep(int percent)
 	s_zoom_step = qBound(0, percent, 100);
 	QSettings settings;
 	settings.setValue(QStringLiteral("diagrameditor/zoom_step"), s_zoom_step);
+}
+
+/**
+	@brief DiagramView::middleDoubleClickZoomFit
+	@return true when double-clicking the middle mouse button fits the whole
+	folio into the view (off by default)
+*/
+bool DiagramView::middleDoubleClickZoomFit()
+{
+	if (s_middle_double_click_zoom_fit < 0) {
+		QSettings settings;
+		s_middle_double_click_zoom_fit = settings.value(
+			QStringLiteral("diagrameditor/middle_double_click_zoom_fit"), false).toBool() ? 1 : 0;
+	}
+	return s_middle_double_click_zoom_fit != 0;
+}
+
+/**
+	@brief DiagramView::setMiddleDoubleClickZoomFit
+	@param enabled : see middleDoubleClickZoomFit(); kept in the settings
+*/
+void DiagramView::setMiddleDoubleClickZoomFit(bool enabled)
+{
+	s_middle_double_click_zoom_fit = enabled ? 1 : 0;
+	QSettings settings;
+	settings.setValue(QStringLiteral("diagrameditor/middle_double_click_zoom_fit"), enabled);
 }
 
 /**
@@ -3854,6 +3941,7 @@ QList<QAction *> DiagramView::contextMenuActions() const
 			list << qde->m_make_circuit_type;
 			list << qde->m_detach_circuit_instance;
 			list << qde->m_add_pin_table;
+			list << qde->m_place_on_cabinet_layout;
 			list << m_separators.at(1);
 			list << qde->m_selection_actions_group.actions();
 			list << qde->m_align_menu->menuAction();
@@ -5239,6 +5327,14 @@ QETDiagramEditor *DiagramView::diagramEditor() const
 */
 void DiagramView::mouseDoubleClickEvent(QMouseEvent *e)
 {
+	if (e->button() == Qt::MiddleButton && middleDoubleClickZoomFit()) {
+		m_panning = false;
+		viewport()->setCursor(Qt::ArrowCursor);
+		zoomFit();
+		e->accept();
+		return;
+	}
+
 	if (m_event_interface && m_event_interface -> mouseDoubleClickEvent(e)) return;
 
 		//A drawing tool on the folio has this double-click (see

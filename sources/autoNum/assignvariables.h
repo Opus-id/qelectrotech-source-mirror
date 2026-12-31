@@ -21,6 +21,7 @@
 #include <diagramposition.h>
 #include "numerotationcontext.h"
 
+#include <QPointer>
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -187,7 +188,18 @@ namespace autonum
 
 	void setSequentialToList(QStringList &list, NumerotationContext &nc, const QString& type);
 	void setFolioSequentialToHash(QStringList &list, QHash<QString, QStringList> &hash, const QString& autoNumName);
-	void setSequential(const QString& label, autonum::sequentialNumbers &seqStruct, NumerotationContext &context, Diagram *diagram, const QString& hashKey);
+	/**
+		Whose counters a folio keeps: symbols and wires count apart, even
+		with a numbering of the same name. None: the folio keeps no
+		counter for what is numbered (cables).
+	*/
+	enum class FolioCounterOwner {None, Element, Conductor};
+	void setSequential(const QString& label,
+			   autonum::sequentialNumbers &seqStruct,
+			   NumerotationContext &context,
+			   Diagram *diagram,
+			   const QString& hashKey,
+			   FolioCounterOwner owner);
 	/**
 		The numbers @p seq has just given on @p diagram under the name
 		@p key: where that folio's own counter for the numbering is from
@@ -195,7 +207,39 @@ namespace autonum
 		Sibling of setFolioSequentialToHash(), which only ever raises it.
 	*/
 	void storeFolioSequential(Diagram *diagram, const QString &key,
-				  const sequentialNumbers &seq);
+				  const sequentialNumbers &seq,
+				  FolioCounterOwner owner);
+
+	/**
+		What one folio has handed out of @c owner's numbering @c key, at
+		each level; an empty level has handed out nothing. Undo commands
+		keep one from before and one from after what they do.
+	*/
+	struct FolioCounterState
+	{
+		QPointer<Diagram> diagram;
+		QString key;
+		FolioCounterOwner owner = FolioCounterOwner::Element;
+		QStringList unit;
+		QStringList ten;
+		QStringList hundred;
+	};
+	struct FolioCounterChange
+	{
+		FolioCounterState before;
+		FolioCounterState after;
+	};
+	FolioCounterState folioCounterState(Diagram *diagram, const QString &key,
+					    FolioCounterOwner owner);
+	void restoreFolioCounters(const FolioCounterState &state);
+	void moveFolioCounters(const FolioCounterState &from,
+			       const FolioCounterState &to);
+	/**
+		What a folio's counter reads when the rule stands at @p next for
+		it: one step below, which is the number given last unless a cyclic
+		part came round and carried into it.
+	*/
+	sequentialNumbers folioNumbersBefore(const NumerotationContext &next);
 	QString numerotationContextToFormula(const NumerotationContext &nc);
 	/**
 		Put back every part of a numbering rule whose counter belongs to
@@ -219,11 +263,13 @@ namespace autonum
 		@param nc the rule to read, its counters as they are
 		@param diagram the folio which is being numbered
 		@param key the numbering's name in the folio's own counters
+		@param owner whose numbering it is
 		@return @p nc with its folio-bound counters set for that folio
 	*/
 	NumerotationContext folioCounters(const NumerotationContext &nc,
 					  Diagram *diagram,
-					  const QString &key);
+					  const QString &key,
+					  FolioCounterOwner owner);
 	NumerotationContext plantCounters(const NumerotationContext &nc,
 					  QETProject *project,
 					  const QString &plant,

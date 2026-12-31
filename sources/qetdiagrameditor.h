@@ -42,6 +42,7 @@ class QETResult;
 class ProjectView;
 class ConductorColorToolButton;
 class PidDataBar;
+class PotentialTypeToolButton;
 class CustomElement;
 class DiagramBgColorToolButton;
 class Diagram;
@@ -57,6 +58,7 @@ class CommandSearchPopup;
 class AutoNumberingDockWidget;
 class DeviceNavigatorDockWidget;
 class CheckPanelDockWidget;
+class CabinetLayoutDockWidget;
 class TerminalNumberingDialog;
 
 class KAutoSaveFile;
@@ -127,6 +129,8 @@ class QETDiagramEditor : public QETMainWindow
 		void setUpAutonumberingWidget();
 		void setUpDeviceNavigatorDock();
 		void setUpCheckPanelDock();
+		void setUpCabinetLayoutDock();
+		void updateCabinetLayoutDock();
 		void fillLiveCheckMenu();
 		void setUpActions       ();
 		void setUpToolBar       ();
@@ -177,6 +181,7 @@ class QETDiagramEditor : public QETMainWindow
 		void selectionGroupTriggered (QAction *action);
 		void alignGroupTriggered     (QAction *action);
 		void arrangeBranches         (Diagram *diagram, bool spread);
+		void separateWires           (Diagram *diagram);
 		void rowColumnGroupTriggered (QAction *action);
 		void slot_updateActions();
 		void updateZoomLabel();
@@ -263,6 +268,7 @@ class QETDiagramEditor : public QETMainWindow
 			/// Show the commands and name the labels as the interface
 			/// profile says (PidInterfaceProfile)
 		void applyInterfaceProfile();
+		void placeOnCabinetLayout();
 		void joinSelectedTerminal();
 		void updateJoinTerminalAction();
 			/// Circuit types and instances (IEC 61082-1 11.2, #2207)
@@ -302,6 +308,7 @@ class QETDiagramEditor : public QETMainWindow
 		*m_edit_circuit_types = nullptr,	///< The project's circuit types: value sets, ports
 		*m_detach_circuit_instance = nullptr,	///< The selected instances become ordinary drawing
 		*m_add_pin_table = nullptr,	///< Add a table of the selected symbol's terminals (IEC 61082-1 11.2)
+		*m_place_on_cabinet_layout = nullptr,	///< Place a box of the selected device on a cabinet layout sheet
 		*m_select_same_symbols = nullptr,	///< Select the symbols of the same kind as a selected one
 		*m_select_by_criteria = nullptr,	///< Keep in the selection the categories checked in a tree
 		*m_add_pipe = nullptr,		///< Draw pipes from nozzle to nozzle (P&ID)
@@ -445,6 +452,8 @@ class QETDiagramEditor : public QETMainWindow
 
 		///< One-click conductor colour, in the "Schéma" toolbar
 		ConductorColorToolButton *m_conductor_color_button = nullptr;
+		///< Potential type of the next conductors, beside their colour
+		PotentialTypeToolButton *m_potential_type_button = nullptr;
 		///< Diagram background color picker, in the "Affichage" toolbar
 		DiagramBgColorToolButton *m_background_color_button = nullptr;
 		QMenu *m_text_grid_menu = nullptr;		///< Snap step used when dragging texts
@@ -533,6 +542,7 @@ class QETDiagramEditor : public QETMainWindow
 		AutoNumberingDockWidget *m_autonumbering_dock;
 		DeviceNavigatorDockWidget *m_device_navigator_dock = nullptr;
 		CheckPanelDockWidget *m_check_panel_dock = nullptr;
+		CabinetLayoutDockWidget *m_cabinet_layout_dock = nullptr;
 		int activeSubWindowIndex;
 		SearchAndReplaceWidget m_search_and_replace_widget;
 };

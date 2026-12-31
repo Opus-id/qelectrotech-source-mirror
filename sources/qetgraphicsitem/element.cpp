@@ -47,6 +47,7 @@
 #include <elementprovider.h>
 #include <factory/elementpicturefactory.h>
 #include <panel/panelfootprint.h>
+#include <panel/panelsnap.h>
 #include <properties/terminaldata.h>
 #include <properties/xrefproperties.h>
 #include <qetinformation.h>
@@ -61,6 +62,7 @@
 #include <pidstatus.h>
 #include <pidtag.h>
 #include <pidvalvetag.h>
+#include <utils/qetutils.h>
 #include "crossrefitem.h"
 #include "terminalelement.h"
 #include "TerminalStrip/realterminal.h"
@@ -4416,7 +4418,11 @@ void Element::setElementInformations(DiagramContext dc)
 				Element *slave = it.key();
 				if (!slave)
 					continue;
-				if (slave->elementInformations().value(QETInformation::ELMT_LABEL).toString() == new_label)
+				//The slave's own copy, not elementInformations(): that
+				//one works the label out again from the master and so
+				//always reads as the new one, which would make this
+				//comparison skip the write forever (@sa withActualLabel())
+				if (slave->ownInformations().value(QETInformation::ELMT_LABEL).toString() == new_label)
 					continue;
 				DiagramContext ctx = slave->elementInformations();
 				ctx.addValue(QETInformation::ELMT_LABEL, new_label);
@@ -4424,6 +4430,80 @@ void Element::setElementInformations(DiagramContext dc)
 			}
 		}
 	}
+}
+
+/**
+	@brief Element::withActualLabel
+	@return @p informations with its label worked out from its formula
+	again, the way the drawing shows it (@sa actualLabel()).
+
+	The label of a symbol is kept twice: as the formula it is made from
+	(or, for a slave, as a copy of its master's label), and as the string
+	that gave. Only the worked out copy follows a renumbered sheet, so the
+	stored one is still the label of the sheet as it was numbered then --
+	and it is the stored one every reader which is not the drawing takes:
+	the file (toXml()) and the lists and plans which show a device's BMK.
+
+	A frozen label keeps the one it stores: freezing is what stops its
+	text fields from watching the sheet
+	(@sa DynamicElementTextItem::setupFormulaConnection()), so the
+	information must not start following it either. So does a symbol with
+	no folio to work the formula out from: actualLabel() would give the
+	formula as it is typed.
+
+	A worked out label which is empty is written as it is: a formula
+	which no longer gives anything, or a master whose label was emptied,
+	must not leave the old text behind.
+*/
+DiagramContext Element::withActualLabel(DiagramContext informations) const
+{
+	if (m_freeze_label || !diagram()) {
+		return informations;
+	}
+		//Only a label which can be worked out again is written: one
+		//made from a formula, or a PLC slave's copy of its master's
+		//label. Any other one is the stored one already, so writing it
+		//back would change nothing.
+	const QString worked_out = actualLabel();
+	const QString stored = informations
+			.value(QStringLiteral("label")).toString();
+	if (worked_out == stored) {
+		return informations;
+	}
+	informations.addValue(QStringLiteral("label"), worked_out);
+	return informations;
+}
+
+/**
+	@brief Element::refreshStoredLabel
+	Work this symbol's label out again and keep it in the copy it stores
+	(the one the file, the lists and the plans read), when the two differ.
+	That copy follows a renumbered sheet only when something writes it
+	back: a folio renumbered under the symbol writes no information of
+	its own, so without this the stored label would stay the one the sheet
+	had then (@sa withActualLabel()).
+
+	Nothing is written for a frozen label, which keeps the text it was
+	frozen with, nor for a symbol with no folio to work the formula out
+	from.
+
+	@return whether the stored label was out of date and has been written
+*/
+bool Element::refreshStoredLabel()
+{
+	if (m_freeze_label || !diagram()) {
+		return false;
+	}
+	const QString worked_out = actualLabel();
+	if (worked_out == m_data.m_informations
+			.value(QStringLiteral("label")).toString()) {
+		return false;
+	}
+	m_data.m_informations.addValue(QStringLiteral("label"), worked_out);
+		//The store keeps its own copy of the information, which is where
+		//elementData() and elementInformations() read it from
+	storeInformation();
+	return true;
 }
 
 /**
@@ -4435,7 +4515,8 @@ ElementData Element::elementData() const
 	ElementData data = m_data;
 	if (projectDataBase *store = placedStore())
 		data.m_informations = store->elementInformation(m_uuid);
-	data.m_informations = data.withCustomInfo(data.m_informations);
+	data.m_informations = withActualLabel(
+				data.withCustomInfo(data.m_informations));
 	return data;
 }
 
@@ -4443,13 +4524,17 @@ ElementData Element::elementData() const
 	@brief Element::elementInformations
 	@return this symbol's information: for a placed symbol the project's
 	store holds it, for one not placed
-	(a preview, the symbol editor) its own copy.
+	(a preview, the symbol editor) its own copy. The label in it is the
+	one the drawing shows, worked out from the formula again
+	(@sa withActualLabel()).
 */
 DiagramContext Element::elementInformations() const
 {
-	if (projectDataBase *store = placedStore())
-		return m_data.withCustomInfo(store->elementInformation(m_uuid));
-	return m_data.withCustomInfo(m_data.m_informations);
+	if (projectDataBase *store = placedStore()) {
+		const DiagramContext stored = store->elementInformation(m_uuid);
+		return withActualLabel(m_data.withCustomInfo(stored));
+	}
+	return withActualLabel(m_data.withCustomInfo(m_data.m_informations));
 }
 
 /**
@@ -5227,6 +5312,7 @@ QVariant Element::itemChange(GraphicsItemChange change, const QVariant &value)
 		}
 		if (scene())
 			updateThinWeight();
+		PanelSnap::left(this);
 		updateSymbolPictures();
 			//Placed against a nozzle of the folio, or taken away from it
 		for (Terminal *terminal : std::as_const(m_terminals)) {
@@ -5277,11 +5363,18 @@ void Element::setUpFormula(bool code_letter, QUndoCommand *parent_undo)
 		const QUuid scheme_id = autonum_project->elementAutoNumId(element_currentAutoNum);
 		setFormulaSchemeId(formula.isEmpty() ? QUuid() : scheme_id);
 
+			//Read before anything is numbered: undoing puts it back
+		autonum::FolioCounterChange folio_counters;
+		folio_counters.before = autonum::folioCounterState(
+				diagram(), element_currentAutoNum,
+				autonum::FolioCounterOwner::Element);
+
 			//A rule which counts per folio counts for the folio the element
 			//is placed on: its own counter, not wherever the project's counter
 			//was left by numbering some other folio.
 		NumerotationContext given = autonum::folioCounters(
-					nc, diagram(), element_currentAutoNum);
+					nc, diagram(), element_currentAutoNum,
+					autonum::FolioCounterOwner::Element);
 
 			//The number given is the first whose label no other element of
 			//the project carries: a counter set back, or an element which
@@ -5294,7 +5387,10 @@ void Element::setUpFormula(bool code_letter, QUndoCommand *parent_undo)
 			for (int attempt = 0 ; !held.isEmpty() && attempt < 100000 ; ++attempt)
 			{
 				autonum::sequentialNumbers probe;
-				autonum::setSequential(formula, probe, given, diagram(), element_currentAutoNum);
+				autonum::setSequential(
+							formula, probe, given, diagram(),
+							element_currentAutoNum,
+							autonum::FolioCounterOwner::Element);
 				const QString candidate = autonum::AssignVariables::formulaToLabel(
 							formula, probe, diagram(), this, nullptr);
 				if (candidate.isEmpty() || !held.contains(candidate)) {
@@ -5319,12 +5415,22 @@ void Element::setUpFormula(bool code_letter, QUndoCommand *parent_undo)
 					   numbers,
 					   given,
 					   diagram(),
-					   element_currentAutoNum);
+					   element_currentAutoNum,
+					   autonum::FolioCounterOwner::Element);
 		setSequenceStruct(numbers);
 			//Where this folio's own counter has got to: the numbers it has
 			//handed out, not only the highest it ever handed out, so that a
 			//counter put back by hand stays where the user put it.
-		autonum::storeFolioSequential(diagram(), element_currentAutoNum, numbers);
+		autonum::storeFolioSequential(
+				diagram(), element_currentAutoNum, numbers,
+				autonum::FolioCounterOwner::Element);
+		folio_counters.after = autonum::folioCounterState(
+				diagram(), element_currentAutoNum,
+				autonum::FolioCounterOwner::Element);
+			//A rule counting over the whole project moves none of them
+		const bool counts_per_folio = !numbers.unit_folio.isEmpty()
+				|| !numbers.ten_folio.isEmpty()
+				|| !numbers.hundred_folio.isEmpty();
 
 		NumerotationContext new_context = ncc.next();
 		QETProject *project = diagram()->project();
@@ -5332,11 +5438,17 @@ void Element::setUpFormula(bool code_letter, QUndoCommand *parent_undo)
 
 		if (parent_undo)
 		{
-			new SetAutoNumContextCommand(setter, element_currentAutoNum, nc, new_context, parent_undo);
+			auto *undo = new SetAutoNumContextCommand(
+						setter, element_currentAutoNum,
+						nc, new_context, parent_undo);
+			if (counts_per_folio) undo->setFolioCounters(folio_counters);
 		}
 		else
 		{
-			auto *undo = new SetAutoNumContextCommand(setter, element_currentAutoNum, nc, new_context);
+			auto *undo = new SetAutoNumContextCommand(
+						setter, element_currentAutoNum,
+						nc, new_context);
+			if (counts_per_folio) undo->setFolioCounters(folio_counters);
 			undo->setText(tr("Automatically number an element", "undo caption"));
 			diagram()->undoStack().push(undo);
 		}
@@ -5376,7 +5488,20 @@ void Element::setPrefix(QString prefix)
 */
 void Element::freezeLabel(bool freeze)
 {
+		//Freezing keeps the label the drawing shows now: work it out one
+		//more time before the stored copy stops following the sheet, or
+		//freezing after a renumbered sheet would bring the label the
+		//sheet had then back (@sa refreshStoredLabel())
+	if (freeze && !m_freeze_label) {
+		refreshStoredLabel();
+	}
 	m_freeze_label = freeze;
+		//Unfreezing lets the label follow the sheet again: what the copy
+		//keeps is the one it was frozen with, and has to catch up with
+		//the one shown now, which is what the store and the file read
+	if (!freeze) {
+		refreshStoredLabel();
+	}
 	scheduleTextsStore();
 }
 
@@ -5413,8 +5538,37 @@ QString Element::actualLabel() const
 {
 		//The symbol's own copy, not the store: this runs while the
 		//information is being changed, before the store has the change.
+	const QString own_label = m_data.m_informations
+			.value(QStringLiteral("label")).toString();
+
+		//A PLC slave keeps a copy of its master's label (for its
+		//%{plc_*} information) which is written when the master's label
+		//is written -- not when only the sheet numbering under it
+		//changes. Read the master's label then, the way the drawing does
+		//(@sa DynamicElementTextItem::labelSource()). No other slave
+		//takes its master's label here: a contact which keeps a label of
+		//its own would have it replaced by the coil's the next time the
+		//project is saved.
+	if (m_data.m_type == ElementData::Slave
+			&& m_data.m_slave_type == ElementData::PLCSlave
+			&& !own_label.isEmpty()) {
+		const QList<Element *> masters = linkedElements();
+		for (Element *master : masters) {
+			if (master && master->linkType() == Master) {
+					//A frozen master keeps the label it stores: the
+					//slave keeps its copy of that one rather than follow
+					//a sheet numbering under a master which does not
+				if (master->isFreezeLabel()) {
+					return master->ownInformations()
+							.value(QStringLiteral("label")).toString();
+				}
+				return master->actualLabel();
+			}
+		}
+	}
+
 	if (m_data.m_informations.value(QStringLiteral("formula")).toString().isEmpty()) {
-		return m_data.m_informations.value(QStringLiteral("label")).toString();
+		return own_label;
 	} else {
 	autonum::sequentialNumbers numbers = m_autoNum_seq;
 	return autonum::AssignVariables::formulaToLabel(
@@ -6840,6 +6994,135 @@ bool Element::followMovedOrigin()
 	return true;
 }
 
+/**
+	@brief Element::followMovedTerminals
+	The definition of this symbol was edited and its terminals moved, as when
+	the symbol was scaled: move the terminals of this placed symbol to where
+	the definition has them now, and redraw their conductors. That is what
+	closing and opening the project again gives. Then reloadPicture() takes
+	the drawing over.
+
+	The terminals are told apart by their uuid, so it works only when each
+	one has its own and none was added, removed or turned.
+
+	A placed symbol has its own copy of the texts of its symbol. Those still
+	laid out as in @p previous follow the definition too; the ones moved,
+	resized or restyled on the folio stay as they are.
+
+	Not undoable, like the edition of the definition that calls it.
+	@param previous : the definition before it was edited, may be null: the
+	texts then stay as they are
+	@return false, and nothing changed, if the terminals cannot be paired
+*/
+bool Element::followMovedTerminals(const QDomElement &previous)
+{
+	const auto parts = [](const QDomElement &definition, const QString &tag) {
+		QList<QDomElement> list;
+		for (QDomElement description = definition.firstChildElement(QStringLiteral("description")) ;
+			 !description.isNull() ;
+			 description = description.nextSiblingElement(QStringLiteral("description")))
+			for (QDomElement part = description.firstChildElement(tag) ;
+				 !part.isNull() ; part = part.nextSiblingElement(tag))
+				list << part;
+		return list;
+	};
+	const auto uuid = [](const QDomElement &part) {
+		return QUuid(part.attribute(QStringLiteral("uuid")));
+	};
+	const auto place = [](const QDomElement &part) {
+		return QPointF(part.attribute(QStringLiteral("x")).toDouble(),
+					   part.attribute(QStringLiteral("y")).toDouble());
+	};
+	const auto close = [](const QPointF &a, const QPointF &b) {
+		return qAbs(a.x() - b.x()) < 0.01 && qAbs(a.y() - b.y()) < 0.01;
+	};
+
+	const QDomElement definition = m_location.xml();
+	QHash<QUuid, QDomElement> now;
+	const auto new_terminals = parts(definition, QStringLiteral("terminal"));
+	for (const QDomElement &terminal : new_terminals)
+		now.insert(uuid(terminal), terminal);
+	if (now.isEmpty() || now.contains(QUuid())
+		|| now.size() != new_terminals.size() || now.size() != m_terminals.size())
+		return false;
+	QSet<QUuid> live;
+	for (const Terminal *terminal : std::as_const(m_terminals)) {
+		const QDomElement moved = now.value(terminal->uuid());
+		if (moved.isNull() || terminal->definitionOrientation()
+				!= Qet::orientationFromString(moved.attribute(QStringLiteral("orientation"))))
+			return false;
+		live << terminal->uuid();
+	}
+	if (live.size() != m_terminals.size())
+		return false;
+
+	QSet<Conductor *> conductors;
+	for (Terminal *terminal : std::as_const(m_terminals)) {
+		terminal->shiftInSymbol(place(now.value(terminal->uuid()))
+								- mapFromScene(terminal->dockConductor()));
+		for (Conductor *conductor : terminal->conductors())
+			conductors << conductor;
+	}
+		//Only now that both ends of each are where they belong
+	for (Conductor *conductor : std::as_const(conductors))
+		conductor->updatePath();
+
+	QHash<QUuid, QDomElement> new_texts;
+	for (const QDomElement &text : parts(definition, QStringLiteral("dynamic_text")))
+		new_texts.insert(uuid(text), text);
+	const auto font = [](const QDomElement &text) {
+		QFont f;
+		QETUtils::fontFromString(f, text.attribute(QStringLiteral("font")));
+		return f;
+	};
+		//Given another width, height or alignment on the folio
+	const auto resized = [](const QDomElement &own, const QDomElement &text) {
+		const QString automatic = QStringLiteral("-1");
+		for (const QString &size : {QStringLiteral("text_width"), QStringLiteral("text_height")})
+			if (qAbs(own.attribute(size, automatic).toDouble()
+					 - text.attribute(size, automatic).toDouble()) >= 0.01)
+				return true;
+		const QString left = QStringLiteral("AlignLeft"), top = QStringLiteral("AlignTop");
+		return own.attribute(QStringLiteral("Halignment"), left)
+					!= text.attribute(QStringLiteral("Halignment"), left)
+				|| own.attribute(QStringLiteral("Valignment"), top)
+					!= text.attribute(QStringLiteral("Valignment"), top);
+	};
+	QList<DynamicElementTextItem *> texts = m_dynamic_text_list;
+	for (const QDomElement &old_text : parts(previous, QStringLiteral("dynamic_text"))) {
+		const QDomElement new_text = new_texts.value(uuid(old_text));
+		if (new_text.isNull() || uuid(old_text).isNull()
+			|| !old_text.hasAttribute(QStringLiteral("font"))
+			|| !new_text.hasAttribute(QStringLiteral("font")))
+			continue;
+		const QFont old_font = font(old_text);
+		for (int i = 0 ; i < texts.size() ; ++i) {
+			DynamicElementTextItem *text = texts.at(i);
+			QDomDocument document;
+			const QDomElement own = text->toXml(document);
+			if (!close(text->pos(), place(old_text))
+				|| text->font().family() != old_font.family()
+				|| !qFuzzyCompare(text->font().pointSizeF(), old_font.pointSizeF())
+				|| resized(own, old_text)
+				|| own.attribute(QStringLiteral("text_from")) != old_text.attribute(QStringLiteral("text_from"))
+				|| own.firstChildElement(QStringLiteral("info_name")).text()
+						!= old_text.firstChildElement(QStringLiteral("info_name")).text())
+				continue;
+			QFont new_font = text->font();
+			new_font.setPointSizeF(font(new_text).pointSizeF());
+				//Font and width before position: they can move a text to
+				//keep its alignment
+			text->setFont(new_font);
+			text->setTextWidth(new_text.attribute(QStringLiteral("text_width"),
+												  QStringLiteral("-1")).toDouble());
+			text->setPos(place(new_text));
+			texts.removeAt(i);
+			break;
+		}
+	}
+	return true;
+}
+
 bool Element::updateFollowsMovedOrigin()
 {
 	return QSettings().value(QStringLiteral("diagrameditor/update_follows_moved_origin"), false).toBool();
@@ -6848,6 +7131,16 @@ bool Element::updateFollowsMovedOrigin()
 void Element::setUpdateFollowsMovedOrigin(bool follows)
 {
 	QSettings().setValue(QStringLiteral("diagrameditor/update_follows_moved_origin"), follows);
+}
+
+bool Element::editFollowsMovedTerminals()
+{
+	return QSettings().value(QStringLiteral("diagrameditor/edit_follows_moved_terminals"), false).toBool();
+}
+
+void Element::setEditFollowsMovedTerminals(bool follows)
+{
+	QSettings().setValue(QStringLiteral("diagrameditor/edit_follows_moved_terminals"), follows);
 }
 
 /**

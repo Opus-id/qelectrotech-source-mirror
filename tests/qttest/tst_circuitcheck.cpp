@@ -34,6 +34,7 @@
 #include "ui/checkpaneldockwidget.h"
 
 #include <QDomDocument>
+#include <QLabel>
 #include <QTreeWidget>
 #include <QUndoStack>
 #include <QtTest>
@@ -756,7 +757,227 @@ class tst_circuitcheck : public QObject
 			QVERIFY(previous->isFree());
 		}
 
-		/// Two free reports of one label on other folios: no correction
+		/// Every open report with a correction is linked in one undo step.
+		/// Two that go to the same one have none and are left alone, and
+		/// so is an accepted finding
+		void panelFixesAllFindingsOfACheck()
+		{
+			QETProject project;
+			QVERIFY(defineAll(&project));
+			Diagram *first = project.addNewDiagram();
+			Diagram *second = project.addNewDiagram();
+			Diagram *third = project.addNewDiagram();
+			int sockets = 0;
+			const auto report = [&](Diagram *folio, const QString &type, const QString &label) -> Element * {
+				Element *e = place(folio, type, label);
+				Element *socket = place(folio, QStringLiteral("socket"),
+										QStringLiteral("-X%1").arg(++sockets));
+				if (!e || !socket) return nullptr;
+				wire(pin(socket, QStringLiteral("L")), pin(e, QStringLiteral("1")));
+				return e;
+			};
+			const QString next = QStringLiteral("next"), previous = QStringLiteral("previous");
+				// two pairs, over three folios
+			Element *a1 = report(first, next, QStringLiteral("A"));
+			Element *a2 = report(second, previous, QStringLiteral("A"));
+			Element *a3 = report(second, next, QStringLiteral("D"));
+			Element *a4 = report(third, previous, QStringLiteral("D"));
+				// two that go to one
+			Element *b1 = report(first, next, QStringLiteral("B"));
+			Element *b2 = report(second, next, QStringLiteral("B"));
+			Element *b3 = report(third, previous, QStringLiteral("B"));
+			Element *c1 = report(first, next, QStringLiteral("C"));
+			Element *c2 = report(second, previous, QStringLiteral("C"));
+			QVERIFY(a1 && a2 && a3 && a4 && b1 && b2 && b3 && c1 && c2);
+			project.dataBase()->updateDB();
+
+			CheckPanelDockWidget panel;
+			panel.setProject(&project);
+			panel.run();
+			const auto kind = ProjectCheck::Kind::OpenWireEnds;
+			QTreeWidgetItem *root = panel.checkRow(kind);
+			QVERIFY(root);
+			const int all = int(panel.fixable(kind).size());
+			int accepted = 0;
+			for (int i = 0 ; i < root->childCount() ; ++i)
+				if (panel.fixOf(root->child(i)).contains(QStringLiteral(" C "))
+					&& panel.setAccepted(root->child(i), true)) ++accepted;
+			QCOMPARE(accepted, 2);
+			QCOMPARE(int(panel.fixable(kind).size()), all - 2);
+
+			const int steps = project.undoStack()->count();
+			QCOMPARE(panel.applyAllFixes(kind), 2);
+			QCOMPARE(project.undoStack()->count(), steps + 1);
+			QCOMPARE(a1->linkedElements(), QList<Element *>{a2});
+			QCOMPARE(a3->linkedElements(), QList<Element *>{a4});
+			for (Element *e : {b1, b2, b3, c1, c2}) QVERIFY(e->isFree());
+			project.undoStack()->undo();
+			for (Element *e : {a1, a2, a3, a4}) QVERIFY(e->isFree());
+				// nothing left that is plain: no undo step
+			project.undoStack()->redo();
+			panel.run();
+			const int after = project.undoStack()->count();
+			QCOMPARE(panel.applyAllFixes(kind), 0);
+			QCOMPARE(project.undoStack()->count(), after);
+		}
+
+		/// A star takes every report of its label, not only the first, in
+		/// one undo step
+		void fixAllLinksEveryReportOfAStar()
+		{
+			QETProject project;
+			QVERIFY(defineAll(&project));
+			Element *star = place(project.addNewDiagram(), QStringLiteral("next"), QStringLiteral("24V"));
+			QList<Element *> reports;
+			for (int i = 0 ; i < 3 ; ++i)
+				reports << place(project.addNewDiagram(), QStringLiteral("previous"), QStringLiteral("24V"));
+			QVERIFY(star && !reports.contains(nullptr));
+			star->setReportStar(true);
+			QVector<ProjectCheck::Finding> findings;
+			for (Element *e : QList<Element *>{star} + reports) {
+				ProjectCheck::Finding finding;
+				ProjectCheck::Place place;
+				place.item = e;
+				finding.places << place;
+				findings << finding;
+			}
+			const auto kind = ProjectCheck::Kind::OpenWireEnds;
+			const int steps = project.undoStack()->count();
+			int left = -1;
+			QCOMPARE(CheckFixes::applyAll(&project, kind, findings, &left), 3);
+			QCOMPARE(left, 0);
+			QCOMPARE(project.undoStack()->count(), steps + 1);
+			QCOMPARE(star->linkedElements().size(), 3);
+			for (Element *e : reports) QCOMPARE(e->linkedElements(), QList<Element *>{star});
+			project.undoStack()->undo();
+			QVERIFY(star->isFree());
+			for (Element *e : reports) QVERIFY(e->isFree());
+			project.undoStack()->redo();
+			QCOMPARE(star->linkedElements().size(), 3);
+		}
+
+		/// Reports whose wires differ would open a dialog, and a wire number
+		/// may be the same by chance: neither is fixed with the others, the
+		/// panel says how many are left, and each keeps its own correction
+		void fixAllLeavesWhatTheUserMustLookAt()
+		{
+			QETProject project;
+			QVERIFY(defineAll(&project));
+			Diagram *first = project.addNewDiagram();
+			Diagram *second = project.addNewDiagram();
+			int sockets = 0;
+			const auto report = [&](Diagram *folio, const QString &type,
+									const QString &label, const QString &number) -> Element * {
+				Element *e = place(folio, type, label);
+				Element *socket = place(folio, QStringLiteral("socket"),
+										QStringLiteral("-X%1").arg(++sockets));
+				if (!e || !socket) return nullptr;
+				wire(pin(socket, QStringLiteral("L")), pin(e, QStringLiteral("1")));
+				Conductor *conductor = pin(e, QStringLiteral("1"))->conductors().value(0);
+				if (!conductor) return nullptr;
+				ConductorProperties properties = conductor->properties();
+				properties.text = number;
+				conductor->setProperties(properties);
+				return e;
+			};
+			const QString next = QStringLiteral("next"), previous = QStringLiteral("previous");
+			Element *same_1 = report(first, next, QStringLiteral("A"), QStringLiteral("1"));
+			Element *same_2 = report(second, previous, QStringLiteral("A"), QStringLiteral("1"));
+			Element *differ_1 = report(first, next, QStringLiteral("B"), QStringLiteral("2"));
+			Element *differ_2 = report(second, previous, QStringLiteral("B"), QStringLiteral("3"));
+			Element *number_1 = report(first, next, QString(), QStringLiteral("4"));
+			Element *number_2 = report(second, previous, QString(), QStringLiteral("4"));
+			QVERIFY(same_1 && same_2 && differ_1 && differ_2 && number_1 && number_2);
+			project.dataBase()->updateDB();
+
+			const auto kind = ProjectCheck::Kind::OpenWireEnds;
+			CheckPanelDockWidget panel;
+			panel.setProject(&project);
+			panel.run();
+			QCOMPARE(int(panel.fixable(kind).size()), 6);
+			int left = 0;
+			QCOMPARE(CheckFixes::applyAll(&project, kind, panel.fixable(kind), &left), 1);
+			QCOMPARE(left, 4);
+			QCOMPARE(same_1->linkedElements(), QList<Element *>{same_2});
+			for (Element *e : {differ_1, differ_2, number_1, number_2}) QVERIFY(e->isFree());
+			project.undoStack()->undo();
+			panel.run();
+			QCOMPARE(panel.applyAllFixes(kind), 1);
+			for (Element *e : {differ_1, differ_2, number_1, number_2}) QVERIFY(e->isFree());
+			QCOMPARE(int(panel.fixable(kind).size()), 4);
+			const auto *summary = panel.findChild<QLabel *>(QStringLiteral("checkPanelSummary"));
+			QVERIFY(summary);
+			QVERIFY2(summary->text().startsWith(QStringLiteral("4 finding")), qPrintable(summary->text()));
+				// only those: no undo step
+			const int steps = project.undoStack()->count();
+			QCOMPARE(panel.applyAllFixes(kind), 0);
+			QCOMPARE(project.undoStack()->count(), steps);
+			QVERIFY2(summary->text().startsWith(QStringLiteral("4 finding")), qPrintable(summary->text()));
+		}
+
+		/// Reports without a label or a wire function are linked by the
+		/// number of their wire, when one report only has it
+		void openReportIsFixedByWireNumber()
+		{
+			QETProject project;
+			QVERIFY(defineAll(&project));
+			Diagram *first = project.addNewDiagram();
+			Diagram *second = project.addNewDiagram();
+			Diagram *third = project.addNewDiagram();
+			int sockets = 0;
+			const auto report = [&](Diagram *folio, const QString &type,
+									const QString &label, const QString &number) -> Element * {
+				Element *e = place(folio, type, label);
+				Element *socket = place(folio, QStringLiteral("socket"),
+										QStringLiteral("-X%1").arg(++sockets));
+				if (!e || !socket) return nullptr;
+				wire(pin(socket, QStringLiteral("L")), pin(e, QStringLiteral("1")));
+				Conductor *conductor = pin(e, QStringLiteral("1"))->conductors().value(0);
+				if (!conductor) return nullptr;
+				ConductorProperties properties = conductor->properties();
+				properties.text = number;
+				conductor->setProperties(properties);
+				return e;
+			};
+			const QString next = QStringLiteral("next"), previous = QStringLiteral("previous");
+			Element *from = report(first, next, QString(), QStringLiteral("101"));
+			Element *to = report(second, previous, QString(), QStringLiteral("101"));
+				// the same number under labels that differ
+			Element *named = report(first, next, QStringLiteral("R1"), QStringLiteral("102"));
+			Element *renamed = report(second, previous, QStringLiteral("R2"), QStringLiteral("102"));
+				// two reports with the number, and wires not numbered
+			Element *twice = report(first, next, QString(), QStringLiteral("103"));
+			Element *blank = report(first, next, QString(), QStringLiteral("_"));
+			QVERIFY(from && to && named && renamed && twice && blank);
+			Element *one_of_two = report(second, previous, QString(), QStringLiteral("103"));
+			Element *other_of_two = report(third, previous, QString(), QStringLiteral("103"));
+			QVERIFY(one_of_two && other_of_two);
+			QVERIFY(report(second, previous, QString(), QStringLiteral("_")));
+
+			const auto kind = ProjectCheck::Kind::OpenWireEnds;
+			const auto findingOf = [](Element *element) {
+				ProjectCheck::Finding finding;
+				ProjectCheck::Place place;
+				place.item = element;
+				finding.places << place;
+				return finding;
+			};
+				// from the two as well: each sees one report, which fits both
+			for (Element *e : {named, renamed, twice, one_of_two, other_of_two, blank})
+				QVERIFY(CheckFixes::label(&project, kind, findingOf(e)).isEmpty());
+			const QString fix = CheckFixes::label(&project, kind, findingOf(from));
+			QVERIFY2(fix.contains(QStringLiteral("101")), qPrintable(fix));
+			const int steps = project.undoStack()->count();
+			QCOMPARE(CheckFixes::apply(&project, kind, findingOf(from)), fix);
+			QCOMPARE(project.undoStack()->count(), steps + 1);
+			QCOMPARE(from->linkedElements(), QList<Element *>{to});
+			project.undoStack()->undo();
+			QVERIFY(from->isFree());
+			QVERIFY(to->isFree());
+		}
+
+		/// Two free reports of one label on other folios: no correction,
+		/// from neither side. A star takes them both: each is offered it
 		void ambiguousReportHasNoFix()
 		{
 			QETProject project;
@@ -765,14 +986,35 @@ class tst_circuitcheck : public QObject
 			Diagram *second = project.addNewDiagram();
 			Diagram *third = project.addNewDiagram();
 			Element *next = place(first, QStringLiteral("next"), QStringLiteral("R1"));
-			QVERIFY(next);
-			QVERIFY(place(second, QStringLiteral("previous"), QStringLiteral("R1")));
-			QVERIFY(place(third, QStringLiteral("previous"), QStringLiteral("R1")));
+			Element *one = place(second, QStringLiteral("previous"), QStringLiteral("R1"));
+			Element *other = place(third, QStringLiteral("previous"), QStringLiteral("R1"));
+			QVERIFY(next && one && other);
+			const auto fixOf = [&project](Element *element) {
+				ProjectCheck::Finding finding;
+				ProjectCheck::Place place;
+				place.item = element;
+				finding.places << place;
+				return CheckFixes::label(&project, ProjectCheck::Kind::OpenWireEnds, finding);
+			};
+			for (Element *e : {next, one, other})
+				QVERIFY2(fixOf(e).isEmpty(), qPrintable(fixOf(e)));
+			next->setReportStar(true);
+			QVERIFY(fixOf(next).isEmpty());
+			QVERIFY(!fixOf(one).isEmpty());
+			QVERIFY(!fixOf(other).isEmpty());
+				// a star which has one already still takes the other
 			ProjectCheck::Finding finding;
 			ProjectCheck::Place place;
-			place.item = next;
+			place.item = one;
 			finding.places << place;
-			QVERIFY(CheckFixes::label(&project, ProjectCheck::Kind::OpenWireEnds, finding).isEmpty());
+			QVERIFY(!CheckFixes::apply(&project, ProjectCheck::Kind::OpenWireEnds, finding).isEmpty());
+			QVERIFY(!next->isFree());
+			QVERIFY(!fixOf(other).isEmpty());
+			finding.places.first().item = other;
+			QVERIFY(!CheckFixes::apply(&project, ProjectCheck::Kind::OpenWireEnds, finding).isEmpty());
+			QCOMPARE(next->linkedElements().size(), 2);
+			QVERIFY(next->linkedElements().contains(one));
+			QVERIFY(next->linkedElements().contains(other));
 		}
 
 		/// A coil with no label that follows an element numbering is given

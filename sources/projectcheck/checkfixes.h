@@ -22,6 +22,7 @@
 #include "../projectcheck.h"
 
 #include <QString>
+#include <QVector>
 
 class QETProject;
 
@@ -37,7 +38,11 @@ class QETProject;
 	- a folio report linked to no other report (Open wire ends): link it
 	  to the one free report of the other direction on another folio that
 	  shares its key, the label or the function of its wire, as chained
-	  reports do (QETProject::ReportLinkKey);
+	  reports do (QETProject::ReportLinkKey); when none shares it, to the
+	  one with the same number on its wire, unless both reports have a
+	  key and the two differ. Only when each is the one report that fits
+	  the other: a second one on either side leaves the choice to the
+	  user, but for a star, which takes several;
 	- a contact linked to no coil or main function: link it to the one
 	  device of its label;
 	- a device with no label which follows an element numbering: give it
@@ -54,6 +59,14 @@ namespace CheckFixes
 		/// @return what was done, empty when it could not be fixed
 	QString apply(QETProject *project, ProjectCheck::Kind kind,
 				  const ProjectCheck::Finding &finding);
+		/// Fix every finding of @p findings that has a correction, one undo
+		/// step for all. Two reports are left to apply() when only the
+		/// number of their wires says they go together, or when their wires
+		/// differ and the user must say which to keep: @p left is how many
+		/// findings those are.
+		/// @return how many corrections were made
+	int applyAll(QETProject *project, ProjectCheck::Kind kind,
+				 const QVector<ProjectCheck::Finding> &findings, int *left = nullptr);
 }
 
 #endif // CHECKFIXES_H

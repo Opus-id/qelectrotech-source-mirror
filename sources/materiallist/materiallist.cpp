@@ -20,6 +20,7 @@
 #include <qetinformation.h>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -29,6 +30,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 
+#include <algorithm>
 #include <utility>
 
 namespace {
@@ -189,13 +191,50 @@ void MaterialList::saveDialogSize(const QSize &size)
 	@return the columns of a brand new material file, in writing order.
 	It is every information of the main article (everything but label and
 	formula, which QElectroTech computes itself) plus the one column that
-	describes an auxiliary block.
+	describes an auxiliary block and the one that names the main articles
+	an accessory goes with (main_article, see fitsMainArticle()).
 */
 QStringList MaterialList::defaultColumns()
 {
 	QStringList columns = columnsForBlock(0);
-	columns << QStringLiteral("auxiliary");
+	columns << QStringLiteral("auxiliary") << QStringLiteral("main_article");
 	return columns;
+}
+
+/**
+	@brief MaterialList::fitsMainArticle
+	Tell whether an accessory goes with a main article.
+	@param main_articles the main_article cell of the accessory: article
+	numbers separated by commas, each one may hold * for any characters
+	("3RV2*, 3RT201*")
+	@param article_number the article number (designation) or the order
+	number (manufacturer_reference) of the main article
+	@return true when one of @p main_articles matches @p article_number,
+	case ignored; false when either is empty
+*/
+bool MaterialList::fitsMainArticle(const QString &main_articles, const QString &article_number)
+{
+	const QString article = article_number.trimmed();
+	if (article.isEmpty()) {
+		return false;
+	}
+	for (const QString &item : main_articles.split(QLatin1Char(','), Qt::SkipEmptyParts)) {
+		const QString pattern = item.trimmed();
+		if (pattern.isEmpty()) {
+			continue;
+		}
+			//Not wildcardToRegularExpression(): its * stops at a slash,
+			//which article numbers may hold
+		const QRegularExpression expression(
+			QRegularExpression::anchoredPattern(
+				QRegularExpression::escape(pattern)
+					.replace(QLatin1String("\\*"), QLatin1String(".*"))),
+			QRegularExpression::CaseInsensitiveOption);
+		if (expression.match(article).hasMatch()) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
@@ -231,6 +270,7 @@ QStringList MaterialList::columnsForBlock(int block)
 		QStringLiteral("width"),
 		QStringLiteral("height"),
 		QStringLiteral("depth"),
+		QStringLiteral("rail_axis"),
 		QStringLiteral("unit_price"),
 		QStringLiteral("labour_time"),
 		QStringLiteral("ean")
@@ -318,6 +358,7 @@ bool MaterialList::isArticleBound(const QString &column)
 		QStringLiteral("width"),
 		QStringLiteral("height"),
 		QStringLiteral("depth"),
+		QStringLiteral("rail_axis"),
 		QStringLiteral("unit_price"),
 		QStringLiteral("labour_time"),
 		QStringLiteral("ean"),
@@ -361,9 +402,9 @@ QHash<QString, QString> MaterialList::elementInfoFor(const MaterialRecord &recor
 	QHash<QString, QString> infos;
 	for (const QString &column : columnsForBlock(block)) {
 		const bool is_ean = column == QETInformation::ELMT_EAN;
-		if (!record.values.contains(column)
-				&& !(is_ean && (record.values.contains(QStringLiteral("GTIN"))
-								|| record.values.contains(QStringLiteral("gtin"))))) {
+		if (!record.hasColumn(column)
+				&& !(is_ean && (record.hasColumn(QStringLiteral("GTIN"))
+								|| record.hasColumn(QStringLiteral("gtin"))))) {
 			continue;
 		}
 		const QString value = is_ean ? ean(record.values) : record.value(column);
@@ -390,6 +431,9 @@ QString MaterialList::translatedColumn(const QString &column)
 {
 	if (column == QLatin1String("auxiliary")) {
 		return QCoreApplication::translate("MaterialList", "Auxiliary block");
+	}
+	if (column == QLatin1String("main_article")) {
+		return QCoreApplication::translate("MaterialList", "Main article");
 	}
 	if (column == QLatin1String("cores")) {
 		return QCoreApplication::translate("CableTypeList", "Number of cores");
@@ -426,7 +470,8 @@ QStringList MaterialList::translatedHeader(const QStringList &columns)
 	Beside the key itself, a header may use the translated name of the
 	information ("Artikelbeschreibung" for description), so a file written
 	by hand in the user's language is understood as well as the canonical
-	one.
+	one. The English names are understood whatever the language: they are
+	the ones of the online catalogue.
 */
 QMap<QString, QString> MaterialList::headerAliasMap()
 {
@@ -442,14 +487,54 @@ QMap<QString, QString> MaterialList::headerAliasMap()
 		}
 	}
 
+	map.insert(QStringLiteral("gtin"), QETInformation::ELMT_EAN);
+	map.insert(QStringLiteral("ean"), QETInformation::ELMT_EAN);
+	map.insert(QStringLiteral("gtin/ean"), QETInformation::ELMT_EAN);
+	map.insert(QStringLiteral("gtin / ean"), QETInformation::ELMT_EAN);
+
 	map.insert(QStringLiteral("auxiliary"), QStringLiteral("auxiliary"));
 	const QString auxiliary_label = QCoreApplication::translate("MaterialList", "Auxiliary block").toLower();
 	map.insert(auxiliary_label, QStringLiteral("auxiliary"));
+	map.insert(QStringLiteral("main_article"), QStringLiteral("main_article"));
+	map.insert(QCoreApplication::translate("MaterialList", "Main article").toLower(),
+			   QStringLiteral("main_article"));
 
 	map.insert(QStringLiteral("cores"), QStringLiteral("cores"));
 	map.insert(QCoreApplication::translate("CableTypeList", "Number of cores").toLower(), QStringLiteral("cores"));
 	map.insert(QStringLiteral("core_colors"), QStringLiteral("core_colors"));
 	map.insert(QCoreApplication::translate("CableTypeList", "Core colors").toLower(), QStringLiteral("core_colors"));
+
+		//Written as they are in QETInformation::translatedInfoKey(), except
+		//the names which are the key itself (Manufacturer, Quantity...)
+	static const QMap<QString, QString> english_names = {
+		{QStringLiteral("textual description"), QStringLiteral("description")},
+		{QStringLiteral("article number"),      QStringLiteral("designation")},
+		{QStringLiteral("order number"),        QStringLiteral("manufacturer_reference")},
+		{QStringLiteral("internal number"),     QStringLiteral("machine_manufacturer_reference")},
+		{QStringLiteral("annotation"),          QStringLiteral("comment")},
+		{QStringLiteral("device type"),         QStringLiteral("device_type")},
+		{QStringLiteral("rated voltage"),       QStringLiteral("voltage_rating")},
+		{QStringLiteral("rated current"),       QStringLiteral("current_rating")},
+		{QStringLiteral("plant (=)"),           QStringLiteral("plant")},
+		{QStringLiteral("location (+)"),        QStringLiteral("location")},
+		{QStringLiteral("width [mm]"),          QStringLiteral("width")},
+		{QStringLiteral("height [mm]"),         QStringLiteral("height")},
+		{QStringLiteral("depth [mm]"),          QStringLiteral("depth")},
+		{QStringLiteral("rail axis [mm]"),      QStringLiteral("rail_axis")},
+		{QStringLiteral("unit price"),          QStringLiteral("unit_price")},
+		{QStringLiteral("labour time [h]"),     QStringLiteral("labour_time")},
+		{QStringLiteral("auxiliary block"),     QStringLiteral("auxiliary")},
+		{QStringLiteral("main article"),        QStringLiteral("main_article")},
+		{QStringLiteral("number of cores"),     QStringLiteral("cores")},
+		{QStringLiteral("core colors"),         QStringLiteral("core_colors")}
+	};
+	for (auto it = english_names.cbegin(); it != english_names.cend(); ++it)
+	{
+			//A name of the current language comes first
+		if (!map.contains(it.key())) {
+			map.insert(it.key(), it.value());
+		}
+	}
 
 	return map;
 }
@@ -679,9 +764,88 @@ QByteArray MaterialList::serializeCsv(const QList<QStringList> &header_lines, co
 	return out;
 }
 
+namespace {
+
+	/**
+		The last large file read by MaterialList::load(). Several windows read
+		the same catalogue, each time they open: it is parsed again only when
+		its path, date or size changes. The copies share their data.
+	*/
+	struct LoadedFile
+	{
+		QString path;
+		QDateTime mtime;
+		qint64 size = -1;
+		MaterialListData data;
+	};
+
+	LoadedFile &loadedFile()
+	{
+		static LoadedFile loaded;
+		return loaded;
+	}
+
+		//A smaller file is read fast enough not to be kept in memory
+	constexpr qint64 KeptFileSize = 1024 * 1024;
+
+	/**
+		@return the canonical column a header cell means, or an empty string.
+		"description_2" means description: it is the name given to a second
+		description column by canonicalColumn(), and written to the file.
+	*/
+	QString columnMeantBy(const QString &header_cell, const QMap<QString, QString> &alias_map)
+	{
+		const QString name = header_cell.trimmed();
+		const QString column = alias_map.value(name.toLower());
+		if (!column.isEmpty()) {
+			return column;
+		}
+		static const QRegularExpression second_re(QStringLiteral("^(.+)_[0-9]+$"));
+		const QRegularExpressionMatch match = second_re.match(name);
+		if (match.hasMatch() && alias_map.value(match.captured(1)) == match.captured(1)) {
+			return match.captured(1);
+		}
+		return QString();
+	}
+
+	/**
+		Move the cells of the column @p doubled into the column @p kept, which
+		means the same, and remove it. Nothing is changed when one line holds
+		two different values: none of them may be lost.
+		@return true when the column was removed
+	*/
+	bool mergeColumn(QList<QStringList> *rows, int doubled, int kept)
+	{
+		for (const QStringList &row : std::as_const(*rows))
+		{
+			if (doubled >= row.size()) {
+				continue;
+			}
+			const QString value = row.at(doubled).trimmed();
+			const QString kept_value = row.at(kept).trimmed();
+			if (!value.isEmpty() && !kept_value.isEmpty() && value != kept_value) {
+				return false;
+			}
+		}
+
+		for (QStringList &row : *rows)
+		{
+			if (doubled >= row.size()) {
+				continue;
+			}
+			if (row.at(kept).trimmed().isEmpty()) {
+				row[kept] = row.at(doubled);
+			}
+			row.removeAt(doubled);
+		}
+		return true;
+	}
+
+} // namespace
+
 /**
 	@brief MaterialList::load
-	Read a material file.
+	Read a material file. A large one is kept in memory, see LoadedFile.
 	@param path
 	@param data receives the columns and the records
 	@param error receives a message when the file can't be read
@@ -710,10 +874,34 @@ bool MaterialList::load(const QString &path, MaterialListData *data, QString *er
 		}
 		return false;
 	}
+
+		//Asked before reading: if the file is changed meanwhile, the date
+		//kept is the old one and the file is read again next time
+	const QFileInfo info(path);
+	const QDateTime mtime = info.lastModified();
+	const qint64 size = info.size();
+	LoadedFile &loaded = loadedFile();
+	if (size >= KeptFileSize && loaded.path == path
+			&& loaded.mtime == mtime && loaded.size == size) {
+		*data = loaded.data;
+		return true;
+	}
+
 	const QByteArray raw = file.readAll();
 	file.close();
 
-	return loadFromBytes(raw, data, error);
+	if (!loadFromBytes(raw, data, error)) {
+		return false;
+	}
+	if (size >= KeptFileSize) {
+		loaded.path = path;
+		loaded.mtime = mtime;
+		loaded.size = size;
+		loaded.data = *data;
+	} else if (loaded.path == path) {
+		loaded = LoadedFile();
+	}
+	return true;
 }
 
 /**
@@ -769,6 +957,7 @@ bool MaterialList::loadFromBytes(const QByteArray &raw, MaterialListData *data, 
 	}
 
 	QStringList used;
+	QMap<int, int> doubled_columns;	// a column -> the one before it with the same meaning
 	for (int i = 0; i < header.size(); ++i)
 	{
 			//An empty machine cell means the column is named by the label
@@ -777,22 +966,50 @@ bool MaterialList::loadFromBytes(const QByteArray &raw, MaterialListData *data, 
 		if (i < machine_line.size() && !machine_line.at(i).isEmpty()) {
 			cell = machine_line.at(i);
 		}
+		const QString meant = columnMeantBy(cell, alias_map);
+		if (!meant.isEmpty() && used.contains(meant)) {
+			doubled_columns.insert(i, int(used.indexOf(meant)));
+		}
 		const QString column = canonicalColumn(cell, used, alias_map);
 		used.append(column);
 		data->columns.append(column);
 	}
 
+		//A file may hold the same column twice, once under its English name
+		//and once under its key, when the first one was not understood in the
+		//language of the user. From the last one to the first: the columns
+		//still to merge keep their place.
+	const QList<int> doubled = doubled_columns.keys();
+	for (auto it = doubled.crbegin(); it != doubled.crend(); ++it)
+	{
+		if (mergeColumn(&rows, *it, doubled_columns.value(*it))) {
+			data->columns.removeAt(*it);
+		}
+	}
+
+		//The cells are stored in the order of the map, each one at its end:
+		//no search for the place of each of them
+	QList<int> sorted_columns;
+	sorted_columns.reserve(data->columns.size());
+	for (int i = 0; i < data->columns.size(); ++i) {
+		sorted_columns.append(i);
+	}
+	std::sort(sorted_columns.begin(), sorted_columns.end(), [data](int a, int b) {
+		return data->columns.at(a) < data->columns.at(b);
+	});
+
 	for (const QStringList &row : std::as_const(rows))
 	{
 		MaterialRecord record;
+		record.file_columns = data->columns;
 		bool empty = true;
-		for (int i = 0; i < data->columns.size(); ++i)
+		for (int i : std::as_const(sorted_columns))
 		{
-			const QString value = i < row.size() ? row.at(i) : QString();
-			if (!value.isEmpty()) {
-				empty = false;
+			if (i >= row.size() || row.at(i).isEmpty()) {
+				continue;
 			}
-			record.setValue(data->columns.at(i), value);
+			empty = false;
+			record.values.insert(record.values.cend(), data->columns.at(i), row.at(i));
 		}
 			//Cells written past the header are not thrown away : they are
 			//written back the way they were read, and they are content too,
@@ -846,6 +1063,10 @@ bool MaterialList::writeFile(const QString &path, const MaterialListData &data, 
 	header_lines.append(translatedHeader(data.columns));
 	header_lines.append(data.columns);
 	const QByteArray content = serializeCsv(header_lines, rows, data.separator);
+
+	if (loadedFile().path == path) {
+		loadedFile() = LoadedFile();
+	}
 
 	QSaveFile file(path);
 	if (!file.open(QIODevice::WriteOnly) || file.write(content) != content.size())
@@ -1152,6 +1373,10 @@ bool MaterialList::importFromFile(const QString &target_path,
 			if (policy == ImportConflictPolicy::UpdateExisting)
 			{
 				MaterialRecord merged = target.records.at(match_idx);
+					//An empty cell of the source empties the one it updates
+				for (const QString &column : rec.file_columns) {
+					merged.values.remove(column);
+				}
 				for (auto it = rec.values.constBegin(); it != rec.values.constEnd(); ++it) {
 					merged.values.insert(it.key(), it.value());
 				}

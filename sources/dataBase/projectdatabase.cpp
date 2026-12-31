@@ -33,6 +33,7 @@
 #include <qetgraphicsitem/conductor.h>
 #include <qetgraphicsitem/diagramimageitem.h>
 #include <qetgraphicsitem/dimensionitem.h>
+#include <qetgraphicsitem/cabinetlayoutreferenceitem.h>
 #include <qetgraphicsitem/element.h>
 #include <qetgraphicsitem/independenttextitem.h>
 #include <qetgraphicsitem/qetshapeitem.h>
@@ -455,6 +456,14 @@ void projectDataBase::refresh()
 		//repopulating would insert exactly the rows that are already there.
 	if (!m_content_changed)
 	{
+			//A folio's number changed with no row of its own to write:
+			//what a formula makes of it does, in the labels and texts of
+			//the built folios and in the copies of their labels
+		if (m_folio_numbers_changed) {
+			populateDiagramTable();
+			populateDiagramInfoTable();
+		}
+		refreshNumberedFolioTexts();
 		flushDrawingItems();
 		flushLinks();
 		flushElementPositions();
@@ -482,6 +491,11 @@ void projectDataBase::refresh()
 	populateDrawingItemTables();
 	dropKeptRows();
 	flushConductorProperties();
+		//The rebuild made every row again from what the symbols show,
+		//but the copy each keeps of its own label only follows a
+		//renumbered sheet when something writes it back (@sa
+		//Element::refreshStoredLabel())
+	refreshNumberedFolioTexts();
 	m_content_changed = false;
 	m_rebuild_all = false;
 	m_changed_folios.clear();
@@ -516,8 +530,8 @@ const qint64 row_spacing = 64;
 	(placeFolioRows(), or putRowsInFolioOrder() when there is no room).
 	A folio not built changed only through the rows themselves
 	(editUnbuiltElementInformation()), which a rebuild keeps as they are.
-	A folio added, removed or moved changes what the others show
-	(refreshFolioTexts()).
+	A folio added, removed or moved, or one whose number changed,
+	changes what the others show (refreshFolioTexts()).
 
 	QET-SQL-FORMAT S3z1b (QETDB-S3-SCOPE.md 7.4): a full rebuild costs
 	about 4 ms a folio, 0.6 s an edit on a 136-folio project.
@@ -605,11 +619,12 @@ void projectDataBase::refreshChangedFolios()
 			m_rows_in_folio_order = false;
 		}
 	}
-	if (m_folio_places_changed) {
+	if (m_folio_places_changed || m_folio_numbers_changed) {
 		populateDiagramTable();
 		populateDiagramInfoTable();
 		refreshFolioTexts();
 		m_folio_places_changed = false;
+		m_folio_numbers_changed = false;
 	}
 	if (m_rows_in_folio_order) {
 		for (const FolioRows &rows : folio_rows) {
@@ -667,32 +682,46 @@ void projectDataBase::putRowsInFolioOrder()
 
 /**
 	@brief projectDataBase::refreshFolioTexts
-	A folio was added, removed or moved: a label or a wire text made from
-	a formula can show a folio's number (%id, %total), which changed for
-	folios not otherwise touched. Write again, in place, each label and
-	wire text of a built folio that differs from what it now shows.
+	A folio was added, removed or moved, or its number changed: a label
+	or a wire text made from a formula can show a folio's number (%F,
+	%f, %id, %total), which changed for folios not otherwise touched.
+	Write again, in place, each label and wire text of a built folio that
+	differs from what it now shows -- and each label a symbol stores,
+	which follows the sheet only when something writes it back (@sa
+	Element::refreshStoredLabel()).
+
+	Every symbol's label is looked at, not only those whose formula holds
+	a variable: a PLC slave keeps a copy of its master's label in a row of
+	its own, made without a formula, and the copy is what the lists and
+	the plans read.
 */
 void projectDataBase::refreshFolioTexts()
 {
 	QSqlQuery query(m_data_base);
 	QSqlQuery update(m_data_base);
-		//Only a label made from a formula with a variable can change
 	update.prepare(QStringLiteral("UPDATE element_info SET label = :text WHERE element_uuid = :uuid"));
-	if (query.exec(QStringLiteral("SELECT element_uuid, label FROM element_info WHERE formula LIKE '%\\%%' ESCAPE '\\'")))
+	if (query.exec(QStringLiteral("SELECT element_uuid, label FROM element_info")))
 		while (query.next())
 		{
 			const QUuid uuid(query.value(0).toString());
 				//The symbol holding the uuid gives the label
 			Element *holder = otherHolder(uuid, nullptr);
-			if (!holder || !holder->diagram() || m_changed_folios.contains(holder->diagram()->uuid())) {
+			if (!holder || !holder->diagram()) {
 				continue;
 			}
+				//A folio whose rows were just made again already holds
+				//this label; what the symbol stores of it is written
+				//either way, being the copy the file and the store of
+				//symbol information read
+			const bool row_is_fresh =
+					m_changed_folios.contains(holder->diagram()->uuid());
 			const QString label = holder->actualLabel();
-			if (query.value(1).toString() != label) {
+			if (!row_is_fresh && query.value(1).toString() != label) {
 				update.bindValue(QStringLiteral(":text"), label);
 				update.bindValue(QStringLiteral(":uuid"), query.value(0));
 				update.exec();
 			}
+			holder->refreshStoredLabel();
 		}
 
 	QHash<QString, QString> texts;
@@ -715,6 +744,25 @@ void projectDataBase::refreshFolioTexts()
 			update.exec();
 		}
 	}
+}
+
+/**
+	@brief projectDataBase::refreshNumberedFolioTexts
+	refreshFolioTexts() for a folio number which changed (@sa
+	folioNumbersChanged()), for the folios built so far. Used where the
+	rows were just made or read again, and so must not be left marked
+	changed by the write back it performs: what it writes is written in
+	place, in element_info and in the store of symbol information.
+*/
+void projectDataBase::refreshNumberedFolioTexts()
+{
+	if (!m_folio_numbers_changed) {
+		return;
+	}
+	m_folio_numbers_changed = false;
+	refreshFolioTexts();
+	m_content_changed = false;
+	m_changed_folios.clear();
 }
 
 /**
@@ -1081,6 +1129,7 @@ void projectDataBase::updateDB(const QDomDocument &document)
 		m_changed_folios.clear();
 		m_rows_in_folio_order = false;
 		m_folio_places_changed = false;
+		refreshNumberedFolioTexts();
 		emit dataBaseUpdated();
 		return;
 	}
@@ -1104,6 +1153,7 @@ void projectDataBase::updateDB(const QDomDocument &document)
 		m_changed_folios.clear();
 		m_rows_in_folio_order = false;
 		m_folio_places_changed = false;
+		refreshNumberedFolioTexts();
 		emit dataBaseUpdated();
 		return;
 	}
@@ -3016,6 +3066,30 @@ QSet<QUuid> projectDataBase::folioUuidsOfElements(const QSet<QUuid> &elements) c
 }
 
 /**
+	@brief projectDataBase::folioUuidsOfItems
+	@return the uuids of the folios the items @p items are on, whatever they
+	are: symbols (see folioUuidsOfElements()), wires or drawn items.
+*/
+QSet<QUuid> projectDataBase::folioUuidsOfItems(const QSet<QUuid> &items) const
+{
+	QSet<QUuid> folios = folioUuidsOfElements(items);
+	QSqlQuery query(m_data_base);
+	query.prepare(QStringLiteral("SELECT diagram_uuid FROM conductor WHERE uuid = :uuid"));
+	for (const QUuid &uuid : items) {
+		const auto drawn = m_drawn_items.constFind(uuid);
+		if (drawn != m_drawn_items.constEnd()) {
+			folios.insert(drawn->folio);
+			continue;
+		}
+		query.bindValue(QStringLiteral(":uuid"), uuid.toString());
+		if (query.exec() && query.next()) {
+			folios.insert(QUuid(query.value(0).toString()));
+		}
+	}
+	return folios;
+}
+
+/**
 	@brief projectDataBase::setUpdateBlocked
 	@param blocked : whether updateDB() should skip the full rebuild
 */
@@ -3975,6 +4049,22 @@ void projectDataBase::diagramOrderChanged()
 }
 
 /**
+	@brief projectDataBase::folioNumbersChanged
+	A folio's number changed without its place changing -- the folio's own
+	properties were edited, or the numbering under it moved. Nothing
+	changes in the rows themselves: what a formula makes of the number
+	(%F, %f, %id, %total) does, in the labels and wire texts of the
+	folios not otherwise touched and in the copy of its label each symbol
+	stores (@sa Element::refreshStoredLabel()), and the folio's own title
+	block rows (diagram, diagram_info). updateDB() writes them at the
+	next update, which the save of the project (copyTo()) always is.
+*/
+void projectDataBase::folioNumbersChanged()
+{
+	m_folio_numbers_changed = true;
+}
+
+/**
 	@brief projectDataBase::addConductor
 	@param conductor
 */
@@ -4185,6 +4275,7 @@ QUuid drawingItemUuid(QObject *object)
 	if (auto i = qobject_cast<DiagramImageItem *>(object))    return i->uuid();
 	if (auto g = qobject_cast<QetGraphicsTableItem *>(object)) return g->uuid();
 	if (auto d = qobject_cast<DimensionItem *>(object))       return d->uuid();
+	if (auto b = qobject_cast<CabinetLayoutReferenceItem *>(object)) return b->uuid();
 	if (auto p = qobject_cast<TerminalStripItem *>(object))   return p->uuid();
 	return QUuid();
 }
@@ -4200,6 +4291,7 @@ bool isDrawnItem(QObject *object)
 			|| qobject_cast<DiagramImageItem *>(object)
 			|| qobject_cast<QetGraphicsTableItem *>(object)
 			|| qobject_cast<DimensionItem *>(object)
+			|| qobject_cast<CabinetLayoutReferenceItem *>(object)
 			|| qobject_cast<TerminalStripItem *>(object);
 }
 
@@ -4275,6 +4367,11 @@ void projectDataBase::addDrawingItem(QGraphicsItem *item)
 		watch(dimension, &DimensionItem::geometryChanged, changed);
 		watch(dimension, &DimensionItem::propertiesChanged, changed);
 	}
+	else if (auto box = qobject_cast<CabinetLayoutReferenceItem *>(object)) {
+		watch(box, &CabinetLayoutReferenceItem::uuidChanged, changed);
+			//Its look, and the label and sizes it saw of its device
+		watch(box, &CabinetLayoutReferenceItem::changed, changed);
+	}
 	else if (auto plan = qobject_cast<TerminalStripItem *>(object)) {
 			//What is saved of it: the strip or device it draws, which
 			//part, and how
@@ -4306,6 +4403,13 @@ void projectDataBase::removeDrawingItem(QGraphicsItem *item)
 	disconnect(object, nullptr, this, nullptr);
 	if (auto text = qobject_cast<IndependentTextItem *>(object)) {
 		disconnect(text->document(), nullptr, this, nullptr);
+	}
+
+		//Still queued since its folio was built, it wrote no row yet, but the
+		//rows read from the file are there under its uuid. Written now, they
+		//are its own and go with it; left, they put it back in a .qetdb.
+	if (!m_drawing_item_row.contains(object) && m_dirty_drawing_items.contains(object)) {
+		writeDrawingItem(object);
 	}
 
 	const QUuid row = m_drawing_item_row.value(object);
@@ -4595,6 +4699,8 @@ void projectDataBase::writeDrawnItem(QObject *object, const QUuid &uuid, Diagram
 		xml = image->toXml(document);
 	else if (auto dimension = qobject_cast<DimensionItem *>(object))
 		xml = dimension->toXml(document);
+	else if (auto box = qobject_cast<CabinetLayoutReferenceItem *>(object))
+		xml = box->toXml(document);
 	else if (auto plan = qobject_cast<TerminalStripItem *>(object))
 		xml = TerminalStripItemXml::toXml(plan, document);
 	if (xml.isNull()) {
@@ -5764,6 +5870,7 @@ void projectDataBase::createElementNomenclatureView()
 					 "ei.width AS width,"
 					 "ei.height AS height,"
 					 "ei.depth AS depth,"
+					 "ei.rail_axis AS rail_axis,"
 					 "ei.unit_price AS unit_price,"
 					 "ei.labour_time AS labour_time,"
 					 "ei.ean AS ean,"
@@ -7033,6 +7140,11 @@ void projectDataBase::placeElement(Element *element)
 {
 	if (!m_placed_elements.contains(element->uuid(), element))
 		m_placed_elements.insert(element->uuid(), element);
+		//The label the drawing shows, not the one the file stored under
+		//a sheet numbering it had then: this is the copy the file and
+		//the lists read, and it follows the sheet only when something
+		//writes it back (@sa Element::refreshStoredLabel())
+	element->refreshStoredLabel();
 	storeElementInformation(element->uuid(), element->ownInformations());
 	storeElementKindInformation(element->uuid(), element->ownKindInformations());
 	storeElementPlacement(element->uuid(), element->ownPlacement());
@@ -8857,6 +8969,7 @@ void projectDataBase::prefillFromDocument(const QDomDocument &document)
 			{QStringLiteral("inputs"), QStringLiteral("input")},
 			{QStringLiteral("tables"), QStringLiteral("graphics_table")},
 			{QStringLiteral("dimensions"), QStringLiteral("dimension")},
+			{QStringLiteral("layout_boxes"), QStringLiteral("layout_box")},
 			{QStringLiteral("terminal_strip_items"), QStringLiteral("terminal_strip_item")}};
 		if (!folio_uuid.isNull())
 			for (const auto &tags : drawn_tags)
@@ -10307,13 +10420,17 @@ void projectDataBase::prepareQuery()
 QHash<QString, QString> projectDataBase::elementInfoToString(Element *elmt)
 {
 	QHash<QString, QString> hash; //Store the value for each columns
+		//Read once: the label is worked out from its formula again on
+		//every read (Element::withActualLabel()), so asking for each key
+		//in turn would work it out once per key
+	const DiagramContext informations = elmt->elementInformations();
 	for (auto key : QETInformation::elementInfoKeys())
 	{
 		if (key == "label") {
 			hash.insert(key, elmt->actualLabel());
 		}
 		else {
-			hash.insert(key, elmt->elementInformations()[key].toString());
+			hash.insert(key, informations[key].toString());
 		}
 	}
 
@@ -10537,11 +10654,14 @@ QStringList projectDataBase::foreignChildren(const QDomElement &parent, bool fol
 		QStringLiteral("wire_crossings"), QStringLiteral("auto_conductor"), QStringLiteral("symbol_texts"),
 		QStringLiteral("designation_side"), QStringLiteral("contact_direction"),
 		QStringLiteral("plant_location"), QStringLiteral("wire_shapes"), QStringLiteral("designation_display"),
+		QStringLiteral("wire_ends"),
 		QStringLiteral("wire_routes"),
+		QStringLiteral("text_colors"),
 		QStringLiteral("languages"),
 		QStringLiteral("terminal_labelling"), QStringLiteral("wiring_rules"),
 		QStringLiteral("chained_reports"), QStringLiteral("style"),
 		QStringLiteral("terminal_strip_layout"), QStringLiteral("strip_break"),
+		QStringLiteral("reverse_levels"),
 		QStringLiteral("terminal_strips"),
 		QStringLiteral("cables"), QStringLiteral("bridges"), QStringLiteral("circuits"),
 			//Written only when not empty or not the default: if they were
@@ -10552,7 +10672,8 @@ QStringList projectDataBase::foreignChildren(const QDomElement &parent, bool fol
 	static const QSet<QString> folio_known{
 		QStringLiteral("defaultconductor"), QStringLiteral("elements"), QStringLiteral("conductors"),
 		QStringLiteral("inputs"), QStringLiteral("images"), QStringLiteral("shapes"),
-		QStringLiteral("tables"), QStringLiteral("dimensions"), QStringLiteral("properties"),
+		QStringLiteral("tables"), QStringLiteral("dimensions"), QStringLiteral("layout_boxes"),
+		QStringLiteral("properties"),
 		QStringLiteral("terminal_strip_items"),
 		QStringLiteral("elementautonumfoliosequentials"),
 		QStringLiteral("conductorautonumfoliosequentials"),

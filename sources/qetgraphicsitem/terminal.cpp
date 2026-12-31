@@ -1165,7 +1165,7 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 														PidProcessConnection::wayOut(this),
 														other_terminal->dockConductor(),
 														PidProcessConnection::wayOut(other_terminal),
-														0));
+														0, Conductor::turnsAtTerminals(diag)));
 		return;
 	}
 
@@ -1192,7 +1192,7 @@ void Terminal::mouseMoveEvent(QGraphicsSceneMouseEvent *e)
 		diag->setConductorRoute(linked ? Conductor::defaultRoute(dockConductor(), orientation(),
 																 other_terminal->dockConductor(),
 																 other_terminal->orientation(),
-																 exit_room)
+																 exit_room, Conductor::turnsAtTerminals(diag))
 									   : QList<QPointF>());
 	}
 }
@@ -1411,6 +1411,7 @@ Conductor *Terminal::connectTo(Terminal *other_terminal, QStringList *notes)
 			//comes from the other side of it (@see
 			//Conductor::applySeparatedNodePropertiesIfEmpty)
 		new_conductor->applySeparatedNodePropertiesIfEmpty();
+		new_conductor->applyNextPotentialType();
 		//Autonum it
 		ConductorAutoNumerotation can (new_conductor, diagram(), undo);
 		can.numerate();
@@ -3660,8 +3661,10 @@ QPair<Terminal *, Terminal *> junctionChainNeighbours(Terminal *at)
 	@brief Terminal::shiftInSymbol
 	Move the terminal by @p offset in the coordinates of its symbol, as its
 	definition moved it: the symbol's insertion point moved (see
-	Element::followMovedOrigin()). The attached conductors are not told:
-	the symbol moves back by the same offset right after.
+	Element::followMovedOrigin()) or the terminal itself did (see
+	Element::followMovedTerminals()). The attached conductors are not told:
+	in the first case the symbol moves back by the same offset right after,
+	in the second they are redrawn once all the terminals moved.
 */
 void Terminal::shiftInSymbol(const QPointF &offset)
 {

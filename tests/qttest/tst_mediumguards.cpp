@@ -1314,6 +1314,37 @@ private slots:
 		}
 	}
 
+		//The setting which lets wires turn right at a terminal: a signal line
+		//follows it as a wire does, a pipe always leaves its nozzles straight
+	void wiresTurningAtTerminalsLeaveAPipeItsExit()
+	{
+		for (const QString &medium : {QString(), QStringLiteral("signal"), QStringLiteral("pipe")})
+		{
+			QETProject project;
+			Diagram *d = project.addNewDiagram();
+			Element *a = symbol(d, {100, 300}, medium);
+			Element *b = symbol(d, {400, 300}, medium);
+			QVERIFY(a && b);
+			Terminal *from = a->terminals().first();
+			Terminal *to = b->terminals().first();
+			QCOMPARE(from->orientation(), Qet::North);
+			Conductor *c = draw(from, to, QString());
+			const auto top = [c]() {
+				qreal y = c->mapToScene(c->pathPoints().first()).y();
+				for (const QPointF &point : c->pathPoints())
+					y = qMin(y, c->mapToScene(point).y());
+				return c->terminal1->dockConductor().y() - y;
+			};
+			const bool pipe = medium == QLatin1String("pipe");
+			const qreal out = top();
+			QVERIFY2(out >= (pipe ? 20 : 10), qPrintable(medium));
+			project.setWiresTurnAtTerminals(true);
+			QVERIFY2(qFuzzyCompare(1 + top(), 1 + (pipe ? out : 0)), qPrintable(medium));
+			project.setWiresTurnAtTerminals(false);
+			QCOMPARE(top(), out);
+		}
+	}
+
 		//A pump joined to nothing is listed as a symbol without a wire, but
 		//not a spare kept in its crate, which nothing is joined to
 	void aSpareInItsCrateIsNotForgotten()

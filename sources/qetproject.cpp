@@ -22,6 +22,7 @@
 #include "waitingcontacts.h"
 #include "qetunits.h"
 #include "qetgraphicsitem/dimensionitem.h"
+#include "qetgraphicsitem/cabinetlayoutreferenceitem.h"
 #include "ElementsCollection/terminaluuids.h"
 #include "TerminalStrip/terminalstriplabels.h"
 #include "container/qetcontainer.h"
@@ -31,6 +32,7 @@
 
 #include "ElementsCollection/xmlelementcollection.h"
 #include "autoNum/assignvariables.h"
+#include "autoNum/numberfolioscommand.h"
 #include "autoNum/numerotationcontext.h"
 #include "autoNum/numerotationcontextcommands.h"
 #include "autoNum/renumberelementscommand.h"
@@ -64,6 +66,7 @@
 #include "qetinformation.h"
 #include "qetversion.h"
 #include "undocommand/adddiagramcommand.h"
+#include "project/newprojectdefaults.h"
 #include "utils/previousversions.h"
 #include "utils/qetsettings.h"
 
@@ -148,6 +151,32 @@ m_project_properties_handler{this}
 	m_chained_reports_key = reportLinkKeyFromString(settings.value(
 				QStringLiteral("project/chained-reports-key"),
 				QStringLiteral("label")).toString());
+
+		//A new project has its bridges join the circuit when the
+		//settings chose it for new projects (Configure QElectroTech >
+		//General). A project read keeps what its file says
+		//(readDefaultPropertiesXml())
+	m_bridges_join_potential = settings.value(
+				QStringLiteral("project/bridges-join-potential"),
+				false).toBool();
+
+		//The other options the settings chose for new projects (Configure
+		//QElectroTech > New project > Options), as they always were when
+		//the settings say nothing. A project read keeps what its file says
+	const NewProjectDefaults defaults = NewProjectDefaults::fromSettings(settings);
+	m_auto_conductor = defaults.auto_conductor;
+	m_follow_device_types = defaults.follow_device_types;
+	m_contacts_follow_id = defaults.contacts_follow_id;
+		//Made in init(), with the option still off
+	m_waiting_contacts->readDevices();
+	m_plant_location_inherited = defaults.plant_and_location_inherited;
+	m_terminal_sides = defaults.terminal_sides;
+	m_designation_display = defaults.designation_display;
+	if (defaults.drawing_standard != DrawingStandard::AsBefore) {
+		m_project_properties.addValue(drawingStandardKey(),
+				drawingStandardName(defaults.drawing_standard));
+		refreshScaleCache();
+	}
 
 		//A new project draws its definition marks the way the last
 		//customized drawing chose it for new projects (the "Use for
@@ -1238,6 +1267,41 @@ void QETProject::buildFoliosHoldingSymbols(const QSet<QUuid> &symbols)
 							 << "folios built for the symbols asked for by uuid";
 	}
 	buildFolios(to_build);
+}
+
+/**
+	@brief QETProject::buildFoliosCopiedIn
+	Build the folios not built yet (lazy folios) holding an original of
+	something in @p fragment, a copy as Diagram::toXml() writes it. To be
+	called before Diagram::fromXml() reads it: until the paste is done the
+	copies have the uuids of the originals, and the rows the project database
+	keeps under a uuid are left to the original only if it is built, and
+	written. Renaming or removing the copy would take them, and the next
+	.qetdb would be saved without the original, or with it above the others.
+*/
+void QETProject::buildFoliosCopiedIn(const QDomElement &fragment)
+{
+	if (unloadedFolioCount()) {
+		QSet<QUuid> copied;
+		for (QDomElement list = fragment.firstChildElement() ; !list.isNull() ;
+			 list = list.nextSiblingElement())
+			for (QDomElement item = list.firstChildElement() ; !item.isNull() ;
+				 item = item.nextSiblingElement()) {
+				const QUuid uuid(item.attribute(QStringLiteral("uuid")));
+				if (!uuid.isNull()) copied.insert(uuid);
+			}
+		const QSet<QUuid> folios = m_data_base.folioUuidsOfItems(copied);
+		QList<Diagram *> to_build;
+		for (Diagram *d : std::as_const(m_diagrams_list))
+			if (!d->isLoaded() && folios.contains(d->uuid()))
+				to_build << d;
+		if (!to_build.isEmpty())
+			buildFolios(to_build);
+	}
+		//The rows of the drawn items of a folio built, now or before, may
+		//still be queued: written now, they belong to the originals, not to
+		//whichever is written first
+	m_data_base.flushDrawingItems();
 }
 
 /**
@@ -2377,6 +2441,7 @@ void QETProject::addCableAutoNum(const QString& key, const NumerotationContext& 
 */
 void QETProject::removeConductorAutoNum(const QString& key) {
 	m_data_base.removeNumberingScheme(QStringLiteral("conductor"), key);
+	forgetFolioCounters(key, autonum::FolioCounterOwner::Conductor);
 }
 
 /**
@@ -2387,7 +2452,28 @@ void QETProject::removeConductorAutoNum(const QString& key) {
 void QETProject::removeElementAutoNum(const QString& key)
 {
 	m_data_base.removeNumberingScheme(QStringLiteral("element"), key);
+	forgetFolioCounters(key, autonum::FolioCounterOwner::Element);
 	emit elementAutoNumRemoved(key);
+}
+
+/**
+	@brief QETProject::forgetFolioCounters
+	The counters the folios keep of @p owner's numbering @p key go, or a
+	numbering made later under the same name would go on from them. A folio
+	deleted before keeps its own: undoing its deletion comes after undoing
+	this one.
+*/
+void QETProject::forgetFolioCounters(const QString &key,
+				     autonum::FolioCounterOwner owner)
+{
+	for (Diagram *d : std::as_const(m_diagrams_list)) {
+		if (!d) continue;
+		autonum::FolioCounterState none;
+		none.diagram = d;
+		none.key = key;
+		none.owner = owner;
+		autonum::restoreFolioCounters(none);
+	}
 }
 
 /**
@@ -2822,6 +2908,45 @@ void QETProject::setKeepsWireShapes(bool keep)
 }
 
 /**
+	@brief QETProject::wiresTurnAtTerminals
+	@return true if a wire routed automatically may turn right at a
+	terminal (Conductor::generateConductorPath()). Off unless the project
+	says otherwise: such a wire first runs one grid step straight out of
+	each terminal, as it always did.
+*/
+bool QETProject::wiresTurnAtTerminals() const {
+	return m_wires_turn_at_terminals;
+}
+
+/**
+	@brief QETProject::setWiresTurnAtTerminals
+	Set whether wires routed automatically may turn right at a terminal,
+	and route those of the project again. A wire reshaped by hand keeps its
+	shape. A folio not built yet reads the setting when its wires are made.
+	@param turn
+*/
+void QETProject::setWiresTurnAtTerminals(bool turn)
+{
+	if (turn == m_wires_turn_at_terminals) {
+		return;
+	}
+	m_wires_turn_at_terminals = turn;
+	storeSettings();
+		//A project that keeps wire shapes has the path of each wire as it
+		//was drawn before, on the folios not built too: build them all, so
+		//that every wire is routed again and saved with its new path.
+	if (m_keep_wire_shapes) {
+		markKeptFoliosStale();
+		buildFolios(diagrams());
+	}
+	for (Diagram *diagram : builtFolios()) {
+		for (Conductor *conductor : diagram->conductors()) {
+			conductor->routeAgain();
+		}
+	}
+}
+
+/**
 	@brief QETProject::keepsWireRoutes
 	@return true if a wire someone shaped keeps its corners when one of its
 	symbols moves: only the part next to the symbol changes
@@ -2849,6 +2974,24 @@ void QETProject::setKeepsWireRoutes(bool keep)
 			conductor->takeRoute();
 	m_keep_wire_routes = keep;
 	storeSettings();
+}
+
+/**
+	@brief QETProject::setTextColors
+	Draw the cable texts and terminal strip labels with @p colors; the
+	folios built so far show them at once.
+*/
+void QETProject::setTextColors(const TextColors &colors)
+{
+	if (colors == m_text_colors)
+		return;
+	m_text_colors = colors;
+	storeSettings();
+	for (Diagram *diagram : builtFolios()) {
+		TerminalStripLabels::refresh(diagram);
+		diagram->update();
+	}
+	setModified(true);
 }
 
 /**
@@ -3137,6 +3280,24 @@ void QETProject::setTerminalsJoinByLabel(bool join)
 }
 
 /**
+	@brief QETProject::setTerminalSides
+	Read the internal and external sides of the terminals, or not. The
+	sides given to the terminals stay with them when it is switched off;
+	the plans drawn on the folios built so far follow at once.
+*/
+void QETProject::setTerminalSides(bool sides)
+{
+	if (sides == m_terminal_sides)
+		return;
+	m_terminal_sides = sides;
+	storeSettings();
+	for (Diagram *diagram : builtFolios())
+		diagram->refreshTerminalStripPlans();
+	emit terminalSidesChanged();
+	setModified(true);
+}
+
+/**
 	@brief QETProject::setBridgesJoinPotential
 	Make the terminals a bridge joins one potential, or not (#2048). Only
 	what is worked out from the potential changes -- the numbers and the
@@ -3168,31 +3329,17 @@ void QETProject::autoFolioNumberingNewFolios()
 }
 
 /**
-	@brief QETProject::autoFolioNumberingNewFolios
-	@param from
-	@param to
-	@param autonum : used, index from selected tabs "from" and "to"
-	rename folios with selected autonum
+	@brief QETProject::autoFolioNumberingSelectedFolios
+	Number the folios at @p from up to @p to with the folio numbering
+	@p autonum, as one step which can be undone (@sa NumberFoliosCommand)
 */
 void QETProject::autoFolioNumberingSelectedFolios(int from,
 						  int to,
 						  const QString& autonum){
-	int total_folio = m_diagrams_list.count();
-	DiagramContext project_wide_properties = m_project_properties;
-
-	for (int i=from; i<=to; i++)
-	{
-		NumerotationContext nC = folioAutoNum(autonum);
-		NumerotationContextCommands nCC = NumerotationContextCommands(nC);
-		m_diagrams_list[i] -> border_and_titleblock.setFolio("%autonum");
-		m_diagrams_list[i] -> border_and_titleblock.setFolioData(
-					i + 1,
-					total_folio,
-					nCC.toRepresentedString(),
-					project_wide_properties);
-		m_diagrams_list[i] -> project() -> addFolioAutoNum(
-					autonum,nCC.next());
-		m_diagrams_list[i] -> update();
+	if (from < 0 || to < from) return;
+	if (auto *command = NumberFoliosCommand::create(
+				this, m_diagrams_list.mid(from, to - from + 1), autonum)) {
+		m_undo_stack->push(command);
 	}
 }
 
@@ -3378,7 +3525,9 @@ QDomDocument QETProject::toXml(QHash<int, QByteArray> *kept_folios, QStringList 
 	writeContactDirectionXml(project_root);
 	writePlantLocationXml(project_root);
 	writeWireShapesXml(project_root);
+	writeWireEndsXml(project_root);
 	writeWireRoutesXml(project_root);
+	m_text_colors.toXml(project_root);
 	writeDesignationDisplayXml(project_root);
 	writeDeviceTypeRulesXml(project_root);
 	writeContactIdsXml(project_root);
@@ -4238,6 +4387,47 @@ QDomDocument QETProject::folioXml(Diagram *folio)
 }
 
 /**
+	@brief QETProject::buildFoliosHoldingElement
+	Build the folios not built yet (lazy folios) where the embedded
+	element @p location is placed: what a change to every placed one of
+	it needs, and no more
+*/
+void QETProject::buildFoliosHoldingElement(const ElementsLocation &location)
+{
+	const auto same = [this, &location](const QString &type) {
+		return ElementsLocation(type, this) == location;
+	};
+	const bool from_database = m_data_base.rowsFromDocument();
+	QList<Diagram *> to_build;
+	for (Diagram *d : std::as_const(m_diagrams_list))
+	{
+		if (d->isLoaded()) {
+			continue;
+		}
+		QSet<QString> types;
+		if (from_database) {
+			for (const projectDataBase::FolioSymbol &symbol : m_data_base.symbolsOnFolios({d->uuid()}))
+				types.insert(symbol.location);
+		} else {
+			for (const QDomElement &element_xml :
+				 QET::findInDomElement(d->deferredXml(),
+									   QStringLiteral("elements"),
+									   QStringLiteral("element")))
+				types.insert(element_xml.attribute(QStringLiteral("type")));
+		}
+		if (std::any_of(types.cbegin(), types.cend(), same))
+			to_build << d;
+	}
+	if (to_build.isEmpty()) {
+		return;
+	}
+	if (qEnvironmentVariableIntValue("QET_LAZY_FOLIOS_TRACE") == 1) {
+		qWarning().noquote() << "lazy folios:" << to_build.size() << "folios built for an edited element";
+	}
+	buildFolios(to_build);
+}
+
+/**
 	@brief QETProject::buildFoliosHoldingTables
 	Build the folios not built yet (lazy folios) that hold a drawn
 	table: what a list of the project's tables needs, and no more
@@ -4694,7 +4884,9 @@ void QETProject::readProjectXml(QDomDocument &xml_project)
 	readContactDirectionXml(xml_project);
 	readPlantLocationXml(xml_project);
 	readWireShapesXml(xml_project);
+	readWireEndsXml(xml_project);
 	readWireRoutesXml(xml_project);
+	m_text_colors = TextColors::fromXml(xml_project.documentElement());
 	readDesignationDisplayXml(xml_project);
 	readDeviceTypeRulesXml(xml_project);
 	readContactIdsXml(xml_project);
@@ -4945,6 +5137,7 @@ void QETProject::fillDerivedUuids(QDomDocument &xml_project)
 										 std::pair{QStringLiteral("images"), QStringLiteral("image")},
 										 std::pair{QStringLiteral("shapes"), QStringLiteral("shape")},
 										 std::pair{QStringLiteral("dimensions"), QStringLiteral("dimension")},
+										 std::pair{QStringLiteral("layout_boxes"), QStringLiteral("layout_box")},
 										 std::pair{QStringLiteral("terminal_strip_items"), QStringLiteral("terminal_strip_item")}}) {
 			int index = 0;
 			for (QDomElement xml : QET::findInDomElement(folio, list, item)) {
@@ -5628,6 +5821,21 @@ void QETProject::readWireShapesXml(QDomDocument &xml_project)
 }
 
 /**
+	@brief QETProject::readWireEndsXml
+	Read the <wire_ends> element of the project, if any. A project without
+	it was saved before the setting existed, or with it off: its wires
+	routed automatically run straight out of each terminal first.
+	@param xml_project : the xml description of the project
+*/
+void QETProject::readWireEndsXml(QDomDocument &xml_project)
+{
+	const QDomElement ends = xml_project.documentElement()
+			.firstChildElement(QStringLiteral("wire_ends"));
+	m_wires_turn_at_terminals = !ends.isNull()
+			&& ends.attribute(QStringLiteral("turn_at_terminal")) == QLatin1String("true");
+}
+
+/**
 	@brief QETProject::readWireRoutesXml
 	Read the <wire_routes> element of the project, if any. A project
 	without it was saved before the setting existed, or with it off.
@@ -5739,6 +5947,9 @@ void QETProject::readDefaultPropertiesXml(QDomDocument &xml_project)
 	m_terminals_join_by_label =
 			newdiagrams_elmt.firstChildElement(QStringLiteral("terminal_join"))
 			.attribute(QStringLiteral("by_label")) == QLatin1String("true");
+	m_terminal_sides =
+			newdiagrams_elmt.firstChildElement(QStringLiteral("terminal_sides"))
+			.attribute(QStringLiteral("used")) == QLatin1String("true");
 
 		// By default, use value find in the global conf of QElectroTech
 	default_border_properties_	   = BorderProperties::    defaultProperties();
@@ -6425,6 +6636,58 @@ void QETProject::setPotentialTypes(const PotentialTypes &potential_types)
 	scheduleDerivedPotentialTypes();
 }
 
+/**
+	@brief QETProject::nextPotentialType
+	@return the name of the type new wires are drawn with; empty for none,
+	in a project whose conductors do not choose their own type, and when
+	the project does not list the chosen type any more
+*/
+QString QETProject::nextPotentialType() const
+{
+	if (m_potential_types.mode() != PotentialTypes::Mode::PerWire
+			|| !m_potential_types.find(m_next_potential_type)) {
+		return QString();
+	}
+	return m_next_potential_type;
+}
+
+/**
+	@brief QETProject::setNextPotentialType
+	Choose the type of the wires drawn from now on. This is a choice of
+	the drawing tool, not a change to the project: nothing is saved, and
+	there is nothing to undo.
+	@param name : a type of potentialTypes(), or empty for none
+*/
+void QETProject::setNextPotentialType(const QString &name)
+{
+	m_next_potential_type = name;
+}
+
+/**
+	@brief QETProject::applyNextPotentialType
+	Give @p properties the type new wires are drawn with and, when the
+	project keeps them (@see PotentialTypes::showCores()), its conductor
+	colour, section and type, as choosing it in the properties of a
+	conductor does.
+	@param properties : the properties of a wire being created
+	@return false, with @p properties unchanged, when no type is chosen
+*/
+bool QETProject::applyNextPotentialType(ConductorProperties &properties) const
+{
+	const QString name = nextPotentialType();
+	PotentialType type;
+	if (name.isEmpty() || !m_potential_types.find(name, &type)) {
+		return false;
+	}
+	properties.m_potential_type = type.name;
+	if (m_potential_types.showCores()) {
+		properties.m_wire_color = type.wire_color;
+		properties.m_wire_section = type.wire_section;
+		properties.m_conductor_type = type.conductor_type;
+	}
+	return true;
+}
+
 QString QETProject::derivedPotentialType(const QUuid &wire)
 {
 	if (m_potential_types.mode() != PotentialTypes::Mode::AtSource)
@@ -6606,6 +6869,23 @@ void QETProject::writeWireShapesXml(QDomElement &xml_element)
 			.createElement(QStringLiteral("wire_shapes"));
 	shapes.setAttribute(QStringLiteral("kept"), QStringLiteral("true"));
 	xml_element.appendChild(shapes);
+}
+
+/**
+	@brief QETProject::writeWireEndsXml
+	Export whether wires routed automatically may turn right at a terminal,
+	as a <wire_ends> child of \a xml_element. Written only when on, so a
+	project with it off saves exactly as before.
+*/
+void QETProject::writeWireEndsXml(QDomElement &xml_element)
+{
+	if (!m_wires_turn_at_terminals) {
+		return;
+	}
+	QDomElement ends = xml_element.ownerDocument()
+			.createElement(QStringLiteral("wire_ends"));
+	ends.setAttribute(QStringLiteral("turn_at_terminal"), QStringLiteral("true"));
+	xml_element.appendChild(ends);
 }
 
 /**
@@ -7161,6 +7441,13 @@ void QETProject::writeDefaultPropertiesXml(QDomElement &xml_element)
 		join.setAttribute(QStringLiteral("by_label"), QStringLiteral("true"));
 		xml_element.appendChild(join);
 	}
+		//The same for the internal and external sides of the terminals
+	if (m_terminal_sides) {
+		QDomElement sides =
+				xml_document.createElement(QStringLiteral("terminal_sides"));
+		sides.setAttribute(QStringLiteral("used"), QStringLiteral("true"));
+		xml_element.appendChild(sides);
+	}
 
 		//The numbering is written from the project database, its only
 		//home (QETZ-DB-FIRST stage 2b)
@@ -7205,7 +7492,9 @@ void QETProject::storeSettings()
 	writeContactDirectionXml(root);
 	writePlantLocationXml(root);
 	writeWireShapesXml(root);
+	writeWireEndsXml(root);
 	writeWireRoutesXml(root);
+	m_text_colors.toXml(root);
 	writeDesignationDisplayXml(root);
 	writeDeviceTypeRulesXml(root);
 	writeContactIdsXml(root);
@@ -7385,6 +7674,7 @@ void QETProject::addDiagram(Diagram *diagram, int pos)
 	m_folios_shown.clear();
 
 	updateDiagramsFolioData();
+	CabinetLayoutReferenceItem::foliosChanged(this);
 	emit diagramAdded(this, diagram);
 }
 
@@ -7426,6 +7716,7 @@ void QETProject::detachDiagram(Diagram *diagram)
 
 	m_diagrams_list.removeAll(diagram);
 	updateDiagramsFolioData();
+	CabinetLayoutReferenceItem::foliosChanged(this);
 	emit diagramRemoved(this, diagram);
 }
 
@@ -7486,11 +7777,16 @@ namespace {
 		/// The project property holding the drawing standard: in the
 		/// project's properties so that an older QElectroTech keeps it when
 		/// it saves the project (#1289 rule 4)
-	const QString drawing_standard_key = QStringLiteral("drawing_standard");
+	const QString drawing_standard_key = QETProject::drawingStandardKey();
 		/// The project property holding the drawing scale, kept the same way
 	const QString scale_key = QETProject::drawingScaleKey();
 		/// The project property holding the module M, kept the same way
 	const QString module_key = QETProject::drawingModuleKey();
+}
+
+QString QETProject::drawingStandardKey()
+{
+	return QStringLiteral("drawing_standard");
 }
 
 QString QETProject::drawingScaleKey()
@@ -7850,10 +8146,14 @@ void QETProject::replaceProperties(const DiagramContext &context)
 		{
 			for (Element *element : diagram->elements())
 				element->updateThinWeight();
-			if (scale_changed)
+			if (scale_changed) {
 				for (QGraphicsItem *item : diagram->items())
 					if (auto *dimension = dynamic_cast<DimensionItem *>(item))
 						dimension->projectScaleChanged();
+					//The boxes of a cabinet layout are in mm of paper too
+				if (diagram->cabinetLayoutEnabled())
+					diagram->resizeCabinetLayoutBoxes();
+			}
 		}
 	}
 		//P&ID: the widths and lengths given in mm of paper (PidScale,
@@ -8285,6 +8585,13 @@ void QETProject::updateDiagramsFolioData()
 	for (int i = first ; i < total_folio ; ++ i) {
 		m_diagrams_list.at(i)->update();
 	}
+
+		//The numbers just worked out are the ones a formula makes a label
+		//of, and what each symbol stores of its own label was written
+		//under the ones before: the database writes them again at its
+		//next update, which saving the project always is
+		//(@sa projectDataBase::folioNumbersChanged())
+	m_data_base.folioNumbersChanged();
 }
 
 /**

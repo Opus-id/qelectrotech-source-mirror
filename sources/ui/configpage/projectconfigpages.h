@@ -31,6 +31,9 @@ class QLineEdit;
 class QCheckBox;
 class QRadioButton;
 class QPushButton;
+class QToolButton;
+class KColorButton;
+class TitleFieldsMenu;
 class QSpinBox;
 class QDoubleSpinBox;
 class QGroupBox;
@@ -173,7 +176,13 @@ class ProjectMainConfigPage : public ProjectConfigPage {
 	QCheckBox *m_contacts_iec_cb = nullptr;
 	QCheckBox *m_plant_location_cb;
 	QCheckBox *m_keep_wire_shapes_cb = nullptr;
+	QCheckBox *m_wires_turn_at_terminals_cb = nullptr;
 	QCheckBox *m_keep_wire_routes_cb = nullptr;
+	QGroupBox *m_text_colors_gb = nullptr;
+	KColorButton *m_cable_designation_color_kpb = nullptr;
+	KColorButton *m_cable_texts_color_kpb = nullptr;
+	KColorButton *m_cable_cores_color_kpb = nullptr;
+	KColorButton *m_strip_label_color_kpb = nullptr;
 	QLabel *m_designation_display_label;
 	QComboBox *m_designation_display_cb;
 	QLabel *m_drawing_standard_label;
@@ -189,6 +198,7 @@ class ProjectMainConfigPage : public ProjectConfigPage {
 	QCheckBox *m_contacts_follow_id_cb;
 	QCheckBox *chained_reports_cb_;
 	QCheckBox *m_bridges_join_cb = nullptr;
+	QCheckBox *m_terminal_sides_cb = nullptr;
 	QGroupBox *chained_key_gb_;
 	QRadioButton *chained_key_label_rb_;
 	QRadioButton *chained_key_function_rb_;
@@ -209,6 +219,11 @@ class ProjectMainConfigPage : public ProjectConfigPage {
 	QLabel *m_check_rules_label;
 	QHash<ProjectCheck::Kind, QCheckBox *> m_check_rule_cbs;
 	QSet<ProjectCheck::Kind> m_check_rules_touched;
+		/// the title block fields the checks look at, ticked in a menu
+	TitleFieldsMenu *m_title_filled_menu;
+	QToolButton *m_title_filled_tb;
+	TitleFieldsMenu *m_title_same_menu;
+	QToolButton *m_title_same_tb;
 	QLabel *origin_label_;
 	QComboBox *origin_cb_;
 	QLabel *m_missing_layer_label = nullptr;

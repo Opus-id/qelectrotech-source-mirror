@@ -599,6 +599,9 @@ add_dependencies(tst_duplicatelabels qelectrotech_lrelease)
 # the copy is numbered from its own folio, starting at 1 like the page it was
 # made from, and that folio's counter reads the numbers it has handed out.
 qet_add_app_test(tst_folioautonumcopy tst_folioautonumcopy.cpp)
+# Numbering the folios from the project properties: shown everywhere at once,
+# the same numbers when applied again, taken back by one undo.
+qet_add_app_test(tst_folionumbering tst_folionumbering.cpp)
 # Copying a folio, a plant or a selection with a table on it: the copy is a
 # table of its own, and the one it was made of keeps its list.
 qet_add_app_test(tst_copiedtables tst_copiedtables.cpp)
@@ -685,6 +688,9 @@ qet_add_app_test(tst_splitwirenumbers tst_splitwirenumbers.cpp)
 # Renumber conductors: one number per potential, folio then top-left order,
 # frozen and unchosen kept, plant counters, one undo step.
 qet_add_app_test(tst_renumberwires tst_renumberwires.cpp)
+# A wire numbering counting per folio: each folio goes on from its own last
+# number after another one was looked at, and symbols count apart.
+qet_add_app_test(tst_wirefoliocounter tst_wirefoliocounter.cpp)
 # Wires a folio could not join to a terminal and kept (F127, F128): taken
 # out of the folio by the Clean project option, given back by undo.
 qet_add_app_test(tst_unreconnectedwires tst_unreconnectedwires.cpp)
@@ -708,6 +714,10 @@ qet_add_app_test(tst_plclinkundo tst_plclinkundo.cpp)
 qet_add_app_test(tst_plclooseends tst_plclooseends.cpp)
 # One address on several channels of the PLC cards.
 qet_add_app_test(tst_plcaddresstwice tst_plcaddresstwice.cpp)
+# Title block fields empty or not the same on every folio, and empty folios.
+qet_add_app_test(tst_titleblockcheck tst_titleblockcheck.cpp)
+target_compile_definitions(tst_titleblockcheck PRIVATE
+  QET_EXAMPLES_DIR="${QET_DIR}/examples")
 # tst_plcchannelplacement: IEC 61082-1 7.4.7, Project > Place a PLC channel...
 qet_add_app_test(tst_plcchannelplacement tst_plcchannelplacement.cpp)
 qet_add_app_test(tst_plccrossref tst_plccrossref.cpp)
@@ -758,6 +768,10 @@ qet_add_app_test(tst_cutpastelinks tst_cutpastelinks.cpp)
 # A paste still on the mouse goes on to the folio shown (after #2260).
 qet_add_app_test(tst_pastetabchange tst_pastetabchange.cpp)
 target_compile_definitions(tst_pastetabchange PRIVATE
+  QET_EXAMPLES_DIR="${QET_DIR}/examples")
+# A paste leaves the originals alone when their folio is not built yet.
+qet_add_app_test(tst_pasteunbuiltsource tst_pasteunbuiltsource.cpp)
+target_compile_definitions(tst_pasteunbuiltsource PRIVATE
   QET_EXAMPLES_DIR="${QET_DIR}/examples")
 # Split-view materials list dialog with inline editing and creation.
 qet_add_app_test(tst_materiallistedit tst_materiallistedit.cpp)
@@ -1061,6 +1075,14 @@ qet_add_app_test(tst_stripplantexts tst_stripplantexts.cpp)
 # manager and terminal list columns, and the plans' setting, off by default.
 qet_add_app_test(tst_terminalclamping tst_terminalclamping.cpp)
 qet_add_app_test(tst_terminaljoin tst_terminaljoin.cpp)
+# The internal and the external side of a terminal, a project option off by
+# default: the Side column, the terminal list and both plans.
+qet_add_app_test(tst_terminalsides tst_terminalsides.cpp)
+# The options a new project starts with, chosen in Configure QElectroTech >
+# New project > Options (discussion #2351).
+qet_add_app_test(tst_newprojectdefaults tst_newprojectdefaults.cpp)
+# Settings > Workflow: saved settings change what they hold, and are undone.
+qet_add_app_test(tst_workflowpresets tst_workflowpresets.cpp)
 qet_add_app_test(tst_jointerminaldialog tst_jointerminaldialog.cpp)
 # A copy of a conductor definition keeps the point its right-aligned texts
 # stand on, as a copy of a folio report does.
@@ -1202,6 +1224,12 @@ qet_add_app_test(tst_symbolcustominfo tst_symbolcustominfo.cpp)
 # another place changes it -- the contact shows the new label at once, the
 # way a contact of a coil shows the coil's.
 qet_add_app_test(tst_plcslavelabel tst_plcslavelabel.cpp)
+
+# The label of a symbol is kept twice, as the formula it is made from and
+# as the string that formula gave: a sheet renumbered changed what the
+# drawing showed while the stored copy -- which the file and the lists
+# read -- kept the label the sheet had then.
+qet_add_app_test(tst_storedlabel tst_storedlabel.cpp)
 
 # Deleting a folio and then linking one of its symbols to another symbol:
 # undo twice brings the folio back and the symbol with the partner it had
@@ -1544,6 +1572,9 @@ qet_add_app_test(tst_cablecopy tst_cablecopy.cpp)
 # A wire drawn across the line of an existing cable takes the core whose
 # mark it stands under, without the cable being moved first.
 qet_add_app_test(tst_cableorphan tst_cableorphan.cpp)
+
+# The colors a project gives its cable texts and terminal strip labels.
+qet_add_app_test(tst_textcolors tst_textcolors.cpp)
 
 # The default font of one text of a cable, each of the five having one of its
 # own on the "Texte" page; what an installation picked before they were set
@@ -2358,6 +2389,17 @@ if(QET_HAS_SCRIPTING)
   add_dependencies(tst_scriptlayoutreads qelectrotech)
   target_link_libraries(tst_scriptlayoutreads PRIVATE Qt::Test)
   target_compile_definitions(tst_scriptlayoutreads PRIVATE
+    "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
+
+  # qet.elementOutline(), qet.conductorTextGeometry() and
+  # qet.cableTextGeometry(): what is drawn where, for qet_layout_check.
+  add_executable(
+    tst_scriptdrawngeometry
+    tst_scriptdrawngeometry.cpp)
+  add_test(NAME tst_scriptdrawngeometry COMMAND tst_scriptdrawngeometry)
+  add_dependencies(tst_scriptdrawngeometry qelectrotech)
+  target_link_libraries(tst_scriptdrawngeometry PRIVATE Qt::Test)
+  target_compile_definitions(tst_scriptdrawngeometry PRIVATE
     "QET_TEST_BINARY_PATH=\"$<TARGET_FILE:qelectrotech>\"")
 
   # The project database keeps the width of a free text (independent_text),
@@ -3390,6 +3432,9 @@ qet_add_app_test(tst_dragtextswithoutshift tst_dragtextswithoutshift.cpp)
 # Potential types (#1539): a project that asks for it draws a conductor in the
 # colour, line style and width of its potential type.
 qet_add_app_test(tst_potentialtypes tst_potentialtypes.cpp)
+# The potential type chosen on the toolbar for the next conductors drawn: given
+# to new wires only, and in a project whose conductors choose their own type.
+qet_add_app_test(tst_nextpotentialtype tst_nextpotentialtype.cpp)
 # The form of a terminal (through terminal, multi-level one...): a second
 # choice beside the function type, saved and loaded apart from it, unset in
 # every symbol written before the list existed.
@@ -3431,6 +3476,9 @@ target_compile_definitions(tst_terminalbranches PRIVATE
 # together is the project's choice -- the labels they carry, or the
 # function of the wires their terminals hold.
 qet_add_app_test(tst_chainedreportkey tst_chainedreportkey.cpp)
+# What a text of a folio report reads: its own wire, the wire of the
+# report it is linked to, or the wire behind a bridge landed on it.
+qet_add_app_test(tst_reporttextsource tst_reporttextsource.cpp)
 # Star folio reports (one report linked to every report of its name on
 # the other folios) and pair cross-references (a contact drawn once more,
 # left out of its master's contact mirror): links, undo, save and load.
@@ -3621,6 +3669,10 @@ qet_add_app_test(tst_panel3d tst_panel3d.cpp)
 # A script sets a folio's title block date: the exportDate() vocabulary
 # ("yyyyMMdd", "today", "now", "null"), one undo per set, save/reload.
 qet_add_app_test(tst_foliodate tst_foliodate.cpp)
+# A script sets one wire of a potential, adds a text with a size, bold and an
+# alignment, puts a title block template in the project from its XML and sets
+# custom title block fields: one undo step each, kept by the saved file.
+qet_add_app_test(tst_scripttexttitleblock tst_scripttexttitleblock.cpp)
 # File > Import sPlan schematic: target, command line, progress and result
 # of the import program, and the menu command (tools/splan_import has the
 # tests of the translation itself).
@@ -3657,12 +3709,20 @@ endif()
 # sticking out of the terminal it was dragged level with or past.
 qet_add_app_test(tst_conductorstub tst_conductorstub.cpp)
 
+# The project setting that lets a wire turn right at a terminal, without the
+# straight piece out of it: routing, editing, saving, the project page.
+qet_add_app_test(tst_wireends tst_wireends.cpp)
+
 # Roadmap item 8: a wire routed automatically saved with its path (<routed>),
 # drawn as saved while its ends are the same, routed again on a move or reset.
 qet_add_app_test(tst_routedwirepath tst_routedwirepath.cpp)
 # The project setting that keeps the corners of a shaped wire when a symbol
 # moves (WireRoute): drag, undo, cancel, reopen, switch on and off.
 qet_add_app_test(tst_wireroutes tst_wireroutes.cpp)
+
+# A wire on terminals without a uuid, saved by their number, comes back from a
+# .qetz as from a .qet: the lists of terminals it needs stay in the folio.
+qet_add_app_test(tst_terminalswithoutuuid tst_terminalswithoutuuid.cpp)
 
 # Distribute horizontally / vertically (#1069 stage 3) on a real folio.
 qet_add_app_test(tst_aligndistribute tst_aligndistribute.cpp)
@@ -3674,3 +3734,18 @@ qet_add_app_test(tst_alignreference tst_alignreference.cpp)
 # made of a selection, instances drawn from it with their own designation
 # and value set, kept by .qet, .qetz and .qetdb, detached as ordinary drawing.
 qet_add_app_test(tst_circuittypes tst_circuittypes.cpp)
+
+# wirelanes.h is header-only: lanes for wires that run on top of each other.
+add_executable(tst_wirelanes tst_wirelanes.cpp)
+add_test(NAME tst_wirelanes COMMAND tst_wirelanes)
+target_include_directories(tst_wirelanes PRIVATE ${QET_DIR}/sources)
+target_link_libraries(tst_wirelanes PRIVATE Qt::Test Qt::Gui)
+
+# Edit > Align > Separate overlapping wires, on a folio.
+qet_add_app_test(tst_separatewires tst_separatewires.cpp)
+
+# The boxes of a cabinet layout (part 2 of #1400): a box has the size of
+# its device at the folio's scale, follows the device, is an orphan once
+# the device is gone, and is saved, pasted, moved and undone like any
+# other drawing.
+qet_add_app_test(tst_cabinetlayout tst_cabinetlayout.cpp)

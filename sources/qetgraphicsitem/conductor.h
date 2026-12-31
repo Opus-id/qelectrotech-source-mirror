@@ -107,6 +107,7 @@ class Conductor : public QGraphicsObject
 			/// Move the end of this conductor on @p from to @p to, the same
 			/// conductor going on (see the definition)
 		bool moveEnd(Terminal *from, Terminal *to);
+		void routeAgain();
 		void translateRoute(const QPointF &movement);
 		void takeRoute();
 		void restoreProfiles(const ConductorProfilesGroup &profiles);
@@ -173,10 +174,14 @@ class Conductor : public QGraphicsObject
 			/// terminal at @p p1 facing @p o1 to the terminal at @p p2 facing
 			/// @p o2, leaving each straight for @p exit_room at least (see
 			/// exitRoom()): what a new conductor draws, and what the pipe
-			/// drawing tool shows before the pipe is placed
+			/// drawing tool shows before the pipe is placed. With
+			/// @p turns_at_terminals it may turn right at the terminals
+			/// (QETProject::wiresTurnAtTerminals()), but for a pipe, which has
+			/// an @p exit_room
 		static QList<QPointF> defaultRoute(const QPointF &p1, Qet::Orientation o1,
 										   const QPointF &p2, Qet::Orientation o2,
-										   qreal exit_room);
+										   qreal exit_room, bool turns_at_terminals = false);
+		static bool turnsAtTerminals(const Diagram *folio);
 		qreal length() const;
 		ConductorSegment *middleSegment();
 		QPointF posForText(Qt::Orientations &flag);
@@ -206,6 +211,8 @@ class Conductor : public QGraphicsObject
 
 	public:
 		QVector <QPointF> handlerPoints() const;
+		QList<QPointF> scenePoints() const;
+		QList<QPointF> automaticScenePoints();
 		const QList<ConductorSegment *> segmentsList() const;
 		bool moveSegment(int index, qreal dx, qreal dy);
 		bool canSetPathPoints(const QList<QPointF> &scene_points) const;
@@ -333,6 +340,7 @@ class Conductor : public QGraphicsObject
 				const bool all_diagram = true);
 		void applySeparatedNodeProperties(ConductorProperties &properties);
 		void applySeparatedNodePropertiesIfEmpty();
+		void applyNextPotentialType();
 		QETDiagramEditor* diagramEditor() const;
 		void editProperty ();
 
@@ -765,6 +773,7 @@ class Conductor : public QGraphicsObject
 		void applyKeptRoute();
 		void followRoute(const ConductorProfile &route);
 		void generateConductorPath(const QPointF &, Qet::Orientation, const QPointF &, Qet::Orientation);
+		bool turnsAtTerminals() const;
 		void updateConductorPath(const QPointF &, Qet::Orientation, const QPointF &, Qet::Orientation);
 		uint segmentsCount(QET::ConductorSegmentType = QET::Both) const;
 		QList<QPointF> segmentsToPoints() const;

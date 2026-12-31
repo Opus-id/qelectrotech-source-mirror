@@ -71,6 +71,16 @@ class ElementPictureFactory
 				/// The parts kept readable, by pivot, as the symbol has
 				/// them; they are in none of the lists above
 			QList<readable_parts> m_readable;
+				/// Whether each part above shows on paper: a visible
+				/// line or fill. False for a part drawn with no pen
+				/// (line-weight none), a white or transparent pen and no
+				/// fill, and for a picture's outline. One per part, in
+				/// the same order.
+			QList<bool> m_lines_drawn;
+			QList<bool> m_rectangles_drawn;
+			QList<bool> m_circles_drawn;
+			QList<bool> m_polygons_drawn;
+			QList<bool> m_arcs_drawn;
 		};
 		
 		
@@ -237,6 +247,7 @@ class ElementPictureFactory
 		void parseImage  (const QDomElement &dom, QPainter &painter, primitives &prim) const;
 		void parsePlcTable(const QDomElement &dom, const QDomElement &plc_data, QPainter &painter) const;
 		void setPainterStyle(const QDomElement &dom, QPainter &painter) const;
+		static bool drawsSomething(const QPainter &painter, bool filled = true);
 			/// @a color, one colour of the definition, in the colour the
 			/// drawing takes: itself when there is none to take or when it
 			/// is white, which covers what is under it rather than inks it

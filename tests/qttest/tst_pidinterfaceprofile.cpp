@@ -240,7 +240,12 @@ class tst_pidinterfaceprofile : public QObject
 				ProjectMainConfigPage page(&project);
 				auto *routes = page.findChild<QCheckBox *>(QStringLiteral("keepWireRoutes"));
 				auto *contacts = page.findChild<QCheckBox *>(QStringLiteral("contactsFollowId"));
-				QVERIFY(routes && contacts);
+			auto *turns = page.findChild<QCheckBox *>(QStringLiteral("wiresTurnAtTerminals"));
+			auto *sides = page.findChild<QCheckBox *>(QStringLiteral("terminalSides"));
+			QVERIFY(routes && contacts && turns && sides);
+			QVERIFY(!turns->isHidden());
+			QVERIFY(!turns->text().contains(QStringLiteral("wire")));
+			QVERIFY(sides->isHidden());
 				QVERIFY(!routes->isHidden());
 				QVERIFY(!routes->text().contains(QStringLiteral("wire")));
 				QVERIFY(contacts->isHidden());

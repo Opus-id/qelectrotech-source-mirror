@@ -97,6 +97,7 @@ set(QET_RES_FILES
   ${QET_DIR}/sources/ui/alignmenttextdialog.ui
   ${QET_DIR}/sources/ui/bomexportdialog.ui
   ${QET_DIR}/sources/ui/borderpropertieswidget.ui
+  ${QET_DIR}/sources/ui/cabinetlayoutreferencepropertieswidget.ui
   ${QET_DIR}/sources/ui/compositetexteditdialog.ui
   ${QET_DIR}/sources/ui/conductorpropertiesdialog.ui
   ${QET_DIR}/sources/ui/conductorpropertieswidget.ui
@@ -152,6 +153,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/panel/panelbuilder.h
   ${QET_DIR}/sources/panel/panelfootprint.cpp
   ${QET_DIR}/sources/panel/panelfootprint.h
+  ${QET_DIR}/sources/panel/panelsnap.cpp
+  ${QET_DIR}/sources/panel/panelsnap.h
   ${QET_DIR}/sources/panel/panelcheck.cpp
   ${QET_DIR}/sources/panel/panelcheck.h
   ${QET_DIR}/sources/panel/panelclimate.cpp
@@ -278,7 +281,11 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/projectcheck.h
   ${QET_DIR}/sources/projectcheck.cpp
   ${QET_DIR}/sources/ui/checkpaneldockwidget.h
+  ${QET_DIR}/sources/ui/titlefieldsmenu.cpp
+  ${QET_DIR}/sources/ui/titlefieldsmenu.h
   ${QET_DIR}/sources/ui/checkpaneldockwidget.cpp
+  ${QET_DIR}/sources/ui/cabinetlayoutdockwidget.h
+  ${QET_DIR}/sources/ui/cabinetlayoutdockwidget.cpp
   ${QET_DIR}/sources/ui/duplicatelabelsdialog.h
   ${QET_DIR}/sources/ui/duplicatelabelsdialog.cpp
   ${QET_DIR}/sources/ui/foliobuildprogress.h
@@ -287,6 +294,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/layersdialog.h
   ${QET_DIR}/sources/ui/reportsdialog.h
   ${QET_DIR}/sources/ui/reportsdialog.cpp
+  ${QET_DIR}/sources/ui/resourceusagelabel.cpp
+  ${QET_DIR}/sources/ui/resourceusagelabel.h
   ${QET_DIR}/sources/ui/plantslocationsdialog.h
   ${QET_DIR}/sources/ui/plantslocationsdialog.cpp
   ${QET_DIR}/sources/reports/projectreports.h
@@ -598,6 +607,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/autoNum/renumberelementscommand.h
   ${QET_DIR}/sources/autoNum/autonumschemecommand.cpp
   ${QET_DIR}/sources/autoNum/autonumschemecommand.h
+  ${QET_DIR}/sources/autoNum/numberfolioscommand.cpp
+  ${QET_DIR}/sources/autoNum/numberfolioscommand.h
   ${QET_DIR}/sources/autoNum/elementautonumschemecommand.cpp
   ${QET_DIR}/sources/autoNum/elementautonumschemecommand.h
   ${QET_DIR}/sources/autoNum/ui/counterwarning.cpp
@@ -678,6 +689,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/diagramevent/diagrameventaddshape.h
   ${QET_DIR}/sources/diagramevent/diagrameventadddimension.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventadddimension.h
+  ${QET_DIR}/sources/diagramevent/diagrameventaddcabinetlayoutreference.cpp
+  ${QET_DIR}/sources/diagramevent/diagrameventaddcabinetlayoutreference.h
   ${QET_DIR}/sources/diagramevent/diagrameventfillet.cpp
   ${QET_DIR}/sources/diagramevent/diagrameventfillet.h
   ${QET_DIR}/sources/diagramevent/diagrameventaddpath.cpp
@@ -893,10 +906,17 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/print/projectprintwindow.h
   ${QET_DIR}/sources/print/printdrawing.h
 
+  ${QET_DIR}/sources/workflow/workflowpresets.cpp
+  ${QET_DIR}/sources/workflow/workflowpresets.h
+
+  ${QET_DIR}/sources/project/newprojectdefaults.cpp
+  ${QET_DIR}/sources/project/newprojectdefaults.h
   ${QET_DIR}/sources/project/projectpropertieshandler.cpp
   ${QET_DIR}/sources/project/projectpropertieshandler.h
   ${QET_DIR}/sources/project/projectusagetracker.cpp
   ${QET_DIR}/sources/project/projectusagetracker.h
+  ${QET_DIR}/sources/project/textcolors.cpp
+  ${QET_DIR}/sources/project/textcolors.h
 
   ${QET_DIR}/sources/properties/definitionmarkstyle.cpp
   ${QET_DIR}/sources/properties/definitionmarkstyle.h
@@ -962,6 +982,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/qetgraphicsitem/qetshapeitem.h
   ${QET_DIR}/sources/qetgraphicsitem/dimensionitem.cpp
   ${QET_DIR}/sources/qetgraphicsitem/dimensionitem.h
+  ${QET_DIR}/sources/qetgraphicsitem/cabinetlayoutreferenceitem.cpp
+  ${QET_DIR}/sources/qetgraphicsitem/cabinetlayoutreferenceitem.h
   ${QET_DIR}/sources/qetgraphicsitem/shapetransform.cpp
   ${QET_DIR}/sources/qetgraphicsitem/shapetransform.h
   ${QET_DIR}/sources/qetgraphicsitem/structureboxitem.cpp
@@ -1163,6 +1185,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/bomexportdialog.h
   ${QET_DIR}/sources/ui/borderpropertieswidget.cpp
   ${QET_DIR}/sources/ui/borderpropertieswidget.h
+  ${QET_DIR}/sources/ui/cabinetlayoutreferencepropertieswidget.cpp
+  ${QET_DIR}/sources/ui/cabinetlayoutreferencepropertieswidget.h
   ${QET_DIR}/sources/ui/compositetexteditdialog.cpp
   ${QET_DIR}/sources/ui/compositetexteditdialog.h
   ${QET_DIR}/sources/ui/conductorpropertieseditorwidget.cpp
@@ -1336,10 +1360,14 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/projectcheck/openwireends.h
   ${QET_DIR}/sources/projectcheck/terminalbranches.cpp
   ${QET_DIR}/sources/projectcheck/terminalbranches.h
+  ${QET_DIR}/sources/projectcheck/titleblockcheck.cpp
+  ${QET_DIR}/sources/projectcheck/titleblockcheck.h
   ${QET_DIR}/sources/ui/potentialsourceswidget.cpp
   ${QET_DIR}/sources/ui/potentialsourceswidget.h
   ${QET_DIR}/sources/ui/potentialtypeswidget.cpp
   ${QET_DIR}/sources/ui/potentialtypeswidget.h
+  ${QET_DIR}/sources/ui/potentialtypetoolbutton.cpp
+  ${QET_DIR}/sources/ui/potentialtypetoolbutton.h
   ${QET_DIR}/sources/ui/projectpropertiesdialog.cpp
   ${QET_DIR}/sources/ui/projectpropertiesdialog.h
   ${QET_DIR}/sources/ui/reportpropertiewidget.cpp
@@ -1373,6 +1401,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/configpage/configpages.h
   ${QET_DIR}/sources/ui/configpage/generalconfigurationpage.cpp
   ${QET_DIR}/sources/ui/configpage/generalconfigurationpage.h
+  ${QET_DIR}/sources/ui/configpage/newprojectoptionswidget.cpp
+  ${QET_DIR}/sources/ui/configpage/newprojectoptionswidget.h
   ${QET_DIR}/sources/ui/configpage/projectconfigpages.cpp
   ${QET_DIR}/sources/ui/configpage/projectconfigpages.h
   ${QET_DIR}/sources/ui/configpage/revisionsconfigpage.cpp
@@ -1383,6 +1413,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/ui/configpage/shortcutsconfigpage.h
   ${QET_DIR}/sources/ui/configpage/shortcutbarconfigpage.cpp
   ${QET_DIR}/sources/ui/configpage/shortcutbarconfigpage.h
+  ${QET_DIR}/sources/ui/workflowdialog.cpp
+  ${QET_DIR}/sources/ui/workflowdialog.h
   ${QET_DIR}/sources/ui/customizedialog.cpp
   ${QET_DIR}/sources/ui/customizedialog.h
   ${QET_DIR}/sources/ui/configpage/toolbarcommandsconfigpage.cpp
@@ -1434,6 +1466,10 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/removediagramcommand.h
   ${QET_DIR}/sources/undocommand/removeunreconnectedwirescommand.cpp
   ${QET_DIR}/sources/undocommand/removeunreconnectedwirescommand.h
+  ${QET_DIR}/sources/undocommand/changetextcolorscommand.cpp
+  ${QET_DIR}/sources/undocommand/changetextcolorscommand.h
+  ${QET_DIR}/sources/undocommand/wiresturnatterminalscommand.cpp
+  ${QET_DIR}/sources/undocommand/wiresturnatterminalscommand.h
   ${QET_DIR}/sources/undocommand/reportlinkkeycommand.cpp
   ${QET_DIR}/sources/undocommand/reportlinkkeycommand.h
   ${QET_DIR}/sources/undocommand/setautonumcontextcommand.cpp
@@ -1446,6 +1482,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/alignselectioncommand.h
   ${QET_DIR}/sources/undocommand/branchlayoutcommand.cpp
   ${QET_DIR}/sources/undocommand/branchlayoutcommand.h
+  ${QET_DIR}/sources/undocommand/separatewirescommand.cpp
+  ${QET_DIR}/sources/undocommand/separatewirescommand.h
   ${QET_DIR}/sources/undocommand/mirrorselectioncommand.cpp
   ${QET_DIR}/sources/undocommand/mirrorselectioncommand.h
   ${QET_DIR}/sources/undocommand/pidrunreattachcommand.cpp

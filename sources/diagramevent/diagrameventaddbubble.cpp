@@ -575,7 +575,8 @@ void DiagramEventAddBubble::showPreview(const QPointF &scene_pos)
 	const Terminal *end = bubbleEnd(m_preview, from);
 	if (!end) return;
 	const QList<QPointF> route = Conductor::defaultRoute(from, wayOutOf(m_target, m_preview->pos()),
-														 end->dockConductor(), end->orientation(), 0);
+														 end->dockConductor(), end->orientation(), 0,
+														 Conductor::turnsAtTerminals(m_diagram));
 	QPainterPath path;
 	if (route.size() >= 2) {
 		path.moveTo(route.constFirst());

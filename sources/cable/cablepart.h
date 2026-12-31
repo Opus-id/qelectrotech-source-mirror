@@ -20,6 +20,7 @@
 
 #include "cable.h"
 #include "cablemanager.h"
+#include <project/textcolors.h>
 #include <qetgraphicsitem/qetgraphicsitem.h>
 
 #include <QColor>
@@ -213,6 +214,16 @@ class CablePart : public QetGraphicsItem
 		};
 		QList<PdfRef> pdfRefs() const;
 
+			/// One text this part draws: what it is ("label", "type",
+			/// "length", "reference" or "core") and its rectangle, in
+			/// scene coordinates
+		struct DrawnText
+		{
+			QString what;
+			QRectF rect;
+		};
+		QList<DrawnText> drawnTexts() const;
+
 	protected:
 		QVariant itemChange(GraphicsItemChange change, const QVariant &value) override;
 
@@ -359,6 +370,7 @@ class CablePart : public QetGraphicsItem
 				@return that distance at a grid step
 			*/
 		qreal stepAlong(qreal along) const;
+		TextColors textColors() const;
 		void drawLabel(QPainter *painter, const QColor &ink) const;
 		void drawCores(QPainter *painter, const QColor &ink) const;
 			///Draw the slash of one core and the colour written beside it

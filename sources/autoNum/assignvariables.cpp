@@ -878,13 +878,41 @@ namespace autonum
 			QStringList max = hash.value(autoNumName);
 			for (int i = 0; i < list.size(); i++)
 			{
-				if ((list.at(i).toInt()) > max.at(i).toInt())
+					//The rule has more parts than when this
+					//folio was last numbered
+				if (i >= max.size())
+				{
+					max.append(list.at(i));
+					hash.insert(autoNumName,max);
+				}
+				else if ((list.at(i).toInt()) > max.at(i).toInt())
 				{
 					max.replace(i,list.at(i));
 					hash.remove(autoNumName);
 					hash.insert(autoNumName,max);
 				}
 			}
+		}
+	}
+
+	namespace
+	{
+			///Where @p diagram keeps the counters of one level for @p owner
+		QHash<QString, QStringList> &folioHash(
+				Diagram *diagram, FolioCounterOwner owner,
+				QHash<QString, QStringList> Diagram::*element,
+				QHash<QString, QStringList> Diagram::*conductor)
+		{
+			return diagram->*(owner == FolioCounterOwner::Conductor
+					  ? conductor : element);
+		}
+
+			///What Diagram::setFolioSeqValues() calls @p owner
+		QString ownerName(FolioCounterOwner owner)
+		{
+			return owner == FolioCounterOwner::Conductor
+					? QStringLiteral("conductor")
+					: QStringLiteral("element");
 		}
 	}
 
@@ -902,9 +930,10 @@ namespace autonum
 		insertFolioSeqHash() writes them.
 	*/
 	void storeFolioSequential(Diagram *diagram, const QString &key,
-				  const sequentialNumbers &seq)
+				  const sequentialNumbers &seq,
+				  FolioCounterOwner owner)
 	{
-		if (!diagram) {
+		if (!diagram || owner == FolioCounterOwner::None) {
 			return;
 		}
 		const struct {
@@ -920,9 +949,114 @@ namespace autonum
 			if (level.values->isEmpty()) {
 				continue;
 			}
-			diagram->setFolioSeqValues(QStringLiteral("element"),
+			diagram->setFolioSeqValues(ownerName(owner),
 						  level.level, key, *level.values);
 		}
+	}
+
+	/**
+		@brief folioCounterState
+		@return where @p diagram has got to in @p owner's numbering @p key
+	*/
+	FolioCounterState folioCounterState(Diagram *diagram, const QString &key,
+					    FolioCounterOwner owner)
+	{
+		using D = Diagram;
+		FolioCounterState state;
+		state.diagram = diagram;
+		state.key = key;
+		state.owner = owner;
+		if (diagram && owner != FolioCounterOwner::None) {
+			state.unit = folioHash(diagram, owner,
+					&D::m_elmt_unitfolio_max,
+					&D::m_cnd_unitfolio_max).value(key);
+			state.ten = folioHash(diagram, owner,
+					&D::m_elmt_tenfolio_max,
+					&D::m_cnd_tenfolio_max).value(key);
+			state.hundred = folioHash(diagram, owner,
+					&D::m_elmt_hundredfolio_max,
+					&D::m_cnd_hundredfolio_max).value(key);
+		}
+		return state;
+	}
+
+	/**
+		@brief restoreFolioCounters
+		Put the folio of @p state back to where it was when
+		folioCounterState() read it, a level which had handed out nothing
+		included
+	*/
+	void restoreFolioCounters(const FolioCounterState &state)
+	{
+		if (!state.diagram || state.owner == FolioCounterOwner::None) {
+			return;
+		}
+		const QString owner = ownerName(state.owner);
+		state.diagram->setFolioSeqValues(owner, QStringLiteral("unitfolio"),
+						 state.key, state.unit);
+		state.diagram->setFolioSeqValues(owner, QStringLiteral("tenfolio"),
+						 state.key, state.ten);
+		state.diagram->setFolioSeqValues(owner, QStringLiteral("hundredfolio"),
+						 state.key, state.hundred);
+	}
+
+	/**
+		@brief moveFolioCounters
+		What an undo command does to a folio's counter: take it from @p from
+		to @p to. A level which is not at @p from any more was set by the
+		user since (the numbering panel is not on the undo stack): it stays.
+
+		A folio which has handed out nothing has no value, but opening it
+		writes one, a step below the rule's start
+		(Diagram::insertFolioSeqHash()): that is still @p from. Any other
+		value was set by the user.
+	*/
+	void moveFolioCounters(const FolioCounterState &from,
+			       const FolioCounterState &to)
+	{
+		FolioCounterState now = folioCounterState(to.diagram, to.key,
+							  to.owner);
+		NumerotationContext rule;
+		if (to.diagram && to.diagram->project()) {
+			QETProject *project = to.diagram->project();
+			rule = to.owner == FolioCounterOwner::Conductor
+					? project->conductorAutoNum(to.key)
+					: project->elementAutoNum(to.key);
+		}
+		const auto opened = [&rule](const QString &level)
+		{
+			QStringList values;
+			for (int i = 0 ; i < rule.size() ; ++i) {
+				const QStringList part = rule.itemAt(i);
+				if (part.size() > 3 && part.at(0) == level) {
+					values << QString::number(part.at(3).toInt()
+								  - part.at(2).toInt());
+				}
+			}
+			return values;
+		};
+			//By value: the panel writes "1" where a numbering wrote "01"
+		const auto same = [](const QStringList &a, const QStringList &b)
+		{
+			return std::equal(a.cbegin(), a.cend(), b.cbegin(), b.cend(),
+					  [](const QString &x, const QString &y)
+					  { return x.toInt() == y.toInt(); });
+		};
+		const auto move = [&opened, &same](QStringList &value,
+					    const QStringList &before,
+					    const QStringList &after,
+					    const QString &level)
+		{
+			if (same(value, before)
+			    || (before.isEmpty() && same(value, opened(level)))) {
+				value = after;
+			}
+		};
+		move(now.unit, from.unit, to.unit, QStringLiteral("unitfolio"));
+		move(now.ten, from.ten, to.ten, QStringLiteral("tenfolio"));
+		move(now.hundred, from.hundred, to.hundred,
+		     QStringLiteral("hundredfolio"));
+		restoreFolioCounters(now);
 	}
 
 	/**
@@ -939,9 +1073,26 @@ namespace autonum
 		to keep up to date the current sequential of folio.
 		@param hashKey :
 		the hash key used to store the sequential for folio type.
+		@param owner : whose counters of the folio those are
 	*/
-	void setSequential(const QString& label, sequentialNumbers &seqStruct, NumerotationContext &context, Diagram *diagram, const QString& hashKey)
+	void setSequential(const QString& label,
+			   sequentialNumbers &seqStruct,
+			   NumerotationContext &context,
+			   Diagram *diagram,
+			   const QString& hashKey,
+			   FolioCounterOwner owner)
 	{
+		const auto keep = [&](QStringList &list,
+				QHash<QString, QStringList> Diagram::*element,
+				QHash<QString, QStringList> Diagram::*conductor)
+		{
+			if (owner != FolioCounterOwner::None) {
+				setFolioSequentialToHash(
+					list,
+					folioHash(diagram, owner, element, conductor),
+					hashKey);
+			}
+		};
 		if (!context.isEmpty())
 		{
 			if (label.contains("%sequ_"))
@@ -955,7 +1106,9 @@ namespace autonum
 			if (label.contains("%sequf_"))
 			{
 				autonum::setSequentialToList(seqStruct.unit_folio, context,"unitfolio");
-				autonum::setFolioSequentialToHash(seqStruct.unit_folio, diagram->m_elmt_unitfolio_max, hashKey);
+				keep(seqStruct.unit_folio,
+				     &Diagram::m_elmt_unitfolio_max,
+				     &Diagram::m_cnd_unitfolio_max);
 			}
 			if (label.contains("%seqt_"))
 			{
@@ -964,7 +1117,9 @@ namespace autonum
 			if (label.contains("%seqtf_"))
 			{
 				autonum::setSequentialToList(seqStruct.ten_folio, context,"tenfolio");
-				autonum::setFolioSequentialToHash(seqStruct.ten_folio, diagram->m_elmt_tenfolio_max, hashKey);
+				keep(seqStruct.ten_folio,
+				     &Diagram::m_elmt_tenfolio_max,
+				     &Diagram::m_cnd_tenfolio_max);
 			}
 			if (label.contains("%seqh_"))
 			{
@@ -973,7 +1128,9 @@ namespace autonum
 			if (label.contains("%seqhf_"))
 			{
 				autonum::setSequentialToList(seqStruct.hundred_folio, context,"hundredfolio");
-				autonum::setFolioSequentialToHash(seqStruct.hundred_folio, diagram->m_elmt_hundredfolio_max, hashKey);
+				keep(seqStruct.hundred_folio,
+				     &Diagram::m_elmt_hundredfolio_max,
+				     &Diagram::m_cnd_hundredfolio_max);
 			}
 			if (label.contains("%seqa_"))
 			{
@@ -1028,15 +1185,17 @@ namespace autonum
 	*/
 	NumerotationContext folioCounters(const NumerotationContext &nc,
 					  Diagram *diagram,
-					  const QString &key)
+					  const QString &key,
+					  FolioCounterOwner owner)
 	{
 		NumerotationContext out = nc;
 		if (!diagram) {
 			return out;
 		}
-		const QStringList unit = diagram->m_elmt_unitfolio_max.value(key);
-		const QStringList ten = diagram->m_elmt_tenfolio_max.value(key);
-		const QStringList hundred = diagram->m_elmt_hundredfolio_max.value(key);
+		const FolioCounterState at = folioCounterState(diagram, key, owner);
+		const QStringList unit = at.unit;
+		const QStringList ten = at.ten;
+		const QStringList hundred = at.hundred;
 		int i_unit = 0;
 		int i_ten = 0;
 		int i_hundred = 0;
@@ -1069,9 +1228,14 @@ namespace autonum
 			const bool has_start = parts.size() > 3
 					&& !parts.at(3).isEmpty();
 			const int start = has_start ? parts.at(3).toInt() : 1;
-			const int increase = parts.size() > 2
-					&& !parts.at(2).isEmpty()
-					? std::max(1, parts.at(2).toInt()) : 1;
+				//A wire part with a step of 0 only moves with a cyclic
+				//part: its counter reads the next number already
+				//(folioNumbersBefore())
+			int increase = parts.size() > 2 && !parts.at(2).isEmpty()
+					? parts.at(2).toInt() : 1;
+			if (owner != FolioCounterOwner::Conductor) {
+				increase = std::max(1, increase);
+			}
 
 			const int value = *index < given->size()
 					? given->at(*index).toInt() + increase
@@ -1192,6 +1356,27 @@ namespace autonum
 		setSequentialToList(seq.hundred_folio, context, QStringLiteral("hundredfolio"));
 		setSequentialToList(seq.alpha, context, QStringLiteral("alpha"));
 		return seq;
+	}
+
+	/**
+		@brief folioNumbersBefore
+		@param next the rule as it stands for the next number
+		@return what the counter of the folio reads
+	*/
+	sequentialNumbers folioNumbersBefore(const NumerotationContext &next)
+	{
+		NumerotationContext at = next;
+		for (int i = 0 ; i < at.size() ; ++i) {
+			const QStringList part = at.itemAt(i);
+			if (part.size() > 2
+					&& (part.at(0) == QLatin1String("unitfolio")
+					    || part.at(0) == QLatin1String("tenfolio")
+					    || part.at(0) == QLatin1String("hundredfolio"))) {
+				at.replaceValue(i, QString::number(
+						part.at(1).toInt() - part.at(2).toInt()));
+			}
+		}
+		return sequenceOf(at);
 	}
 
 	/**

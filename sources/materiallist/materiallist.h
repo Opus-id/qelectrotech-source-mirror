@@ -42,8 +42,15 @@ struct MaterialRecord
 		//are so that appending an article never shortens a line the user
 		//wrote wider than the header itself.
 	QStringList extra;
+		//The columns of the file the record was read from. An empty cell is
+		//not stored in values, a large catalogue has millions of them, but
+		//it still has a meaning: see MaterialList::elementInfoFor().
+	QStringList file_columns;
 
 	QString value(const QString &column) const {return values.value(column);}
+	bool hasColumn(const QString &column) const {
+		return values.contains(column) || file_columns.contains(column);
+	}
 	void setValue(const QString &column, const QString &value) {values.insert(column, value);}
 	bool operator==(const MaterialRecord &other) const {return values == other.values;}
 };
@@ -113,6 +120,7 @@ class MaterialList
 		static QHash<QString, QString> elementInfoFor(const MaterialRecord &record, int block);
 		static QString translatedColumn(const QString &column);
 		static QStringList translatedHeader(const QStringList &columns);
+		static bool fitsMainArticle(const QString &main_articles, const QString &article_number);
 
 		//File io
 		static bool load(const QString &path, MaterialListData *data, QString *error = nullptr);
