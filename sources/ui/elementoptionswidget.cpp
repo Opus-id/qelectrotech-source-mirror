@@ -21,14 +21,17 @@
 #include "../diagramevent/diagrameventaddelement.h"
 #include "../factory/elementpicturefactory.h"
 #include "../piddataoptions.h"
+#include "../pidscale.h"
 #include "../pidstatus.h"
 #include "../pidtooltip.h"
 #include "../qetpalette.h"
 #include "../qetgraphicsitem/element.h"
 #include "../undocommand/changeelementoptionscommand.h"
+#include "../undocommand/stretchelementcommand.h"
 
 #include <QAbstractItemView>
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFormLayout>
 #include <QIcon>
@@ -39,8 +42,10 @@
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QTimer>
+#include <QToolTip>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -91,18 +96,23 @@ ElementOptionsWidget::ElementOptionsWidget(Element *element, QWidget *parent) :
 	AbstractElementPropertiesEditorWidget(parent)
 {
 	m_layout = new QFormLayout(this);
+	m_size_timer = new QTimer(this);
+	m_size_timer->setSingleShot(true);
+	m_size_timer->setInterval(400);
+	connect(m_size_timer, &QTimer::timeout, this, &ElementOptionsWidget::applySize);
 	setElement(element);
 }
 
 /**
 	@brief ElementOptionsWidget::hasOptions
 	@param element
-	@return true if the symbol of @p element offers options, or a status of
-	works
+	@return true if the symbol of @p element offers options, a status of
+	works, or a width and a height
 */
 bool ElementOptionsWidget::hasOptions(const Element *element)
 {
 	return element && (!element->elementData().m_options.isEmpty()
+					   || !element->elementData().m_stretch.isEmpty()
 					   || !element->elementData().m_pid_family.isEmpty());
 }
 
@@ -113,8 +123,13 @@ bool ElementOptionsWidget::hasOptions(const Element *element)
 */
 void ElementOptionsWidget::setElement(Element *element)
 {
+		//A size still waiting is that of the element before
+	if (m_size_timer->isActive()) {
+		applySize();
+	}
 	if (m_element) {
 		disconnect(m_element, &Element::optionChoicesChanged, this, &ElementOptionsWidget::updateUi);
+		disconnect(m_element, &Element::symbolSizeChanged, this, &ElementOptionsWidget::symbolSizeChanged);
 	}
 	m_element = element;
 	buildLists();
@@ -122,6 +137,7 @@ void ElementOptionsWidget::setElement(Element *element)
 		//Undone, redone or changed elsewhere: the lists follow
 	if (m_element) {
 		connect(m_element, &Element::optionChoicesChanged, this, &ElementOptionsWidget::updateUi);
+		connect(m_element, &Element::symbolSizeChanged, this, &ElementOptionsWidget::symbolSizeChanged);
 	}
 }
 
@@ -137,12 +153,15 @@ void ElementOptionsWidget::buildLists()
 	m_lists.clear();
 	m_status = nullptr;
 	m_type = nullptr;
+	m_width = nullptr;
+	m_height = nullptr;
 	m_types.clear();
 	if (!m_element) {
 		return;
 	}
 
 	buildTypeList();
+	buildSizeBoxes();
 
 	for (const ElementOptions::Option &option : m_element->elementData().m_options.options())
 	{
@@ -183,15 +202,6 @@ void ElementOptionsWidget::buildLists()
 */
 void ElementOptionsWidget::buildTypeList()
 {
-	m_types = Element::otherTypes({m_element.data()});
-	const bool others = !m_types.isEmpty();
-	const ElementsLocation current = m_element->location();
-	m_types << current;
-	std::sort(m_types.begin(), m_types.end(),
-		  [](const ElementsLocation &a, const ElementsLocation &b) {
-		return a.name().localeAwareCompare(b.name()) < 0;
-	});
-
 	m_type = new QComboBox(this);
 	m_type->setObjectName(QStringLiteral("type_list"));
 		//A long name must not widen the panel, and the drawing with it:
@@ -201,6 +211,30 @@ void ElementOptionsWidget::buildTypeList()
 		//Each type with its drawing, with the options of the element
 		//(updateUi())
 	showLargeDrawings(m_type);
+	fillTypeList();
+		//The panel applies a type at once: the wheel must not swap the
+		//symbol while the panel is scrolled
+	m_type->installEventFilter(this);
+	connect(m_type, &QComboBox::activated, this, &ElementOptionsWidget::typePicked);
+	m_layout->addRow(tr("Type:", "type of a placed element"), m_type);
+}
+
+/**
+	@brief ElementOptionsWidget::fillTypeList
+	The lines of the list of the types, without their drawings (updateUi()):
+	another size of the symbol gives others
+*/
+void ElementOptionsWidget::fillTypeList()
+{
+	m_types = Element::otherTypes({m_element.data()});
+	const bool others = !m_types.isEmpty();
+	const ElementsLocation current = m_element->location();
+	m_types << current;
+	std::sort(m_types.begin(), m_types.end(),
+		  [](const ElementsLocation &a, const ElementsLocation &b) {
+		return a.name().localeAwareCompare(b.name()) < 0;
+	});
+	m_type->clear();
 	for (const ElementsLocation &location : std::as_const(m_types)) {
 		m_type->addItem(location.name());
 	}
@@ -217,11 +251,137 @@ void ElementOptionsWidget::buildTypeList()
 		: tr("The type of the element: another symbol of its folder, of the same size and "
 			 "with the same terminals, can replace it. Its place, its tag and what is connected "
 			 "to it stay. Undo: Ctrl+Z.")));
-		//The panel applies a type at once: the wheel must not swap the
-		//symbol while the panel is scrolled
-	m_type->installEventFilter(this);
-	connect(m_type, &QComboBox::activated, this, &ElementOptionsWidget::typePicked);
-	m_layout->addRow(tr("Type:", "type of a placed element"), m_type);
+}
+
+/**
+	@brief ElementOptionsWidget::buildSizeBoxes
+	One box by direction the symbol stretches in (ElementStretch), in mm of
+	paper. Not for a symbol being placed: its size is set once it is.
+*/
+void ElementOptionsWidget::buildSizeBoxes()
+{
+	const ElementStretch stretch = m_element->elementData().m_stretch;
+	if (stretch.isEmpty() || !m_element->diagram() || DiagramEventAddElement::placing(m_element)) {
+		return;
+	}
+	const auto box = [this](const QString &name, const QString &label) {
+		auto *made = new QDoubleSpinBox(this);
+		made->setObjectName(name);
+		made->setSuffix(tr(" mm"));
+			//Typed: applied once the box is left or Enter pressed
+		made->setKeyboardTracking(false);
+		made->setCorrectionMode(QAbstractSpinBox::CorrectToNearestValue);
+		made->installEventFilter(this);
+		connect(made, &QDoubleSpinBox::valueChanged, m_size_timer, qOverload<>(&QTimer::start));
+		connect(made, &QDoubleSpinBox::editingFinished, this, [this]() {
+			if (m_size_timer->isActive()) applySize();
+		});
+		m_layout->addRow(label, made);
+		return made;
+	};
+	if (stretch.horizontal.isValid()) {
+		m_width = box(QStringLiteral("symbol_width"), tr("Width:", "width of a symbol on the sheet"));
+	}
+	if (stretch.vertical.isValid()) {
+		m_height = box(QStringLiteral("symbol_height"), tr("Height:", "height of a symbol on the sheet"));
+	}
+}
+
+/**
+	@brief ElementOptionsWidget::updateSizeBoxes
+	Show the size the symbol has, in the module of the project: by two grid
+	steps for the width, whose axis stays in place, by one for the height
+*/
+void ElementOptionsWidget::updateSizeBoxes()
+{
+	if (!m_width && !m_height) {
+		return;
+	}
+	const Diagram *folio = m_element->diagram();
+	const QETProject *project = folio ? folio->project() : nullptr;
+	const ElementStretch stretch = m_element->elementData().m_stretch;
+	const bool known = !StretchElementCommand::origin(m_element).isNull();
+	const QSizeF shown = stretch.shownSize();
+	const QSizeF least = stretch.allowed(QSizeF(0, 0)) + shown - stretch.size();
+
+	const auto fill = [&](QDoubleSpinBox *box, qreal value, qreal minimum, qreal step, const QString &what) {
+		if (!box) return;
+		const QSignalBlocker blocker(box);
+		const qreal step_mm = PidScale::pxToMm(step, project), value_mm = PidScale::pxToMm(value, project);
+			//As many decimals as a size of this module has
+		int decimals = 0;
+		for (const qreal mm : {step_mm, value_mm})
+			while (decimals < 2 && qAbs(mm * std::pow(10, decimals) - std::round(mm * std::pow(10, decimals))) > 0.001)
+				++decimals;
+		box->setDecimals(decimals);
+		box->setRange(PidScale::pxToMm(minimum, project), 2000);
+		box->setSingleStep(step_mm);
+		box->setValue(value_mm);
+		box->setEnabled(known && folio && !folio->isReadOnly());
+		box->setToolTip(PidToolTip::wrapped(known
+			? what + QLatin1Char('\n') + tr("By steps of %1 mm, so that what is connected stays on the grid.")
+										  .arg(locale().toString(step_mm, 'g', 4))
+			: StretchElementCommand::noOriginText()));
+	};
+	fill(m_width, shown.width(), least.width(), 2 * ElementStretch::grid,
+		 tr("The width of the symbol on the sheet, before it is turned; not that of the real object. "
+			"The axis of the symbol stays in place, what is connected follows."));
+	fill(m_height, shown.height(), least.height(), ElementStretch::grid,
+		 tr("The height of the symbol on the sheet, before it is turned; not that of the real object. "
+			"The bottom of the symbol stays in place, what is connected follows."));
+}
+
+/**
+	@brief ElementOptionsWidget::applySize
+	Give the symbol the size of the boxes, with undo; a size it cannot take
+	is refused with the reason, and the boxes show the one it has
+*/
+void ElementOptionsWidget::applySize()
+{
+	m_size_timer->stop();
+	if (!m_element || !m_element->diagram() || (!m_width && !m_height)) {
+		return;
+	}
+	const QETProject *project = m_element->diagram()->project();
+	const ElementStretch stretch = m_element->elementData().m_stretch;
+	const QSizeF shown(m_width ? PidScale::mmToPx(m_width->value(), project) : 0,
+					   m_height ? PidScale::mmToPx(m_height->value(), project) : 0);
+		//The box which was changed, for the bubble
+	QDoubleSpinBox *changed = m_width && (!m_height || qAbs(shown.width() - stretch.shownSize().width()) > 0.1)
+			? m_width : m_height;
+
+	QString refusal;
+	if (QUndoCommand *undo = StretchElementCommand::toSize(m_element, stretch.sizeFor(shown), &refusal)) {
+		m_element->diagram()->undoStack().push(undo);
+	}
+		//Rounded, or refused
+	updateSizeBoxes();
+	if (!refusal.isEmpty()) {
+			//Enter and Tab go to the next field, which would close the bubble
+		QPointer<QDoubleSpinBox> box = changed;
+		QTimer::singleShot(100, changed, [box, refusal]() {
+			if (box) {
+				QToolTip::showText(box->mapToGlobal(QPoint(0, box->height())), PidToolTip::wrapped(refusal), box);
+			}
+		});
+	}
+}
+
+/**
+	@brief ElementOptionsWidget::symbolSizeChanged
+	The boxes stay, one of them may have the keyboard: only what they show
+	changes, with the types and the drawings of the lists
+*/
+void ElementOptionsWidget::symbolSizeChanged()
+{
+	if (!m_element) {
+		return;
+	}
+	if (m_type) {
+		const QSignalBlocker blocker(m_type);
+		fillTypeList();
+	}
+	updateUi();
 }
 
 /**
@@ -431,13 +591,14 @@ void ElementOptionsWidget::typePicked(int index)
 
 /**
 	@brief ElementOptionsWidget::eventFilter
-	The wheel never changes the type: the dock scrolls first when the list
-	is not being edited (PropertiesEditorDockWidget), and the wheel stops
-	here when it is.
+	The wheel never changes the type nor the size: the dock scrolls first
+	when the field is not being edited (PropertiesEditorDockWidget), and the
+	wheel stops here when it is.
 */
 bool ElementOptionsWidget::eventFilter(QObject *watched, QEvent *event)
 {
-	if (watched == m_type && event->type() == QEvent::Wheel) {
+	if (event->type() == QEvent::Wheel && watched
+		&& (watched == m_type || watched == m_width || watched == m_height)) {
 		return true;
 	}
 	return AbstractElementPropertiesEditorWidget::eventFilter(watched, event);
@@ -452,6 +613,7 @@ void ElementOptionsWidget::updateUi()
 	if (!m_element) {
 		return;
 	}
+	updateSizeBoxes();
 	const ElementOptions::Choices resolved = m_element->resolvedOptions();
 	const ElementsLocation location = m_element->location();
 	for (const auto &pair : std::as_const(m_lists))

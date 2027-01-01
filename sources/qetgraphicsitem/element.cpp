@@ -2077,11 +2077,13 @@ std::optional<QPointF> Element::dotPoint() const
 	@return true if this symbol may be drawn bigger or smaller than its
 	definition: one without terminals, as a panel layout, whose size no
 	wire and no grid depends on. Not a cabinet footprint: its size is the
-	article's, in millimetres (PanelFootprint::sizeTransform())
+	article's, in millimetres (PanelFootprint::sizeTransform()). Nor a
+	symbol given a width and a height of its own (ElementStretch)
 */
 bool Element::canBeScaled() const
 {
 	return m_terminals.isEmpty()
+		&& m_data.m_stretch.isEmpty()
 		&& m_data.m_type != ElementData::Thumbnail;
 }
 
@@ -6451,6 +6453,7 @@ Element::ReloadPictureResult Element::reloadPicture(bool adopt_frame)
 	}
 
 	m_data.m_options = options;
+	m_data.m_stretch.fromXml(definition);
 	m_data.m_pid_family = definition.attribute(QStringLiteral("pid_family"));
 	m_data.m_pid_class = definition.attribute(QStringLiteral("pid_class")).trimmed();
 	m_data.m_pid_inline = definition.attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
@@ -6799,6 +6802,7 @@ bool Element::changeLocation(const ElementsLocation &location)
 	names.fromXml(location.xml());
 	m_data.m_names_list = names;
 	m_data.m_options = options;
+	m_data.m_stretch.fromXml(location.xml());
 	m_data.m_pid_family = family;
 	m_data.m_pid_class = location.xml().attribute(QStringLiteral("pid_class")).trimmed();
 	m_data.m_pid_inline = location.xml().attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
@@ -7012,9 +7016,11 @@ bool Element::followMovedOrigin()
 	Not undoable, like the edition of the definition that calls it.
 	@param previous : the definition before it was edited, may be null: the
 	texts then stay as they are
+	@param left : when given, the texts which stayed as they are, those of a
+	group left out; a symbol without terminals is then accepted
 	@return false, and nothing changed, if the terminals cannot be paired
 */
-bool Element::followMovedTerminals(const QDomElement &previous)
+bool Element::followMovedTerminals(const QDomElement &previous, QList<DynamicElementTextItem *> *left)
 {
 	const auto parts = [](const QDomElement &definition, const QString &tag) {
 		QList<QDomElement> list;
@@ -7042,7 +7048,7 @@ bool Element::followMovedTerminals(const QDomElement &previous)
 	const auto new_terminals = parts(definition, QStringLiteral("terminal"));
 	for (const QDomElement &terminal : new_terminals)
 		now.insert(uuid(terminal), terminal);
-	if (now.isEmpty() || now.contains(QUuid())
+	if ((now.isEmpty() && !left) || now.contains(QUuid())
 		|| now.size() != new_terminals.size() || now.size() != m_terminals.size())
 		return false;
 	QSet<QUuid> live;
@@ -7120,6 +7126,59 @@ bool Element::followMovedTerminals(const QDomElement &previous)
 			break;
 		}
 	}
+	if (left) *left = texts;
+	return true;
+}
+
+/**
+	@brief Element::changeSize
+	Take the symbol at @p location, which is the one this element has at
+	another width or height (ElementStretch): the insertion point stays, the
+	terminals go where the new drawing has them, their conductors follow.
+
+	A text laid out as the symbol has it goes where the new drawing has it;
+	any other one, moved or given another size on the folio, keeps its place
+	relative to the body.
+
+	Undone by StretchElementCommand, which gives the texts and the routes of
+	the conductors back.
+	@return false, and nothing changed, if @p location cannot be read or has
+	other terminals
+*/
+bool Element::changeSize(const ElementsLocation &location)
+{
+	if (location == m_location || !location.exist()) {
+		return false;
+	}
+	const ElementsLocation old_location = m_location;
+	const QDomElement previous = old_location.xml().cloneNode(true).toElement();
+	const QDomElement definition = location.xml();
+	const ElementStretch before = m_data.m_stretch;
+	ElementStretch after;
+	after.fromXml(definition);
+
+	m_location = location;
+	QList<DynamicElementTextItem *> left;
+	if (!followMovedTerminals(previous, &left)) {
+		m_location = old_location;
+		return false;
+	}
+	if (reloadPicture(true) != ReloadPictureResult::Reloaded) {
+		m_location = old_location;
+		followMovedTerminals(definition, &left);
+		return false;
+	}
+
+	const auto follow = [&before, &after](QGraphicsItem *text) {
+		const QPointF middle = text->mapToParent(text->boundingRect().center());
+		text->setPos(text->pos() + before.mapped(middle, after) - middle);
+	};
+	for (DynamicElementTextItem *text : std::as_const(left)) follow(text);
+	for (ElementTextItemGroup *group : std::as_const(m_texts_group)) follow(group);
+
+	for (Terminal *terminal : std::as_const(m_terminals)) terminal->refreshContact();
+	scheduleTextsStore();
+	emit symbolSizeChanged();
 	return true;
 }
 

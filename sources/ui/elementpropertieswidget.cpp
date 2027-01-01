@@ -163,10 +163,15 @@ void ElementPropertiesWidget::setElement(Element *element)
 	if (previous_element) {
 		disconnect(previous_element, &Element::symbolChanged,
 				   this, &ElementPropertiesWidget::updateUi);
+		disconnect(previous_element, &Element::symbolSizeChanged,
+				   this, &ElementPropertiesWidget::refreshGeneralWidget);
 	}
 	if (m_element) {
 		connect(m_element, &Element::symbolChanged,
 				this, &ElementPropertiesWidget::updateUi);
+			//Its place in the collection of the project only
+		connect(m_element, &Element::symbolSizeChanged,
+				this, &ElementPropertiesWidget::refreshGeneralWidget);
 	}
 
 	if (previous_element)
@@ -768,6 +773,16 @@ void ElementPropertiesWidget::addGeneralWidget()
 	m_general_widget = generalWidget();
 	m_tab -> addTab(m_general_widget, tr("General"));
 	m_tab->setCurrentIndex(index);
+}
+
+/**
+	@brief ElementPropertiesWidget::refreshGeneralWidget
+	What the general tab says of the element changed: not the tab of several
+	elements, which says nothing of one
+*/
+void ElementPropertiesWidget::refreshGeneralWidget()
+{
+	if (m_element && m_general_widget && !isMultiEdit()) addGeneralWidget();
 }
 
 /**

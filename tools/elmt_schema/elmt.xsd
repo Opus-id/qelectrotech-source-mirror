@@ -296,18 +296,23 @@
   </xs:complexType>
 
   <!-- The lines between which the drawing stretches when the symbol is given
-       another size (ElementStretch): x, left and right; y, top and bottom. -->
+       another size (ElementStretch): x, left and right; y, top and bottom.
+       origin: in the copy of a symbol at another size, the path of that
+       symbol in the collection of the project. beyond: the length of the
+       body past the lines, such as the heads of a vessel. -->
   <xs:complexType name="stretch">
     <xs:all>
       <xs:element name="x" type="stretchLines" minOccurs="0"/>
       <xs:element name="y" type="stretchLines" minOccurs="0"/>
     </xs:all>
+    <xs:attribute name="origin" type="xs:string"/>
   </xs:complexType>
 
   <xs:complexType name="stretchLines">
     <xs:attribute name="from" type="real" use="required"/>
     <xs:attribute name="to" type="real" use="required"/>
     <xs:attribute name="min" type="real"/>
+    <xs:attribute name="beyond" type="real"/>
   </xs:complexType>
 
   <!-- The picture of the device for a cabinet layout: a file embedded

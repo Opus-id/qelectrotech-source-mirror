@@ -63,6 +63,7 @@ class ElementPropertiesWidget : public AbstractElementPropertiesEditorWidget
 		void buildGui();
 		void updateUi() override;
 		void addGeneralWidget();
+		void refreshGeneralWidget();
 		QWidget *generalWidget();
 		QWidget *multiGeneralWidget(const QList<Element *> &elements);
 

@@ -18,16 +18,25 @@
 #include "qetapptest.h"
 
 #include "ElementsCollection/xmlelementcollection.h"
+#include "NameList/nameslist.h"
 #include "diagram.h"
 #include "editor/elementscene.h"
 #include "factory/elementfactory.h"
 #include "properties/elementstretch.h"
 #include "qetgraphicsitem/conductor.h"
+#include "qetgraphicsitem/conductortextitem.h"
+#include "qetgraphicsitem/dynamicelementtextitem.h"
 #include "qetgraphicsitem/element.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
+#include "qetresult.h"
+#include "ui/elementoptionswidget.h"
+#include "undocommand/stretchelementcommand.h"
 
+#include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QDomDocument>
+#include <QToolTip>
 #include <QtMath>
 
 #include <cmath>
@@ -36,7 +45,9 @@
 	A symbol given another width and height (ElementStretch): the <stretch>
 	block read and written, then the place of every point of the drawing at
 	several sizes. The symbols are made for the test: a closed tank, and a
-	vessel with dished heads and a manhole.
+	vessel with dished heads and a manhole. Then the size of a placed symbol
+	changed with undo (StretchElementCommand) and from the properties
+	(ElementOptionsWidget).
 */
 class tst_elementstretch : public QObject
 {
@@ -149,6 +160,92 @@ class tst_elementstretch : public QObject
 		const qreal rx = real(arc, "width") / 2, ry = real(arc, "height") / 2;
 		return {real(arc, "x") + rx + rx * std::cos(qDegreesToRadians(angle)),
 				real(arc, "y") + ry - ry * std::sin(qDegreesToRadians(angle))};
+	}
+
+		// Two tanks of a project joined by two pipes, one shaped by hand
+	struct Plant
+	{
+		QETProject project;
+		Diagram *folio = nullptr;
+		Element *first = nullptr, *second = nullptr;
+		Conductor *side = nullptr, *top = nullptr;
+		ElementsLocation tank_location;
+
+		explicit Plant(const QString &symbol = tank(), int rotation = 0, bool mirror = false)
+		{
+			NamesList names;
+			names.addName(QStringLiteral("en"), QStringLiteral("Tanks"));
+			auto *collection = project.embeddedElementCollection();
+			collection->importCategory();
+			collection->createDir(QStringLiteral("import"), QStringLiteral("tanks"), names);
+			collection->addElementDefinition(QStringLiteral("import/tanks"), QStringLiteral("tank"),
+											 document(symbol).documentElement());
+			tank_location = ElementsLocation(QStringLiteral("import/tanks/tank.elmt"), &project);
+			folio = project.addNewDiagram();
+			first = add({300, 400}, rotation);
+			if (mirror) first->setHorizontalMirror(true);
+			second = add({900, 400}, 0);
+		}
+
+		Element *add(const QPointF &at, int angle)
+		{
+			int state = 0;
+			Element *element = ElementFactory::Instance()->createElement(tank_location, nullptr, &state);
+			folio->addItem(element);
+			element->setPos(at);
+			element->setRotation(angle);
+			return element;
+		}
+
+		static Terminal *named(const Element *element, const char *name)
+		{
+			for (Terminal *t : element->terminals())
+				if (t->name() == QLatin1String(name)) return t;
+			return nullptr;
+		}
+
+		void join()
+		{
+			side = new Conductor(named(first, "N4"), named(second, "N1"));
+			top = new Conductor(named(first, "N8"), named(second, "N2"));
+			folio->addItem(side);
+			folio->addItem(top);
+		}
+
+			// As the panel does; false when it is refused or changes nothing
+		bool resize(Element *element, qreal width, qreal height, QString *refusal = nullptr)
+		{
+			QUndoCommand *undo = StretchElementCommand::toSize(element, QSizeF(width, height), refusal);
+			if (undo) folio->undoStack().push(undo);
+			return undo;
+		}
+
+		QString xml() const { return folio->toXml().toString(1); }
+	};
+
+		// Every terminal of a placed symbol where its definition has it, every
+		// pipe from terminal to terminal
+	static void isSound(const Element *element, const QDomDocument &expected)
+	{
+		for (Terminal *t : element->terminals()) {
+			QCOMPARE(element->mapFromScene(t->dockConductor()).toPoint(), place(expected, t->name()).toPoint());
+			for (Conductor *pipe : t->conductors()) {
+				const QList<QPointF> points = pipe->scenePoints();
+				QVERIFY(QLineF(points.first(), pipe->terminal1->dockConductor()).length() < 0.1);
+				QVERIFY(QLineF(points.last(), pipe->terminal2->dockConductor()).length() < 0.1);
+			}
+		}
+		const QDomElement root = expected.documentElement();
+		QCOMPARE(element->size(), QSize(root.attribute(QStringLiteral("width")).toInt(),
+										root.attribute(QStringLiteral("height")).toInt()));
+		QCOMPARE(element->hotspot(), QPoint(root.attribute(QStringLiteral("hotspot_x")).toInt(),
+											root.attribute(QStringLiteral("hotspot_y")).toInt()));
+	}
+
+		// Around a point: a text is where its middle is
+	static QPointF middle(const DynamicElementTextItem *text)
+	{
+		return text->mapToParent(text->boundingRect().center());
 	}
 
 	private slots:
@@ -480,6 +577,360 @@ class tst_elementstretch : public QObject
 				QVERIFY((QLineF(from, a).length() < 0.1 && QLineF(to, b).length() < 0.1)
 						|| (QLineF(from, b).length() < 0.1 && QLineF(to, a).length() < 0.1));
 			}
+		}
+
+			// What a copy says of its symbol, and the heads told with the size
+		void theBlockOfACopyAndTheHeads()
+		{
+			ElementStretch stretch;
+			stretch.fromXml(document(definition(QString(), QStringLiteral(
+				"<stretch origin=\"import/tanks/tank.elmt\"><x from=\"-60\" to=\"60\"/>"
+				"<y from=\"-85\" to=\"85\" beyond=\"30\"/></stretch>"), QString())).documentElement());
+			QCOMPARE(stretch.origin, QStringLiteral("import/tanks/tank.elmt"));
+			QCOMPARE(stretch.size(), QSizeF(120, 170));
+			QCOMPARE(stretch.shownSize(), QSizeF(120, 200));
+			QCOMPARE(stretch.sizeFor(QSizeF(140, 250)), QSizeF(140, 220));
+
+			QDomDocument out;
+			QDomElement root = out.createElement(QStringLiteral("definition"));
+			out.appendChild(root);
+			root.appendChild(stretch.toXml(out));
+			ElementStretch again;
+			again.fromXml(root);
+			QVERIFY(again == stretch);
+			again.origin.clear();
+			QVERIFY(again != stretch);
+		}
+
+		void aTankIsGivenASize_data()
+		{
+			QTest::addColumn<int>("rotation");
+			QTest::addColumn<bool>("mirror");
+			QTest::newRow("upright") << 0 << false;
+			QTest::newRow("lying") << 90 << false;
+			QTest::newRow("mirrored") << 0 << true;
+			QTest::newRow("lying and mirrored") << 270 << true;
+		}
+
+			// The symbol, its pipes and its copy in the project; undone, the
+			// folio is as it was, a pipe shaped by hand and texts moved by
+			// hand as well; done again, as it was done
+		void aTankIsGivenASize()
+		{
+			QFETCH(int, rotation);
+			QFETCH(bool, mirror);
+			Plant plant(tank(), rotation, mirror);
+			plant.join();
+			QVERIFY(plant.side->segmentsList().size() > 2);
+			bool shaped = false;
+			for (int i = 1 ; i + 1 < plant.side->segmentsList().size() && !shaped ; ++i) {
+				const QList<QPointF> before = plant.side->scenePoints();
+				plant.side->moveSegment(i, 30, 30);
+				shaped = plant.side->scenePoints() != before;
+			}
+			QVERIFY(shaped);
+			ConductorTextItem *designation = plant.top->textItem();
+			designation->setPos(designation->pos() + QPointF(7, -9));
+			designation->forceMovedByUser(true);
+			DynamicElementTextItem *tag = plant.first->dynamicTextItems().first();
+			tag->setPos(tag->pos() + QPointF(15, -40));
+
+			const QPointF at = plant.first->pos(), tag_at = tag->pos(), designation_at = designation->pos();
+			const QList<QPointF> route = plant.side->scenePoints(), other = plant.top->scenePoints();
+			const QString before = plant.xml();
+			QVERIFY(plant.resize(plant.first, 240, 250));
+			const QDomDocument larger = stretched(tank(), 240, 250);
+			isSound(plant.first, larger);
+			if (QTest::currentTestFailed()) return;
+			QCOMPARE(plant.first->pos(), at);
+			QCOMPARE(plant.first->location().collectionPath(false), QStringLiteral("import/tanks/240x250/tank.elmt"));
+			QCOMPARE(plant.first->location().uuid(), ElementStretch::uuidAt(plant.tank_location.uuid(), QSizeF(240, 250)));
+			QCOMPARE(plant.first->elementData().m_stretch.origin, QStringLiteral("import/tanks/tank.elmt"));
+			QCOMPARE(plant.second->location(), plant.tank_location);
+			const QString after = plant.xml();
+			QVERIFY(after != before);
+
+			plant.folio->undoStack().undo();
+			isSound(plant.first, document(tank()));
+			if (QTest::currentTestFailed()) return;
+			QCOMPARE(tag->pos(), tag_at);
+			QCOMPARE(designation->pos(), designation_at);
+			QCOMPARE(plant.side->scenePoints(), route);
+			QCOMPARE(plant.top->scenePoints(), other);
+			QCOMPARE(plant.xml(), before);
+			plant.folio->undoStack().redo();
+			QCOMPARE(plant.xml(), after);
+		}
+
+			// Always worked out from the symbol: the way to a size does not
+			// count, and the size of the symbol is the symbol
+		void aSizeDoesNotDependOnTheOneBefore()
+		{
+			Plant plant;
+			for (const QSizeF &size : {QSizeF(80, 50), QSizeF(300, 400), QSizeF(100, 90)}) {
+				QVERIFY(plant.resize(plant.first, size.width(), size.height()));
+				isSound(plant.first, stretched(tank(), size.width(), size.height()));
+				if (QTest::currentTestFailed()) return;
+			}
+				//The same size, by another way: the same copy
+			const int count = plant.project.embeddedElementCollection()->elementsLocation().size();
+			QVERIFY(plant.resize(plant.second, 100, 90));
+			QCOMPARE(plant.second->location(), plant.first->location());
+			QCOMPARE(plant.project.embeddedElementCollection()->elementsLocation().size(), count);
+			QVERIFY(plant.resize(plant.first, 160, 150));
+			QCOMPARE(plant.first->location(), plant.tank_location);
+			isSound(plant.first, document(tank()));
+		}
+
+			// An untouched text goes where the symbol has it; one of another
+			// size, as the project may ask, keeps its place in the body
+		void theTextsFollow()
+		{
+			Plant plant;
+			DynamicElementTextItem *tag = plant.first->dynamicTextItems().first();
+			DynamicElementTextItem *large = plant.second->dynamicTextItems().first();
+			QFont font = large->font();
+			font.setPointSizeF(14);
+			large->setFont(font);
+			const QPointF from = middle(large);
+			QVERIFY(plant.resize(plant.first, 160, 300));
+			QVERIFY(plant.resize(plant.second, 160, 300));
+			const QDomElement text = parts(stretched(tank(), 160, 300), QStringLiteral("dynamic_text")).first();
+			QCOMPARE(tag->pos(), QPointF(real(text, "x"), real(text, "y")));
+				//From 70 down to the bottom: twice as far
+			QVERIFY(qAbs(middle(large).x() - from.x()) < 0.01);
+			QVERIFY(qAbs(middle(large).y() - (70 - 2 * (70 - from.y()))) < 0.01);
+			QCOMPARE(large->font().pointSizeF(), 14.0);
+		}
+
+			// Refused with the reason, nothing changed, nothing to undo
+		void nozzlesWhichWouldMeetAreRefused()
+		{
+			Plant plant;
+			const QString before = plant.xml();
+			const int steps = plant.folio->undoStack().count();
+			QString refusal;
+			QVERIFY(!plant.resize(plant.first, 40, 150, &refusal));
+			QVERIFY2(refusal.contains(QStringLiteral("nozzles N7 and N8")), qPrintable(refusal));
+			QCOMPARE(plant.xml(), before);
+			QCOMPARE(plant.folio->undoStack().count(), steps);
+				//The size it has is no change, and no refusal
+			QVERIFY(!plant.resize(plant.first, 163, 148, &refusal));
+			QVERIFY(refusal.isEmpty());
+			plant.project.setReadOnly(true);
+			QVERIFY(!plant.resize(plant.first, 240, 250));
+		}
+
+			// An outline without terminals stretches too, and only so: not
+			// drawn bigger as a whole on top of it
+		void aSymbolWithoutTerminals()
+		{
+			const QString outline = definition(
+				QStringLiteral("width=\"100\" height=\"60\" hotspot_x=\"50\" hotspot_y=\"50\""),
+				QStringLiteral("<stretch><x from=\"-40\" to=\"40\"/><y from=\"-40\" to=\"0\"/></stretch>"),
+				QStringLiteral("<rect x=\"-40\" y=\"-40\" width=\"80\" height=\"40\" rx=\"0\" ry=\"0\" "
+							   "style=\"line-style:normal;line-weight:normal;filling:none;color:black\" antialias=\"true\"/>"));
+			Plant plant(outline);
+			QVERIFY(!plant.first->canBeScaled());
+			QVERIFY(plant.resize(plant.first, 200, 120));
+			QCOMPARE(plant.first->size(), QSize(220, 140));
+			QVERIFY(plant.first->boundingRect().contains(QRectF(-100, -120, 200, 120)));
+			plant.folio->undoStack().undo();
+			QCOMPARE(plant.first->size(), QSize(100, 60));
+		}
+
+			// Saved and opened again: the size, the pipes, and a size more
+		void theSizeIsKeptByTheFile()
+		{
+			QTemporaryDir dir;
+			for (const QString &suffix : {QStringLiteral(".qet"), QStringLiteral(".qetz"), QStringLiteral(".qetdb")}) {
+				Plant plant;
+				plant.join();
+				QVERIFY(plant.resize(plant.first, 240, 250));
+				const QUuid uuid = plant.first->uuid();
+				const QList<QPointF> route = plant.side->scenePoints();
+				const QString path = dir.filePath(QStringLiteral("plant") + suffix);
+				plant.project.setFilePath(path);
+				QVERIFY(plant.project.write().isOk());
+
+				QETProject opened(path);
+				QCOMPARE(opened.state(), QETProject::Ok);
+				Diagram *folio = opened.folios().last();
+				folio->ensureLoaded();
+				Element *found = nullptr;
+				for (Element *element : folio->elements())
+					if (element->uuid() == uuid) found = element;
+				QVERIFY2(found, qPrintable(suffix));
+				isSound(found, stretched(tank(), 240, 250));
+				if (QTest::currentTestFailed()) return;
+				QCOMPARE(Plant::named(found, "N4")->conductors().size(), 1);
+				QCOMPARE(Plant::named(found, "N4")->conductors().first()->scenePoints(), route);
+				QUndoCommand *undo = StretchElementCommand::toSize(found, QSizeF(160, 150));
+				QVERIFY(undo);
+				folio->undoStack().push(undo);
+				QCOMPARE(found->location().collectionPath(false), QStringLiteral("import/tanks/tank.elmt"));
+			}
+		}
+
+			// The project cleaned under the undo stack: the symbols come back
+		void aCleanedProjectTakesTheSymbolsBack()
+		{
+			Plant plant;
+			QVERIFY(plant.resize(plant.first, 240, 250));
+			QVERIFY(plant.resize(plant.second, 240, 250));
+			auto *collection = plant.project.embeddedElementCollection();
+			collection->cleanUnusedElement();
+			QVERIFY(!plant.tank_location.exist());
+				//Without the symbol it was made from, a copy keeps its size
+			QString refusal;
+			QVERIFY(StretchElementCommand::origin(plant.first).isNull());
+			QVERIFY(!plant.resize(plant.first, 300, 300, &refusal));
+			QCOMPARE(refusal, StretchElementCommand::noOriginText());
+
+			plant.folio->undoStack().undo();
+			QVERIFY(plant.tank_location.exist());
+			isSound(plant.second, document(tank()));
+			if (QTest::currentTestFailed()) return;
+			plant.folio->undoStack().undo();
+			collection->cleanUnusedElement();
+			collection->cleanUnusedDirectory();
+			plant.folio->undoStack().redo();
+			isSound(plant.first, stretched(tank(), 240, 250));
+		}
+
+			// Taken from the library when it is there as it was
+		void theSymbolIsFoundInTheLibrary()
+		{
+			Plant plant;
+			QVERIFY(plant.resize(plant.first, 240, 250));
+			QVERIFY(plant.resize(plant.second, 240, 250));
+			plant.project.embeddedElementCollection()->cleanUnusedElement();
+
+			QDir library(QETApp::customElementsDir());
+			QVERIFY(library.mkpath(QStringLiteral("tanks")));
+			QFile file(library.filePath(QStringLiteral("tanks/tank.elmt")));
+			const auto write = [&file](const QString &xml) {
+				return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(xml.toUtf8()) > 0
+						&& (file.close(), true);
+			};
+				//Another symbol since: not this one
+			QVERIFY(write(tank().replace(QStringLiteral("5a000000"), QStringLiteral("5b000000"))));
+			QVERIFY(StretchElementCommand::origin(plant.first).isNull());
+			QVERIFY(write(tank()));
+			QVERIFY(plant.resize(plant.first, 300, 300));
+			isSound(plant.first, stretched(tank(), 300, 300));
+			if (QTest::currentTestFailed()) return;
+			QVERIFY(plant.resize(plant.first, 160, 150));
+			QCOMPARE(plant.first->location(), plant.tank_location);
+			QVERIFY(file.remove());
+		}
+
+			// Another symbol where the copy would go: a folder beside it
+		void theFolderOfACopyIsTaken()
+		{
+			Plant plant;
+			auto *collection = plant.project.embeddedElementCollection();
+			NamesList names;
+			names.addName(QStringLiteral("en"), QStringLiteral("240x250"));
+			collection->createDir(QStringLiteral("import/tanks"), QStringLiteral("240x250"), names);
+			collection->addElementDefinition(QStringLiteral("import/tanks/240x250"), QStringLiteral("tank"),
+											 document(vessel()).documentElement());
+			QVERIFY(plant.resize(plant.first, 240, 250));
+			QCOMPARE(plant.first->location().collectionPath(false), QStringLiteral("import/tanks/240x250-2/tank.elmt"));
+			isSound(plant.first, stretched(tank(), 240, 250));
+		}
+
+			// The boxes of the properties: mm of paper, rounded, one undo step
+			// for several clicks, the same boxes afterwards
+		void theBoxesOfTheProperties()
+		{
+			Plant plant(tank(QStringLiteral("<stretch><x from=\"-80\" to=\"80\"/>"
+											"<y from=\"-80\" to=\"70\" beyond=\"30\"/></stretch>")));
+			plant.project.setScale(QETProject::Scale::Mm);
+			plant.project.setModuleMm(2);
+			QVERIFY(ElementOptionsWidget::hasOptions(plant.first));
+			ElementOptionsWidget tab(plant.first);
+			QDoubleSpinBox *width = tab.widthBox(), *height = tab.heightBox();
+			QVERIFY(width && height && width->isEnabled() && height->isEnabled());
+			QCOMPARE(width->value(), 32.0);
+			QCOMPARE(height->value(), 36.0);
+			QCOMPARE(width->singleStep(), 4.0);
+			QCOMPARE(height->singleStep(), 2.0);
+			QCOMPARE(width->text(), QStringLiteral("32 mm"));
+			QVERIFY(width->toolTip().contains(QStringLiteral("4 mm")));
+			const int steps = plant.folio->undoStack().index();
+
+				//Typed, between two sizes
+			width->setValue(49);
+			emit width->editingFinished();
+			QCOMPARE(plant.first->elementData().m_stretch.size(), QSizeF(240, 150));
+			QCOMPARE(tab.widthBox(), width);
+			QCOMPARE(width->value(), 48.0);
+			QCOMPARE(tab.typeList()->count(), 1);
+			QCOMPARE(tab.types().first(), plant.first->location());
+				//The bottom stays, the heads are counted
+			height->setValue(50);
+			emit height->editingFinished();
+			QCOMPARE(plant.first->elementData().m_stretch.size(), QSizeF(240, 220));
+			QCOMPARE(plant.folio->undoStack().index(), steps + 2);
+
+				//Three clicks on the arrow: one step, once they stop
+			for (int i = 0 ; i < 3 ; ++i) height->stepUp();
+			QCOMPARE(plant.folio->undoStack().index(), steps + 2);
+			QTRY_COMPARE(plant.folio->undoStack().index(), steps + 3);
+			QCOMPARE(plant.first->elementData().m_stretch.size(), QSizeF(240, 250));
+
+			plant.folio->undoStack().undo();
+			QCOMPARE(height->value(), 50.0);
+			plant.folio->undoStack().undo();
+			plant.folio->undoStack().undo();
+			QCOMPARE(width->value(), 32.0);
+			QCOMPARE(height->value(), 36.0);
+
+				//Refused: the box shows the size kept, a bubble says why
+			width->setValue(8);
+			emit width->editingFinished();
+			QCOMPARE(plant.folio->undoStack().index(), steps);
+			QCOMPARE(width->value(), 32.0);
+			QTRY_VERIFY(QToolTip::text().contains(QStringLiteral("N7")));
+
+				//A size still waiting goes to the symbol it was typed for
+			width->setValue(40);
+			tab.setElement(plant.second);
+			QCOMPARE(plant.first->elementData().m_stretch.size(), QSizeF(200, 150));
+			QCOMPARE(tab.widthBox()->value(), 32.0);
+
+			plant.project.setReadOnly(true);
+			tab.updateUi();
+			QVERIFY(!tab.widthBox()->isEnabled());
+		}
+
+			// "Change type": the lines are those of the new symbol
+		void anotherTypeHasItsOwnLines()
+		{
+			const auto pid = [](QString symbol) {
+				return symbol.replace(QStringLiteral("link_type=\"simple\""),
+									  QStringLiteral("link_type=\"simple\" pid_family=\"equipment\""));
+			};
+			Plant plant(pid(tank()));
+			plant.project.embeddedElementCollection()->addElementDefinition(
+				QStringLiteral("import/tanks"), QStringLiteral("fixed"), document(pid(tank(QString()))).documentElement());
+			const ElementsLocation fixed(QStringLiteral("import/tanks/fixed.elmt"), &plant.project);
+			QVERIFY(plant.first->changeLocation(fixed));
+			QVERIFY(plant.first->elementData().m_stretch.isEmpty());
+			QVERIFY(!plant.resize(plant.first, 240, 250));
+			QVERIFY(plant.first->changeLocation(plant.tank_location));
+			QVERIFY(plant.resize(plant.first, 240, 250));
+		}
+
+		void noBoxForAnotherSymbol()
+		{
+			Plant plant(tank(QString()));
+			ElementOptionsWidget tab(plant.first);
+			QVERIFY(!tab.widthBox() && !tab.heightBox());
+			Plant high(tank(QStringLiteral("<stretch><y from=\"-80\" to=\"70\"/></stretch>")));
+			ElementOptionsWidget other(high.first);
+			QVERIFY(!other.widthBox() && other.heightBox());
 		}
 };
 

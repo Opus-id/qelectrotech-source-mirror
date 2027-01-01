@@ -399,13 +399,15 @@ namespace
 		if (!QET::attributeIsAReal(xml, QStringLiteral("min"), &min)) min = least;
 			//The size of the definition is always allowed
 		direction.min = qMin(qMax(min, least), direction.length());
+		qreal beyond = 0;
+		if (QET::attributeIsAReal(xml, QStringLiteral("beyond"), &beyond)) direction.beyond = qMax(beyond, qreal(0));
 		return direction;
 	}
 }
 
 bool ElementStretch::Direction::operator==(const Direction &other) const
 {
-	return from == other.from && to == other.to && min == other.min;
+	return from == other.from && to == other.to && min == other.min && beyond == other.beyond;
 }
 
 /**
@@ -417,6 +419,7 @@ void ElementStretch::fromXml(const QDomElement &definition)
 	const QDomElement block = definition.firstChildElement(stretch_tag);
 	horizontal = readDirection(block.firstChildElement(QStringLiteral("x")));
 	vertical = readDirection(block.firstChildElement(QStringLiteral("y")));
+	origin = block.attribute(QStringLiteral("origin"));
 }
 
 /**
@@ -427,6 +430,7 @@ void ElementStretch::fromXml(const QDomElement &definition)
 QDomElement ElementStretch::toXml(QDomDocument &document) const
 {
 	QDomElement block = document.createElement(stretch_tag);
+	if (!origin.isEmpty()) block.setAttribute(QStringLiteral("origin"), origin);
 	const auto append = [&document, &block](const QString &tag, const Direction &direction) {
 		if (!direction.isValid()) return;
 		QDomElement xml = document.createElement(tag);
@@ -435,6 +439,7 @@ QDomElement ElementStretch::toXml(QDomDocument &document) const
 		if (direction.min > qMin(least, direction.length())) {
 			xml.setAttribute(QStringLiteral("min"), number(direction.min));
 		}
+		if (direction.beyond > 0) xml.setAttribute(QStringLiteral("beyond"), number(direction.beyond));
 		block.appendChild(xml);
 	};
 	append(QStringLiteral("x"), horizontal);
@@ -446,6 +451,29 @@ QSizeF ElementStretch::size() const
 {
 	return QSizeF(horizontal.isValid() ? horizontal.length() : 0,
 				  vertical.isValid() ? vertical.length() : 0);
+}
+
+QSizeF ElementStretch::shownSize() const
+{
+	return size() + QSizeF(horizontal.isValid() ? horizontal.beyond : 0,
+						   vertical.isValid() ? vertical.beyond : 0);
+}
+
+QSizeF ElementStretch::sizeFor(const QSizeF &shown) const
+{
+	return shown - (shownSize() - size());
+}
+
+QUuid ElementStretch::uuidAt(const QUuid &uuid, const QSizeF &size)
+{
+	return QUuid::createUuidV5(uuid, QStringLiteral("stretch %1x%2")
+									 .arg(number(size.width()), number(size.height())));
+}
+
+QPointF ElementStretch::mapped(const QPointF &point, const ElementStretch &to) const
+{
+	return QPointF(Axis{horizontal, to.horizontal}.map(point.x()),
+				   Axis{vertical, to.vertical}.map(point.y()));
 }
 
 /**
@@ -599,9 +627,8 @@ QDomDocument ElementStretch::stretched(const QDomElement &definition, const QSiz
 
 	QDomElement uuid = root.firstChildElement(QStringLiteral("uuid"));
 	if (!uuid.isNull()) {
-		uuid.setAttribute(QStringLiteral("uuid"), QUuid::createUuidV5(
-			QUuid(uuid.attribute(QStringLiteral("uuid"))),
-			QStringLiteral("stretch %1x%2").arg(number(size.width()), number(size.height()))).toString());
+		uuid.setAttribute(QStringLiteral("uuid"),
+						  uuidAt(QUuid(uuid.attribute(QStringLiteral("uuid"))), size).toString());
 	}
 	return document;
 }
@@ -635,5 +662,5 @@ QStringList ElementStretch::meetingTerminals(const QDomElement &before, const QD
 
 bool ElementStretch::operator==(const ElementStretch &other) const
 {
-	return horizontal == other.horizontal && vertical == other.vertical;
+	return horizontal == other.horizontal && vertical == other.vertical && origin == other.origin;
 }

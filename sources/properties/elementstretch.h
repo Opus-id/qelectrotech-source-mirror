@@ -22,8 +22,10 @@
 
 #include <QDomDocument>
 #include <QDomElement>
+#include <QPointF>
 #include <QSizeF>
 #include <QStringList>
+#include <QUuid>
 
 /**
 	@brief The ElementStretch class
@@ -40,6 +42,13 @@
 	<x> holds two vertical lines, left and right, <y> two horizontal ones, top
 	and bottom; a direction left out does not stretch. min is the least
 	distance between the two lines, two grid steps when it is not written.
+	beyond is the length of the body past its lines, such as the two heads of
+	a vessel: the size told to the user counts it (shownSize()).
+
+	The copy a project holds of a symbol at another size has the same block,
+	with its lines where they are now, and an attribute "origin": the path of
+	that symbol in the collection of the project. Another size is always
+	worked out from it, never from the copy (StretchElementCommand).
 
 	stretched() works out the definition at another size:
 	- the axis of the symbol and its bottom line stay in place, so the width
@@ -70,6 +79,8 @@ class ElementStretch
 			qreal to = 0;
 				/// The least distance between the lines
 			qreal min = 0;
+				/// The length of the body past the lines, both sides together
+			qreal beyond = 0;
 
 			bool isValid() const { return to > from; }
 			qreal length() const { return to - from; }
@@ -80,6 +91,9 @@ class ElementStretch
 		Direction horizontal;
 			/// Top and bottom lines; not valid: the height does not change
 		Direction vertical;
+			/// In the copy of a symbol at another size: the path of that
+			/// symbol in the collection of the project
+		QString origin;
 
 			/// Whether the symbol has one size only
 		bool isEmpty() const { return !horizontal.isValid() && !vertical.isValid(); }
@@ -93,6 +107,12 @@ class ElementStretch
 			/// The distance between the lines of each direction, 0 for one
 			/// that does not stretch
 		QSizeF size() const;
+			/// The size of the body, what is past the lines counted: the one
+			/// told to the user
+		QSizeF shownSize() const;
+			/// The distance between the lines which gives the body the size
+			/// @p shown
+		QSizeF sizeFor(const QSizeF &shown) const;
 			/// The size nearest to @p wanted the symbol may take: a whole
 			/// number of steps away from its own, not under the minimum
 		QSizeF allowed(const QSizeF &wanted) const;
@@ -102,6 +122,11 @@ class ElementStretch
 			/// old one and the size: the same size gives the same symbol.
 			/// A plain copy when the size does not change.
 		static QDomDocument stretched(const QDomElement &definition, const QSizeF &wanted);
+			/// The uuid stretched() gives the symbol @p uuid at the size @p size
+		static QUuid uuidAt(const QUuid &uuid, const QSizeF &size);
+			/// Where the point @p point of the drawing goes when its lines
+			/// become those of @p to
+		QPointF mapped(const QPointF &point, const ElementStretch &to) const;
 			/// The names of two terminals which came to the same place from
 			/// two different ones between @p before and @p after, or an empty
 			/// list. A terminal the options @p resolved hide does not count.

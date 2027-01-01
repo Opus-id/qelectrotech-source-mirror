@@ -10356,7 +10356,68 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
     </message>
 </context>
 <context>
+    <name>StretchElementCommand</name>
+    <message>
+        <location filename="../sources/undocommand/stretchelementcommand.cpp"/>
+        <source>The size of this symbol cannot change: the symbol it was made from is neither in the project nor in the library any more.</source>
+        <translation>La taille de ce symbole ne peut pas changer : le symbole dont il vient n&apos;est plus ni dans le projet, ni dans la bibliothèque.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/stretchelementcommand.cpp"/>
+        <source>The size of this symbol cannot change: its terminals are not those of the symbol it was made from.</source>
+        <translation>La taille de ce symbole ne peut pas changer : ses bornes ne sont pas celles du symbole dont il vient.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/stretchelementcommand.cpp"/>
+        <source>Not at this size: the nozzles %1 and %2 would be in the same place.</source>
+        <translation>Pas à cette taille : les piquages %1 et %2 tomberaient au même endroit.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/stretchelementcommand.cpp"/>
+        <source>Not at this size: the terminals %1 and %2 would be in the same place.</source>
+        <translation>Pas à cette taille : les bornes %1 et %2 tomberaient au même endroit.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/stretchelementcommand.cpp"/>
+        <source>Change the size of a symbol</source>
+        <comment>undo caption</comment>
+        <translation>Changer la taille d&apos;un symbole</translation>
+    </message>
+</context>
+<context>
     <name>ElementOptionsWidget</name>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>Width:</source>
+        <comment>width of a symbol on the sheet</comment>
+        <translation>Largeur :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>Height:</source>
+        <comment>height of a symbol on the sheet</comment>
+        <translation>Hauteur :</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source> mm</source>
+        <translation> mm</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>By steps of %1 mm, so that what is connected stays on the grid.</source>
+        <translation>Par pas de %1 mm, pour que ce qui est raccordé reste sur la grille.</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>The width of the symbol on the sheet, before it is turned; not that of the real object. The axis of the symbol stays in place, what is connected follows.</source>
+        <translation>La largeur du symbole sur la feuille, avant rotation ; pas celle de l&apos;ouvrage réel. L&apos;axe du symbole reste en place, ce qui est raccordé suit.</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>The height of the symbol on the sheet, before it is turned; not that of the real object. The bottom of the symbol stays in place, what is connected follows.</source>
+        <translation>La hauteur du symbole sur la feuille, avant rotation ; pas celle de l&apos;ouvrage réel. Le bas du symbole reste en place, ce qui est raccordé suit.</translation>
+    </message>
     <message>
         <location filename="../sources/ui/elementoptionswidget.cpp" line="100"/>
         <source>Status of works:</source>

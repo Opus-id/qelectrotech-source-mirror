@@ -1500,6 +1500,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/undocommand/rotateselectioncommand.h
   ${QET_DIR}/sources/undocommand/scalegroupcommand.cpp
   ${QET_DIR}/sources/undocommand/scalegroupcommand.h
+  ${QET_DIR}/sources/undocommand/stretchelementcommand.cpp
+  ${QET_DIR}/sources/undocommand/stretchelementcommand.h
   ${QET_DIR}/sources/undocommand/symboltopicturecommand.cpp
   ${QET_DIR}/sources/undocommand/symboltopicturecommand.h
   ${QET_DIR}/sources/undocommand/promoteshapecommand.cpp

@@ -27,18 +27,21 @@
 #include <QSize>
 
 class QComboBox;
+class QDoubleSpinBox;
 class QFormLayout;
 class QIcon;
 class QPalette;
+class QTimer;
 class QUndoCommand;
 
 /**
 	@brief The ElementOptionsWidget class
 	The "Type and options" section of the P&ID tab of the properties of a
 	placed element: first the list of the types its symbol can be swapped
-	for ("Change type"), then the options of its symbol (ElementOptions),
-	one list per option, such as the motor of a pump, then its status of
-	works. A choice is applied at once, with undo, in the dialog of the
+	for ("Change type"), then the width and the height of a symbol which
+	stretches (ElementStretch), then the options of its symbol
+	(ElementOptions), one list per option, such as the motor of a pump, then
+	its status of works. A choice is applied at once, with undo, in the dialog of the
 	element as in the dock (the drawing follows it); a type picked as well,
 	as by the context menu.
 */
@@ -95,6 +98,10 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 			/// The list of the types: the symbol of the element and those
 			/// it can be swapped for, by name
 		QComboBox *typeList() const { return m_type; }
+			/// The width and the height of a symbol which stretches, in mm of
+			/// paper; nullptr for a direction which does not
+		QDoubleSpinBox *widthBox() const { return m_width; }
+		QDoubleSpinBox *heightBox() const { return m_height; }
 			/// The symbol of each line of typeList()
 		QList<ElementsLocation> types() const { return m_types; }
 
@@ -104,12 +111,21 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 	private:
 		void buildLists();
 		void buildTypeList();
+		void fillTypeList();
 		void typePicked(int index);
+		void buildSizeBoxes();
+		void updateSizeBoxes();
+		void applySize();
+		void symbolSizeChanged();
 
 		QFormLayout *m_layout = nullptr;
 			/// The type of the element, then the options
 		QComboBox *m_type = nullptr;
 		QList<ElementsLocation> m_types;
+		QDoubleSpinBox *m_width = nullptr;
+		QDoubleSpinBox *m_height = nullptr;
+			/// Several clicks on an arrow of a box are one change
+		QTimer *m_size_timer = nullptr;
 			/// One list per option, with the name of its option
 		QList<QPair<QString, QComboBox *>> m_lists;
 			/// The status of works, for a symbol of a family of objects
