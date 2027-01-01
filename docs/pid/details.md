@@ -1146,6 +1146,7 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, `<definition>` | `prefix` | identifier of the tag (`PC`) | that of the collection folder | the symbol gives one; for a P&ID symbol, the project may give another (`<symbol_identifier>`) |
 | `.elmt`, `<definition>` | `<options>` block | options, each with named values and a default | no option | the symbol declares options |
 | `.elmt`, `<options>`, a `<value>` | `<descriptions><description lang/></descriptions>` | what the value means, one sentence by language, beside its `<names>` | none: no tool tip | the library says what the value means (tool tip of the *Type and options* list and of the *Options* submenu) |
+| `.elmt`, `<definition>` | `<stretch>` block | `<x from to min/>` (left and right lines), `<y from to min/>` (top and bottom lines), in units of the symbol; `min` = the least distance between the two lines | a direction left out does not stretch; `min` = two grid steps | the symbol may be given another width or height; worked out by `ElementStretch`, no command uses it yet |
 | `.elmt`, a part | `show_if` | `option=value,value`, conditions separated by `;` | always drawn | the part belongs to some values |
 | `.elmt`, `<options>`, an `<option>` | `show_if` | as for a part, on the other options | always offered | the option is offered only with some values of the others (a handwheel with an automatic actuator) |
 | `.elmt`, a part | `line-cap`, `line-join` in `style` | `round`, `flat` / `miter`, `round`, `bevel` | square ends, default corners | not the default |
