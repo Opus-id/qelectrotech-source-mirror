@@ -57,6 +57,7 @@ bool ElementData::fromXml(const QDomElement &xml_element)
 						   QStringLiteral("elementInformation"));
 	m_names_list.fromXml(xml_element);
 	m_options.fromXml(xml_element);
+	m_stretch.fromXml(xml_element);
 	m_pid_family = xml_element.attribute(QStringLiteral("pid_family"));
 	m_pid_class = xml_element.attribute(QStringLiteral("pid_class")).trimmed();
 	m_pid_inline = xml_element.attribute(QStringLiteral("pid_inline")) == QLatin1String("true");
@@ -915,7 +916,8 @@ bool ElementData::operator==(const ElementData &data) const
 		return false;
 	}
 
-	if (data.m_options != m_options || data.m_pid_family != m_pid_family
+	if (data.m_options != m_options || data.m_stretch != m_stretch
+		|| data.m_pid_family != m_pid_family
 		|| data.m_pid_class != m_pid_class || data.m_prefix != m_prefix) {
 		return false;
 	}

@@ -1339,6 +1339,10 @@ qet_add_app_test(tst_selectionpanelheight tst_selectionpanelheight.cpp)
 # is saved with the project and the element editor keeps both.
 qet_add_app_test(tst_elementoptions tst_elementoptions.cpp)
 
+# A symbol given another width and height (<stretch>): the place of each point,
+# terminals on the grid, dished heads, texts; a symbol without it unchanged.
+qet_add_app_test(tst_elementstretch tst_elementstretch.cpp)
+
 # The options a P&ID symbol placed new takes from its project, by family and
 # option (the oval bubbles of a plant): kept written in the symbol, saved with
 # the project and in its presentation file, set from a symbol or a table.

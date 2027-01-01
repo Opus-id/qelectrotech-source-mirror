@@ -1,0 +1,487 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#include "qetapptest.h"
+
+#include "ElementsCollection/xmlelementcollection.h"
+#include "diagram.h"
+#include "editor/elementscene.h"
+#include "factory/elementfactory.h"
+#include "properties/elementstretch.h"
+#include "qetgraphicsitem/conductor.h"
+#include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/terminal.h"
+#include "qetproject.h"
+
+#include <QDomDocument>
+#include <QtMath>
+
+#include <cmath>
+
+/**
+	A symbol given another width and height (ElementStretch): the <stretch>
+	block read and written, then the place of every point of the drawing at
+	several sizes. The symbols are made for the test: a closed tank, and a
+	vessel with dished heads and a manhole.
+*/
+class tst_elementstretch : public QObject
+{
+	Q_OBJECT
+
+	static QString line(qreal x1, qreal y1, qreal x2, qreal y2, const QString &own = QString())
+	{
+		return QStringLiteral("<line x1=\"%1\" y1=\"%2\" x2=\"%3\" y2=\"%4\" end1=\"none\" end2=\"none\" "
+							  "length1=\"1.5\" length2=\"1.5\" style=\"line-style:normal;line-weight:normal;"
+							  "filling:none;color:black\" antialias=\"true\" %5/>")
+				.arg(x1).arg(y1).arg(x2).arg(y2).arg(own);
+	}
+
+	static QString terminal(int n, int x, int y, const QString &side, const QString &own = QString())
+	{
+		return QStringLiteral("<terminal uuid=\"{00000000-0000-4000-8000-0000000000%1}\" name=\"N%2\" x=\"%3\" "
+							  "y=\"%4\" orientation=\"%5\" type=\"Generic\" medium=\"pipe\" %6/>")
+				.arg(n, 2, 10, QLatin1Char('0')).arg(n).arg(x).arg(y).arg(side, own);
+	}
+
+	static QString definition(const QString &frame, const QString &blocks, const QString &parts)
+	{
+		return QStringLiteral("<definition version=\"0.100.0\" type=\"element\" link_type=\"simple\" %1>"
+							  "<uuid uuid=\"{5a000000-0000-4000-8000-000000000001}\"/>"
+							  "<names><name lang=\"en\">Tank</name></names>%2"
+							  "<description>%3</description></definition>").arg(frame, blocks, parts);
+	}
+
+	static QString tankStretch()
+	{
+		return QStringLiteral("<stretch><x from=\"-80\" to=\"80\"/><y from=\"-80\" to=\"70\"/></stretch>");
+	}
+
+		// A closed tank, 160 x 150, its tag in the middle of its width
+	static QString tank(const QString &stretch = tankStretch(), const QString &more = QString(),
+						const QString &n7 = QString())
+	{
+		return definition(
+			QStringLiteral("width=\"180\" height=\"170\" hotspot_x=\"90\" hotspot_y=\"90\""), stretch,
+			QStringLiteral("<polygon x1=\"-80\" y1=\"-80\" x2=\"80\" y2=\"-80\" x3=\"80\" y3=\"70\" x4=\"-80\" "
+						   "y4=\"70\" closed=\"true\" style=\"line-style:normal;line-weight:normal;filling:none;"
+						   "color:black\" antialias=\"true\"/>")
+			+ terminal(1, -80, -60, QStringLiteral("w")) + terminal(2, -80, 60, QStringLiteral("w"))
+			+ terminal(3, 80, -60, QStringLiteral("e")) + terminal(4, 80, 0, QStringLiteral("e"))
+			+ terminal(5, 80, 60, QStringLiteral("e")) + terminal(6, -70, -80, QStringLiteral("n"))
+			+ terminal(7, 20, -80, QStringLiteral("n"), n7) + terminal(8, 70, -80, QStringLiteral("n"))
+			+ QStringLiteral("<dynamic_text x=\"-4\" y=\"37.5\" z=\"100\" text_width=\"-1\" Halignment=\"AlignHCenter\" "
+							 "Valignment=\"AlignTop\" rotation=\"0\" text_from=\"ElementInfo\" "
+							 "uuid=\"{00000000-0000-4000-8000-000000000099}\" "
+							 "font=\"Liberation Sans,9,-1,5,50,0,0,0,0,0,Regular\"><text></text>"
+							 "<info_name>label</info_name></dynamic_text>") + more);
+	}
+
+		// A vessel with dished heads, 120 wide, its shell 170 high: a manhole
+		// on its left (two flanges, its neck), nozzles drawn up to the heads
+	static QString vessel()
+	{
+		const QString arc = QStringLiteral(
+			"<arc x=\"-127.5\" y=\"%1\" width=\"255\" height=\"255\" start=\"%2\" angle=\"56.14\" "
+			"style=\"line-style:normal;line-weight:normal;filling:none;color:black\" antialias=\"true\"/>");
+		return definition(
+			QStringLiteral("width=\"200\" height=\"240\" hotspot_x=\"100\" hotspot_y=\"120\""),
+			QStringLiteral("<stretch><x from=\"-60\" to=\"60\"/><y from=\"-85\" to=\"85\"/></stretch>"),
+			line(-60, -85, -60, 85) + line(60, -85, 60, 85)
+			+ arc.arg(-100).arg(61.93) + arc.arg(-155).arg(241.93)
+			+ line(-50, -110, -50, -89.79) + line(40, -110, 40, -93.56) + line(-70, 50, -60, 50)
+			+ line(-60, -35, -84, -35) + line(-60, -5, -84, -5) + line(-84, -40, -84, 0) + line(-90, -40, -90, 0)
+			+ terminal(1, -50, -110, QStringLiteral("n")) + terminal(3, -70, 50, QStringLiteral("w"))
+			+ terminal(7, 40, -110, QStringLiteral("n")) + terminal(8, -90, -20, QStringLiteral("w")));
+	}
+
+	static QDomDocument document(const QString &xml)
+	{
+		QDomDocument doc;
+		doc.setContent(xml);
+		return doc;
+	}
+
+	static QDomDocument stretched(const QString &xml, qreal width, qreal height)
+	{
+		return ElementStretch::stretched(document(xml).documentElement(), QSizeF(width, height));
+	}
+
+	static QList<QDomElement> parts(const QDomDocument &doc, const QString &tag)
+	{
+		return QET::findInDomElement(doc.documentElement(), QStringLiteral("description"), tag);
+	}
+
+	static qreal real(const QDomElement &e, const char *name)
+	{
+		return e.attribute(QLatin1String(name)).toDouble();
+	}
+
+	static QPointF place(const QDomDocument &doc, const QString &name)
+	{
+		for (const QDomElement &t : parts(doc, QStringLiteral("terminal")))
+			if (t.attribute(QStringLiteral("name")) == name) return {real(t, "x"), real(t, "y")};
+		return {9999, 9999};
+	}
+
+	static QString ends(const QDomElement &l)
+	{
+		return QStringLiteral("%1,%2 %3,%4").arg(l.attribute(QStringLiteral("x1")), l.attribute(QStringLiteral("y1")),
+												 l.attribute(QStringLiteral("x2")), l.attribute(QStringLiteral("y2")));
+	}
+
+		// The point of an arc at an angle, as it is drawn
+	static QPointF onArc(const QDomElement &arc, qreal angle)
+	{
+		const qreal rx = real(arc, "width") / 2, ry = real(arc, "height") / 2;
+		return {real(arc, "x") + rx + rx * std::cos(qDegreesToRadians(angle)),
+				real(arc, "y") + ry - ry * std::sin(qDegreesToRadians(angle))};
+	}
+
+	private slots:
+		void theLinesAreReadAndWritten()
+		{
+			ElementStretch stretch;
+			stretch.fromXml(document(definition(QString(), QStringLiteral(
+				"<stretch><x from=\"-60\" to=\"60\" min=\"40\"/><y from=\"-85.5\" to=\"85\"/></stretch>"),
+				QString())).documentElement());
+			QVERIFY(!stretch.isEmpty());
+			QCOMPARE(stretch.size(), QSizeF(120, 170.5));
+			QCOMPARE(stretch.horizontal.min, 40.0);
+			QCOMPARE(stretch.vertical.min, 20.0);
+
+			QDomDocument out;
+			QDomElement root = out.createElement(QStringLiteral("definition"));
+			out.appendChild(root);
+			root.appendChild(stretch.toXml(out));
+			ElementStretch again;
+			again.fromXml(root);
+			QVERIFY(again == stretch);
+			QVERIFY(!root.firstChildElement(QStringLiteral("stretch")).firstChildElement(QStringLiteral("y"))
+						 .hasAttribute(QStringLiteral("min")));
+		}
+
+		void whatCannotBeReadIsLeftOut()
+		{
+			for (const char *block : {"", "<stretch/>", "<stretch><x from=\"10\" to=\"-10\"/><y to=\"5\"/></stretch>",
+									  "<stretch><x from=\"a\" to=\"10\"/><y from=\"nan\" to=\"5\"/></stretch>"}) {
+				ElementStretch stretch;
+				stretch.fromXml(document(definition(QString(), QLatin1String(block), QString())).documentElement());
+				QVERIFY2(stretch.isEmpty(), block);
+			}
+		}
+
+			// The editor keeps the block, and writes none for another symbol
+			// (a vessel: a dynamic text needs the window of the editor)
+		void theEditorKeepsTheLines()
+		{
+			QDomDocument doc = document(vessel());
+			ElementScene scene(nullptr);
+			scene.fromXml(doc, QPointF(), true);
+			ElementStretch kept;
+			kept.fromXml(scene.toXml().documentElement());
+			QCOMPARE(kept.size(), QSizeF(120, 170));
+
+			QDomElement root = doc.documentElement();
+			root.removeChild(root.firstChildElement(QStringLiteral("stretch")));
+			ElementScene other(nullptr);
+			other.fromXml(doc, QPointF(), true);
+			QVERIFY(other.toXml().documentElement().firstChildElement(QStringLiteral("stretch")).isNull());
+		}
+
+		void aSymbolWithoutLinesKeepsItsSize()
+		{
+			QCOMPARE(stretched(tank(QString()), 300, 300).toString(), document(tank(QString())).toString());
+				//Nor is anything rewritten at its own size
+			QCOMPARE(stretched(tank(), 160, 150).toString(), document(tank()).toString());
+		}
+
+		void theSizesAllowed_data()
+		{
+			QTest::addColumn<QSizeF>("wanted");
+			QTest::addColumn<QSizeF>("allowed");
+			QTest::newRow("its own") << QSizeF(160, 150) << QSizeF(160, 150);
+			QTest::newRow("two steps of width, one of height") << QSizeF(180, 160) << QSizeF(180, 160);
+			QTest::newRow("rounded") << QSizeF(187, 158) << QSizeF(180, 160);
+			QTest::newRow("not under the minimum") << QSizeF(1, -50) << QSizeF(20, 20);
+		}
+
+		void theSizesAllowed()
+		{
+			QFETCH(QSizeF, wanted);
+			QFETCH(QSizeF, allowed);
+			ElementStretch stretch;
+			stretch.fromXml(document(tank()).documentElement());
+			QCOMPARE(stretch.allowed(wanted), allowed);
+		}
+
+		void aTankAtSeveralSizes_data()
+		{
+			QTest::addColumn<int>("width");
+			QTest::addColumn<int>("height");
+			for (const int width : {100, 120, 160, 180, 320, 600})
+				for (const int height : {50, 80, 150, 160, 290, 500})
+					QTest::addRow("%d x %d", width, height) << width << height;
+		}
+
+			// The axis and the bottom stay, every nozzle is on the grid, on the
+			// outline, a step from the corners, in the order it was
+		void aTankAtSeveralSizes()
+		{
+			QFETCH(int, width);
+			QFETCH(int, height);
+			const QDomDocument doc = stretched(tank(), width, height);
+			const qreal left = -width / 2, right = width / 2, top = 70 - height;
+			const QDomElement body = parts(doc, QStringLiteral("polygon")).first();
+			QCOMPARE(real(body, "x1"), left);
+			QCOMPARE(real(body, "y1"), top);
+			QCOMPARE(real(body, "x3"), right);
+			QCOMPARE(real(body, "y3"), 70.0);
+
+			for (const QDomElement &t : parts(doc, QStringLiteral("terminal"))) {
+				const qreal x = real(t, "x"), y = real(t, "y");
+				QCOMPARE(std::fmod(x, 10), 0.0);
+				QCOMPARE(std::fmod(y, 10), 0.0);
+				const QString side = t.attribute(QStringLiteral("orientation"));
+				if (side == QLatin1String("n")) {
+					QCOMPARE(y, top);
+					QVERIFY(x >= left + 10 && x <= right - 10);
+				} else {
+					QCOMPARE(x, side == QLatin1String("w") ? left : right);
+					QVERIFY(y >= top + 10 && y <= 60);
+				}
+			}
+			QVERIFY(place(doc, QStringLiteral("N6")).x() < place(doc, QStringLiteral("N7")).x());
+			QVERIFY(place(doc, QStringLiteral("N7")).x() < place(doc, QStringLiteral("N8")).x());
+			QVERIFY(place(doc, QStringLiteral("N3")).y() < place(doc, QStringLiteral("N4")).y());
+			QVERIFY(place(doc, QStringLiteral("N4")).y() < place(doc, QStringLiteral("N5")).y());
+
+				//The frame keeps its margins
+			const QDomElement root = doc.documentElement();
+			QCOMPARE(root.attribute(QStringLiteral("width")).toInt(), width + 20);
+			QCOMPARE(root.attribute(QStringLiteral("height")).toInt(), height + 20);
+			QCOMPARE(root.attribute(QStringLiteral("hotspot_x")).toInt(), width / 2 + 10);
+			QCOMPARE(root.attribute(QStringLiteral("hotspot_y")).toInt(), height - 60);
+			ElementStretch now;
+			now.fromXml(root);
+			QCOMPARE(now.size(), QSizeF(width, height));
+		}
+
+			// Worked out by hand: 80 x 70, half the width
+		void aNozzleKeepsItsRelativePlace()
+		{
+			const QDomDocument doc = stretched(tank(), 80, 70);
+			QCOMPARE(place(doc, QStringLiteral("N1")), QPointF(-40, 10));
+			QCOMPARE(place(doc, QStringLiteral("N2")), QPointF(-40, 60));
+			QCOMPARE(place(doc, QStringLiteral("N4")), QPointF(40, 40));
+			QCOMPARE(place(doc, QStringLiteral("N6")), QPointF(-30, 0));
+			QCOMPARE(place(doc, QStringLiteral("N7")), QPointF(10, 0));
+			QCOMPARE(place(doc, QStringLiteral("N8")), QPointF(30, 0));
+		}
+
+		void aDirectionLeftOutDoesNotStretch()
+		{
+			const QDomDocument doc = stretched(
+				tank(QStringLiteral("<stretch><y from=\"-80\" to=\"70\"/></stretch>")), 400, 200);
+			const QDomElement body = parts(doc, QStringLiteral("polygon")).first();
+			QCOMPARE(real(body, "x1"), -80.0);
+			QCOMPARE(real(body, "y1"), -130.0);
+			QCOMPARE(place(doc, QStringLiteral("N8")), QPointF(70, -130));
+		}
+
+			// The heads keep their height (15) and end on the shell
+		void theHeadsKeepTheirHeight_data()
+		{
+			QTest::addColumn<int>("width");
+			QTest::addColumn<int>("height");
+			QTest::newRow("wider") << 300 << 170;
+			QTest::newRow("narrower") << 80 << 170;
+			QTest::newRow("higher") << 120 << 400;
+			QTest::newRow("both") << 240 << 100;
+		}
+
+		void theHeadsKeepTheirHeight()
+		{
+			QFETCH(int, width);
+			QFETCH(int, height);
+			const QDomDocument doc = stretched(vessel(), width, height);
+			const qreal top = 85 - height;
+			const QList<QDomElement> arcs = parts(doc, QStringLiteral("arc"));
+			QCOMPARE(arcs.size(), 2);
+			const auto near = [](const QPointF &a, const QPointF &b) { return QLineF(a, b).length() < 0.1; };
+
+			QCOMPARE(arcs.at(0).attribute(QStringLiteral("start")), QStringLiteral("61.93"));
+			QCOMPARE(arcs.at(0).attribute(QStringLiteral("angle")), QStringLiteral("56.14"));
+			QVERIFY(near(onArc(arcs.at(0), 61.93), QPointF(width / 2, top)));
+			QVERIFY(near(onArc(arcs.at(0), 61.93 + 56.14), QPointF(-width / 2, top)));
+			QVERIFY(near(onArc(arcs.at(0), 90), QPointF(0, top - 15)));
+			QVERIFY(near(onArc(arcs.at(1), 241.93), QPointF(-width / 2, 85)));
+			QVERIFY(near(onArc(arcs.at(1), 270), QPointF(0, 100)));
+
+				//The nozzles of the head: straight, from the terminal to the head
+			const QList<QDomElement> lines = parts(doc, QStringLiteral("line"));
+			for (const auto &nozzle : {qMakePair(4, QStringLiteral("N1")), qMakePair(5, QStringLiteral("N7"))}) {
+				const QDomElement drawn = lines.at(nozzle.first - 2);
+				const QPointF at = place(doc, nozzle.second);
+				QCOMPARE(QPointF(real(drawn, "x1"), real(drawn, "y1")), at);
+				QCOMPARE(real(drawn, "x2"), at.x());
+				const qreal rx = real(arcs.at(0), "width") / 2;
+				const qreal angle = qRadiansToDegrees(std::acos(at.x() / rx));
+				QVERIFY2(near(onArc(arcs.at(0), angle), QPointF(at.x(), real(drawn, "y2"))),
+						 qPrintable(nozzle.second));
+			}
+		}
+
+			// A manhole does not grow with its vessel: it moves with its nozzle
+		void aManholeKeepsItsSize()
+		{
+			const QDomDocument doc = stretched(vessel(), 200, 400);
+			const QPointF at = place(doc, QStringLiteral("N8"));
+			QCOMPARE(at, QPointF(-130, -160));
+			const QList<QDomElement> lines = parts(doc, QStringLiteral("line"));
+			QCOMPARE(ends(lines.at(5)), QStringLiteral("-100,-175 -124,-175"));
+			QCOMPARE(ends(lines.at(6)), QStringLiteral("-100,-145 -124,-145"));
+			QCOMPARE(ends(lines.at(7)), QStringLiteral("-124,-180 -124,-140"));
+			QCOMPARE(ends(lines.at(8)), QStringLiteral("-130,-180 -130,-140"));
+				//Nor does the stub of N3, which goes to the grid with it
+			QCOMPARE(place(doc, QStringLiteral("N3")), QPointF(-110, 0));
+			QCOMPARE(ends(lines.at(4)), QStringLiteral("-110,0 -100,0"));
+		}
+
+			// The tag stays on the axis, and its font as it was
+		void aTextIsMovedNotStretched()
+		{
+			const QDomElement before = parts(document(tank()), QStringLiteral("dynamic_text")).first();
+			const QDomElement after = parts(stretched(tank(), 400, 300), QStringLiteral("dynamic_text")).first();
+			QCOMPARE(real(after, "x"), -4.0);
+			QVERIFY(real(after, "y") < real(before, "y") && real(after, "y") > -100);
+			QCOMPARE(after.attribute(QStringLiteral("font")), before.attribute(QStringLiteral("font")));
+			QCOMPARE(after.attribute(QStringLiteral("text_width")), before.attribute(QStringLiteral("text_width")));
+			QCOMPARE(after.attribute(QStringLiteral("uuid")), before.attribute(QStringLiteral("uuid")));
+		}
+
+			// A circle follows the body; the strokes of a letter do not stretch
+		void aCircleAndALetter()
+		{
+			const QString own = QStringLiteral("readable=\"40,-5\"");
+			const QString more = QStringLiteral("<circle x=\"-50\" y=\"-20\" diameter=\"30\" style=\"\"/>")
+					+ line(35, 0, 40, -10, own) + line(40, -10, 45, 0, own);
+			const QDomDocument doc = stretched(tank(tankStretch(), more), 320, 150);
+			QVERIFY(parts(doc, QStringLiteral("circle")).isEmpty());
+			const QDomElement ellipse = parts(doc, QStringLiteral("ellipse")).first();
+			QCOMPARE(QRectF(real(ellipse, "x"), real(ellipse, "y"), real(ellipse, "width"), real(ellipse, "height")),
+					 QRectF(-100, -20, 60, 30));
+			const QList<QDomElement> letter = parts(doc, QStringLiteral("line"));
+			QCOMPARE(ends(letter.at(0)), QStringLiteral("75,0 80,-10"));
+			QCOMPARE(ends(letter.at(1)), QStringLiteral("80,-10 85,0"));
+			QCOMPARE(letter.at(0).attribute(QStringLiteral("readable")), QStringLiteral("80,-5"));
+		}
+
+			// Two nozzles on the same place: named, unless an option hides one
+		void nozzlesWhichMeetAreNamed()
+		{
+			const QDomDocument before = document(tank());
+			QVERIFY(ElementStretch::meetingTerminals(before.documentElement(),
+													 stretched(tank(), 60, 150).documentElement()).isEmpty());
+			const QStringList met = ElementStretch::meetingTerminals(
+				before.documentElement(), stretched(tank(), 40, 150).documentElement());
+			QCOMPARE(met, QStringList({QStringLiteral("N7"), QStringLiteral("N8")}));
+
+			const QString hidden = tank(tankStretch(), QString(), QStringLiteral("show_if=\"nozzles=yes\""));
+			const ElementOptions::Choices no {{QStringLiteral("nozzles"), QStringLiteral("no")}};
+			const ElementOptions::Choices yes {{QStringLiteral("nozzles"), QStringLiteral("yes")}};
+			const QDomDocument small = stretched(hidden, 40, 150);
+			QVERIFY(ElementStretch::meetingTerminals(document(hidden).documentElement(), small.documentElement(), no).isEmpty());
+			QCOMPARE(ElementStretch::meetingTerminals(document(hidden).documentElement(), small.documentElement(), yes).size(), 2);
+		}
+
+		void theSameSizeIsTheSameSymbol()
+		{
+			const auto uuid = [](const QDomDocument &doc) {
+				return doc.documentElement().firstChildElement(QStringLiteral("uuid")).attribute(QStringLiteral("uuid"));
+			};
+			QCOMPARE(uuid(stretched(tank(), 200, 200)), uuid(stretched(tank(), 203, 198)));
+			QVERIFY(uuid(stretched(tank(), 200, 200)) != uuid(stretched(tank(), 200, 210)));
+			QVERIFY(uuid(stretched(tank(), 200, 200)) != uuid(document(tank())));
+			const QList<QDomElement> before = parts(document(tank()), QStringLiteral("terminal"));
+			const QList<QDomElement> after = parts(stretched(tank(), 200, 200), QStringLiteral("terminal"));
+			QCOMPARE(after.size(), before.size());
+			for (int i = 0 ; i < before.size() ; ++i)
+				QCOMPARE(after.at(i).attribute(QStringLiteral("uuid")), before.at(i).attribute(QStringLiteral("uuid")));
+		}
+
+		void aPlacedTankKeepsItsPipes_data()
+		{
+			QTest::addColumn<int>("rotation");
+			QTest::newRow("upright") << 0;
+			QTest::newRow("lying") << 90;
+		}
+
+			// What the copy of a symbol at another size relies on: a placed
+			// tank whose definition is stretched takes its pipes with it
+		void aPlacedTankKeepsItsPipes()
+		{
+			QFETCH(int, rotation);
+			QETProject project;
+			auto *collection = project.embeddedElementCollection();
+			QVERIFY(collection->addElementDefinition(QStringLiteral("import"), QStringLiteral("tank"),
+													 document(tank()).documentElement()));
+			const ElementsLocation location(QStringLiteral("embed://import/tank.elmt"), &project);
+			Diagram *folio = project.addNewDiagram();
+			const auto add = [&](const QPointF &at, int angle) {
+				int state = 0;
+				Element *element = ElementFactory::Instance()->createElement(location, nullptr, &state);
+				folio->addItem(element);
+				element->setPos(at);
+				element->setRotation(angle);
+				return element;
+			};
+			const auto named = [](const Element *element, const QString &name) -> Terminal * {
+				for (Terminal *t : element->terminals())
+					if (t->name() == name) return t;
+				return nullptr;
+			};
+			Element *first = add({300, 400}, rotation), *second = add({900, 400}, 0);
+			auto *side = new Conductor(named(first, QStringLiteral("N4")), named(second, QStringLiteral("N1")));
+			auto *top = new Conductor(named(first, QStringLiteral("N8")), named(second, QStringLiteral("N2")));
+			folio->addItem(side);
+			folio->addItem(top);
+			QCOMPARE(side->properties().m_medium, TerminalData::Pipe);
+
+			const QDomElement before = location.xml().cloneNode(true).toElement();
+			const QDomDocument larger = ElementStretch::stretched(before, QSizeF(240, 250));
+			ElementsLocation written = location;
+			QVERIFY(written.setXml(larger));
+			QVERIFY(first->followMovedTerminals(before));
+			QVERIFY(second->followMovedTerminals(before));
+
+			for (Element *element : {first, second})
+				for (Terminal *t : element->terminals())
+					QCOMPARE(element->mapFromScene(t->dockConductor()).toPoint(),
+							 place(larger, t->name()).toPoint());
+			for (Conductor *pipe : {side, top}) {
+				const QPainterPath path = pipe->path();
+				const QPointF from = pipe->mapToScene(path.elementAt(0));
+				const QPointF to = pipe->mapToScene(path.elementAt(path.elementCount() - 1));
+				const QPointF a = pipe->terminal1->dockConductor(), b = pipe->terminal2->dockConductor();
+				QVERIFY((QLineF(from, a).length() < 0.1 && QLineF(to, b).length() < 0.1)
+						|| (QLineF(from, b).length() < 0.1 && QLineF(to, a).length() < 0.1));
+			}
+		}
+};
+
+QET_APP_TEST_MAIN(tst_elementstretch)
+#include "tst_elementstretch.moc"

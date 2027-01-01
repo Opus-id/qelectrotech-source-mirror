@@ -672,6 +672,10 @@ const QDomDocument ElementScene::toXml(bool all_parts)
 	if (!m_element_data.m_options.isEmpty()) {
 		root.appendChild(m_element_data.m_options.toXml(xml_document));
 	}
+		//between which lines the drawing stretches (ElementStretch), kept too
+	if (!m_element_data.m_stretch.isEmpty()) {
+		root.appendChild(m_element_data.m_stretch.toXml(xml_document));
+	}
 
 		//The picture of the device for a cabinet layout
 	if (!m_element_data.m_layout_reference.isEmpty()) {

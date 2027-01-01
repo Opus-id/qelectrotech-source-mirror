@@ -926,6 +926,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/properties/elementdata.h
   ${QET_DIR}/sources/properties/elementoptions.cpp
   ${QET_DIR}/sources/properties/elementoptions.h
+  ${QET_DIR}/sources/properties/elementstretch.cpp
+  ${QET_DIR}/sources/properties/elementstretch.h
   ${QET_DIR}/sources/properties/projectlanguages.cpp
   ${QET_DIR}/sources/properties/projectlanguages.h
   ${QET_DIR}/sources/properties/potentialtypes.cpp

@@ -205,6 +205,7 @@
         <xs:element name="customInformations" type="customInformations" minOccurs="0"/>
         <xs:element name="informations" type="xs:string" minOccurs="0"/>
         <xs:element name="layoutReference" type="layoutReference" minOccurs="0"/>
+        <xs:element name="stretch" type="stretch" minOccurs="0"/>
         <xs:element name="description" type="description"/>
       </xs:all>
       <xs:attribute name="type" use="required">
@@ -292,6 +293,21 @@
         </xs:complexType>
       </xs:element>
     </xs:sequence>
+  </xs:complexType>
+
+  <!-- The lines between which the drawing stretches when the symbol is given
+       another size (ElementStretch): x, left and right; y, top and bottom. -->
+  <xs:complexType name="stretch">
+    <xs:all>
+      <xs:element name="x" type="stretchLines" minOccurs="0"/>
+      <xs:element name="y" type="stretchLines" minOccurs="0"/>
+    </xs:all>
+  </xs:complexType>
+
+  <xs:complexType name="stretchLines">
+    <xs:attribute name="from" type="real" use="required"/>
+    <xs:attribute name="to" type="real" use="required"/>
+    <xs:attribute name="min" type="real"/>
   </xs:complexType>
 
   <!-- The picture of the device for a cabinet layout: a file embedded

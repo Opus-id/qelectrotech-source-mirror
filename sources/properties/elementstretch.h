@@ -1,0 +1,115 @@
+/*
+	Copyright 2006-2026 The QElectroTech Team
+	This file is part of QElectroTech.
+
+	QElectroTech is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 2 of the License, or
+	(at your option) any later version.
+
+	QElectroTech is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
+*/
+#ifndef ELEMENT_STRETCH_H
+#define ELEMENT_STRETCH_H
+
+#include "elementoptions.h"
+
+#include <QDomDocument>
+#include <QDomElement>
+#include <QSizeF>
+#include <QStringList>
+
+/**
+	@brief The ElementStretch class
+	How a symbol such as a tank is given another width and height: between
+	which lines its drawing stretches. Without it a symbol has one size.
+
+	In a definition (.elmt), a <stretch> block says it:
+	@code
+	<stretch>
+	    <x from="-60" to="60" min="40"/>
+	    <y from="-85" to="85"/>
+	</stretch>
+	@endcode
+	<x> holds two vertical lines, left and right, <y> two horizontal ones, top
+	and bottom; a direction left out does not stretch. min is the least
+	distance between the two lines, two grid steps when it is not written.
+
+	stretched() works out the definition at another size:
+	- the axis of the symbol and its bottom line stay in place, so the width
+	  changes by two grid steps and the height by one;
+	- a point between the two lines keeps its relative place, a point beyond
+	  moves with the nearest line: a dished head keeps its height;
+	- a terminal between the lines goes to the nearest point of the grid, one
+	  step at least from a corner. The line drawn from a terminal goes with it,
+	  and still ends on the arc it ended on;
+	- what is drawn outside the body and reaches none of its corners, as the
+	  flange of a manhole, keeps its size and goes with its terminal;
+	- a text is moved, never stretched; so are the strokes of a letter
+	  (attribute "readable").
+
+	A version of QElectroTech that knows nothing of this draws the symbol at
+	the size of its definition.
+*/
+class ElementStretch
+{
+	public:
+			/// The grid of the folio, in units of a definition
+		static constexpr qreal grid = 10;
+
+			/// The two lines of a direction
+		struct Direction
+		{
+			qreal from = 0;
+			qreal to = 0;
+				/// The least distance between the lines
+			qreal min = 0;
+
+			bool isValid() const { return to > from; }
+			qreal length() const { return to - from; }
+			bool operator==(const Direction &other) const;
+		};
+
+			/// Left and right lines; not valid: the width does not change
+		Direction horizontal;
+			/// Top and bottom lines; not valid: the height does not change
+		Direction vertical;
+
+			/// Whether the symbol has one size only
+		bool isEmpty() const { return !horizontal.isValid() && !vertical.isValid(); }
+
+			/// Reads the <stretch> block of @p definition. A direction whose
+			/// lines cannot be read, or are not in order, is left out.
+		void fromXml(const QDomElement &definition);
+			/// The <stretch> block, to append to a definition
+		QDomElement toXml(QDomDocument &document) const;
+
+			/// The distance between the lines of each direction, 0 for one
+			/// that does not stretch
+		QSizeF size() const;
+			/// The size nearest to @p wanted the symbol may take: a whole
+			/// number of steps away from its own, not under the minimum
+		QSizeF allowed(const QSizeF &wanted) const;
+
+			/// @p definition at the size allowed() gives for @p wanted, its
+			/// terminals with the uuid they had and its own uuid made from the
+			/// old one and the size: the same size gives the same symbol.
+			/// A plain copy when the size does not change.
+		static QDomDocument stretched(const QDomElement &definition, const QSizeF &wanted);
+			/// The names of two terminals which came to the same place from
+			/// two different ones between @p before and @p after, or an empty
+			/// list. A terminal the options @p resolved hide does not count.
+		static QStringList meetingTerminals(const QDomElement &before, const QDomElement &after,
+											const ElementOptions::Choices &resolved = {});
+
+		bool operator==(const ElementStretch &other) const;
+		bool operator!=(const ElementStretch &other) const { return !(*this == other); }
+};
+
+#endif
