@@ -972,6 +972,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/qetgraphicsitem/dynamicelementtextitem.h
   ${QET_DIR}/sources/qetgraphicsitem/element.cpp
   ${QET_DIR}/sources/qetgraphicsitem/element.h
+  ${QET_DIR}/sources/qetgraphicsitem/elementsizehandles.cpp
+  ${QET_DIR}/sources/qetgraphicsitem/elementsizehandles.h
   ${QET_DIR}/sources/qetgraphicsitem/elementtextitemgroup.cpp
   ${QET_DIR}/sources/qetgraphicsitem/elementtextitemgroup.h
   ${QET_DIR}/sources/qetgraphicsitem/independenttextitem.cpp

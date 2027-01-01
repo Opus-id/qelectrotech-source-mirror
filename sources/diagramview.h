@@ -73,6 +73,8 @@ class DiagramView : public PaletteGraphicsView
 		QPointF           m_menu_scene_pos;
 		QMenu            *m_folio_report_menu = nullptr;
 		QMenu            *m_change_type_menu = nullptr;
+			/// The handles of a symbol which stretches (ElementSizeHandles)
+		QAction          *m_change_size = nullptr;
 			/// The options the selected symbols all offer, one submenu each
 		QMenu            *m_options_menu = nullptr;
 		QMenu            *m_status_menu = nullptr;

@@ -106,6 +106,7 @@
 #include "qetapp.h"
 #include "qetgraphicsitem/cabinetlayoutreferenceitem.h"
 #include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/elementsizehandles.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetinformation.h"
 #include "qetversion.h"
@@ -262,6 +263,14 @@ DiagramView::DiagramView(Diagram *diagram, QWidget *parent) :
 	m_change_type_menu = new QMenu(tr("Change type", "context menu action"), this);
 	m_change_type_menu->setIcon(QET::Icons::ChangeType);
 	m_change_type_menu->setStyle(largeMenuIconsStyle());
+	m_change_size = new QAction(QET::Icons::resize_image, tr("Change the size", "context menu action"), this);
+	connect(m_change_size, &QAction::triggered, this, [this]() {
+		QString refusal;
+		ElementSizeHandles::start(ElementSizeHandles::resizable(m_diagram->selectedItems()), &refusal);
+		if (!refusal.isEmpty()) {
+			QToolTip::showText(QCursor::pos(), PidToolTip::wrapped(refusal), this);
+		}
+	});
 		//Filled each time the context menu opens, see updateOptionsMenu()
 	m_options_menu = new QMenu(tr("Options", "context menu action"), this);
 	m_options_menu->setIcon(QET::Icons::SymbolOptions);
@@ -3917,6 +3926,9 @@ QList<QAction *> DiagramView::contextMenuActions() const
 				list << m_draw_pipe_from_here;
 			}
 			list << m_change_type_menu->menuAction();
+			if (ElementSizeHandles::resizable(selected_items)) {
+				list << m_change_size;
+			}
 			list << m_options_menu->menuAction();
 			list << m_status_menu->menuAction();
 			list << m_reverse_line;

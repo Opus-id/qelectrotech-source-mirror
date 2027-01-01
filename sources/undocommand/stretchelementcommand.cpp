@@ -33,6 +33,7 @@
 #include <QSet>
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -110,7 +111,8 @@ QString StretchElementCommand::noOriginText()
 	@brief StretchElementCommand::toSize
 	See the declaration
 */
-StretchElementCommand *StretchElementCommand::toSize(Element *element, const QSizeF &wanted, QString *refusal)
+StretchElementCommand *StretchElementCommand::toSize(Element *element, const QSizeF &wanted, QString *refusal,
+													 Qt::Edges dragged)
 {
 	const auto refuse = [refusal](const QString &why) -> StretchElementCommand * {
 		if (refusal) *refusal = why;
@@ -168,12 +170,27 @@ StretchElementCommand *StretchElementCommand::toSize(Element *element, const QSi
 			? tr("Not at this size: the nozzles %1 and %2 would be in the same place.").arg(met.first(), met.last())
 			: tr("Not at this size: the terminals %1 and %2 would be in the same place.").arg(met.first(), met.last()));
 	}
-	return new StretchElementCommand(element, symbol);
+
+		//The drawing stretches about its axis and its bottom line: the element
+		//moves by what the side to keep would. The width goes by two grid
+		//steps, so the insertion point stays on the grid.
+	const QSizeF more = size - now.size();
+	QPointF shift;
+	if (dragged & Qt::RightEdge) shift.setX(more.width() / 2);
+	else if (dragged & Qt::LeftEdge) shift.setX(-more.width() / 2);
+	if (dragged & Qt::BottomEdge) shift.setY(more.height());
+		//On the folio, cleared of the noise of a quarter turn
+	const QPointF moved = element->mapToParent(shift) - element->mapToParent(QPointF());
+	const auto clean = [](qreal value) { return std::round(value * 1000) / 1000; };
+	return new StretchElementCommand(element, symbol,
+									 element->pos() + QPointF(clean(moved.x()), clean(moved.y())));
 }
 
-StretchElementCommand::StretchElementCommand(Element *element, const Symbol &symbol) :
+StretchElementCommand::StretchElementCommand(Element *element, const Symbol &symbol, const QPointF &pos) :
 	m_element(element),
-	m_new(symbol)
+	m_new(symbol),
+	m_old_pos(element->pos()),
+	m_new_pos(pos)
 {
 	setText(tr("Change the size of a symbol", "undo caption"));
 	m_old.location = element->location();
@@ -194,7 +211,11 @@ void StretchElementCommand::redo()
 {
 	if (!m_element) return;
 	m_new.embed();
-	m_element->changeSize(m_new.location);
+		//The place first: the conductors are then routed once, to where the
+		//terminals end up. Not the setPos() of the element, which would put
+		//one placed off the grid back on it.
+	m_element->QGraphicsItem::setPos(m_new_pos);
+	if (!m_element->changeSize(m_new.location)) m_element->QGraphicsItem::setPos(m_old_pos);
 }
 
 /**
@@ -206,6 +227,7 @@ void StretchElementCommand::undo()
 {
 	if (!m_element) return;
 	m_old.embed();
+	m_element->QGraphicsItem::setPos(m_old_pos);
 	m_element->changeSize(m_old.location);
 	for (const TextPlace &place : std::as_const(m_texts)) {
 		if (!place.text) continue;

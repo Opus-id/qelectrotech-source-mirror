@@ -24,8 +24,10 @@
 #include "../pidscale.h"
 #include "../pidstatus.h"
 #include "../pidtooltip.h"
+#include "../qeticons.h"
 #include "../qetpalette.h"
 #include "../qetgraphicsitem/element.h"
+#include "../qetgraphicsitem/elementsizehandles.h"
 #include "../undocommand/changeelementoptionscommand.h"
 #include "../undocommand/stretchelementcommand.h"
 
@@ -34,6 +36,7 @@
 #include <QDoubleSpinBox>
 #include <QEvent>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QIcon>
 #include <QLabel>
 #include <QPainter>
@@ -42,6 +45,7 @@
 #include <QSignalBlocker>
 #include <QStyledItemDelegate>
 #include <QTimer>
+#include <QToolButton>
 #include <QToolTip>
 
 #include <algorithm>
@@ -155,6 +159,7 @@ void ElementOptionsWidget::buildLists()
 	m_type = nullptr;
 	m_width = nullptr;
 	m_height = nullptr;
+	m_size_button = nullptr;
 	m_types.clear();
 	if (!m_element) {
 		return;
@@ -276,7 +281,20 @@ void ElementOptionsWidget::buildSizeBoxes()
 		connect(made, &QDoubleSpinBox::editingFinished, this, [this]() {
 			if (m_size_timer->isActive()) applySize();
 		});
-		m_layout->addRow(label, made);
+			//One button for both boxes, beside the first
+		if (m_size_button) {
+			m_layout->addRow(label, made);
+			return made;
+		}
+		m_size_button = new QToolButton(this);
+		m_size_button->setObjectName(QStringLiteral("symbol_size_handles"));
+		m_size_button->setIcon(QET::Icons::resize_image);
+		m_size_button->setVisible(m_live_edit);
+		connect(m_size_button, &QToolButton::clicked, this, &ElementOptionsWidget::showSizeHandles);
+		auto *row = new QHBoxLayout();
+		row->addWidget(made, 1);
+		row->addWidget(m_size_button);
+		m_layout->addRow(label, row);
 		return made;
 	};
 	if (stretch.horizontal.isValid()) {
@@ -329,6 +347,24 @@ void ElementOptionsWidget::updateSizeBoxes()
 	fill(m_height, shown.height(), least.height(), ElementStretch::grid,
 		 tr("The height of the symbol on the sheet, before it is turned; not that of the real object. "
 			"The bottom of the symbol stays in place, what is connected follows."));
+	m_size_button->setEnabled(known && folio && !folio->isReadOnly());
+	m_size_button->setToolTip(PidToolTip::wrapped(known
+		? tr("Change the size on the sheet, with handles around the symbol")
+		: StretchElementCommand::noOriginText()));
+}
+
+/**
+	@brief ElementOptionsWidget::showSizeHandles
+	Show the handles which change the size on the folio. A size typed and not
+	applied yet comes first: they start from it.
+*/
+void ElementOptionsWidget::showSizeHandles()
+{
+	if (m_size_timer->isActive()) {
+		applySize();
+	}
+		//Last: the selection may change, and this panel with it
+	ElementSizeHandles::start(m_element);
 }
 
 /**
@@ -756,6 +792,9 @@ void ElementOptionsWidget::apply()
 bool ElementOptionsWidget::setLiveEdit(bool live_edit)
 {
 	m_live_edit = live_edit;
+	if (m_size_button) {
+		m_size_button->setVisible(live_edit);
+	}
 	return true;
 }
 

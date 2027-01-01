@@ -26,7 +26,9 @@
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/conductortextitem.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
+#include "QetGraphicsItemModeler/qetgraphicshandleritem.h"
 #include "qetgraphicsitem/element.h"
+#include "qetgraphicsitem/elementsizehandles.h"
 #include "qetgraphicsitem/terminal.h"
 #include "qetproject.h"
 #include "qetresult.h"
@@ -36,9 +38,13 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 #include <QDomDocument>
+#include <QGraphicsSceneMouseEvent>
+#include <QKeyEvent>
+#include <QToolButton>
 #include <QToolTip>
 #include <QtMath>
 
+#include <algorithm>
 #include <cmath>
 
 /**
@@ -46,8 +52,8 @@
 	block read and written, then the place of every point of the drawing at
 	several sizes. The symbols are made for the test: a closed tank, and a
 	vessel with dished heads and a manhole. Then the size of a placed symbol
-	changed with undo (StretchElementCommand) and from the properties
-	(ElementOptionsWidget).
+	changed with undo (StretchElementCommand), from the properties
+	(ElementOptionsWidget) and with handles on the folio (ElementSizeHandles).
 */
 class tst_elementstretch : public QObject
 {
@@ -246,6 +252,31 @@ class tst_elementstretch : public QObject
 	static QPointF middle(const DynamicElementTextItem *text)
 	{
 		return text->mapToParent(text->boundingRect().center());
+	}
+
+		// The left button on the folio, as a view sends it
+	static void mouse(Diagram *folio, QEvent::Type type, const QPointF &at)
+	{
+		static QPointF last;
+		QGraphicsSceneMouseEvent event(type);
+		event.setScenePos(at);
+		event.setLastScenePos(type == QEvent::GraphicsSceneMousePress ? at : last);
+		if (type == QEvent::GraphicsSceneMousePress) event.setButtonDownScenePos(Qt::LeftButton, at);
+		event.setScreenPos(at.toPoint());
+		event.setButton(type == QEvent::GraphicsSceneMouseMove ? Qt::NoButton : Qt::LeftButton);
+		event.setButtons(type == QEvent::GraphicsSceneMouseRelease ? Qt::NoButton : Qt::LeftButton);
+		last = at;
+		QApplication::sendEvent(folio, &event);
+	}
+
+		// A key given first to the item which asked for it, as the view does;
+		// true if it took it
+	static bool key(Diagram *folio, int key)
+	{
+		QKeyEvent event(QEvent::KeyPress, key, Qt::NoModifier);
+		event.ignore();
+		folio->sendEvent(folio->keyboardItem(), &event);
+		return event.isAccepted();
 	}
 
 	private slots:
@@ -931,6 +962,248 @@ class tst_elementstretch : public QObject
 			Plant high(tank(QStringLiteral("<stretch><y from=\"-80\" to=\"70\"/></stretch>")));
 			ElementOptionsWidget other(high.first);
 			QVERIFY(!other.widthBox() && other.heightBox());
+			QVERIFY(!tab.sizeButton() && other.sizeButton());
+		}
+
+		void theOppositeSideStays_data()
+		{
+			QTest::addColumn<int>("edges");
+			QTest::addColumn<int>("rotation");
+			QTest::addColumn<bool>("mirror");
+			const QList<std::pair<const char *, Qt::Edges>> handles {
+				{"top left", Qt::TopEdge | Qt::LeftEdge}, {"top", Qt::TopEdge}, {"top right", Qt::TopEdge | Qt::RightEdge},
+				{"right", Qt::RightEdge}, {"bottom right", Qt::BottomEdge | Qt::RightEdge}, {"bottom", Qt::BottomEdge},
+				{"bottom left", Qt::BottomEdge | Qt::LeftEdge}, {"left", Qt::LeftEdge}};
+			for (const auto &handle : handles) {
+				QTest::addRow("%s", handle.first) << int(handle.second.toInt()) << 0 << false;
+				QTest::addRow("%s, lying", handle.first) << int(handle.second.toInt()) << 90 << false;
+				QTest::addRow("%s, mirrored", handle.first) << int(handle.second.toInt()) << 0 << true;
+				QTest::addRow("%s, lying and mirrored", handle.first) << int(handle.second.toInt()) << 270 << true;
+			}
+		}
+
+			// A handle dragged away from the tank: a frame first, then the size
+			// on release; the side opposite to the handle does not move
+		void theOppositeSideStays()
+		{
+			QFETCH(int, edges);
+			QFETCH(int, rotation);
+			QFETCH(bool, mirror);
+			const Qt::Edges dragged = Qt::Edges::fromInt(edges);
+			const int across = dragged & Qt::LeftEdge ? -1 : dragged & Qt::RightEdge ? 1 : 0;
+			const int down = dragged & Qt::TopEdge ? -1 : dragged & Qt::BottomEdge ? 1 : 0;
+			Plant plant(tank(), rotation, mirror);
+			plant.join();
+			Element *tank_ = plant.first;
+			ElementSizeHandles *handles = ElementSizeHandles::start(tank_);
+			QVERIFY(handles && tank_->isSelected());
+			QCOMPARE(ElementSizeHandles::on(plant.folio), handles);
+
+				//Where a side of the body is on the folio
+			const auto corner = [tank_](int x, int y) {
+				const ElementStretch now = tank_->elementData().m_stretch;
+				const QRectF body(QPointF(now.horizontal.from, now.vertical.from),
+								  QPointF(now.horizontal.to, now.vertical.to));
+				return tank_->mapToScene(body.center() + QPointF(x * body.width() / 2, y * body.height() / 2));
+			};
+			const auto same = [](const QPointF &a, const QPointF &b) { return QLineF(a, b).length() < 0.01; };
+			QetGraphicsHandlerItem *handle = handles->handle(dragged);
+			QVERIFY(handle && same(handle->scenePos(), corner(across, down)));
+			const QPointF kept = corner(-across, -down);
+			const QList<QPointF> route = plant.side->scenePoints();
+			const QString before = plant.xml();
+			const int steps = plant.folio->undoStack().count();
+
+				//45 away across, 33 away down: two steps of width, three of height
+			const QPointF from = handle->scenePos();
+			const QPointF to = from + tank_->mapToScene(across * 45, down * 33) - tank_->mapToScene(0, 0);
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, from);
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, to);
+			QCOMPARE(plant.xml(), before);
+			QVERIFY(!handles->sizeText().isEmpty());
+			QVERIFY(handles->boundingRect().contains(kept));
+			mouse(plant.folio, QEvent::GraphicsSceneMouseRelease, to);
+			QVERIFY(handles->sizeText().isEmpty());
+
+			const QSizeF size(160 + 40 * qAbs(across), 150 + 30 * qAbs(down));
+			QCOMPARE(tank_->elementData().m_stretch.size(), size);
+			QVERIFY(same(corner(-across, -down), kept));
+			QVERIFY(same(handle->scenePos(), corner(across, down)));
+			QCOMPARE(std::fmod(tank_->x(), 10), 0.0);
+			QCOMPARE(std::fmod(tank_->y(), 10), 0.0);
+			isSound(tank_, stretched(tank(), size.width(), size.height()));
+			if (QTest::currentTestFailed()) return;
+				//N4, on the side which stays: its pipe is not drawn again
+			if (dragged == Qt::LeftEdge) QCOMPARE(plant.side->scenePoints(), route);
+			QCOMPARE(plant.folio->undoStack().count(), steps + 1);
+			const QString after = plant.xml();
+
+				//One step, which the handles follow
+			plant.folio->undoStack().undo();
+			QCOMPARE(plant.xml(), before);
+			QCOMPARE(ElementSizeHandles::on(plant.folio), handles);
+			QVERIFY(same(handle->scenePos(), from));
+			plant.folio->undoStack().redo();
+			QCOMPARE(plant.xml(), after);
+			QVERIFY(same(handle->scenePos(), corner(across, down)));
+		}
+
+			// Escape gives up the drag, then ends; Enter ends
+		void theKeysOfTheHandles()
+		{
+			Plant plant;
+			const QString before = plant.xml();
+			const int steps = plant.folio->undoStack().count();
+			QPointer<ElementSizeHandles> handles = ElementSizeHandles::start(plant.first);
+			QVERIFY(handles);
+			const QPointF from = handles->handle(Qt::RightEdge)->scenePos();
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, from);
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, from + QPointF(60, 0));
+			QVERIFY(key(plant.folio, Qt::Key_Escape));
+			QCOMPARE(ElementSizeHandles::on(plant.folio), handles.data());
+			QVERIFY(handles->sizeText().isEmpty());
+			QCOMPARE(handles->handle(Qt::RightEdge)->scenePos(), from);
+				//The button is still down
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, from + QPointF(80, 0));
+			QVERIFY(handles->sizeText().isEmpty());
+			mouse(plant.folio, QEvent::GraphicsSceneMouseRelease, from + QPointF(80, 0));
+			QCOMPARE(plant.xml(), before);
+
+				//Another key is for the view
+			QVERIFY(!key(plant.folio, Qt::Key_A));
+			QVERIFY(key(plant.folio, Qt::Key_Escape));
+			QVERIFY(!ElementSizeHandles::on(plant.folio) && !plant.folio->keyboardItem());
+			QTRY_VERIFY(!handles);
+			QVERIFY(plant.first->isSelected());
+			QVERIFY(ElementSizeHandles::start(plant.first));
+			QVERIFY(key(plant.folio, Qt::Key_Return));
+			QVERIFY(!ElementSizeHandles::on(plant.folio));
+				//A click on a handle changes nothing
+			handles = ElementSizeHandles::start(plant.first);
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, from);
+			mouse(plant.folio, QEvent::GraphicsSceneMouseRelease, from);
+			QCOMPARE(plant.xml(), before);
+			QCOMPARE(plant.folio->undoStack().count(), steps);
+		}
+
+			// Shown when asked, not by the selection; gone with it
+		void theHandlesGoWithTheSelection()
+		{
+			Plant plant;
+			const auto shown = [&plant]() {
+				const QList<QGraphicsItem *> items = plant.folio->items();
+				return std::any_of(items.cbegin(), items.cend(), [](const QGraphicsItem *item) {
+					return item->type() == QetGraphicsHandlerItem::Type && item->isVisible()
+							&& dynamic_cast<ElementSizeHandles *>(item->parentItem());
+				});
+			};
+			plant.first->setSelected(true);
+			QVERIFY(!shown());
+			QCOMPARE(ElementSizeHandles::resizable(plant.folio->selectedItems()), plant.first);
+			ElementSizeHandles *handles = ElementSizeHandles::start(plant.first);
+			QVERIFY(handles && shown());
+			QCOMPARE(ElementSizeHandles::start(plant.first), handles);
+
+				//Another symbol selected too, then another alone
+			plant.second->setSelected(true);
+			QVERIFY(!shown() && !ElementSizeHandles::on(plant.folio));
+			QVERIFY(!ElementSizeHandles::resizable(plant.folio->selectedItems()));
+			QVERIFY(ElementSizeHandles::start(plant.second));
+			QVERIFY(!plant.first->isSelected());
+			QCOMPARE(ElementSizeHandles::start(plant.first)->element(), plant.first);
+			QCOMPARE(ElementSizeHandles::on(plant.folio)->element(), plant.first);
+				//A click beside
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, {600, 100});
+			mouse(plant.folio, QEvent::GraphicsSceneMouseRelease, {600, 100});
+			QVERIFY(!shown() && !ElementSizeHandles::on(plant.folio));
+
+				//Moved, the handles follow; taken away, they go
+			handles = ElementSizeHandles::start(plant.first);
+			const QPointF from = handles->handle(Qt::TopEdge)->scenePos();
+			plant.first->setPos(plant.first->pos() + QPointF(50, 20));
+			QCOMPARE(handles->handle(Qt::TopEdge)->scenePos(), from + QPointF(50, 20));
+			plant.folio->removeItem(plant.first);
+			QVERIFY(!shown() && !ElementSizeHandles::on(plant.folio));
+			delete plant.first;
+
+			QVERIFY(ElementSizeHandles::start(plant.second));
+			plant.project.setReadOnly(true);
+			QVERIFY(!ElementSizeHandles::resizable({plant.second}));
+		}
+
+			// Nozzles which would meet: the frame comes, the size does not,
+			// and a bubble says why
+		void aSizeRefusedOnTheFolio()
+		{
+			Plant plant;
+			ElementSizeHandles *handles = ElementSizeHandles::start(plant.first);
+			const QString before = plant.xml();
+			const int steps = plant.folio->undoStack().count();
+			const QPointF from = handles->handle(Qt::RightEdge)->scenePos();
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, from);
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, from - QPointF(120, 0));
+			mouse(plant.folio, QEvent::GraphicsSceneMouseRelease, from - QPointF(120, 0));
+			QCOMPARE(plant.xml(), before);
+			QCOMPARE(plant.folio->undoStack().count(), steps);
+			QVERIFY(QToolTip::text().contains(QStringLiteral("N7")));
+			QCOMPARE(handles->handle(Qt::RightEdge)->scenePos(), from);
+
+				//Without the symbol it was made from: said before any handle
+			handles->finish();
+			QVERIFY(plant.resize(plant.first, 240, 250) && plant.resize(plant.second, 240, 250));
+			plant.project.embeddedElementCollection()->cleanUnusedElement();
+			QString refusal;
+			QVERIFY(!ElementSizeHandles::start(plant.first, &refusal));
+			QCOMPARE(refusal, StretchElementCommand::noOriginText());
+		}
+
+			// The size to come as the boxes say it, the heads counted
+		void theSizeIsToldWhileDragging()
+		{
+			Plant plant(tank(QStringLiteral("<stretch><x from=\"-80\" to=\"80\"/>"
+											"<y from=\"-80\" to=\"70\" beyond=\"30\"/></stretch>")));
+			plant.project.setScale(QETProject::Scale::Mm);
+			plant.project.setModuleMm(2);
+			ElementSizeHandles *handles = ElementSizeHandles::start(plant.first);
+			const Qt::Edges right = Qt::TopEdge | Qt::RightEdge;
+			const QPointF from = handles->handle(right)->scenePos();
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, from);
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, from + QPointF(38, -22));
+			QCOMPARE(handles->sizeText(), QStringLiteral("40 × 40 mm"));
+				//Not under the minimum, on the other side neither
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, from + QPointF(-900, 900));
+			QCOMPARE(handles->sizeText(), QStringLiteral("4 × 10 mm"));
+			key(plant.folio, Qt::Key_Escape);
+
+				//One direction: its two handles, its size alone
+			Plant high(tank(QStringLiteral("<stretch><y from=\"-80\" to=\"70\"/></stretch>")));
+			high.project.setScale(QETProject::Scale::Mm);
+			high.project.setModuleMm(2);
+			handles = ElementSizeHandles::start(high.first);
+			for (const Qt::Edges edges : {Qt::Edges(Qt::LeftEdge), Qt::Edges(Qt::RightEdge), right})
+				QVERIFY(!handles->handle(edges)->isVisible());
+			QVERIFY(handles->handle(Qt::BottomEdge)->isVisible());
+			const QPointF top = handles->handle(Qt::TopEdge)->scenePos();
+			mouse(high.folio, QEvent::GraphicsSceneMousePress, top);
+			mouse(high.folio, QEvent::GraphicsSceneMouseMove, top + QPointF(70, -20));
+			QCOMPARE(handles->sizeText(), QStringLiteral("34 mm"));
+		}
+
+			// The button beside the boxes: in the dock, not in a dialog
+		void theButtonOfTheProperties()
+		{
+			Plant plant;
+			ElementOptionsWidget tab(plant.first);
+			QVERIFY(tab.sizeButton() && tab.sizeButton()->isHidden());
+			tab.setLiveEdit(true);
+			QVERIFY(!tab.sizeButton()->isHidden() && tab.sizeButton()->isEnabled());
+			tab.sizeButton()->click();
+			QVERIFY(ElementSizeHandles::on(plant.folio));
+				//A size typed meanwhile: the handles follow
+			tab.widthBox()->setValue(tab.widthBox()->value() + 2 * tab.widthBox()->singleStep());
+			emit tab.widthBox()->editingFinished();
+			QCOMPARE(plant.first->elementData().m_stretch.size(), QSizeF(200, 150));
+			QCOMPARE(ElementSizeHandles::on(plant.folio)->handle(Qt::RightEdge)->scenePos().x(), 400.0);
 		}
 };
 

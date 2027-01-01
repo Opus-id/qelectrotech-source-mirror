@@ -57,8 +57,12 @@ class StretchElementCommand : public QUndoCommand
 			/// The command which gives the symbol of @p element the size the
 			/// nearest to @p wanted (ElementStretch::size()). nullptr when it
 			/// has it already, or cannot take it: @p refusal then says why.
+			/// @p dragged: the sides of the symbol, before it is turned or
+			/// mirrored, which go away from the opposite ones; those stay in
+			/// place, the element moves for it. Without any, the axis and the
+			/// bottom stay, and the element where it is.
 		static StretchElementCommand *toSize(Element *element, const QSizeF &wanted,
-											 QString *refusal = nullptr);
+											 QString *refusal = nullptr, Qt::Edges dragged = {});
 			/// The symbol the sizes of @p element are worked out from: its own,
 			/// or the one it is a copy of, in the project else in the library.
 			/// Null when it is in neither.
@@ -92,10 +96,11 @@ class StretchElementCommand : public QUndoCommand
 			QPointF text_pos;
 		};
 
-		StretchElementCommand(Element *element, const Symbol &symbol);
+		StretchElementCommand(Element *element, const Symbol &symbol, const QPointF &pos);
 
 		QPointer<Element> m_element;
 		Symbol m_old, m_new;
+		QPointF m_old_pos, m_new_pos;
 		QList<TextPlace> m_texts;
 		QList<QPair<QPointer<ElementTextItemGroup>, QPointF>> m_groups;
 		QList<Route> m_routes;

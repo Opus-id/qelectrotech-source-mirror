@@ -32,6 +32,7 @@ class QFormLayout;
 class QIcon;
 class QPalette;
 class QTimer;
+class QToolButton;
 class QUndoCommand;
 
 /**
@@ -102,6 +103,10 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 			/// paper; nullptr for a direction which does not
 		QDoubleSpinBox *widthBox() const { return m_width; }
 		QDoubleSpinBox *heightBox() const { return m_height; }
+			/// Beside the first of these boxes: the handles on the folio
+			/// (ElementSizeHandles). Hidden in a dialog, which keeps the folio
+			/// from the mouse; nullptr without boxes
+		QToolButton *sizeButton() const { return m_size_button; }
 			/// The symbol of each line of typeList()
 		QList<ElementsLocation> types() const { return m_types; }
 
@@ -116,6 +121,7 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 		void buildSizeBoxes();
 		void updateSizeBoxes();
 		void applySize();
+		void showSizeHandles();
 		void symbolSizeChanged();
 
 		QFormLayout *m_layout = nullptr;
@@ -124,6 +130,7 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 		QList<ElementsLocation> m_types;
 		QDoubleSpinBox *m_width = nullptr;
 		QDoubleSpinBox *m_height = nullptr;
+		QToolButton *m_size_button = nullptr;
 			/// Several clicks on an arrow of a box are one change
 		QTimer *m_size_timer = nullptr;
 			/// One list per option, with the name of its option

@@ -7814,6 +7814,12 @@ Maintenir Maj et faire glisser pour déplacer ce texte seul</translation>
         <translation>Changer de type</translation>
     </message>
     <message>
+        <location filename="../sources/diagramview.cpp"/>
+        <source>Change the size</source>
+        <comment>context menu action</comment>
+        <translation>Modifier la taille</translation>
+    </message>
+    <message>
         <location filename="../sources/diagramview.cpp" line="173"/>
         <source>Status of works</source>
         <comment>context menu action</comment>
@@ -10385,6 +10391,31 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
     </message>
 </context>
 <context>
+    <name>ElementSizeHandles</name>
+    <message>
+        <location filename="../sources/qetgraphicsitem/elementsizehandles.cpp"/>
+        <source>Drag to change the size of the symbol: the opposite side stays in place, what is connected follows. Enter, Escape or a click elsewhere: done.</source>
+        <translation>Tirer pour changer la taille du symbole : le côté opposé reste en place, ce qui est raccordé suit. Entrée, Échap ou un clic ailleurs : terminé.</translation>
+    </message>
+    <message>
+        <location filename="../sources/qetgraphicsitem/elementsizehandles.cpp"/>
+        <source>Size: drag a handle, the opposite side stays in place. Enter, Escape or a click elsewhere: done</source>
+        <translation>Taille : tirer une poignée, le côté opposé reste en place. Entrée, Échap ou un clic ailleurs : terminé</translation>
+    </message>
+    <message>
+        <location filename="../sources/qetgraphicsitem/elementsizehandles.cpp"/>
+        <source>%1 × %2 mm</source>
+        <comment>width and height of a symbol on the sheet</comment>
+        <translation>%1 × %2 mm</translation>
+    </message>
+    <message>
+        <location filename="../sources/qetgraphicsitem/elementsizehandles.cpp"/>
+        <source>%1 mm</source>
+        <comment>width or height of a symbol on the sheet</comment>
+        <translation>%1 mm</translation>
+    </message>
+</context>
+<context>
     <name>ElementOptionsWidget</name>
     <message>
         <location filename="../sources/ui/elementoptionswidget.cpp"/>
@@ -10417,6 +10448,11 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
         <location filename="../sources/ui/elementoptionswidget.cpp"/>
         <source>The height of the symbol on the sheet, before it is turned; not that of the real object. The bottom of the symbol stays in place, what is connected follows.</source>
         <translation>La hauteur du symbole sur la feuille, avant rotation ; pas celle de l&apos;ouvrage réel. Le bas du symbole reste en place, ce qui est raccordé suit.</translation>
+    </message>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>Change the size on the sheet, with handles around the symbol</source>
+        <translation>Modifier la taille sur la feuille, avec des poignées autour du symbole</translation>
     </message>
     <message>
         <location filename="../sources/ui/elementoptionswidget.cpp" line="100"/>
