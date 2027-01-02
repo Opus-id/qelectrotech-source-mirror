@@ -964,6 +964,11 @@ files carry. The overview, the pictures and how to try it are in
   they come from, each at its size; *Clean project* keeps that symbol as
   long as a copy is used. A symbol stretched has no other type to change
   to.
+- **Patterns repeated by a symbol which stretches**: the plates of a lamella
+  pack, the diffusers of an aeration ramp, the nozzles of a filter floor. A
+  longer symbol has more of them, at the same step and the same size, what
+  is left of the length shared between both ends; a shorter one has fewer.
+  A body which leans, as the lamella pack, keeps its slope at any height.
 
 ### Scale and paper sizes
 - A P&ID project is in millimetres, with the **module M** of QElectroTech
@@ -1167,7 +1172,8 @@ attributes of a cloud on its `<shape>`). Booleans are `true` /
 | `.elmt`, `<definition>` | `prefix` | identifier of the tag (`PC`) | that of the collection folder | the symbol gives one; for a P&ID symbol, the project may give another (`<symbol_identifier>`) |
 | `.elmt`, `<definition>` | `<options>` block | options, each with named values and a default | no option | the symbol declares options |
 | `.elmt`, `<options>`, a `<value>` | `<descriptions><description lang/></descriptions>` | what the value means, one sentence by language, beside its `<names>` | none: no tool tip | the library says what the value means (tool tip of the *Type and options* list and of the *Options* submenu) |
-| `.elmt`, `<definition>` | `<stretch>` block | `<x from to min beyond/>` (left and right lines), `<y from to min beyond/>` (top and bottom lines), in units of the symbol; `min` = the least distance between the two lines; `beyond` = the length of the body past them (the heads of a vessel), counted in the size shown; `origin`, on the block = in the copy of a symbol at another size, the path of that symbol in the collection of the project | a direction left out does not stretch; `min` = two grid steps; `beyond` = 0; `origin` = not a copy | the symbol may be given another width or height (boxes of the P&ID tab; or *Change the size*, in the context menu and beside these boxes: handles on the folio, the side opposite to the one dragged stays in place): the project takes a copy at that size, the same file name in a folder named after the size (`ElementStretch`, `StretchElementCommand`, `ElementSizeHandles`) |
+| `.elmt`, `<definition>` | `<stretch>` block | `<x from to min beyond/>` (left and right lines), `<y from to min beyond/>` (top and bottom lines), in units of the symbol; `min` = the least distance between the two lines; `beyond` = the length of the body past them (the heads of a vessel), counted in the size shown; `origin`, on the block = in the copy of a symbol at another size, the path of that symbol in the collection of the project; `slant`, on the block = how far the sides of the body go to the right for one unit down | a direction left out does not stretch; `min` = two grid steps; `beyond` = 0; `origin` = not a copy; `slant` = 0, upright | the symbol may be given another width or height (boxes of the P&ID tab; or *Change the size*, in the context menu and beside these boxes: handles on the folio, the side opposite to the one dragged stays in place): the project takes a copy at that size, the same file name in a folder named after the size (`ElementStretch`, `StretchElementCommand`, `ElementSizeHandles`) |
+| `.elmt`, parts of the drawing | `repeat` | `x:20` or `y:20`, with a name if need be (`x:20:nozzles`) = this part belongs to a pattern drawn every 20 units across or down; every copy of the pattern drawn in the file has it | not in a pattern | a symbol given another size (`<stretch>`) has as many patterns as its length holds, each as it was drawn; the official QElectroTech draws those of the file |
 | `.elmt`, a part | `show_if` | `option=value,value`, conditions separated by `;` | always drawn | the part belongs to some values |
 | `.elmt`, `<options>`, an `<option>` | `show_if` | as for a part, on the other options | always offered | the option is offered only with some values of the others (a handwheel with an automatic actuator) |
 | `.elmt`, a part | `line-cap`, `line-join` in `style` | `round`, `flat` / `miter`, `round`, `bevel` | square ends, default corners | not the default |
