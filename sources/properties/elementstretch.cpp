@@ -470,6 +470,20 @@ QUuid ElementStretch::uuidAt(const QUuid &uuid, const QSizeF &size)
 									 .arg(number(size.width()), number(size.height())));
 }
 
+ElementStretch ElementStretch::translated(const QPointF &offset) const
+{
+	ElementStretch moved = *this;
+	if (horizontal.isValid()) {
+		moved.horizontal.from += offset.x();
+		moved.horizontal.to += offset.x();
+	}
+	if (vertical.isValid()) {
+		moved.vertical.from += offset.y();
+		moved.vertical.to += offset.y();
+	}
+	return moved;
+}
+
 QPointF ElementStretch::mapped(const QPointF &point, const ElementStretch &to) const
 {
 	return QPointF(Axis{horizontal, to.horizontal}.map(point.x()),

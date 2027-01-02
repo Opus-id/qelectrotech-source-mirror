@@ -654,7 +654,15 @@ class QETProject : public QObject
 			ElementsLocation source;
 		};
 		QList<OutdatedElement> outdatedElements() const;
-		void updateElement(const OutdatedElement &element, bool follow_moved_origin = false);
+			/// A copy of an embedded symbol at another size
+			/// (ElementStretch::origin) made again, and what it was
+		struct ResizedCopy {
+			ElementsLocation location;
+			QDomElement previous;
+		};
+		QList<ResizedCopy> updateElement(const OutdatedElement &element, bool follow_moved_origin = false);
+		QList<ElementsLocation> resizedCopies(const ElementsLocation &symbol) const;
+		QList<ResizedCopy> updateResizedCopies(const ElementsLocation &symbol, bool follow_moved_origin = false);
 		QString integrateTitleBlockTemplate(const TitleBlockTemplateLocation &, MoveTitleBlockTemplatesHandler *handler);
 		bool usesElement(const ElementsLocation &) const;
 		QList <ElementsLocation> unusedElements() const;

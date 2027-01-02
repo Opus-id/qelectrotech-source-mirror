@@ -914,3 +914,27 @@ void FixedFrameCommand::redo()
 {
 	m_scene->setFixedFrame(m_after);
 }
+
+StretchLinesCommand::StretchLinesCommand(ElementScene *scene, const ElementStretch &after,
+					 QUndoCommand *parent) :
+	ElementEditionCommand(QObject::tr("frame", "undo caption"), scene, nullptr, parent),
+	m_before(scene->elementData().m_stretch),
+	m_after(after)
+{}
+
+void StretchLinesCommand::undo()
+{
+	apply(m_before);
+}
+
+void StretchLinesCommand::redo()
+{
+	apply(m_after);
+}
+
+void StretchLinesCommand::apply(const ElementStretch &stretch)
+{
+	ElementData data = m_scene->elementData();
+	data.m_stretch = stretch;
+	m_scene->setElementData(data);
+}

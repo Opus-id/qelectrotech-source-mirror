@@ -364,4 +364,21 @@ class FixedFrameCommand : public ElementEditionCommand
 		QRect m_before, m_after;
 };
 
+/**
+	@brief The StretchLinesCommand class
+	Changes the lines between which the symbol stretches (ElementStretch)
+*/
+class StretchLinesCommand : public ElementEditionCommand
+{
+	public:
+		StretchLinesCommand(ElementScene *scene, const ElementStretch &after,
+							QUndoCommand *parent = nullptr);
+		void undo() override;
+		void redo() override;
+
+	private:
+		void apply(const ElementStretch &stretch);
+		ElementStretch m_before, m_after;
+};
+
 #endif

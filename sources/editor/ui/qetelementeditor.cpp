@@ -534,8 +534,12 @@ void buildFoliosToFollow(QETProject *project, const ElementsLocation &copy,
 		std::sort(places.begin(), places.end());
 		return places;
 	};
-	if (terminals(copy.xml()) != terminals(now))
+	if (terminals(copy.xml()) != terminals(now)) {
 		project->buildFoliosHoldingElement(copy);
+			//Its copies at another size are made again from it
+		for (const ElementsLocation &resized : project->resizedCopies(copy))
+			project->buildFoliosHoldingElement(resized);
+	}
 }
 }
 
@@ -597,7 +601,9 @@ bool QETElementEditor::toLocation(const ElementsLocation &location)
 	every open project that took the element from there gets the new
 	version (as "Update elements from the collections" does for it alone)
 	and its placed elements are redrawn. A new size or hotspot is taken
-	over. An element whose terminals changed keeps its old drawing, unless
+	over. The copies of it at another size (ElementStretch::origin) are made
+	again and redrawn too.
+	An element whose terminals changed keeps its old drawing, unless
 	they only moved and Element::editFollowsMovedTerminals() is on: then
 	they move on the folio too, with their conductors
 	(Element::followMovedTerminals()).
@@ -623,8 +629,11 @@ void QETElementEditor::redrawPlacedElements(const ElementsLocation &saved,
 	};
 
 	if (saved.isProject()) {
-		if (QETProject *project = saved.project())
+		if (QETProject *project = saved.project()) {
 			redraw(project, saved, previous);
+			for (const QETProject::ResizedCopy &copy : project->updateResizedCopies(saved))
+				redraw(project, copy.location, copy.previous);
+		}
 		return;
 	}
 	if (!saved.isFileSystem() || !ElementsLocation::findsAndEditsCollectionSource())
@@ -639,9 +648,11 @@ void QETElementEditor::redrawPlacedElements(const ElementsLocation &saved,
 				continue;
 			const QDomElement embedded = outdated.embedded.xml().cloneNode(true).toElement();
 			buildFoliosToFollow(project, outdated.embedded, outdated.source.xml());
-			project->updateElement(outdated);
+			const QList<QETProject::ResizedCopy> copies = project->updateElement(outdated);
 			project->setModified(true);
 			redraw(project, outdated.embedded, embedded);
+			for (const QETProject::ResizedCopy &copy : copies)
+				redraw(project, copy.location, copy.previous);
 		}
 	}
 }

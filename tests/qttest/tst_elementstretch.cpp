@@ -21,6 +21,8 @@
 #include "NameList/nameslist.h"
 #include "diagram.h"
 #include "editor/elementscene.h"
+#include "editor/esevent/eseventsetorigin.h"
+#include "editor/ui/qetelementeditor.h"
 #include "factory/elementfactory.h"
 #include "properties/elementstretch.h"
 #include "qetgraphicsitem/conductor.h"
@@ -40,6 +42,7 @@
 #include <QDomDocument>
 #include <QGraphicsSceneMouseEvent>
 #include <QKeyEvent>
+#include <QTemporaryDir>
 #include <QToolButton>
 #include <QToolTip>
 #include <QtMath>
@@ -248,6 +251,24 @@ class tst_elementstretch : public QObject
 											root.attribute(QStringLiteral("hotspot_y")).toInt()));
 	}
 
+		// The drawing of the tank moved up by @p by, its insertion point with it
+	static void movedUp(QDomDocument &doc, int by)
+	{
+		QDomElement root = doc.documentElement();
+		const auto move = [by](QDomElement part, const QStringList &names) {
+			for (const QString &name : names)
+				if (part.hasAttribute(name))
+					part.setAttribute(name, QString::number(part.attribute(name).toDouble() - by));
+		};
+		for (QDomElement part = root.firstChildElement(QStringLiteral("description")).firstChildElement() ;
+			 !part.isNull() ; part = part.nextSiblingElement())
+			move(part, {QStringLiteral("y"), QStringLiteral("y1"), QStringLiteral("y2"),
+						QStringLiteral("y3"), QStringLiteral("y4")});
+		move(root.firstChildElement(QStringLiteral("stretch")).firstChildElement(QStringLiteral("y")),
+			 {QStringLiteral("from"), QStringLiteral("to")});
+		root.setAttribute(QStringLiteral("hotspot_y"), root.attribute(QStringLiteral("hotspot_y")).toInt() + by);
+	}
+
 		// Around a point: a text is where its middle is
 	static QPointF middle(const DynamicElementTextItem *text)
 	{
@@ -328,6 +349,26 @@ class tst_elementstretch : public QObject
 			ElementScene other(nullptr);
 			other.fromXml(doc, QPointF(), true);
 			QVERIFY(other.toXml().documentElement().firstChildElement(QStringLiteral("stretch")).isNull());
+		}
+
+			// "Set the insertion point" of the editor: the lines go with the
+			// drawing, and come back with it
+		void theLinesFollowTheInsertionPoint()
+		{
+			ElementScene scene(nullptr);
+			scene.fromXml(document(vessel()), QPointF(), true);
+			const auto lines = [&scene]() {
+				ElementStretch stretch;
+				stretch.fromXml(scene.toXml().documentElement());
+				return QList<qreal>{stretch.horizontal.from, stretch.horizontal.to,
+									stretch.vertical.from, stretch.vertical.to};
+			};
+			QVERIFY(ESEventSetOrigin::moveOriginTo(&scene, QPointF(10, 100)));
+			QCOMPARE(lines(), (QList<qreal>{-70, 50, -185, -15}));
+			scene.undoStack().undo();
+			QCOMPARE(lines(), (QList<qreal>{-60, 60, -85, 85}));
+			scene.undoStack().redo();
+			QCOMPARE(lines(), (QList<qreal>{-70, 50, -185, -15}));
 		}
 
 		void aSymbolWithoutLinesKeepsItsSize()
@@ -810,8 +851,7 @@ class tst_elementstretch : public QObject
 			QVERIFY(plant.resize(plant.first, 240, 250));
 			QVERIFY(plant.resize(plant.second, 240, 250));
 			auto *collection = plant.project.embeddedElementCollection();
-			collection->cleanUnusedElement();
-			QVERIFY(!plant.tank_location.exist());
+			QVERIFY(collection->removeElement(plant.tank_location.collectionPath(false)));
 				//Without the symbol it was made from, a copy keeps its size
 			QString refusal;
 			QVERIFY(StretchElementCommand::origin(plant.first).isNull());
@@ -829,13 +869,141 @@ class tst_elementstretch : public QObject
 			isSound(plant.first, stretched(tank(), 240, 250));
 		}
 
+			// The symbol a used copy was made from is not cleaned away, on a
+			// folio built or not; it is with the last copy
+		void theSymbolOfACopyIsNotUnused()
+		{
+			QTemporaryDir dir;
+			const QString path = dir.filePath(QStringLiteral("tanks.qet"));
+			{
+				Plant plant;
+				QVERIFY(plant.resize(plant.first, 240, 250));
+				QVERIFY(plant.resize(plant.second, 240, 250));
+				QCOMPARE(plant.project.unusedElements(), QList<ElementsLocation>());
+				plant.project.embeddedElementCollection()->cleanUnusedElement();
+				QVERIFY(plant.tank_location.exist());
+				QVERIFY(plant.resize(plant.first, 300, 300));
+				plant.folio->undoStack().undo();
+					//The copy nobody uses, not the symbol
+				QCOMPARE(plant.project.unusedElements().size(), 1);
+				QCOMPARE(plant.project.unusedElements().first().collectionPath(false),
+						 QStringLiteral("import/tanks/300x300/tank.elmt"));
+				plant.project.embeddedElementCollection()->cleanUnusedElement();
+				plant.project.setFilePath(path);
+				QVERIFY(plant.project.write().isOk());
+				plant.folio->removeItem(plant.first);
+				plant.folio->removeItem(plant.second);
+				QCOMPARE(plant.project.unusedElements().size(), 2);
+				delete plant.first;
+				delete plant.second;
+			}
+			QETProject again(path);
+			QCOMPARE(again.unusedElements(), QList<ElementsLocation>());
+		}
+
+			// The symbol changed in the library: its copies are made again at
+			// their size; its insertion point moved, the tanks stay in place
+		void aCopyFollowsItsSymbol_data()
+		{
+			QTest::addColumn<int>("down");
+			QTest::newRow("drawing") << 0;
+			QTest::newRow("insertion point") << 70;
+		}
+		void aCopyFollowsItsSymbol()
+		{
+			QFETCH(int, down);
+			Plant plant;
+			plant.join();
+			QVERIFY(plant.resize(plant.first, 240, 250));
+			const QList<QPointF> pipe = plant.side->scenePoints();
+			const ElementsLocation copy = plant.first->location();
+
+				//One more line across the tank, and the whole drawing moved up
+			QDomDocument changed = document(tank(tankStretch(), line(-80, 0, 80, 0)));
+			if (down) movedUp(changed, down);
+			QDir library(QETApp::customElementsDir());
+			QVERIFY(library.mkpath(QStringLiteral("tanks")));
+			QFile file(library.filePath(QStringLiteral("tanks/tank.elmt")));
+			QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+			file.write(changed.toByteArray());
+			file.close();
+
+			const auto outdated = plant.project.outdatedElements();
+			QCOMPARE(outdated.size(), 1);
+			const auto copies = plant.project.updateElement(outdated.first(), true);
+			QVERIFY(file.remove());
+			QCOMPARE(copies.size(), 1);
+			QCOMPARE(copies.first().location, copy);
+
+			const QDomDocument expected = ElementStretch::stretched(changed.documentElement(), QSizeF(240, 250));
+			QCOMPARE(copy.xml().elementsByTagName(QStringLiteral("line")).size(), 1);
+			QCOMPARE(copy.uuid(), ElementStretch::uuidAt(plant.tank_location.uuid(), QSizeF(240, 250)));
+			for (Element *element : {plant.first, plant.second}) {
+				auto result = element->reloadPicture(true);
+				if (down) {
+					QCOMPARE(result, Element::ReloadPictureResult::GeometryChanged);
+					QVERIFY(element->followMovedOrigin());
+					result = element->reloadPicture(true);
+				}
+				QCOMPARE(result, Element::ReloadPictureResult::Reloaded);
+			}
+			isSound(plant.first, expected);
+			if (QTest::currentTestFailed()) return;
+			isSound(plant.second, changed);
+			if (QTest::currentTestFailed()) return;
+			QCOMPARE(plant.first->pos(), QPointF(300, 400 + down));
+			QCOMPARE(plant.side->scenePoints(), pipe);
+
+				//Still a copy of it: back to its size, then to another
+			QVERIFY(plant.resize(plant.first, 160, 150));
+			QCOMPARE(plant.first->location(), plant.tank_location);
+			QVERIFY(plant.resize(plant.first, 300, 300));
+			isSound(plant.first, ElementStretch::stretched(changed.documentElement(), QSizeF(300, 300)));
+			if (QTest::currentTestFailed()) return;
+
+				//And the pipes find their nozzles in the file
+			QTemporaryDir dir;
+			const QString path = dir.filePath(QStringLiteral("tanks.qet"));
+			plant.project.setFilePath(path);
+			QVERIFY(plant.project.write().isOk());
+			QETProject again(path);
+			QCOMPARE(again.diagrams().first()->conductors().size(), 2);
+		}
+
+			// The symbol of the project saved in the editor: the same, and the
+			// placed tanks are drawn again
+		void aCopyFollowsTheEditor()
+		{
+			Plant plant;
+			QVERIFY(plant.resize(plant.first, 240, 250));
+			const QDomElement before = plant.tank_location.xml().cloneNode(true).toElement();
+			QDomDocument changed = document(tank());
+			changed.documentElement().setAttribute(QStringLiteral("width"), 200);
+			changed.documentElement().setAttribute(QStringLiteral("hotspot_x"), 100);
+			QVERIFY(plant.tank_location.setXml(changed));
+			QETElementEditor::redrawPlacedElements(plant.tank_location, before);
+			isSound(plant.second, changed);
+			if (QTest::currentTestFailed()) return;
+			isSound(plant.first, ElementStretch::stretched(changed.documentElement(), QSizeF(240, 250)));
+			if (QTest::currentTestFailed()) return;
+
+				//A symbol which does not stretch any more: the copy stays
+			const QString kept = plant.project.resizedCopies(plant.tank_location).first().xml()
+					.attribute(QStringLiteral("width"));
+			QVERIFY(plant.tank_location.setXml(document(tank(QString()))));
+			QCOMPARE(plant.project.updateResizedCopies(plant.tank_location).size(), 0);
+			QCOMPARE(plant.first->location().xml().attribute(QStringLiteral("width")), kept);
+			QVERIFY(StretchElementCommand::origin(plant.first).isNull());
+		}
+
 			// Taken from the library when it is there as it was
 		void theSymbolIsFoundInTheLibrary()
 		{
 			Plant plant;
 			QVERIFY(plant.resize(plant.first, 240, 250));
 			QVERIFY(plant.resize(plant.second, 240, 250));
-			plant.project.embeddedElementCollection()->cleanUnusedElement();
+			QVERIFY(plant.project.embeddedElementCollection()->removeElement(
+						plant.tank_location.collectionPath(false)));
 
 			QDir library(QETApp::customElementsDir());
 			QVERIFY(library.mkpath(QStringLiteral("tanks")));
@@ -1151,7 +1319,8 @@ class tst_elementstretch : public QObject
 				//Without the symbol it was made from: said before any handle
 			handles->finish();
 			QVERIFY(plant.resize(plant.first, 240, 250) && plant.resize(plant.second, 240, 250));
-			plant.project.embeddedElementCollection()->cleanUnusedElement();
+			QVERIFY(plant.project.embeddedElementCollection()->removeElement(
+						plant.tank_location.collectionPath(false)));
 			QString refusal;
 			QVERIFY(!ElementSizeHandles::start(plant.first, &refusal));
 			QCOMPARE(refusal, StretchElementCommand::noOriginText());

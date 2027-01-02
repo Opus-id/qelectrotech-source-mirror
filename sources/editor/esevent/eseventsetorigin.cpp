@@ -76,6 +76,10 @@ bool ESEventSetOrigin::moveOriginTo(ElementScene *scene, const QPointF &point)
 	const QRect frame = scene->fixedFrame();
 	if (!frame.isNull())
 		new FixedFrameCommand(scene, frame, frame.translated(movement.toPoint()), command);
+		//So do the lines between which it stretches
+	const ElementStretch stretch = scene->elementData().m_stretch;
+	if (!stretch.isEmpty())
+		new StretchLinesCommand(scene, stretch.translated(movement), command);
 	scene->undoStack().push(command);
 	scene->update();
 	return true;

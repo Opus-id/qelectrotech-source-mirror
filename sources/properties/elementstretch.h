@@ -124,6 +124,8 @@ class ElementStretch
 		static QDomDocument stretched(const QDomElement &definition, const QSizeF &wanted);
 			/// The uuid stretched() gives the symbol @p uuid at the size @p size
 		static QUuid uuidAt(const QUuid &uuid, const QSizeF &size);
+			/// The same lines for a drawing moved by @p offset
+		ElementStretch translated(const QPointF &offset) const;
 			/// Where the point @p point of the drawing goes when its lines
 			/// become those of @p to
 		QPointF mapped(const QPointF &point, const ElementStretch &to) const;

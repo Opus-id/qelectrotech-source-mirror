@@ -48,6 +48,7 @@
 #include "qetgraphicsitem/structureboxitem.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/terminal.h"
+#include "properties/elementstretch.h"
 #include "properties/terminaldata.h"
 #include "undocommand/linkelementcommand.h"
 #include "qetgraphicsitem/dynamicelementtextitem.h"
@@ -4272,7 +4273,9 @@ ElementsLocation QETProject::importElement(ElementsLocation &location)
 					}
 				}
 				ElementsLocation parent_loc = existing_location.parent();
-				return m_elements_collection->copy(location, parent_loc);
+				const ElementsLocation replaced = m_elements_collection->copy(location, parent_loc);
+				if (!replaced.isNull()) updateResizedCopies(existing_location);
+				return replaced;
 			}
 			//Add the new element with an other name.
 			else if (action == QET::Rename) {
@@ -4615,8 +4618,10 @@ QList<QETProject::OutdatedElement> QETProject::outdatedElements() const
 	whole (its insertion point moved, TerminalUuids::commonOffset()) gives
 	each terminal the uuid of the one it was moved from instead, for the
 	placed symbols moved with it (Element::followMovedOrigin()).
+	@return the copies of it at another size, made again from the source
+	(updateResizedCopies())
 */
-void QETProject::updateElement(const OutdatedElement &element, bool follow_moved_origin)
+QList<QETProject::ResizedCopy> QETProject::updateElement(const OutdatedElement &element, bool follow_moved_origin)
 {
 	ElementsLocation source = element.source;
 	ElementsLocation parent = element.embedded.parent();
@@ -4625,13 +4630,75 @@ void QETProject::updateElement(const OutdatedElement &element, bool follow_moved
 			: QDomElement();
 	m_elements_collection->copy(source, parent);
 
-	if (!follow_moved_origin)
-		return;
-	QDomElement new_definition = element.embedded.xml();
-	QPointF offset;
-	if (TerminalUuids::commonOffset(old_definition, new_definition, &offset)
-		&& !offset.isNull())
-		TerminalUuids::keepShifted(old_definition, new_definition, offset);
+	if (follow_moved_origin) {
+		QDomElement new_definition = element.embedded.xml();
+		QPointF offset;
+		if (TerminalUuids::commonOffset(old_definition, new_definition, &offset)
+			&& !offset.isNull())
+			TerminalUuids::keepShifted(old_definition, new_definition, offset);
+	}
+	return updateResizedCopies(element.embedded, follow_moved_origin);
+}
+
+/**
+	@brief QETProject::resizedCopies
+	@return the copies the project holds of its symbol @p symbol at another
+	size (ElementStretch::origin)
+*/
+QList<ElementsLocation> QETProject::resizedCopies(const ElementsLocation &symbol) const
+{
+	QList<ElementsLocation> copies;
+	const QString path = symbol.collectionPath(false);
+	for (const ElementsLocation &location : m_elements_collection->elementsLocation()) {
+		if (!location.isElement()) continue;
+		ElementStretch stretch;
+		stretch.fromXml(location.xml());
+		if (!stretch.origin.isEmpty() && stretch.origin == path) copies << location;
+	}
+	return copies;
+}
+
+/**
+	@brief QETProject::updateResizedCopies
+	The symbol @p symbol of the project was replaced: make its copies at
+	another size again from it, each at the size it has or the nearest the
+	symbol now allows. As with updateElement(), the terminals which did not
+	move keep their uuids, and placed elements keep their old drawing until
+	they are reloaded. A symbol which does not stretch any more leaves its
+	copies as they are.
+	@param follow_moved_origin : as for updateElement()
+	@return the copies made again
+*/
+QList<QETProject::ResizedCopy> QETProject::updateResizedCopies(const ElementsLocation &symbol, bool follow_moved_origin)
+{
+	QList<ResizedCopy> updated;
+	const QDomElement definition = symbol.xml();
+	ElementStretch own;
+	own.fromXml(definition);
+	if (own.isEmpty()) return updated;
+
+	for (const ElementsLocation &copy : resizedCopies(symbol)) {
+		const QDomElement previous = copy.xml().cloneNode(true).toElement();
+		ElementStretch stretch;
+		stretch.fromXml(previous);
+
+			//Terminals are compared from one <element> of a collection to another
+		QDomDocument document;
+		QDomElement entry = document.createElement(QStringLiteral("element"));
+		document.appendChild(entry);
+		QDomElement made = document.importNode(
+					ElementStretch::stretched(definition, stretch.size()).documentElement(), true).toElement();
+		entry.appendChild(made);
+		made.firstChildElement(QStringLiteral("stretch")).setAttribute(QStringLiteral("origin"), stretch.origin);
+		TerminalUuids::keep(copy.xml().parentNode().toElement(), entry);
+		QPointF offset;
+		if (follow_moved_origin && TerminalUuids::commonOffset(previous, made, &offset) && !offset.isNull())
+			TerminalUuids::keepShifted(previous, made, offset);
+
+		if (m_elements_collection->replaceElementDefinition(copy.collectionPath(false), made))
+			updated << ResizedCopy{copy, previous};
+	}
+	return updated;
 }
 
 /**
@@ -4640,29 +4707,42 @@ void QETProject::updateElement(const OutdatedElement &element, bool follow_moved
 	An unused element, is an element present in the embedded collection but not present in a diagram of this project.
 	Be aware that an element can be not present in a diagram,
 	but managed by an undo command (delete an element), so an unused element can be used after an undo.
+	The symbol a used copy at another size was made from is used: without it
+	the size of that copy could not change any more (ElementStretch::origin).
 */
 QList<ElementsLocation> QETProject::unusedElements() const
 {
 	QList <ElementsLocation> unused_list;
 	const QList<Diagram *> built = builtFolios();
 	const QList<ElementsLocation> unbuilt = unbuiltFolioElements();
+	QSet<QString> origins;
 
 	foreach(ElementsLocation location, m_elements_collection->elementsLocation())
 	{
-		if (!location.isElement() || unbuilt.contains(location)) {
+		if (!location.isElement()) {
 			continue;
 		}
-		bool used = false;
+		bool used = unbuilt.contains(location);
 		for (Diagram *diagram : built) {
-			if (diagram->usesElement(location)) {
+			if (used || diagram->usesElement(location)) {
 				used = true;
 				break;
 			}
 		}
 		if (!used) {
 			unused_list << location;
+			continue;
+		}
+		ElementStretch stretch;
+		stretch.fromXml(location.xml());
+		if (!stretch.origin.isEmpty()) {
+			origins << stretch.origin;
 		}
 	}
+	unused_list.erase(std::remove_if(unused_list.begin(), unused_list.end(),
+									 [&origins](const ElementsLocation &location) {
+		return origins.contains(location.collectionPath(false));
+	}), unused_list.end());
 
 	return unused_list;
 }
