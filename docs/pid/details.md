@@ -552,7 +552,7 @@ files carry. The overview, the pictures and how to try it are in
   size; it has no box in the *Connections* tab. The flange stays the
   default. To draw flanges on a placed tee, give its nozzles *Flange* in
   its *Nozzles* section. A project made before keeps its copy of the
-  symbols until *Project* > *Update elements from the collections*.
+  symbols until *Project* > *Update symbols* > *Update elements from the collections*.
 - In that section the nozzles are listed by name (N10 after N9), and a
   chain button above each column (connection, size, drawing of the
   connection) keeps the nozzles of the symbol alike: the first one gives
@@ -718,7 +718,7 @@ files carry. The overview, the pictures and how to try it are in
   gets an orange veil behind the text of its tag (on its drawing when it
   shows none), and its tool tip says where the others are. *Correct* >
   *Give the next number (U01 PC 106)* puts it right, in one undo step.
-  *Project* > *Find duplicate signals and components...* lists them too,
+  *Project* > *Check* > *Find duplicate signals and components...* lists them too,
   over the whole project.
 - **Letters of an instrument**: an instrument bubble may be any instrument,
   so its *Tag* section asks its letters of identification (`PT`, `LIC`),
