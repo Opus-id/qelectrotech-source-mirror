@@ -656,6 +656,42 @@ private slots:
 		QCOMPARE(after.changes.first().new_text, QStringLiteral("1"));
 	}
 
+		//Wires made at once: each finds the numbers of the others, which hang
+		//on their terminals and are not on the folio yet. A pipe or a signal
+		//line of the same step takes none and reserves none
+	void linesMadeAtOnceReserveNoNumber()
+	{
+		WireNumberPattern::Settings settings;
+		settings.active = true;
+		settings.pattern = QStringLiteral("{n}");
+		for (const QString &medium : {QString(), QStringLiteral("signal"), QStringLiteral("pipe")})
+		{
+			QETProject project;
+			Diagram *d = project.addNewDiagram();
+			const auto hanging = [d](qreal x, const QString &of) {
+				Element *a = symbol(d, {x, 300}, of);
+				Element *b = symbol(d, {x, 600}, of);
+				return new Conductor(a->terminals().first(), b->terminals().first());
+			};
+			Conductor *first = hanging(100, medium);
+			ConductorProperties cp = first->properties();
+			cp.text = QStringLiteral("1");
+			first->setProperties(cp);
+			Conductor *wire = hanging(400, QString());
+			QVERIFY(!first->diagram() && !wire->diagram());
+
+			const auto plan = WireNumberPattern::plan(&project, settings, {wire});
+			QCOMPARE(plan.changes.size(), 1);
+			QCOMPARE(plan.changes.first().wires, QList<Conductor *>{wire});
+			QCOMPARE(plan.changes.first().new_text,
+					 medium.isEmpty() ? QStringLiteral("2") : QStringLiteral("1"));
+			if (!medium.isEmpty())
+				QVERIFY(WireNumberPattern::plan(&project, settings, {first}).changes.isEmpty());
+			delete first;
+			delete wire;
+		}
+	}
+
 		//A symbol put on a line, both sides to be numbered anew: the two
 		//wires are, the two halves of the pipe stay the line L100
 	void aCutPipeIsNeverNumberedAnew()

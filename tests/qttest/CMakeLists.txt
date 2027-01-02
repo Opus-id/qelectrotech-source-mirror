@@ -532,7 +532,7 @@ set_tests_properties(tst_handlersize PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=off
 target_include_directories(tst_handlersize PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_handlersize PRIVATE Qt::Test Qt::Widgets)
 
-# The Add and Tape measure menus draw no radio button in front of their
+# The Add menus draw no radio button in front of their
 # tools; the toolbar buttons still show the tool in use.
 add_executable(tst_toolmenu tst_toolmenu.cpp)
 add_test(NAME tst_toolmenu COMMAND tst_toolmenu)
@@ -775,6 +775,9 @@ target_compile_definitions(tst_pasteunbuiltsource PRIVATE
   QET_EXAMPLES_DIR="${QET_DIR}/examples")
 # Split-view materials list dialog with inline editing and creation.
 qet_add_app_test(tst_materiallistedit tst_materiallistedit.cpp)
+# Several materials lists searched together, only the user's own written to.
+qet_add_app_test(tst_materialotherlists tst_materialotherlists.cpp)
+qet_add_app_test(tst_partplacement tst_partplacement.cpp)
 # The picture of a device for a cabinet layout, on its symbol, and its
 # picker in the symbol editor.
 qet_add_app_test(tst_layoutreference tst_layoutreference.cpp)
@@ -1071,6 +1074,9 @@ qet_add_app_test(tst_stripwires tst_stripwires.cpp)
 # The cross-references and the header of a terminal strip plan, shrunk
 # until they fit when the user wants it.
 qet_add_app_test(tst_stripplantexts tst_stripplantexts.cpp)
+# How the terminal plans write their cross-references: a label set for the
+# project, as before without one.
+qet_add_app_test(tst_terminalplanxref tst_terminalplanxref.cpp)
 # The clamping point of each wire of a terminal block (issue #2136): the
 # manager and terminal list columns, and the plans' setting, off by default.
 qet_add_app_test(tst_terminalclamping tst_terminalclamping.cpp)
@@ -1147,6 +1153,9 @@ qet_add_app_test(tst_assistantinfopaths tst_assistantinfopaths.cpp)
 # Formatting the text of several title block cells at once: only what is
 # checked changes, one undo step, saved with the cell and drawn.
 qet_add_app_test(tst_titleblockbulkformat tst_titleblockbulkformat.cpp)
+
+# A title block cell can wrap a long text instead of shrinking it (#2347).
+qet_add_app_test(tst_titleblockwrap tst_titleblockwrap.cpp)
 
 # %T in a report or cross reference formula is the target folio's title.
 qet_add_app_test(tst_reportfoliotitle tst_reportfoliotitle.cpp)
@@ -1846,6 +1855,39 @@ add_test(NAME tst_scriptheader COMMAND tst_scriptheader)
 set_tests_properties(tst_scriptheader PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 target_include_directories(tst_scriptheader PRIVATE ${QET_DIR}/sources)
 target_link_libraries(tst_scriptheader PRIVATE Qt::Test Qt::Widgets)
+
+# The MCP server, "qelectrotech --mcp": tst_mcpserver plays the QElectroTech
+# it starts itself, tst_mcpprogram runs the real one.
+add_executable(
+  tst_mcpserver
+  tst_mcpserver.cpp
+  ${QET_DIR}/sources/import/fluidsim/fluidsimimport.cpp
+  ${QET_DIR}/sources/mcp/mcp.qrc
+  ${QET_DIR}/sources/mcp/mcpedit.cpp
+  ${QET_DIR}/sources/mcp/mcplayout.cpp
+  ${QET_DIR}/sources/mcp/mcpproject.cpp
+  ${QET_DIR}/sources/mcp/mcpserver.cpp
+  ${QET_DIR}/sources/mcp/mcpsymbols.cpp
+  ${QET_DIR}/sources/mcp/mcptools.cpp
+  ${QET_DIR}/sources/mcp/mcpworkspace.cpp)
+add_test(NAME tst_mcpserver COMMAND tst_mcpserver)
+target_include_directories(tst_mcpserver PRIVATE ${QET_DIR}/sources)
+target_compile_definitions(tst_mcpserver PRIVATE QET_SOURCE="${QET_DIR}")
+target_link_libraries(tst_mcpserver PRIVATE
+  Qt::Test Qt::Network Qt::Widgets Qt::Xml)
+if(QET_HAS_SCRIPTING)
+  target_link_libraries(tst_mcpserver PRIVATE Qt::Qml)
+endif()
+
+if(QET_HAS_SCRIPTING)
+  add_executable(tst_mcpprogram tst_mcpprogram.cpp)
+  add_dependencies(tst_mcpprogram qelectrotech)
+  add_test(NAME tst_mcpprogram COMMAND tst_mcpprogram)
+  target_compile_definitions(tst_mcpprogram PRIVATE
+    QET_PROGRAM="$<TARGET_FILE:qelectrotech>"
+    QET_SOURCE="${QET_DIR}")
+  target_link_libraries(tst_mcpprogram PRIVATE Qt::Test)
+endif()
 
 # QETSql::execReadOnly() -- read-only enforcement for every project-database
 # query, including the ones a .qet file carries. Compiles sqlreadonly.cpp
@@ -3753,3 +3795,7 @@ qet_add_app_test(tst_separatewires tst_separatewires.cpp)
 # the device is gone, and is saved, pasted, moved and undone like any
 # other drawing.
 qet_add_app_test(tst_cabinetlayout tst_cabinetlayout.cpp)
+
+# The DXF paint engine (review of #2380): a fill without outline is kept,
+# an open path stays open, and a drawing layer's colour applies to all.
+qet_add_app_test(tst_dxfpaintengine tst_dxfpaintengine.cpp)

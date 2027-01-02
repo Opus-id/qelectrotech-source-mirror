@@ -102,7 +102,7 @@ class PidInterfaceProfile : public QObject
 
 			/// The commands of the family @p family: ids of ShortcutManager
 			/// ("diagrameditor.terminal_numbering"), object names of an action,
-			/// a menu or a toolbar ("part_import_menu", "connections"), or
+			/// a menu or a toolbar ("import_menu", "connections"), or
 			/// ids of the toolbar widgets ("widget:conductor_color")
 		static QStringList commandsOf(Family family);
 			/// The commands of every family: those the P&ID profile hides

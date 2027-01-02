@@ -65,7 +65,9 @@
 #include "diagramevent/diagrameventaddmacro.h"
 #include "diagramevent/diagrameventaddpipe.h"
 #include "dvevent/dveventinterface.h"
+#include "materiallist/partplacement.h"
 #include "projectview.h"
+#include "qetmessagebox.h"
 #include "qetdiagrameditor.h"
 #include "qetgraphicsitem/conductor.h"
 #include "qetgraphicsitem/conductortextitem.h"
@@ -465,6 +467,8 @@ void DiagramView::dropEvent(QDropEvent *e) {
 		handleTitleBlockDrop(e);
 	} else if (e -> mimeData() -> hasFormat(CabinetLayoutDeviceModel::MimeType)) {
 		handleCabinetLayoutDrop(e);
+	} else if (e -> mimeData() -> hasFormat(PartPlacement::MimeType)) {
+		handlePartDrop(e);
 	} else if (e -> mimeData() -> hasText()) {
 		handleTextDrop(e);
 	}
@@ -522,6 +526,24 @@ void DiagramView::handleElementDrop(QDropEvent *event)
 	drop_pos = mapToScene(event->position().toPoint());
 
 	startElementPlacement(location, drop_pos);
+}
+
+/**
+	@brief DiagramView::handlePartDrop
+	Handle the drop of a part of the materials lists: its symbol follows the
+	mouse from there, as a symbol dropped from the collections does.
+	@param event
+*/
+void DiagramView::handlePartDrop(QDropEvent *event)
+{
+	event->acceptProposedAction();
+	const MaterialRecord part = PartPlacement::recordOf(
+		QString::fromUtf8(event->mimeData()->data(PartPlacement::MimeType)));
+	const QPointF pos = mapToScene(event->position().toPoint());
+		//Once the drag is over: a message may have to be shown
+	QTimer::singleShot(0, this, [this, part, pos]() {
+		startPartPlacement(part, pos);
+	});
 }
 
 /**
@@ -607,6 +629,30 @@ const Element *DiagramView::similarSource() const
 	const Element *one = selected.size() == 1
 		? qgraphicsitem_cast<Element *>(selected.first()) : nullptr;
 	return one && one->location().exist() ? one : nullptr;
+}
+
+/**
+	@brief DiagramView::startPartPlacement
+	As startElementPlacement(), for a part of the materials lists: the
+	symbol of its device type follows the cursor and takes the part's values
+	when dropped. Tells why when the part cannot be placed.
+	@param part : the part to place
+	@param scene_pos : where the pending symbol first appears
+	@return true if the placement mode was entered
+*/
+bool DiagramView::startPartPlacement(const MaterialRecord &part,
+				     const QPointF &scene_pos)
+{
+	QString reason;
+	auto *event = PartPlacement::begin(part, diagram(), scene_pos, &reason);
+	if (!event) {
+		QET::QetMessageBox::information(this, tr("Place on drawing"), reason);
+		return false;
+	}
+	diagram()->setEventInterface(event);
+	emit partPlacementStarted(part);
+	setFocus();
+	return true;
 }
 
 /**
@@ -5082,6 +5128,10 @@ void DiagramView::createTemplateFromSelection()
 			if (!definition_node.isNull()) {
 				QDomElement collection_elmt = macro_doc.createElement("element");
 				collection_elmt.setAttribute("path", clean_path);
+				const QString copy_of = m_diagram->project()
+						->embeddedElementCollection()->copyOf(clean_path);
+				if (!copy_of.isEmpty())
+					collection_elmt.setAttribute("copy_of", copy_of);
 
 				QDomNode imported_def = macro_doc.importNode(definition_node, true);
 				collection_elmt.appendChild(imported_def);

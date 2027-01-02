@@ -1173,6 +1173,8 @@ set(QET_SRC_FILES
 
   ${QET_DIR}/sources/ui/aboutqetdialog.cpp
   ${QET_DIR}/sources/ui/aboutqetdialog.h
+  ${QET_DIR}/sources/ui/partspaneldockwidget.cpp
+  ${QET_DIR}/sources/ui/partspaneldockwidget.h
   ${QET_DIR}/sources/ui/devicenavigatordockwidget.cpp
   ${QET_DIR}/sources/ui/devicenavigatordockwidget.h
   ${QET_DIR}/sources/ui/devicenavigatorfilterdialog.cpp
@@ -1550,6 +1552,8 @@ set(QET_SRC_FILES
   ${QET_DIR}/sources/materiallist/findpartdialog.h
   ${QET_DIR}/sources/materiallist/partcategory.cpp
   ${QET_DIR}/sources/materiallist/partcategory.h
+  ${QET_DIR}/sources/materiallist/partplacement.cpp
+  ${QET_DIR}/sources/materiallist/partplacement.h
   ${QET_DIR}/sources/materiallist/partsearch.cpp
   ${QET_DIR}/sources/materiallist/partsearch.h
   ${QET_DIR}/sources/materiallist/materiallist.cpp
@@ -1691,6 +1695,24 @@ list(APPEND QET_SRC_FILES
   ${QET_DIR}/sources/scripting/macrorecorder.h
   ${QET_DIR}/sources/scripting/assistantinfo.cpp
   ${QET_DIR}/sources/scripting/assistantinfo.h
+)
+
+# The MCP server for AI assistants, "qelectrotech --mcp"
+list(APPEND QET_SRC_FILES
+  ${QET_DIR}/sources/mcp/mcpcommon.h
+  ${QET_DIR}/sources/mcp/mcpedit.cpp
+  ${QET_DIR}/sources/mcp/mcplayout.cpp
+  ${QET_DIR}/sources/mcp/mcpproject.cpp
+  ${QET_DIR}/sources/mcp/mcpproject.h
+  ${QET_DIR}/sources/mcp/mcpserver.cpp
+  ${QET_DIR}/sources/mcp/mcpserver.h
+  ${QET_DIR}/sources/mcp/mcpsymbols.cpp
+  ${QET_DIR}/sources/mcp/mcpsymbols.h
+  ${QET_DIR}/sources/mcp/mcptools.cpp
+  ${QET_DIR}/sources/mcp/mcpworker.cpp
+  ${QET_DIR}/sources/mcp/mcpworker.h
+  ${QET_DIR}/sources/mcp/mcpworkspace.cpp
+  ${QET_DIR}/sources/mcp/mcpworkspace.h
 )
 
 if(QET_SPACEMOUSE_ENABLED)

@@ -170,6 +170,48 @@ class tst_livecheck : public QObject
 			QVERIFY(check.news().first().finding.text.contains(QStringLiteral("-NEW2")));
 		}
 
+			/// All that is still to do, there before or not, and nothing
+			/// of it among the news. It goes as the drawing is finished
+		void listsWhatIsUnfinished()
+		{
+			QVERIFY(!QetSettings::listUnfinishedWhileDrawing());
+			QETProject project(copy(QStringLiteral("motor_branches.qet")));
+			LiveCheck check(&project);
+			check.setQuietTime(10);
+			check.setActive(true);
+			QVERIFY(settle(check));
+			QVERIFY(check.unfinished().isEmpty());
+
+			const auto counts = [&check]() {
+				QHash<ProjectCheck::Kind, int> found;
+				for (const auto &one : check.unfinished()) ++found[one.kind];
+				return found;
+			};
+			QSignalSpy changed(&check, &LiveCheck::unfinishedChanged);
+			check.setListsUnfinished(true);
+			QTRY_COMPARE(changed.count(), 1);
+			const auto before = counts();
+			int all = 0;
+			for (const auto kind : LiveCheck::unfinishedKinds()) {
+				QVERIFY(!LiveCheck::kinds().contains(kind));
+				const int found = int(ProjectCheck::run(&project, kind).findings.size());
+				QCOMPARE(before.value(kind), found);
+				all += found;
+			}
+			QVERIFY(all > 0);
+
+			using Kind = ProjectCheck::Kind;
+			label(project, loneSymbols(project).first(), QStringLiteral("-K?"));
+			QTRY_COMPARE(counts().value(Kind::UnansweredPrompts),
+						 before.value(Kind::UnansweredPrompts) + 1);
+			QVERIFY(check.news().isEmpty());
+			project.undoStack()->undo();
+			QTRY_COMPARE(counts(), before);
+
+			check.setListsUnfinished(false);
+			QVERIFY(check.unfinished().isEmpty());
+		}
+
 			/// Three of one label: with one given another, the two left
 			/// are nothing new. A third added to two is
 		void fewerIsNotNewMoreIs()
@@ -636,6 +678,46 @@ class tst_livecheck : public QObject
 			label(project, p[2], QStringLiteral("-K77"));
 			label(project, p[3], QStringLiteral("-K77"));
 			QTRY_COMPARE(int(check.news().size()), 1);
+		}
+
+			/// Joined terminals made one circuit: a clash it brings is the
+			/// option's, no news
+		void joiningByDrawingsIsAnOption()
+		{
+			QETProject project(copy(QStringLiteral("bridge_tracks.qet")));
+			typesOn(project, true);
+			TerminalStrip *strip = project.terminalStrip().value(0);
+			QVERIFY(strip);
+			QList<QSharedPointer<RealTerminal>> ends;
+			for (const auto &real : strip->realTerminals())
+				if (real->element() && strip->bridgesOf(real).isEmpty()
+					&& real->element()->terminals().first()->conductors().isEmpty())
+					ends << real;
+			QVERIFY(ends.size() >= 2);
+			QVERIFY(strip->joinTerminals(ends.at(0), {ends.at(1)}));
+			const auto p = points(project, 4);
+			for (int i = 0 ; i < 2 ; ++i) {
+				p[i]->diagram()->removeItem(p[i]);
+				ends.at(i)->element()->diagram()->addItem(p[i]);
+				wire(project, ends.at(i)->element(), p[i], QString(),
+					 i ? QStringLiteral("N") : QStringLiteral("L1"));
+			}
+			const auto found = [&project]() {
+				return int(ProjectCheck::run(
+							   &project, ProjectCheck::Kind::PotentialTypes)
+						   .findings.size());
+			};
+			const int types = found();
+			LiveCheck check(&project);
+			check.setQuietTime(10);
+			check.setActive(true);
+			QTRY_VERIFY(check.isReady());
+
+			project.setJoinedTerminalsOneCircuit(true);
+			label(project, p[2], QStringLiteral("-K76"));
+			QVERIFY(settle(check));
+			QCOMPARE(found(), types + 1);
+			QVERIFY(check.news().isEmpty());
 		}
 
 			/// Accepted, or its check switched off: gone without an edit

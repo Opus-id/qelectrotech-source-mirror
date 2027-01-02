@@ -20,6 +20,7 @@
 
 #include <ElementsCollection/elementslocation.h>
 #include "diagrameventinterface.h"
+#include "../materiallist/materiallist.h"
 
 #include "../properties/elementoptions.h"
 #include "../pipeconnection.h"
@@ -86,6 +87,10 @@ class DiagramEventAddElement : public DiagramEventInterface
 			/// given it and the command placing it, then this event ends
 		void placeOnce(std::function<void(Element *, QUndoCommand *)> placed)
 		{ m_placed = std::move(placed); }
+			/// The part of the materials lists the symbols placed are: each
+			/// takes its values and its device type, in the undo step
+			/// placing it (@see PartPlacement)
+		void setPart(const MaterialRecord &part) { m_part = part; }
 
 			/// The tool which runs on the folio of @p element and whose
 			/// symbol following the mouse is @p element; nullptr for any
@@ -144,6 +149,7 @@ class DiagramEventAddElement : public DiagramEventInterface
 			/// then by the magnets (of the nozzles, then of the lines, step
 			/// 8r-4 a, b) within @p radius (0: none, Ctrl held)
 		void follow(const QPointF &scene_pos, qreal radius);
+		void push(QUndoCommand *undo_object, const QList<Element *> &added);
 
 	private:
 		ElementsLocation m_location;
@@ -178,6 +184,7 @@ class DiagramEventAddElement : public DiagramEventInterface
 		QHash<QString, QString> m_set_tag;
 		QPointer<QStatusBar> m_status_bar;
 		std::function<void(Element *, QUndoCommand *)> m_placed;
+		MaterialRecord m_part;
 
 			/// Placing along a drag
 		bool m_pressed = false,

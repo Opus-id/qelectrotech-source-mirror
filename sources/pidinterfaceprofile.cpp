@@ -137,14 +137,15 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 		case TerminalStrips:
 				//Edit menu: terminal plans and bridges; Project menu: the
 				//labels and bridges shown on the strips, bridges joining the
-				//potential, terminals of one label joined; Numbering and
-				//Lists menus
+				//potential, terminals of one label joined, joined terminals
+				//as one circuit; Numbering and Lists menus
 			return {QStringLiteral("diagrameditor.add_terminal_strip"),
 					QStringLiteral("diagrameditor.add_bridge"),
 					QStringLiteral("diagrameditor.terminal_strip_labels"),
 					QStringLiteral("diagrameditor.terminal_strip_bridges"),
 					QStringLiteral("diagrameditor.bridges_join_potential"),
 					QStringLiteral("diagrameditor.terminals_join_by_label"),
+					QStringLiteral("diagrameditor.joined_terminals_one_circuit"),
 					QStringLiteral("diagrameditor.join_terminal"),
 					QStringLiteral("diagrameditor.terminal_numbering"),
 					QStringLiteral("diagrameditor.terminal_strip_dialog"),
@@ -156,10 +157,12 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 					QStringLiteral("cable_numbering"),
 					QStringLiteral("add_cable_list")};
 		case Devices:
+				//The Parts panel too: it places a part by its device type
 			return {QStringLiteral("diagrameditor.add_generic_device"),
 					QStringLiteral("diagrameditor.device_types"),
 					QStringLiteral("diagrameditor.check_device_types"),
-					QStringLiteral("diagrameditor.part_types")};
+					QStringLiteral("diagrameditor.part_types"),
+					QStringLiteral("parts_panel_dock_view")};
 		case Wires:
 				//A junction drawn as a dot (a P&ID has its tee symbol), the
 				//Connections toolbar (corners and tees of wires), the colour
@@ -190,13 +193,15 @@ QStringList PidInterfaceProfile::commandsOf(Family family)
 					QStringLiteral("cabinet_layout_dock_view"),
 					QStringLiteral("diagrameditor.place_on_cabinet_layout")};
 		case ElectricImports:
-				//File menu, the import of manufacturer parts also in the
-				//collections
+				//File > Import, whose entries are all of them, the import of
+				//manufacturer parts also in the collections
 			return {QStringLiteral("import_splan"),
 					QStringLiteral("import_wscad"),
 					QStringLiteral("import_eplan_project"),
 					QStringLiteral("import_fluidsim"),
-					QStringLiteral("part_import_menu"),
+					QStringLiteral("import_part"),
+					QStringLiteral("import_macro_package"),
+					QStringLiteral("import_menu"),
 					QStringLiteral("import_edz")};
 		case ElectricLists:
 			return {QStringLiteral("add_plc_list"),
@@ -252,9 +257,11 @@ QStringList PidInterfaceProfile::checksOf(Family family)
 					QStringLiteral("ControlCircuit"),
 					QStringLiteral("WireProtection"),
 					QStringLiteral("ResidualCurrent"),
+					QStringLiteral("MotorCircuits"),
 					QStringLiteral("duplicates_signals_by_plant")};
 		case Relays:
 			return {QStringLiteral("unwired_skip_contacts"),
+					QStringLiteral("part_number_skip_contacts"),
 					QStringLiteral("UnlinkedContacts")};
 		case Designation:
 			return {QStringLiteral("duplicates_by_designation")};

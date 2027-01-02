@@ -242,7 +242,9 @@ class tst_pidinterfaceprofile : public QObject
 				auto *contacts = page.findChild<QCheckBox *>(QStringLiteral("contactsFollowId"));
 			auto *turns = page.findChild<QCheckBox *>(QStringLiteral("wiresTurnAtTerminals"));
 			auto *sides = page.findChild<QCheckBox *>(QStringLiteral("terminalSides"));
-			QVERIFY(routes && contacts && turns && sides);
+			auto *joined = page.findChild<QCheckBox *>(QStringLiteral("joinedTerminalsOneCircuit"));
+			QVERIFY(routes && contacts && turns && sides && joined);
+			QVERIFY(joined->isHidden());
 			QVERIFY(!turns->isHidden());
 			QVERIFY(!turns->text().contains(QStringLiteral("wire")));
 			QVERIFY(sides->isHidden());
@@ -474,6 +476,13 @@ class tst_pidinterfaceprofile : public QObject
 			QVERIFY(box);
 			QCOMPARE(box->count(), 3);
 			QCOMPARE(box->currentData().toInt(), int(PidInterfaceProfile::Pid));
+				//The settings of the terminal strips go with their family
+			for (const QString &name : {QStringLiteral("m_terminals_placed_with_sides_cb"),
+										QStringLiteral("m_terminals_join_strip_cb")}) {
+				auto *setting = page.findChild<QCheckBox *>(name);
+				QVERIFY2(setting, qPrintable(name));
+				QVERIFY2(setting->isHidden(), qPrintable(name));
+			}
 		}
 };
 

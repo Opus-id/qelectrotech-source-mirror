@@ -101,6 +101,53 @@ Register it with an MCP client, for example:
 QElectroTech (as `<prefix>/share/qelectrotech/mcp/qet_mcp.py`, which also
 finds the installed element collection).
 
+## Without Python: `qelectrotech --mcp`
+
+QElectroTech has this server in itself too, so that an assistant needs
+nothing else installed:
+
+```json
+{
+  "mcpServers": {
+    "qelectrotech": {
+      "command": "/usr/bin/qelectrotech",
+      "args": ["--mcp"],
+      "env": {
+        "QET_MCP_WORKSPACE": "/home/me/projects",
+        "QET_ENABLE_SCRIPTING": "1"
+      }
+    }
+  }
+}
+```
+
+It has the same tools, with the same names, arguments and answers. One of them,
+`qet_fluidsim_import`, still needs Python 3: it runs the program that
+*File > Import > Import FluidSIM circuit* runs.
+
+The same limits apply (`QET_MCP_WORKSPACE`, `QET_ENABLE_SCRIPTING`, see below).
+Started in the root of a disk, as some assistants do, it allows no folder until
+`QET_MCP_WORKSPACE` names one. It always runs the QElectroTech it is part of, so
+`QET_BINARY` and `QET_MCP_BINARIES` have no effect. Its element collection is
+the one QElectroTech uses, including a folder of your own chosen in the
+settings; after changing that folder, restart the server. A project or file
+named through a link is opened under its real name, so an exported title block
+shows that one. It keeps the last projects open: a second `qet_query` on a large
+project takes hundredths of a second. On Windows, close the assistant before
+updating QElectroTech, because the program is in use while it is connected.
+
+`tools.json` is written by this server and read by that one: the descriptions of
+the tools, what the operations of `qet_edit` take, and the rules and numbers of
+`qet_layout_check`. After changing one of these in `qet_mcp.py`:
+
+```sh
+python3 qet_mcp.py --describe > tools.json
+```
+
+How they are applied is written twice: `sources/mcp/mcpedit.js` and
+`sources/mcp/mcplayout.js` are the other server's. Both servers are tested with
+the folios and answers in `fixtures/layout.json`.
+
 ## Installed with QElectroTech
 
 QElectroTech's packages install the server next to the program, and from

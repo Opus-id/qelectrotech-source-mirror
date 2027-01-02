@@ -816,7 +816,7 @@ void Diagram::keyPressEvent(QKeyEvent *event)
 									  Diagram::xKeyGrid).toInt();
 		int yKeyGrid = settings.value(QStringLiteral("diagrameditor/key_Ygrid"),
 									  Diagram::yKeyGrid).toInt();
-			//Or by the folio's grid step (Display > Grid step), when set so
+			//Or by the folio's grid step (Display > Grid and guides > Grid step), when set so
 		if (settings.value(QStringLiteral("diagrameditor/key_follows_grid"), false).toBool()) {
 			xKeyGrid = FolioGrid::step(settings.value(FolioGrid::x_key), Diagram::xGrid);
 			yKeyGrid = FolioGrid::step(settings.value(FolioGrid::y_key), Diagram::yGrid);
@@ -1734,6 +1734,9 @@ QDomDocument Diagram::toXml(bool whole_content, bool is_copy_command) {
 	QVector<DimensionItem *> list_dimensions;
 	QVector<CabinetLayoutReferenceItem *> list_layout_boxes;
 
+		//The symbol that follows the mouse is not placed yet
+	const Element *pending = pendingElement();
+
 	//Ckeck graphics item to "XMLise"
 	for(QGraphicsItem *qgi : items())
 	{
@@ -1741,6 +1744,7 @@ QDomDocument Diagram::toXml(bool whole_content, bool is_copy_command) {
 		{
 			case Element::Type: {
 				auto elmt = static_cast<Element *>(qgi);
+				if (elmt == pending) break;
 				if (whole_content || elmt->isSelected()){
 					//  For a copy/paste command, the text positions must be recalculated for
 					//  correct text alignment, before it is saved to the clipboard.
