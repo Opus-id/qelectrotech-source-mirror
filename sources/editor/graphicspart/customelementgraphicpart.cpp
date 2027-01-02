@@ -552,6 +552,9 @@ void CustomElementGraphicPart::stylesToXml(QDomElement &qde) const
 		//Only on a part kept readable on a folio (a stroke of a letter)
 	if (!m_readable.isEmpty())
 		qde.setAttribute(QStringLiteral("readable"), m_readable);
+		//Only on a part of a pattern a stretched symbol repeats
+	if (!m_repeat.isEmpty())
+		qde.setAttribute(QStringLiteral("repeat"), m_repeat);
 }
 
 
@@ -572,6 +575,7 @@ void CustomElementGraphicPart::stylesFromXml(const QDomElement &qde)
 	}
 	m_show_if = qde.attribute(QStringLiteral("show_if"));
 	m_readable = qde.attribute(QStringLiteral("readable"));
+	m_repeat = qde.attribute(QStringLiteral("repeat"));
 
 		//Get the list of pair style/value
 	QStringList styles = qde.attribute("style").split(";", Qt::SkipEmptyParts);

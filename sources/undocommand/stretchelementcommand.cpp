@@ -178,7 +178,13 @@ StretchElementCommand *StretchElementCommand::toSize(Element *element, const QSi
 	QPointF shift;
 	if (dragged & Qt::RightEdge) shift.setX(more.width() / 2);
 	else if (dragged & Qt::LeftEdge) shift.setX(-more.width() / 2);
-	if (dragged & Qt::BottomEdge) shift.setY(more.height());
+	if (dragged & Qt::BottomEdge) {
+		shift.setY(more.height());
+			//The top of a body which leans goes aside as it goes higher; to
+			//the grid, as the insertion point
+		const qreal aside = own.slant * more.height();
+		shift.rx() += std::round(aside / ElementStretch::grid) * ElementStretch::grid;
+	}
 		//On the folio, cleared of the noise of a quarter turn
 	const QPointF moved = element->mapToParent(shift) - element->mapToParent(QPointF());
 	const auto clean = [](qreal value) { return std::round(value * 1000) / 1000; };

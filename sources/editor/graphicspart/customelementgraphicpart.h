@@ -351,6 +351,11 @@ class CustomElementGraphicPart : public QGraphicsObject, public CustomElementPar
 			//see stylesToXml(); the editor draws the part as it is.
 		QString readable() const {return m_readable;}
 
+			//The pattern this part belongs to, as its repeat attribute says
+			//it (ElementStretch), empty: none. Kept as read, see
+			//stylesToXml().
+		QString repeat() const {return m_repeat;}
+
 	protected:
 		void stylesToXml  (QDomElement &) const;
 		void stylesFromXml(const QDomElement &);
@@ -372,6 +377,7 @@ class CustomElementGraphicPart : public QGraphicsObject, public CustomElementPar
 		QUuid m_uuid = QUuid::createUuid();
 		QString m_show_if;
 		QString m_readable;
+		QString m_repeat;
 		LineStyle _linestyle;
 		LineWeight _lineweight;
 		LineCap _linecap;

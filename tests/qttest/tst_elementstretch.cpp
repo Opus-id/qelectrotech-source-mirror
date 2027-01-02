@@ -128,6 +128,43 @@ class tst_elementstretch : public QObject
 			+ terminal(7, 40, -110, QStringLiteral("n")) + terminal(8, -90, -20, QStringLiteral("w")));
 	}
 
+		// A ramp 120 long which has one chevron every 20, and a name to tell
+		// another pattern of the same step; a nozzle at its left end
+	static QString ramp(const QString &more = QString())
+	{
+		QString drawing = line(-60, 0, 60, 0);
+		for (int x = -50 ; x <= 50 ; x += 20)
+			drawing += line(x - 5, -10, x, 0, QStringLiteral("repeat=\"x:20\""))
+					+ line(x, 0, x + 5, -10, QStringLiteral("repeat=\"x:20\""));
+		return definition(QStringLiteral("width=\"140\" height=\"30\" hotspot_x=\"70\" hotspot_y=\"20\""),
+						  QStringLiteral("<stretch><x from=\"-60\" to=\"60\" min=\"40\"/></stretch>"),
+						  drawing + more + terminal(1, -60, 0, QStringLiteral("w")));
+	}
+
+		// A lamella pack 160 x 40 which leans by one for two: its bottom line
+		// from -80 to 80, a plate every 10
+	static QString pack()
+	{
+		QString plates;
+		for (int x = -70 ; x <= 70 ; x += 10)
+			plates += line(x - 20, -40, x, 0, QStringLiteral("repeat=\"x:10\""));
+		return definition(
+			QStringLiteral("width=\"200\" height=\"60\" hotspot_x=\"110\" hotspot_y=\"50\""),
+			QStringLiteral("<stretch slant=\"0.5\"><x from=\"-80\" to=\"80\" min=\"40\"/><y from=\"-40\" to=\"0\"/></stretch>"),
+			QStringLiteral("<polygon x1=\"-100\" y1=\"-40\" x2=\"60\" y2=\"-40\" x3=\"80\" y3=\"0\" x4=\"-80\" "
+						   "y4=\"0\" closed=\"true\" style=\"line-style:normal;line-weight:normal;filling:none;"
+						   "color:black\" antialias=\"true\"/>") + plates);
+	}
+
+		// The lines of a pattern, in the order they are drawn
+	static QStringList repeated(const QDomDocument &doc, const QString &pattern)
+	{
+		QStringList found;
+		for (const QDomElement &l : parts(doc, QStringLiteral("line")))
+			if (l.attribute(QStringLiteral("repeat")) == pattern) found << ends(l);
+		return found;
+	}
+
 	static QDomDocument document(const QString &xml)
 	{
 		QDomDocument doc;
@@ -531,6 +568,176 @@ class tst_elementstretch : public QObject
 		}
 
 			// The tag stays on the axis, and its font as it was
+		void aPatternIsRepeated_data()
+		{
+			QTest::addColumn<int>("width");
+			QTest::addColumn<int>("count");
+			QTest::addRow("the least") << 40 << 2;
+			QTest::addRow("shorter") << 80 << 4;
+			QTest::addRow("its own") << 120 << 6;
+			QTest::addRow("longer") << 140 << 7;
+			QTest::addRow("much longer") << 600 << 30;
+		}
+
+			// As many chevrons as the length has steps, each one as it was
+			// drawn, as far from both ends
+		void aPatternIsRepeated()
+		{
+			QFETCH(int, width);
+			QFETCH(int, count);
+			const QDomDocument doc = stretched(ramp(), width, 0);
+			QCOMPARE(ends(parts(doc, QStringLiteral("line")).first()),
+					 QStringLiteral("%1,0 %2,0").arg(-width / 2).arg(width / 2));
+			QCOMPARE(place(doc, QStringLiteral("N1")), QPointF(-width / 2, 0));
+			QStringList expected;
+			for (int i = 0 ; i < count ; ++i) {
+				const int x = -width / 2 + 10 + 20 * i;
+				expected << QStringLiteral("%1,-10 %2,0").arg(x - 5).arg(x) << QStringLiteral("%1,0 %2,-10").arg(x).arg(x + 5);
+			}
+			QCOMPARE(repeated(doc, QStringLiteral("x:20")), expected);
+			QCOMPARE(doc.documentElement().attribute(QStringLiteral("width")).toInt(), width + 20);
+		}
+
+			// A step the length is no multiple of: what is left is shared; two
+			// patterns of the same step; a direction which does not change
+		void whatIsLeftIsShared()
+		{
+			const QString other = line(-30, 5, -30, 8, QStringLiteral("repeat=\"x:30:b\""))
+					+ line(0, 5, 0, 8, QStringLiteral("repeat=\"x:30:b\"")) + line(30, 5, 30, 8, QStringLiteral("repeat=\"x:30:b\""))
+					+ line(0, 12, 0, 15, QStringLiteral("repeat=\"x:20:c\"")) + line(0, 20, 5, 20, QStringLiteral("repeat=\"y:10\""));
+			const QDomDocument doc = stretched(ramp(other), 160, 0);
+			QCOMPARE(repeated(doc, QStringLiteral("x:20")).size(), 16);
+			QCOMPARE(repeated(doc, QStringLiteral("x:30:b")),
+					 (QStringList{QStringLiteral("-45,5 -45,8"), QStringLiteral("-15,5 -15,8"),
+								  QStringLiteral("15,5 15,8"), QStringLiteral("45,5 45,8")}));
+			QCOMPARE(repeated(doc, QStringLiteral("x:20:c")),
+					 (QStringList{QStringLiteral("-20,12 -20,15"), QStringLiteral("0,12 0,15"), QStringLiteral("20,12 20,15")}));
+			QCOMPARE(repeated(doc, QStringLiteral("y:10")).size(), 1);
+				//Never none left
+			QCOMPARE(repeated(stretched(ramp(other), 40, 0), QStringLiteral("x:20:c")).size(), 1);
+		}
+
+		void aPatternDown()
+		{
+			const QString rungs = definition(
+				QStringLiteral("width=\"40\" height=\"60\" hotspot_x=\"20\" hotspot_y=\"50\""),
+				QStringLiteral("<stretch><y from=\"-40\" to=\"0\"/></stretch>"),
+				line(-10, -40, -10, 0) + line(-10, -30, 10, -30, QStringLiteral("repeat=\"y:20\""))
+				+ line(-10, -10, 10, -10, QStringLiteral("repeat=\"y:20\"")));
+			const QDomDocument doc = stretched(rungs, 0, 60);
+			QCOMPARE(repeated(doc, QStringLiteral("y:20")),
+					 (QStringList{QStringLiteral("-10,-50 10,-50"), QStringLiteral("-10,-30 10,-30"), QStringLiteral("-10,-10 10,-10")}));
+		}
+
+		void aBodyWhichLeans_data()
+		{
+			QTest::addColumn<int>("width");
+			QTest::addColumn<int>("height");
+			for (const int width : {40, 160, 180, 400})
+				for (const int height : {20, 40, 50, 120})
+					QTest::addRow("%d x %d", width, height) << width << height;
+		}
+
+			// Its bottom line in place, its sides and its plates as steep as
+			// they were, a plate every 10
+		void aBodyWhichLeans()
+		{
+			QFETCH(int, width);
+			QFETCH(int, height);
+			const QDomDocument doc = stretched(pack(), width, height);
+			const qreal left = -width / 2, right = width / 2, aside = height / 2.0;
+			const QDomElement body = parts(doc, QStringLiteral("polygon")).first();
+			QCOMPARE((QList<qreal>{real(body, "x1"), real(body, "x2"), real(body, "x3"), real(body, "x4")}),
+					 (QList<qreal>{left - aside, right - aside, right, left}));
+			QCOMPARE(real(body, "y1"), qreal(-height));
+			QCOMPARE(real(body, "y3"), 0.0);
+			const QList<QDomElement> plates = parts(doc, QStringLiteral("line"));
+			QCOMPARE(plates.size(), width / 10 - 1);
+			for (int i = 0 ; i < plates.size() ; ++i) {
+				QCOMPARE(real(plates.at(i), "x2"), left + 10 * (i + 1));
+				QCOMPARE(real(plates.at(i), "x1"), left + 10 * (i + 1) - aside);
+				QCOMPARE(real(plates.at(i), "y1"), qreal(-height));
+			}
+
+				//The frame holds the whole of it, on the grid
+			const QDomElement root = doc.documentElement();
+			const int hotspot = root.attribute(QStringLiteral("hotspot_x")).toInt();
+			QCOMPARE(hotspot % 10, 0);
+			QCOMPARE(root.attribute(QStringLiteral("width")).toInt() % 10, 0);
+			QVERIFY(-hotspot <= left - aside - 5);
+			QVERIFY(root.attribute(QStringLiteral("width")).toInt() - hotspot >= right + 5);
+			ElementStretch now;
+			now.fromXml(root);
+			QCOMPARE(now.slant, 0.5);
+			QCOMPARE(now.size(), QSizeF(width, height));
+			ElementStretch own;
+			own.fromXml(document(pack()).documentElement());
+			QCOMPARE(own.mapped(QPointF(-100, -40), now), QPointF(left - aside, -height));
+			QCOMPARE(own.mapped(QPointF(80, 0), now), QPointF(right, 0));
+		}
+
+			// Placed: made longer, shorter, back, each worked out from the
+			// symbol itself; its pipe follows
+		void aPlacedRampIsGivenALength()
+		{
+			Plant plant(ramp());
+			auto *pipe = new Conductor(Plant::named(plant.first, "N1"), Plant::named(plant.second, "N1"));
+			plant.folio->addItem(pipe);
+			const auto chevrons = [&plant]() {
+				QDomDocument doc;
+				doc.appendChild(doc.importNode(plant.first->location().xml(), true));
+				return repeated(doc, QStringLiteral("x:20")).size() / 2;
+			};
+			const QString before = plant.xml();
+			QVERIFY(plant.resize(plant.first, 300, 0));
+			QCOMPARE(chevrons(), 15);
+			isSound(plant.first, stretched(ramp(), 300, 0));
+			if (QTest::currentTestFailed()) return;
+			QVERIFY(plant.resize(plant.first, 40, 0));
+			QCOMPARE(chevrons(), 2);
+			QVERIFY(plant.resize(plant.first, 120, 0));
+			QCOMPARE(chevrons(), 6);
+			for (int i = 0 ; i < 3 ; ++i) plant.folio->undoStack().undo();
+			QCOMPARE(plant.xml(), before);
+		}
+
+			// The handles are on the sides of a body which leans; the side
+			// opposite to the one dragged stays, to half a grid step
+		void theHandlesOfABodyWhichLeans()
+		{
+			Plant plant(pack());
+			ElementSizeHandles *handles = ElementSizeHandles::start(plant.first);
+			QVERIFY(handles);
+			const auto at = [&plant, handles](Qt::Edges edges) {
+				return plant.first->mapFromScene(handles->handle(edges)->scenePos());
+			};
+			const Qt::Edges top_left = Qt::TopEdge | Qt::LeftEdge;
+			QCOMPARE(at(top_left), QPointF(-100, -40));
+			QCOMPARE(at(Qt::BottomEdge | Qt::RightEdge), QPointF(80, 0));
+			QCOMPARE(at(Qt::LeftEdge), QPointF(-90, -20));
+
+			const QPointF kept = handles->handle(top_left)->scenePos();
+			const QPointF from = handles->handle(Qt::BottomEdge)->scenePos();
+			mouse(plant.folio, QEvent::GraphicsSceneMousePress, from);
+			mouse(plant.folio, QEvent::GraphicsSceneMouseMove, from + QPointF(0, 40));
+			mouse(plant.folio, QEvent::GraphicsSceneMouseRelease, from + QPointF(0, 40));
+			QCOMPARE(plant.first->elementData().m_stretch.size(), QSizeF(160, 80));
+			QCOMPARE(handles->handle(top_left)->scenePos(), kept);
+			QCOMPARE(std::fmod(plant.first->x(), 10), 0.0);
+		}
+
+			// The element editor knows nothing of them, and keeps them
+		void theEditorKeepsThePatterns()
+		{
+			ElementScene scene(nullptr);
+			scene.fromXml(document(pack()), QPointF(), true);
+			const QDomDocument saved = scene.toXml();
+			QCOMPARE(repeated(saved, QStringLiteral("x:10")).size(), 15);
+			ElementStretch kept;
+			kept.fromXml(saved.documentElement());
+			QCOMPARE(kept.slant, 0.5);
+		}
+
 		void aTextIsMovedNotStretched()
 		{
 			const QDomElement before = parts(document(tank()), QStringLiteral("dynamic_text")).first();

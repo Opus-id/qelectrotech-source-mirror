@@ -63,6 +63,21 @@
 	- a text is moved, never stretched; so are the strokes of a letter
 	  (attribute "readable").
 
+	Some parts are a pattern the drawing repeats: the plates of a lamella pack,
+	the diffusers of an aeration ramp. Every one of them carries the attribute
+	repeat="x:20", drawn every 20 units across (y: down), at the size of the
+	definition. A longer body has more patterns at the same step, a shorter one
+	fewer, one at least: the pattern itself keeps its size in that direction.
+	What is left of the length is shared between both ends. Two patterns of the
+	same step are told apart by a name: repeat="x:20:nozzles". No terminal goes
+	in a pattern.
+
+	A body which leans, as the same lamella pack, has the attribute slant on
+	the block: the way its sides go to the right for one unit down. It keeps
+	it at any height, its bottom line staying in place. Its left and right
+	lines are where its sides meet its bottom line. Its terminals, if any, are
+	on that line: higher, the grid may put them beside the side.
+
 	A version of QElectroTech that knows nothing of this draws the symbol at
 	the size of its definition.
 */
@@ -94,6 +109,9 @@ class ElementStretch
 			/// In the copy of a symbol at another size: the path of that
 			/// symbol in the collection of the project
 		QString origin;
+			/// How far the sides of the body go to the right for one unit
+			/// down; 0, they are upright
+		qreal slant = 0;
 
 			/// Whether the symbol has one size only
 		bool isEmpty() const { return !horizontal.isValid() && !vertical.isValid(); }
@@ -129,6 +147,9 @@ class ElementStretch
 			/// Where the point @p point of the drawing goes when its lines
 			/// become those of @p to
 		QPointF mapped(const QPointF &point, const ElementStretch &to) const;
+			/// The point @p point of an upright body, where it is in this one
+			/// which leans (slant)
+		QPointF leaned(const QPointF &point) const;
 			/// The names of two terminals which came to the same place from
 			/// two different ones between @p before and @p after, or an empty
 			/// list. A terminal the options @p resolved hide does not count.

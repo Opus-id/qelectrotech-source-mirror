@@ -283,12 +283,15 @@ void ElementSizeHandles::place(const QSizeF &size)
 	else body.setBottom(body.bottom() + more.height());
 
 	const QPointF middle = body.center();
+	const ElementStretch stretch = m_element->elementData().m_stretch;
 	for (const Qt::Edges edges : places)
-		m_handles.value(edges.toInt())->setPos(m_element->mapToScene(
-			middle + QPointF(across(edges) * body.width() / 2, down(edges) * body.height() / 2)));
+		m_handles.value(edges.toInt())->setPos(m_element->mapToScene(stretch.leaned(
+			middle + QPointF(across(edges) * body.width() / 2, down(edges) * body.height() / 2))));
 
 	prepareGeometryChange();
-	m_frame = m_dragged ? m_element->mapToScene(body) : QPolygonF();
+	m_frame = m_dragged ? m_element->mapToScene(QPolygonF({
+			stretch.leaned(body.topLeft()), stretch.leaned(body.topRight()),
+			stretch.leaned(body.bottomRight()), stretch.leaned(body.bottomLeft())})) : QPolygonF();
 }
 
 /**

@@ -112,6 +112,8 @@ namespace
 		const Axis *y = nullptr;
 		bool whole_x = false, whole_y = false;
 		qreal dx = 0, dy = 0;
+			/// The direction this part is repeated in, if it is
+		const Axis *repeated = nullptr;
 
 		qreal mapX(qreal value) const { return whole_x ? value + dx : x->map(value); }
 		qreal mapY(qreal value) const { return whole_y ? value + dy : y->map(value); }
@@ -262,7 +264,7 @@ namespace
 		QList<Span> spans;
 		for (int i = 0 ; i < parts.size() ; ++i) {
 			QRectF rect;
-			if (!extent(parts.at(i), rect)) continue;
+			if (moves.at(i).repeated == &along || !extent(parts.at(i), rect)) continue;
 			const qreal from = on_x ? rect.top() : rect.left(), to = on_x ? rect.bottom() : rect.right();
 			if (!along.isBetween(from) || !along.isBetween(to)
 				|| !outside(on_x ? rect.left() : rect.top(), on_x ? rect.right() : rect.bottom(), true))
@@ -356,7 +358,7 @@ namespace
 		QPointF q[2];
 		for (int i = 0 ; i < 2 ; ++i) {
 			q[i] = held[i] ? held[i]->after : move.map(p[i]);
-			if (!held[i] && upright != level && (upright ? move.whole_x : move.whole_y))
+			if (!held[i] && !move.repeated && upright != level && (upright ? move.whole_x : move.whole_y))
 				q[i] = backOnCurve(p[i], q[i], upright, parts, moves);
 		}
 		start = q[0];
@@ -384,6 +386,126 @@ namespace
 
 		const qreal angle = qDegreesToRadians(real(text, QStringLiteral("rotation")));
 		return QPointF(x * std::cos(angle) - y * std::sin(angle), x * std::sin(angle) + y * std::cos(angle));
+	}
+
+		/// Move every point of a part by what @p shift says for its place. What
+		/// is not drawn point by point goes whole, by what its middle does.
+	template <typename Shift>
+	void displace(QDomElement &part, Shift shift)
+	{
+		const auto add = [&part](const QString &name, qreal by) { set(part, name, real(part, name) + by); };
+		QPointF pivot;
+		const bool letter = ElementPictureFactory::readablePivot(part, pivot);
+		if (letter) {
+			const QPointF moved = pivot + shift(pivot);
+			part.setAttribute(QStringLiteral("readable"), number(moved.x()) + QLatin1Char(',') + number(moved.y()));
+		}
+		const QList<QPointF> points = pointsOf(part);
+		for (int i = 0 ; i < points.size() ; ++i) {
+			const QPointF by = shift(letter ? pivot : points.at(i));
+			add(QStringLiteral("x%1").arg(i + 1), by.x());
+			add(QStringLiteral("y%1").arg(i + 1), by.y());
+		}
+		if (!points.isEmpty() || !QET::attributeIsAReal(part, QStringLiteral("x"))
+			|| !QET::attributeIsAReal(part, QStringLiteral("y")))
+			return;
+		const QPointF by = shift(letter ? pivot : isBox(part) ? boxOf(part).center() : place(part) + textAnchor(part));
+		add(QStringLiteral("x"), by.x());
+		add(QStringLiteral("y"), by.y());
+	}
+
+		/// A pattern of the drawing (attribute "repeat"), at the new size
+	struct Pattern
+	{
+		const Axis *axis = nullptr;
+		qreal step = 0;
+			/// Where its first copy goes, and how many there are
+		qreal shift = 0;
+		int count = 0;
+			/// The parts of the first copy, by their rank
+		QList<int> first;
+	};
+
+		/// The patterns repeated in a direction which changes. Only the first
+		/// copy of each stays in the drawing and in @p parts: it is moved as
+		/// any part, then copied (repeat()).
+	QList<Pattern> takePatterns(QList<QDomElement> &parts, const Axis &x, const Axis &y)
+	{
+		QList<Pattern> patterns;
+		QStringList names;
+		QList<qreal> lowest;
+		QList<std::pair<int, qreal>> where;	//pattern and place of each part
+		for (const QDomElement &part : std::as_const(parts))
+		{
+			where << std::make_pair(-1, qreal(0));
+			const QString name = part.attribute(QStringLiteral("repeat"));
+			const QStringList said = name.split(QLatin1Char(':'));
+			const bool on_x = said.first() == QLatin1String("x");
+			const Axis &axis = on_x ? x : y;
+			const qreal step = said.value(1).toDouble();
+			if ((!on_x && said.first() != QLatin1String("y")) || step < same || !axis.changes()) continue;
+
+			QRectF rect;
+			const QPointF middle = extent(part, rect) ? rect.center() : place(part);
+			const qreal at = on_x ? middle.x() : middle.y();
+			int rank = names.indexOf(name);
+			if (rank < 0) {
+				rank = names.size();
+				names << name;
+				lowest << at;
+				patterns << Pattern{&axis, step, 0, 0, {}};
+			}
+			lowest[rank] = qMin(lowest.at(rank), at);
+			where.last() = std::make_pair(rank, at);
+		}
+		if (patterns.isEmpty()) return patterns;
+
+		QList<QDomElement> kept;
+		for (int i = 0 ; i < parts.size() ; ++i)
+		{
+			const int rank = where.at(i).first;
+			if (rank < 0) {
+				kept << parts.at(i);
+				continue;
+			}
+			Pattern &pattern = patterns[rank];
+			const int copy = int(std::floor((where.at(i).second - lowest.at(rank)) / pattern.step + 0.01));
+			pattern.count = qMax(pattern.count, copy + 1);
+			if (copy > 0) {
+				parts.at(i).parentNode().removeChild(parts.at(i));
+			} else {
+				pattern.first << kept.size();
+				kept << parts.at(i);
+			}
+		}
+		parts = kept;
+
+		for (Pattern &pattern : patterns)
+		{
+			const ElementStretch::Direction &before = pattern.axis->before, &after = pattern.axis->after;
+			const qreal longer = after.length() - before.length();
+			const int more = qMax(int(std::floor(longer / pattern.step + 0.0001)), 1 - pattern.count);
+			pattern.count += more;
+			pattern.shift = after.from - before.from + (longer - more * pattern.step) / 2;
+		}
+		return patterns;
+	}
+
+		/// Draw the other copies of @p pattern after its first one, and add
+		/// them to @p parts
+	void repeat(const Pattern &pattern, bool on_x, QList<QDomElement> &parts)
+	{
+		QDomElement last = parts.at(pattern.first.last());
+		for (int i = 1 ; i < pattern.count ; ++i) {
+			const QPointF by = on_x ? QPointF(i * pattern.step, 0) : QPointF(0, i * pattern.step);
+			for (const int rank : pattern.first) {
+				QDomElement copy = parts.at(rank).cloneNode(true).toElement();
+				displace(copy, [&by](const QPointF &) { return by; });
+				last.parentNode().insertAfter(copy, last);
+				last = copy;
+				parts << copy;
+			}
+		}
 	}
 
 	ElementStretch::Direction readDirection(const QDomElement &xml)
@@ -420,6 +542,7 @@ void ElementStretch::fromXml(const QDomElement &definition)
 	horizontal = readDirection(block.firstChildElement(QStringLiteral("x")));
 	vertical = readDirection(block.firstChildElement(QStringLiteral("y")));
 	origin = block.attribute(QStringLiteral("origin"));
+	slant = real(block, QStringLiteral("slant"));
 }
 
 /**
@@ -431,6 +554,7 @@ QDomElement ElementStretch::toXml(QDomDocument &document) const
 {
 	QDomElement block = document.createElement(stretch_tag);
 	if (!origin.isEmpty()) block.setAttribute(QStringLiteral("origin"), origin);
+	if (!qFuzzyIsNull(slant)) block.setAttribute(QStringLiteral("slant"), number(slant));
 	const auto append = [&document, &block](const QString &tag, const Direction &direction) {
 		if (!direction.isValid()) return;
 		QDomElement xml = document.createElement(tag);
@@ -486,8 +610,14 @@ ElementStretch ElementStretch::translated(const QPointF &offset) const
 
 QPointF ElementStretch::mapped(const QPointF &point, const ElementStretch &to) const
 {
-	return QPointF(Axis{horizontal, to.horizontal}.map(point.x()),
-				   Axis{vertical, to.vertical}.map(point.y()));
+	const QPointF upright = point * 2 - leaned(point);
+	return to.leaned(QPointF(Axis{horizontal, to.horizontal}.map(upright.x()),
+							 Axis{vertical, to.vertical}.map(upright.y())));
+}
+
+QPointF ElementStretch::leaned(const QPointF &point) const
+{
+	return vertical.isValid() ? point + QPointF(slant * (point.y() - vertical.to), 0) : point;
 }
 
 /**
@@ -527,12 +657,20 @@ QDomDocument ElementStretch::stretched(const QDomElement &definition, const QSiz
 	x.after.to += wider / 2;
 	y.after.from -= size.height() - own.height();
 
+		//A body which leans is worked out upright, its bottom line in place,
+		//then leans again
+	const bool leans = !qFuzzyIsNull(stretch.slant) && stretch.vertical.isValid();
+	const auto lean = [&stretch](qreal way) {
+		return [&stretch, way](const QPointF &at) { return (stretch.leaned(at) - at) * way; };
+	};
+
 	QList<QDomElement> parts;
 	QList<NozzlePlace> nozzles;
 	for (QDomElement description = root.firstChildElement(QStringLiteral("description")) ;
 		 !description.isNull() ; description = description.nextSiblingElement(QStringLiteral("description")))
 		for (QDomElement part = description.firstChildElement() ; !part.isNull() ; part = part.nextSiblingElement())
 		{
+			if (leans) displace(part, lean(-1));
 			if (part.tagName() != QLatin1String("terminal")) {
 				parts << part;
 				continue;
@@ -541,11 +679,13 @@ QDomDocument ElementStretch::stretched(const QDomElement &definition, const QSiz
 			const QPointF at = place(part);
 			nozzles << NozzlePlace{at, QPointF(x.mapTerminal(at.x()), y.mapTerminal(at.y())),
 								   way == Qet::North || way == Qet::South};
-			set(part, QStringLiteral("x"), nozzles.last().after.x());
-			set(part, QStringLiteral("y"), nozzles.last().after.y());
+			const QPointF after = nozzles.last().after;
+			set(part, QStringLiteral("x"), leans ? std::round(stretch.leaned(after).x() / grid) * grid : after.x());
+			set(part, QStringLiteral("y"), after.y());
 		}
 
 		//How each part moves
+	const QList<Pattern> patterns = takePatterns(parts, x, y);
 	QList<Move> moves;
 	for (const QDomElement &part : std::as_const(parts)) {
 		Move move;
@@ -559,6 +699,14 @@ QDomDocument ElementStretch::stretched(const QDomElement &definition, const QSiz
 		}
 		moves << move;
 	}
+	for (const Pattern &pattern : patterns) {
+		const bool on_x = pattern.axis == &x;
+		for (const int i : pattern.first) {
+			moves[i].repeated = pattern.axis;
+			(on_x ? moves[i].whole_x : moves[i].whole_y) = true;
+			(on_x ? moves[i].dx : moves[i].dy) = pattern.shift;
+		}
+	}
 	for (const bool on_x : {true, false})
 		for (const bool first : {true, false})
 			keepWhole(parts, moves, nozzles, x, y, on_x, first);
@@ -570,7 +718,8 @@ QDomDocument ElementStretch::stretched(const QDomElement &definition, const QSiz
 	for (int i = 0 ; i < parts.size() ; ++i) {
 		QPointF start, end;
 		if (parts.at(i).tagName() == QLatin1String("line"))
-			stretchLine(parts.at(i), moves.at(i), nozzles, parts, moves, start, end);
+			stretchLine(parts.at(i), moves.at(i), moves.at(i).repeated ? QList<NozzlePlace>() : nozzles,
+						parts, moves, start, end);
 		ends << std::make_pair(start, end);
 		boxes << (isBox(parts.at(i)) ? movedBox(parts.at(i), moves.at(i)) : QRectF());
 	}
@@ -624,12 +773,23 @@ QDomDocument ElementStretch::stretched(const QDomElement &definition, const QSiz
 		}
 	}
 
+	for (const Pattern &pattern : patterns) repeat(pattern, pattern.axis == &x, parts);
+	if (leans)
+		for (QDomElement &part : parts) displace(part, lean(1));
+
 		//The frame, its margins kept
 	const int hotspot_x = root.attribute(QStringLiteral("hotspot_x")).toInt();
 	const int hotspot_y = root.attribute(QStringLiteral("hotspot_y")).toInt();
-	const int left = qRound(x.map(-hotspot_x)), top = qRound(y.map(-hotspot_y));
-	const int right = qRound(x.map(root.attribute(QStringLiteral("width")).toInt() - hotspot_x));
+	int left = qRound(x.map(-hotspot_x));
+	const int top = qRound(y.map(-hotspot_y));
+	int right = qRound(x.map(root.attribute(QStringLiteral("width")).toInt() - hotspot_x));
 	const int bottom = qRound(y.map(root.attribute(QStringLiteral("height")).toInt() - hotspot_y));
+	if (leans) {
+			//The side its top leans to, to the grid outwards
+		const qreal aside = stretch.slant * (top + hotspot_y);
+		if (stretch.slant > 0) left = int(std::floor((left + aside) / grid) * grid);
+		else right = int(std::ceil((right + aside) / grid) * grid);
+	}
 	root.setAttribute(QStringLiteral("width"), right - left);
 	root.setAttribute(QStringLiteral("height"), bottom - top);
 	root.setAttribute(QStringLiteral("hotspot_x"), -left);
@@ -676,5 +836,6 @@ QStringList ElementStretch::meetingTerminals(const QDomElement &before, const QD
 
 bool ElementStretch::operator==(const ElementStretch &other) const
 {
-	return horizontal == other.horizontal && vertical == other.vertical && origin == other.origin;
+	return horizontal == other.horizontal && vertical == other.vertical && origin == other.origin
+			&& slant == other.slant;
 }
