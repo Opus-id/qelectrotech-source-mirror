@@ -921,12 +921,15 @@ files carry. The overview, the pictures and how to try it are in
   them all). A terminal may depend on the options too: the signal
   terminal of a valve is shown, and takes a signal line, for an automatic
   actuator only; it stays a terminal of the symbol (*Change type* keeps
-  it), and a line already connected to it stays, unless the terminal
-  shown in its place replaces it (`replaces` attribute of `<terminal>`,
-  either way): the line then moves to that one, routed as when the symbol
-  moves, in the same undo step (an oval bubble takes the lines of the
-  round one), never when a file is opened. A hidden terminal a line still
-  holds is marked, not blocked: an orange stem with an orange disc of
+  it). A choice which would hide a terminal with a line is **refused**,
+  with the reason in a bubble, in the section, in the submenu and for
+  several symbols at once (none changes if one refuses); *Correct* and
+  *Change type* do not offer it. Not when the terminal shown in its place
+  replaces it (`replaces` attribute of `<terminal>`, either way): the line
+  then moves to that one, routed as when the symbol moves, in the same
+  undo step (an oval bubble takes the lines of the round one), never when
+  a file is opened. A file from before opens as it is: a hidden terminal
+  a line still holds is marked, an orange stem with an orange disc of
   3 mm, and a line in its tool tip. *Correct*, on the
   symbol or on that line, offers *Set Actuator to Motor* (one entry per
   value of a single option which shows the terminal again without hiding
@@ -943,6 +946,24 @@ files carry. The overview, the pictures and how to try it are in
   placed new from the collection or by a tool takes it, written in its own
   choices, so that a symbol placed before, a copy and *Change type* keep
   theirs.
+- **Another width and height for a placed symbol**: a symbol with a
+  `<stretch>` block (a tank, a basin, a vessel with dished heads) has the
+  boxes *Width* and *Height* in its *Type and options* section, in mm on
+  paper; its axis and its bottom stay in place, the width goes by two grid
+  steps and the height by one. *Change the size*, in its context menu and
+  beside these boxes, shows eight handles on the folio: the side opposite
+  to the one dragged stays in place. The nozzles keep their relative place,
+  on the grid and on the outline, and their pipes follow; dished heads keep
+  their height, a nozzle and a manhole their size, and no text is
+  stretched. A size at which two nozzles would meet is refused, and so is
+  an option which would show two of them again in one place. What is set
+  over the symbol (an agitator) does not follow.
+  The project keeps a copy of the symbol at each size used, so the official
+  QElectroTech draws it as it is. *Update elements from the collections*,
+  the element editor and an import make the copies again from the symbol
+  they come from, each at its size; *Clean project* keeps that symbol as
+  long as a copy is used. A symbol stretched has no other type to change
+  to.
 
 ### Scale and paper sizes
 - A P&ID project is in millimetres, with the **module M** of QElectroTech

@@ -122,7 +122,8 @@ Every function, and what the files carry:
 - Piping classes beyond material, pressure and range of DN (wall
   thickness, connection, gasket, allowed valves), the pressure rating (PN)
   of the nozzles.
-- Equipment drawn to size (a tank that stretches).
+- Equipment that stretches beyond its width and height: nozzles added by
+  hand, symbols set over a tank that follow it.
 - Keeping the tags of an issued drawing set: once issued, a deleted tag
   should never be given again.
 - Declaring options and conditions in the element editor (they are written
