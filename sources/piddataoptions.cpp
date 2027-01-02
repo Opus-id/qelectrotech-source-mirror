@@ -611,7 +611,7 @@ QList<PidDataOptions::Proposal> PidDataOptions::proposals(QGraphicsItem *item)
 				const bool right = fault.kind == Fault::Value
 						? fault.field.allows(fault.value, then)
 						: fault.field.isShownWith(then);
-				if (!right) {
+				if (!right || !ChangeElementOptionsCommand::refusal(element, choices).isEmpty()) {
 					continue;
 				}
 				Proposal proposal;

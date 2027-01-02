@@ -10362,6 +10362,29 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
     </message>
 </context>
 <context>
+    <name>ChangeElementOptionsCommand</name>
+    <message>
+        <location filename="../sources/undocommand/changeelementoptionscommand.cpp"/>
+        <source>Not possible: the nozzle %1 would be hidden, and a line is connected to it. Delete this line or connect it elsewhere first.</source>
+        <translation>Impossible : le piquage %1 serait masqué, alors qu&apos;une ligne y est raccordée. Supprimez d&apos;abord cette ligne, ou raccordez-la ailleurs.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/changeelementoptionscommand.cpp"/>
+        <source>Not possible: the terminal %1 would be hidden, and a line is connected to it. Delete this line or connect it elsewhere first.</source>
+        <translation>Impossible : la borne %1 serait masquée, alors qu&apos;une ligne y est raccordée. Supprimez d&apos;abord cette ligne, ou raccordez-la ailleurs.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/changeelementoptionscommand.cpp"/>
+        <source>Not possible: the terminal %1 would be hidden, and a conductor is connected to it. Delete this conductor or connect it elsewhere first.</source>
+        <translation>Impossible : la borne %1 serait masquée, alors qu&apos;un conducteur y est raccordé. Supprimez d&apos;abord ce conducteur, ou raccordez-le ailleurs.</translation>
+    </message>
+    <message>
+        <location filename="../sources/undocommand/changeelementoptionscommand.cpp"/>
+        <source>Not at this size: %1 and %2 would be in the same place. Make the symbol larger first.</source>
+        <translation>Pas à cette taille : %1 et %2 tomberaient au même endroit. Agrandissez d&apos;abord le symbole.</translation>
+    </message>
+</context>
+<context>
     <name>StretchElementCommand</name>
     <message>
         <location filename="../sources/undocommand/stretchelementcommand.cpp"/>
@@ -10417,6 +10440,12 @@ Le nom affiché de l&apos;élément se modifie séparément dans les propriété
 </context>
 <context>
     <name>ElementOptionsWidget</name>
+    <message>
+        <location filename="../sources/ui/elementoptionswidget.cpp"/>
+        <source>%1: %2</source>
+        <comment>a symbol of the selection: why it refuses an option</comment>
+        <translation>%1 : %2</translation>
+    </message>
     <message>
         <location filename="../sources/ui/elementoptionswidget.cpp"/>
         <source>Width:</source>

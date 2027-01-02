@@ -795,6 +795,37 @@ class tst_elementstretch : public QObject
 
 			// An outline without terminals stretches too, and only so: not
 			// drawn bigger as a whole on top of it
+			// A retention basin, its nozzles hidden, may be as low as wanted;
+			// they come back once there is room for them
+		void nozzlesHiddenDoNotLimitTheSize()
+		{
+			QString basin = tank(tankStretch() + QStringLiteral(
+				"<options><option name=\"nozzles\" default=\"yes\"><names><name lang=\"en\">Nozzles</name></names>"
+				"<value name=\"yes\"/><value name=\"no\"/></option></options>"));
+			basin.replace(QStringLiteral("medium=\"pipe\" "), QStringLiteral("medium=\"pipe\" show_if=\"nozzles=yes\" "));
+			Plant plant(basin);
+			const QString option = QStringLiteral("nozzles"), yes = QStringLiteral("yes"), no = QStringLiteral("no");
+			QString refusal;
+			QVERIFY(!plant.resize(plant.first, 160, 20, &refusal));
+			QVERIFY(!refusal.isEmpty());
+
+			QUndoCommand *undo = ElementOptionsWidget::choose({plant.first}, option, no, &refusal);
+			QVERIFY(undo);
+			plant.folio->undoStack().push(undo);
+			QVERIFY(plant.resize(plant.first, 160, 20));
+			QVERIFY(!ElementOptionsWidget::choose({plant.first}, option, yes, &refusal));
+			QVERIFY2(refusal.contains(QStringLiteral("same place")), qPrintable(refusal));
+			QVERIFY(plant.resize(plant.first, 160, 80));
+			undo = ElementOptionsWidget::choose({plant.first}, option, yes, &refusal);
+			QVERIFY2(undo, qPrintable(refusal));
+			plant.folio->undoStack().push(undo);
+
+				//With a pipe they are not hidden
+			plant.join();
+			QVERIFY(!ElementOptionsWidget::choose({plant.first}, option, no, &refusal));
+			QVERIFY2(refusal.contains(QStringLiteral("nozzle N")), qPrintable(refusal));
+		}
+
 		void aSymbolWithoutTerminals()
 		{
 			const QString outline = definition(

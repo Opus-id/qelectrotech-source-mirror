@@ -393,14 +393,18 @@ void ElementOptionsWidget::applySize()
 		//Rounded, or refused
 	updateSizeBoxes();
 	if (!refusal.isEmpty()) {
-			//Enter and Tab go to the next field, which would close the bubble
-		QPointer<QDoubleSpinBox> box = changed;
-		QTimer::singleShot(100, changed, [box, refusal]() {
-			if (box) {
-				QToolTip::showText(box->mapToGlobal(QPoint(0, box->height())), PidToolTip::wrapped(refusal), box);
-			}
-		});
+		showRefusal(changed, refusal);
 	}
+}
+
+void ElementOptionsWidget::showRefusal(QWidget *field, const QString &refusal)
+{
+	if (!field) {
+		return;
+	}
+	QTimer::singleShot(100, field, [field, refusal]() {
+		QToolTip::showText(field->mapToGlobal(QPoint(0, field->height())), PidToolTip::wrapped(refusal), field);
+	});
 }
 
 /**
@@ -502,11 +506,17 @@ QString ElementOptionsWidget::valueToolTip(const ElementOptions::Value &value, c
 	@param elements
 	@param option : the name of an option
 	@param value : the name of one of its values
+	@param refusal : set to the reason when one of them cannot take it
+	(ChangeElementOptionsCommand::refusal()), with its label when there are
+	several: then none changes
 	@return the undo command, nullptr when no element changes
 */
 QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
-										   const QString &option, const QString &value)
+										   const QString &option, const QString &value, QString *refusal)
 {
+	if (refusal) {
+		refusal->clear();
+	}
 	auto *undo = new QUndoCommand();
 	int changed = 0;
 	for (Element *element : elements)
@@ -525,6 +535,17 @@ QUndoCommand *ElementOptionsWidget::choose(const QList<Element *> &elements,
 			choices.remove(option);
 		} else {
 			choices.insert(option, value);
+		}
+		const QString why = ChangeElementOptionsCommand::refusal(element, choices);
+		if (!why.isEmpty()) {
+			if (refusal) {
+				const QString label = element->actualLabel();
+				*refusal = elements.size() == 1 ? why
+						: tr("%1: %2", "a symbol of the selection: why it refuses an option")
+						  .arg(label.isEmpty() ? element->name() : label, why);
+			}
+			delete undo;
+			return nullptr;
 		}
 			//The data which follow the options with them (step 9a-bis)
 		if (choices != element->optionChoices()) {
@@ -751,11 +772,11 @@ QComboBox *ElementOptionsWidget::comboFor(const QString &name) const
 /**
 	@brief ElementOptionsWidget::associatedUndo
 	@return the undo command giving the element the choices of the lists, or
-	nullptr when they are those it has
+	nullptr when they are those it has, or are refused
 */
 QUndoCommand *ElementOptionsWidget::associatedUndo() const
 {
-	if (!m_element) {
+	if (!m_element || !ChangeElementOptionsCommand::refusal(m_element, chosen()).isEmpty()) {
 		return nullptr;
 	}
 		//The data which follow the options with them, one undo step
@@ -776,6 +797,22 @@ void ElementOptionsWidget::apply()
 		//(step 9b-2e)
 	if (DiagramEventAddElement *tool = DiagramEventAddElement::placing(m_element)) {
 		tool->tuneOptions(chosen());
+		return;
+	}
+	const QString refusal = ChangeElementOptionsCommand::refusal(m_element, chosen());
+	if (!refusal.isEmpty())
+	{
+			//The bubble under the list which was changed, showing again what
+			//the element has
+		QComboBox *changed = nullptr;
+		const ElementOptions::Choices resolved = m_element->resolvedOptions();
+		for (const auto &pair : std::as_const(m_lists)) {
+			if (pair.second->currentData().toString() != resolved.value(pair.first)) {
+				changed = pair.second;
+			}
+		}
+		updateUi();
+		showRefusal(changed, refusal);
 		return;
 	}
 	if (QUndoCommand *undo = associatedUndo()) {

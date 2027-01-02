@@ -373,6 +373,11 @@ class Element : public QetGraphicsItem
 		bool canUseFootprintDrawing(const ElementsLocation &location) const;
 		bool setFootprintDrawing(const ElementsLocation &location);
 		bool canChangeLocationTo(const ElementsLocation &location) const;
+			/// Whether the symbol at @p location, with the options chosen
+			/// for this element, shows the terminals which have a conductor
+			/// and are shown now. Apart from canChangeLocationTo(), which an
+			/// undo goes through too.
+		bool showsConnectedTerminals(const ElementsLocation &location) const;
 		bool changeLocation(const ElementsLocation &location);
 			/// Take the symbol at @p location, this one at another width or
 			/// height (StretchElementCommand): see the definition

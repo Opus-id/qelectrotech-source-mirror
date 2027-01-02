@@ -6634,6 +6634,23 @@ bool Element::canChangeLocationTo(const ElementsLocation &location) const
 	return new_run == own_run;
 }
 
+bool Element::showsConnectedTerminals(const ElementsLocation &location) const
+{
+	const QDomElement definition = location.xml();
+	ElementOptions options;
+	options.fromXml(definition);
+	const ElementOptions::Choices resolved = options.resolved(options.withoutHidden(m_option_choices));
+	for (const QDomElement &part : QET::findInDomElement(definition, QStringLiteral("description"),
+														 QStringLiteral("terminal"))) {
+		if (ElementOptions::isShown(part.attribute(QStringLiteral("show_if")), resolved)) continue;
+		for (const Terminal *terminal : m_terminals) {
+			if (terminal->conductorsCount() && !terminal->isHiddenByOptions()
+				&& terminal->baseName() == part.attribute(QStringLiteral("name"))) return false;
+		}
+	}
+	return true;
+}
+
 /**
 	@brief Element::otherTypes
 	The symbols which can replace @p elements as they stand, that is the
@@ -6708,7 +6725,8 @@ QList<ElementsLocation> Element::otherTypes(const QList<Element *> &elements)
 		const bool all_accept = std::all_of(
 			elements.cbegin(), elements.cend(),
 			[&candidate](const Element *element) {
-				return element && element->canChangeLocationTo(candidate);
+				return element && element->canChangeLocationTo(candidate)
+						&& element->showsConnectedTerminals(candidate);
 			});
 		if (all_accept) {
 			usable << candidate;
@@ -6750,7 +6768,7 @@ bool Element::changeType(const QList<Element *> &elements, const ElementsLocatio
 
 	QList<Element *> changing;
 	for (Element *element : elements) {
-		if (element && element->canChangeLocationTo(imported)) {
+		if (element && element->canChangeLocationTo(imported) && element->showsConnectedTerminals(imported)) {
 			changing << element;
 		}
 	}

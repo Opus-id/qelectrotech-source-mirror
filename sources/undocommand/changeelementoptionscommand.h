@@ -20,6 +20,7 @@
 
 #include "../properties/elementoptions.h"
 
+#include <QCoreApplication>
 #include <QList>
 #include <QPointer>
 #include <QUndoCommand>
@@ -35,11 +36,22 @@ class Terminal;
 	and give them back on undo.
 	A wire on a terminal the new values hide goes over to the terminal they
 	show in its place (Terminal::replacement()), when that one has room for
-	it; otherwise it stays where it is. Undone in the same step.
+	it; otherwise it stays where it is, which refusal() tells beforehand: no
+	gesture of the user leaves a wire on a hidden terminal. Undone in the
+	same step.
 */
 class ChangeElementOptionsCommand : public QUndoCommand
 {
+		Q_DECLARE_TR_FUNCTIONS(ChangeElementOptionsCommand)
+
 	public:
+			/// Why @p element cannot take @p choices, for the user; empty
+			/// when it can. They would hide a terminal with a wire which
+			/// cannot go over to another one; or, on a symbol at another
+			/// size (ElementStretch), show again two terminals which came
+			/// to the same place while they were hidden.
+		static QString refusal(const Element *element, const ElementOptions::Choices &choices);
+
 		ChangeElementOptionsCommand(Element *element,
 									const ElementOptions::Choices &new_choices,
 									QUndoCommand *parent = nullptr);

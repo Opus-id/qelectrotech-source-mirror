@@ -50,6 +50,8 @@
 #include <QPicture>
 #include <QTemporaryDir>
 #include <QToolBar>
+#include <QToolTip>
+#include <memory>
 
 /**
 	The options of a symbol (ElementOptions): a placed element chooses a
@@ -951,6 +953,97 @@ class tst_elementoptions : public QObject
 			QVERIFY(drawn(nozzle));
 			a->setOptionChoices({{QStringLiteral("command"), QStringLiteral("motor")}});
 			QVERIFY(drawn(signal));
+		}
+
+			// A gesture which would hide a terminal with a line is refused: in
+			// the list of one symbol, and for a whole selection
+		void aConnectedTerminalIsNotHidden()
+		{
+			QETProject project;
+			const ElementsLocation location = addValve(project);
+			Diagram *folio = project.addNewDiagram();
+			Element *a = place(folio, location), *b = place(folio, location), *c = place(folio, location);
+			QVERIFY(a && b && c);
+			const ElementOptions::Choices motor{{QStringLiteral("command"), QStringLiteral("motor")}};
+			for (Element *valve : {a, b, c}) valve->setOptionChoices(motor);
+			b->setPos(400, 200);
+			auto *line = new Conductor(terminalNamed(a, QStringLiteral("S1")), terminalNamed(b, QStringLiteral("S1")));
+			folio->addItem(line);
+
+			const QString option = QStringLiteral("command"), manual = QStringLiteral("manual");
+			QString refusal;
+			QVERIFY(!ElementOptionsWidget::choose({a}, option, manual, &refusal));
+			QVERIFY2(refusal.contains(QStringLiteral("S1")), qPrintable(refusal));
+				// one of the selection: none changes, and it is named
+			DiagramContext information = b->elementInformations();
+			information.addValue(QStringLiteral("label"), QStringLiteral("W01"));
+			b->setElementInformations(information);
+			QVERIFY(!ElementOptionsWidget::choose({c, b}, option, manual, &refusal));
+			QVERIFY2(refusal.startsWith(QStringLiteral("W01")), qPrintable(refusal));
+			QCOMPARE(c->optionChoices(), motor);
+
+				// the list shows what the valve has again, with the bubble
+			{
+				ElementOptionsWidget widget(a);
+				QComboBox *list = nullptr;
+				for (QComboBox *candidate : widget.findChildren<QComboBox *>())
+					if (candidate->findData(manual) >= 0) list = candidate;
+				QVERIFY(list);
+				const int steps = folio->undoStack().count();
+				list->setCurrentIndex(list->findData(manual));
+				QVERIFY(!widget.associatedUndo());
+				emit list->activated(list->currentIndex());
+				QCOMPARE(list->currentData().toString(), QStringLiteral("motor"));
+				QCOMPARE(folio->undoStack().count(), steps);
+				QTRY_VERIFY(QToolTip::text().contains(QStringLiteral("S1")));
+			}
+
+				// another value which keeps the terminal, a free symbol, the line
+				// deleted: accepted
+			QVERIFY(ChangeElementOptionsCommand::refusal(a, motor).isEmpty());
+			std::unique_ptr<QUndoCommand> undo(ElementOptionsWidget::choose({c}, option, manual, &refusal));
+			QVERIFY(undo && refusal.isEmpty());
+			delete line;
+			undo.reset(ElementOptionsWidget::choose({a, b}, option, manual, &refusal));
+			QVERIFY(undo && refusal.isEmpty());
+		}
+
+			// A type which would hide a terminal with a line is not offered
+		void aTypeWhichHidesAConnectedTerminalIsNotOffered()
+		{
+			QETProject project;
+			project.embeddedElementCollection()->createDir(
+						QStringLiteral("import"), QStringLiteral("hanging"), NamesList());
+			const auto add = [&project](const QString &file, const QString &uuid, const QString &show_if) {
+				QString definition = handwheelValve(uuid, QStringLiteral("command=motor"));
+				definition.replace(QStringLiteral("</description>"), QStringLiteral(
+					"<terminal x=\"0\" y=\"-20\" orientation=\"n\" type=\"Generic\" medium=\"signal\" name=\"S1\" "
+					"show_if=\"%1\" uuid=\"{7a555555-0000-0000-0000-000000000002}\"/></description>").arg(show_if));
+				QDomDocument doc;
+				doc.setContent(definition);
+				project.embeddedElementCollection()->addElementDefinition(
+							QStringLiteral("import/hanging"), file, doc.documentElement());
+				return ElementsLocation(QStringLiteral("embed://import/hanging/") + file, &project);
+			};
+			const ElementsLocation with = add(QStringLiteral("a.elmt"),
+					QStringLiteral("7a555555-5555-5555-5555-555555555555"), QStringLiteral("command=motor"));
+			const ElementsLocation without = add(QStringLiteral("b.elmt"),
+					QStringLiteral("7a666666-6666-6666-6666-666666666666"), QStringLiteral("command=manual"));
+			Diagram *folio = project.addNewDiagram();
+			Element *a = place(folio, with), *b = place(folio, with);
+			QVERIFY(a && b);
+			b->setPos(400, 200);
+			for (Element *valve : {a, b}) valve->setOptionChoices({{QStringLiteral("command"), QStringLiteral("motor")}});
+			QCOMPARE(Element::otherTypes({a}), QList<ElementsLocation>{without});
+
+			auto *line = new Conductor(terminalNamed(a, QStringLiteral("S1")), terminalNamed(b, QStringLiteral("S1")));
+			folio->addItem(line);
+			QVERIFY(Element::otherTypes({a}).isEmpty());
+			QVERIFY(!Element::changeType({a}, without));
+			QCOMPARE(a->location(), with);
+			delete line;
+			QVERIFY(Element::changeType({a}, without));
+			QCOMPARE(a->location(), without);
 		}
 
 		void aWireStaysOnATerminalHiddenAfterIt()

@@ -1675,6 +1675,12 @@ void Terminal::showToolTip()
 	setToolTip(PidToolTip::wrapped(tip));
 }
 
+bool Terminal::takesPlaceOf(const Terminal *other) const
+{
+	return (!d->m_replaces.isEmpty() && d->m_replaces == other->baseName())
+			|| (!other->replaces().isEmpty() && other->replaces() == baseName());
+}
+
 /**
 	@brief Terminal::replacement
 	A terminal hidden by the options of its symbol may have another terminal
@@ -1699,9 +1705,7 @@ Terminal *Terminal::replacement() const
 		if (other == this || other->isHiddenByOptions()) {
 			continue;
 		}
-		const bool paired = (!d->m_replaces.isEmpty() && d->m_replaces == other->baseName())
-				|| (!other->replaces().isEmpty() && other->replaces() == d->m_name);
-		if (paired) {
+		if (takesPlaceOf(other)) {
 			return other;
 		}
 	}

@@ -63,7 +63,8 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 			/// One undo step giving each of @p elements the value @p value of
 			/// its option @p option; nullptr when none changes
 		static QUndoCommand *choose(const QList<Element *> &elements,
-									const QString &option, const QString &value);
+									const QString &option, const QString &value,
+									 QString *refusal = nullptr);
 			/// The options every one of @p elements offers now (same name),
 			/// each with the values they all have, at least two; in the order
 			/// of the first element
@@ -73,6 +74,9 @@ class ElementOptionsWidget : public AbstractElementPropertiesEditorWidget
 		static void showLargeDrawings(QComboBox *list);
 			/// The list shown of @p list as wide as its drawings and names
 		static void fitPopup(QComboBox *list);
+			/// Show @p refusal in a bubble under @p field, once the key or
+			/// the click which was refused is over: it would close it
+		static void showRefusal(QWidget *field, const QString &refusal);
 			/// The size of the drawings in the list shown of a type or of an
 			/// option
 		static QSize listIconSize() { return QSize(64, 32); }

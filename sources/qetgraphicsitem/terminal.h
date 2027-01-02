@@ -373,6 +373,9 @@ class Terminal : public QGraphicsObject
 			/// medium or its type of signal
 		void refreshMediumMix();
 		QString replaces() const { return d->m_replaces; }
+			/// This terminal and @p other are in the place of each other,
+			/// after the options: one names the other (attribute replaces)
+		bool takesPlaceOf(const Terminal *other) const;
 		Terminal *replacement() const;
 		bool sameMediumAs(const Terminal *other) const;
 			/// The nozzle a pipe drawn from this nozzle is caught by when it

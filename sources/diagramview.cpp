@@ -4947,8 +4947,11 @@ void DiagramView::updateOptionsMenu()
 						selected << element;
 					}
 				}
-				if (QUndoCommand *undo = ElementOptionsWidget::choose(selected, option_name, value_name)) {
+				QString refusal;
+				if (QUndoCommand *undo = ElementOptionsWidget::choose(selected, option_name, value_name, &refusal)) {
 					m_diagram->undoStack().push(undo);
+				} else if (!refusal.isEmpty()) {
+					QToolTip::showText(QCursor::pos(), PidToolTip::wrapped(refusal), this);
 				}
 			});
 		}

@@ -20,6 +20,65 @@
 #include "../qetgraphicsitem/conductor.h"
 #include "../qetgraphicsitem/element.h"
 #include "../qetgraphicsitem/terminal.h"
+#include "../wiringrules.h"
+
+#include <QLineF>
+
+#include <algorithm>
+
+/**
+	@brief ChangeElementOptionsCommand::refusal
+	See the declaration. A terminal hidden already, its wire kept from an
+	older file, refuses nothing.
+*/
+QString ChangeElementOptionsCommand::refusal(const Element *element, const ElementOptions::Choices &choices)
+{
+	if (!element) return QString();
+	const ElementOptions &options = element->elementData().m_options;
+	const ElementOptions::Choices now = element->resolvedOptions();
+	const ElementOptions::Choices then = options.resolved(options.withoutHidden(choices));
+	const auto shown = [](const Terminal *terminal, const ElementOptions::Choices &resolved) {
+		return terminal->showIf().isEmpty() || ElementOptions::isShown(terminal->showIf(), resolved);
+	};
+	const QList<Terminal *> terminals = element->terminals();
+
+	for (const Terminal *hidden : terminals) {
+		const int wires = hidden->conductorsCount();
+		if (!wires || !shown(hidden, now) || shown(hidden, then)) continue;
+		const bool go_over = std::any_of(terminals.cbegin(), terminals.cend(), [&](const Terminal *other) {
+			return other != hidden && shown(other, then) && other->takesPlaceOf(hidden)
+					&& WiringRules::hasRoom(other->wireLimit(), other->conductorsCount() + wires - 1);
+		});
+		if (go_over) continue;
+		switch (hidden->medium()) {
+			case TerminalData::Pipe:
+				return tr("Not possible: the nozzle %1 would be hidden, and a line is connected to it. "
+						  "Delete this line or connect it elsewhere first.").arg(hidden->baseName());
+			case TerminalData::Signal:
+				return tr("Not possible: the terminal %1 would be hidden, and a line is connected to it. "
+						  "Delete this line or connect it elsewhere first.").arg(hidden->baseName());
+			default:
+				return tr("Not possible: the terminal %1 would be hidden, and a conductor is connected to it. "
+						  "Delete this conductor or connect it elsewhere first.").arg(hidden->baseName());
+		}
+	}
+
+		//The library draws no two terminals in one place; a size can
+	if (element->elementData().m_stretch.origin.isEmpty()) return QString();
+	for (int i = 0 ; i < terminals.size() ; ++i) {
+		const Terminal *a = terminals.at(i);
+		if (!shown(a, then)) continue;
+		for (int j = i + 1 ; j < terminals.size() ; ++j) {
+			const Terminal *b = terminals.at(j);
+			if (!shown(b, then) || (shown(a, now) && shown(b, now))
+				|| a->definitionOrientation() != b->definitionOrientation()
+				|| QLineF(a->dockConductor(), b->dockConductor()).length() > 0.1) continue;
+			return tr("Not at this size: %1 and %2 would be in the same place. Make the symbol larger first.")
+					.arg(a->baseName(), b->baseName());
+		}
+	}
+	return QString();
+}
 
 ChangeElementOptionsCommand::ChangeElementOptionsCommand(
 		Element *element,

@@ -345,6 +345,7 @@ void PidSelectionOptionsWidget::picked(const QString &key, int index)
 	}
 
 	QUndoCommand *undo = nullptr;
+	QString refusal;
 	if (key == statusKey())
 	{
 		QList<QGraphicsItem *> items;
@@ -355,7 +356,11 @@ void PidSelectionOptionsWidget::picked(const QString &key, int index)
 	}
 	else
 	{
-		undo = ElementOptionsWidget::choose(edited, key.mid(optionKey(QString()).size()), value.toString());
+		undo = ElementOptionsWidget::choose(edited, key.mid(optionKey(QString()).size()), value.toString(),
+											&refusal);
+	}
+	if (!refusal.isEmpty()) {
+		ElementOptionsWidget::showRefusal(listOf(key), refusal);
 	}
 	if (undo) {
 		edited.first()->diagram()->undoStack().push(undo);
