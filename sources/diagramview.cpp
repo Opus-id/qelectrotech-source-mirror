@@ -121,6 +121,7 @@
 #include <QSet>
 #include <QStatusBar>
 #include <QStyleFactory>
+#include <QTimer>
 #include <QToolTip>
 #include <QUuid>
 #include <algorithm>
@@ -267,9 +268,7 @@ DiagramView::DiagramView(Diagram *diagram, QWidget *parent) :
 	connect(m_change_size, &QAction::triggered, this, [this]() {
 		QString refusal;
 		ElementSizeHandles::start(ElementSizeHandles::resizable(m_diagram->selectedItems()), &refusal);
-		if (!refusal.isEmpty()) {
-			QToolTip::showText(QCursor::pos(), PidToolTip::wrapped(refusal), this);
-		}
+		showRefusal(refusal);
 	});
 		//Filled each time the context menu opens, see updateOptionsMenu()
 	m_options_menu = new QMenu(tr("Options", "context menu action"), this);
@@ -2096,9 +2095,7 @@ void DiagramView::mouseReleaseEvent(QMouseEvent *original)
 				const QString message = ConductorCreator::create(m_diagram, polygon_);
 				diagram()->clearSelection();
 					//Terminals of another medium left apart: say why
-				if (!message.isEmpty()) {
-					QToolTip::showText(QCursor::pos(), message, this);
-				}
+				showRefusal(message);
 			});
 			QMenu *menu = new QMenu(this);
 			menu->addAction(act);
@@ -3534,6 +3531,22 @@ void DiagramView::placeCellRulers()
 }
 
 /**
+	@brief DiagramView::showRefusal
+	See the declaration
+	@param refusal : nothing is shown when empty
+*/
+void DiagramView::showRefusal(const QString &refusal)
+{
+	if (refusal.isEmpty()) {
+		return;
+	}
+	QTimer::singleShot(100, this, [this, refusal]() {
+		m_refusal = PidToolTip::wrapped(refusal);
+		QToolTip::showText(QCursor::pos(), m_refusal, this);
+	});
+}
+
+/**
 	@brief DiagramView::viewportEvent
 	Keep the rulers along the viewport when it resizes, which it also does
 	without the view resizing, when the scroll bars come and go.
@@ -3548,6 +3561,11 @@ bool DiagramView::viewportEvent(QEvent *event)
 	if (event->type() == QEvent::Leave) {
 		hideCrosshair();
 		m_pointer = Pointer::System;
+	}
+		//A refusal is being read, see showRefusal()
+	if (event->type() == QEvent::ToolTip && !m_refusal.isEmpty()
+		&& QToolTip::isVisible() && QToolTip::text() == m_refusal) {
+		return true;
 	}
 	return PaletteGraphicsView::viewportEvent(event);
 }
@@ -4950,8 +4968,8 @@ void DiagramView::updateOptionsMenu()
 				QString refusal;
 				if (QUndoCommand *undo = ElementOptionsWidget::choose(selected, option_name, value_name, &refusal)) {
 					m_diagram->undoStack().push(undo);
-				} else if (!refusal.isEmpty()) {
-					QToolTip::showText(QCursor::pos(), PidToolTip::wrapped(refusal), this);
+				} else {
+					showRefusal(refusal);
 				}
 			});
 		}

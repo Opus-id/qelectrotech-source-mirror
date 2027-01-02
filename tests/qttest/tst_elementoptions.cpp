@@ -15,6 +15,7 @@
 	You should have received a copy of the GNU General Public License
 	along with QElectroTech.  If not, see <http://www.gnu.org/licenses/>.
 */
+#include "diagramview.h"
 #include "qetapptest.h"
 
 #include "diagram.h"
@@ -1006,6 +1007,48 @@ class tst_elementoptions : public QObject
 			delete line;
 			undo.reset(ElementOptionsWidget::choose({a, b}, option, manual, &refusal));
 			QVERIFY(undo && refusal.isEmpty());
+		}
+
+			// Refused from the context menu: the bubble comes once the menu is
+			// closed, and the tool tip of the symbol does not replace it
+		void aRefusalOfTheMenuStaysToBeRead()
+		{
+			QETProject project;
+			Diagram *folio = project.addNewDiagram();
+			Element *valve = place(folio, addValve(project));
+			QVERIFY(valve);
+			valve->setPos(300, 200);
+			DiagramView view(folio);
+			view.resize(900, 600);
+			const auto hover = [&]() {
+				const QPoint at = view.mapFromScene(valve->sceneBoundingRect().center());
+				QHelpEvent event(QEvent::ToolTip, at, view.viewport()->mapToGlobal(at));
+				QCoreApplication::sendEvent(view.viewport(), &event);
+			};
+			QToolTip::hideText();
+			QTRY_VERIFY(!QToolTip::isVisible());
+			hover();
+			const QString own = QToolTip::text();
+			QVERIFY(!own.isEmpty());
+			QToolTip::hideText();
+			QTRY_VERIFY(!QToolTip::isVisible());
+
+			view.showRefusal(QString());
+			QTest::qWait(150);
+			QVERIFY(!QToolTip::isVisible());
+			view.showRefusal(QStringLiteral("The nozzle N3"));
+			QVERIFY(!QToolTip::isVisible());
+			QTRY_COMPARE(QToolTip::text(), QStringLiteral("The nozzle N3"));
+			hover();
+			QTest::qWait(500);
+			QCOMPARE(QToolTip::text(), QStringLiteral("The nozzle N3"));
+
+				// gone, the symbol has its tool tip again
+			QToolTip::hideText();
+			QTRY_VERIFY(!QToolTip::isVisible());
+			hover();
+			QCOMPARE(QToolTip::text(), own);
+			QToolTip::hideText();
 		}
 
 			// A type which would hide a terminal with a line is not offered

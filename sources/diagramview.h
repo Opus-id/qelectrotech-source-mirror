@@ -265,6 +265,11 @@ class DiagramView : public PaletteGraphicsView
 		enum class SelectionRectangle { Touched = 0, Enclosed = 1, ByDirection = 2 };
 		static SelectionRectangle selectionRectangle();
 		static void setSelectionRectangle(SelectionRectangle mode);
+			/// Say why a command of a menu was refused, in a bubble at the
+			/// mouse, once that menu is closed: it would take the bubble
+			/// with it. The tool tip of the symbol under the mouse does not
+			/// replace it.
+		void showRefusal(const QString &refusal);
 		bool crosshairVisible() const { return m_crosshair_visible; }
 			/// The pointer drawn on the crosshair's grid point, if any:
 			/// 0 none (the system's shows), 1 an arrow, 2 a four-way arrow
@@ -315,6 +320,8 @@ class DiagramView : public PaletteGraphicsView
 		void updateFolioReportMenu();
 		void updateChangeTypeMenu();
 		void updateOptionsMenu();
+			/// The bubble of showRefusal(), as shown
+		QString m_refusal;
 		void updateStatusMenu();
 		void updateFlowCorrections();
 		void updateOffPageCorrection();
